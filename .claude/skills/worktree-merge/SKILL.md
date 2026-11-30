@@ -90,6 +90,6 @@ You are merging a feature branch from a worktree into the appropriate versioned 
 
 - Always use `--no-ff` to preserve the merge commit for history.
 - Never force-push.
-- If the user is currently inside the worktree, navigate out before cleanup. If this session started inside it (not via `EnterWorktree`), `worktree-cleanup` leaves the folder for the user to remove.
+- If the user is currently inside the worktree, navigate out before cleanup. If this session started inside it rather than entering it, `worktree-cleanup` leaves the folder for the user to remove (see the root `CLAUDE.md`'s "Worktrees" section).
 - The target branch is always `vN/dev` derived from the feature branch prefix — never the bare `dev`.
 - If merge conflicts occur, stop and let the user resolve — don't attempt auto-resolution.

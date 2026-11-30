@@ -35,9 +35,9 @@ You are cleaning up a git worktree and its associated local branch after the fea
 
 2. **Check if we're currently inside the worktree** being removed.
 
-   **If inside it, and this session made it with `EnterWorktree`:** Call `ExitWorktree` with `action: "remove"` and `discard_changes: true`. This cleanly releases the directory lock, removes the worktree, and switches the session back to the main repo. Then skip to step 4 (branch deletion) — the worktree directory is already gone.
+   **If inside it, and this session entered it** (made it the way the root `CLAUDE.md`'s "Worktrees" section says): remove it that way, discarding changes (the user already confirmed). That releases the directory lock, removes the worktree, and switches the session back to the main repo. Then skip to step 3 (branch deletion), since the worktree directory is already gone.
 
-   **If inside it, but this session started there** (someone or something else made it, so `ExitWorktree` doesn't apply): don't delete the folder this session is running in. Delete the branch only if it's safe (step 3), then tell the user to remove the worktree with whatever made it, or to run `git worktree remove <path>` from the main checkout once this session is closed. Stop there.
+   **If inside it, but this session started there** (someone or something else made it, so this session can't exit it): don't delete the folder this session is running in. Delete the branch only if it's safe (step 3), then tell the user to remove the worktree with whatever made it, or to run `git worktree remove <path>` from the main checkout once this session is closed. Stop there.
 
    **If NOT inside the worktree** (cleaning up a worktree from a previous session or one created manually):
    

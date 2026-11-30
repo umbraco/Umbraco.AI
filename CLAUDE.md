@@ -107,6 +107,14 @@ Built on Microsoft.Extensions.AI (M.E.AI), "thin wrapper" philosophy.
 - One `DemoSite` profile for everyone — each worktree gets its own stable port, assigned once by the `Umbraco.Community.WorktreeDevPort` NuGet package and stored in a `wdp-port` file in that worktree's own git dir (git never copies it into new worktrees). The main checkout gets the familiar `44355` when free; other worktrees get the next free port from the pool
 - Port lookup: `git wdp-port` (the package adds this git alias on first start; empty until the site has run in this worktree)
 
+### Worktrees
+
+Skills that make or remove a worktree do it the way this section says, so a different setup only needs changing here.
+
+- **Make one:** the `EnterWorktree` tool. It runs `.claude/hooks/worktree-create.sh`, which names the branch (`vN/topic/<name>`; pass `v17/<name>` to pick a version line), bases it on that line's `origin/vN/dev`, creates it from the main checkout under `.claude/worktrees/`, and copies the local files `.worktreeinclude` lists.
+- **Leave or remove one this session entered:** the `ExitWorktree` tool (`action: "remove"` to delete it). It only works for a worktree this session made with `EnterWorktree`.
+- **Already started inside a worktree made for this work** (made by hand, a script or another tool; its branch is named for the work): use it. Don't make another, and don't delete the folder the session runs in. Leave removing it to whatever made it.
+
 ### Testing provider: Anthropic
 
 When testing against a real AI provider (demo site smoke tests, live checks, Copilot/agent/prompt
@@ -540,7 +548,7 @@ Before saying a task is done, actually run the relevant build/test command and l
 - Never import Lit components by path; export through the barrel chain — see [.claude/memory/frontend-entry-points.md](.claude/memory/frontend-entry-points.md) for which entry point (`app.ts`/`exports.ts`/`index.ts`/`internal-components.ts`) a new export belongs in
 - Avoid god objects
 - Provider packages are named after the *company* (e.g. `Umbraco.AI.ZAI`, `Umbraco.AI.Alibaba`), never after the specific model they happen to ship first (e.g. not `Umbraco.AI.Qwen`) — see the `add-provider` skill
-- Worktrees pile up because cleanup is easy to forget — `ExitWorktree` alone does not delete anything. See CLAUDE.local.md's "Finishing a worktree" section, and actually run `/worktree-cleanup` or `/worktree-merge` before considering a worktree task done
+- Worktrees pile up because cleanup is easy to forget — `ExitWorktree` alone does not delete anything (unless given `action: "remove"`). See CLAUDE.local.md's "Finishing a worktree" section, and actually run `/worktree-cleanup` or `/worktree-merge` before considering a worktree task done
 
 ## Security process
 

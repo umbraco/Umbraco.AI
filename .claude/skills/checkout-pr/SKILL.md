@@ -30,7 +30,7 @@ The user provides a PR number, `#number`, or a full GitHub PR URL as the argumen
 
 4. **Already checked out?** Run `git worktree list`. If a worktree already has the PR's branch, use that one (git won't check a branch out twice) and skip to step 5.
 
-   **Enter the worktree** using `EnterWorktree` with `name` set to the PR's branch name (e.g., `v18/topic/add-streaming`). The branch name contains a `/`, so the worktree hook will treat it as an explicit branch and track the remote.
+   **Make the worktree** the way the root `CLAUDE.md`'s "Worktrees" section says, named with the PR's full branch name (e.g., `v18/topic/add-streaming`). A full `vN/topic/...` name is used as-is and tracks the remote branch.
 
 5. **Show a summary** to the user:
    - PR title and number
@@ -41,7 +41,6 @@ The user provides a PR number, `#number`, or a full GitHub PR URL as the argumen
 
 ## Important
 
-- The worktree hook handles the `/` convention: branch names with `/` are used as-is (no `topic/` prefix added).
-- The hook always creates the new worktree from the main checkout, so this is safe to run from inside another worktree.
+- Full branch names (`vN/topic/...`) are used as-is (no `topic/` prefix added), and new worktrees are always made from the main checkout, so this is safe to run from inside another worktree.
 - If the PR branch doesn't exist on origin, report the error clearly.
 - Do NOT modify any files or make commits. This is a read-only checkout for review.

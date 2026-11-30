@@ -90,6 +90,8 @@ Built on Microsoft.Extensions.AI (M.E.AI), "thin wrapper" philosophy.
 /repo-setup  # First-time: git hooks, demo site, dependencies, build
 ```
 
+**New worktrees:** `scripts/worktree-setup.sh` copies local, gitignored files (demo site, `appsettings.*`, `.env*`, local settings) listed in `.worktreeinclude` from the main checkout into a worktree. Claude Code's `WorktreeCreate` hook runs it for you. If another tool made the worktree (e.g. Orca, plain `git worktree add`), run `scripts/worktree-setup.sh` from inside the new worktree, then `npm install`.
+
 ### Demo Site
 
 **Location:** `demos/vN/Umbraco.AI.DemoSite/` (N = major from `Umbraco.Cms.Core` lower bound in `Directory.Packages.props`) | **Credentials:** admin@example.com / password1234

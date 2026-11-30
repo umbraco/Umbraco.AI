@@ -154,7 +154,8 @@ connection or profile, a real end-to-end call) when no backoffice flow is needed
 - None of this needs cleanup or a commit. The whole `demos/` tree is gitignored.
 - Loop:
   ```bash
-  pkill -f "Umbraco.AI.DemoSite" 2>/dev/null; sleep 2
+  # Stop only this worktree's site (other worktrees may be running their own)
+  PORT=$(git wdp-port); [ -n "$PORT" ] && lsof -ti "tcp:$PORT" -sTCP:LISTEN | xargs kill 2>/dev/null; sleep 2
   cd demos/vN/Umbraco.AI.DemoSite && dotnet build 2>&1 | grep -E "error|Error\(s\)"
   rm -f /tmp/verify.log
   dotnet run --no-build 2>&1 | tee /tmp/verify.log &   # background

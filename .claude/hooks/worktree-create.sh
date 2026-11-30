@@ -60,6 +60,14 @@ else
   GIT_ROOT=$(git rev-parse --show-toplevel)
 fi
 
+# Always work from the main checkout, even when called from inside a linked
+# worktree (however that worktree was made). Otherwise the new worktree would
+# be nested inside the current one. The common git dir is <main>/.git.
+COMMON_DIR=$(git -C "$GIT_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || true
+if [[ -n "$COMMON_DIR" ]]; then
+  GIT_ROOT=$(dirname "$(to_unix_path "$COMMON_DIR")")
+fi
+
 WORKTREE_DIR="$GIT_ROOT/.claude/worktrees"
 
 # --- Determine branch name and worktree directory name ---

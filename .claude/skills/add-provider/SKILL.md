@@ -65,10 +65,12 @@ Skip unusual capabilities (moderation, OCR, image gen) unless Umbraco.AI.Core ha
 
 Branches are version-prefixed (`vN/dev`, `vN/main`, `vN/topic/<name>`, …) — see the root `CLAUDE.md` Branch Model. A new provider targets a single version line's `vN/topic/<name>` branch, normally cut from the latest active line's `vN/dev` (currently `v18/dev`) unless the user asks to start from an older supported line instead.
 
-Per the repo's mandatory worktree workflow, use the `EnterWorktree` tool rather than a bare `git checkout -b`:
+**Already in a worktree made for this work?** If the session started inside a linked worktree (`git rev-parse --git-dir` differs from `git rev-parse --git-common-dir`) whose branch is named for this provider (`vN/topic/<name>` where `<name>` contains the provider id, e.g. `add-<provider-id>-provider`), use it as it is and skip to step 4. Check its `vN/` prefix is the intended version line first; if not, ask. A linked worktree on a branch for other work: stop and ask. Don't add the provider there, and don't create a worktree from inside it without asking.
 
-1. `EnterWorktree` with a descriptive name (e.g. `add-<provider-id>-provider`) — this creates `vN/topic/add-<provider-id>-provider` off the current default branch and switches the session into it.
-2. If it branched from the wrong version line (it follows whatever branch/default was current, not necessarily the latest), exit and remove it, `git checkout vN/dev` (the intended line) in the original checkout, then `EnterWorktree` again.
+Otherwise, make a worktree the way the root `CLAUDE.md`'s "Worktrees" section says, rather than a bare `git checkout -b`:
+
+1. Name it for the provider and the version line, e.g. `v18/add-<provider-id>-provider`. That gives the branch `v18/topic/add-<provider-id>-provider`, based on `origin/v18/dev`, and switches the session into it.
+2. Check the branch and base are the intended line (`git branch --show-current`, `git log --oneline -1`). If not, remove it the way that section says and make it again with the right `vN/` in the name.
 3. Keep a tracking task open (`Worktree: <name>` — path + branch) per `CLAUDE.local.md` so the location survives context compression.
 
 ## 4. Scaffold the provider

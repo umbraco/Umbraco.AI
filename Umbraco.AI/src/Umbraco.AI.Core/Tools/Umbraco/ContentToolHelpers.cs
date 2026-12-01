@@ -26,31 +26,63 @@ internal static class ContentToolHelpers
     }
 
     /// <summary>
-    /// Builds an <see cref="UmbracoContentItem"/> from a published content item,
-    /// extracting all properties and parent info.
+    /// Builds an <see cref="UmbracoContentItem"/> from a published content item in the ambient
+    /// variation context, extracting all properties and parent info.
     /// </summary>
     /// <param name="content">The published content item.</param>
+    /// <returns>A fully populated content item.</returns>
+    public static UmbracoContentItem BuildContentItem(IPublishedContent content)
+        => BuildContentItem(content, null, null);
+
+    /// <summary>
+    /// Builds an <see cref="UmbracoContentItem"/> from a published content item,
+    /// extracting all properties and parent info. When a culture is given, the ambient variation
+    /// context is set to it while the item is built, because property value converters, the name,
+    /// the URL and the breadcrumb read the culture from the context rather than from an argument.
+    /// </summary>
+    /// <param name="content">The published content item.</param>
+    /// <param name="variationContextAccessor">Accessor for the ambient variation context.</param>
     /// <param name="culture">Optional culture for variant content.</param>
     /// <returns>A fully populated content item.</returns>
-    public static UmbracoContentItem BuildContentItem(IPublishedContent content, string? culture = null)
+    public static UmbracoContentItem BuildContentItem(
+        IPublishedContent content,
+        IVariationContextAccessor? variationContextAccessor,
+        string? culture)
     {
-        var properties = PropertyValueFormatter.ExtractProperties(content, culture);
+        var original = variationContextAccessor?.VariationContext;
+        var setCulture = variationContextAccessor is not null && !string.IsNullOrWhiteSpace(culture);
+        if (setCulture)
+        {
+            variationContextAccessor!.VariationContext = new VariationContext(culture!, original?.Segment);
+        }
 
-        var parentInfo = content.Parent() is { } parent
-            ? new ContentParentItem(parent.Key, parent.Name)
-            : null;
+        try
+        {
+            var properties = PropertyValueFormatter.ExtractProperties(content, culture);
 
-        return new UmbracoContentItem(
-            content.Key,
-            content.Name,
-            content.ContentType.Alias,
-            content.Url(),
-            content.CreateDate,
-            content.UpdateDate,
-            content.Level,
-            GetContentPath(content),
-            parentInfo,
-            properties);
+            var parentInfo = content.Parent() is { } parent
+                ? new ContentParentItem(parent.Key, parent.Name)
+                : null;
+
+            return new UmbracoContentItem(
+                content.Key,
+                content.Name,
+                content.ContentType.Alias,
+                content.Url(),
+                content.CreateDate,
+                content.UpdateDate,
+                content.Level,
+                GetContentPath(content),
+                parentInfo,
+                properties);
+        }
+        finally
+        {
+            if (setCulture)
+            {
+                variationContextAccessor!.VariationContext = original;
+            }
+        }
     }
 
     /// <summary>
@@ -86,7 +118,7 @@ internal static class ContentToolHelpers
     /// <summary>
     /// Builds an <see cref="UmbracoContentItem"/> from a draft/business-layer content item for an ad-hoc
     /// lookup (e.g. <c>get_umbraco_content</c>), where — unlike a write tool — the caller doesn't already
-    /// know the item's parent or location, and where consistency with <see cref="BuildContentItem(IPublishedContent, string?)"/>
+    /// know the item's parent or location, and where consistency with <see cref="BuildContentItem(IPublishedContent, IVariationContextAccessor?, string?)"/>
     /// matters: a model calling <c>get_content_by_route</c> and <c>get_umbraco_content</c> for the same
     /// item should see the same property representation either way.
     /// </summary>
@@ -104,12 +136,14 @@ internal static class ContentToolHelpers
     /// <param name="content">The draft content item.</param>
     /// <param name="contentService">Used to resolve ancestors for the breadcrumb/parent info in the fallback path.</param>
     /// <param name="umbracoContextFactory">Used to resolve the item from the published cache in preview mode.</param>
+    /// <param name="variationContextAccessor">Sets the requested culture as the ambient variation context while the published item is built.</param>
     /// <param name="culture">Optional culture for variant content.</param>
     /// <returns>A fully populated content item, enriched with breadcrumb/parent/URL where resolvable.</returns>
     public static UmbracoContentItem BuildEnrichedContentItem(
         IContent content,
         IContentService contentService,
         IUmbracoContextFactory umbracoContextFactory,
+        IVariationContextAccessor variationContextAccessor,
         string? culture = null)
     {
         // Ensure UmbracoContext exists — not automatically created for backoffice API requests, and
@@ -121,7 +155,7 @@ internal static class ContentToolHelpers
         if (previewContent is not null)
         {
             var isPublished = culture is null ? content.Published : content.IsCulturePublished(culture);
-            var item = BuildContentItem(previewContent, culture);
+            var item = BuildContentItem(previewContent, variationContextAccessor, culture);
             return isPublished ? item : item with { Url = null };
         }
 

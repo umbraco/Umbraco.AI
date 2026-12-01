@@ -99,7 +99,7 @@ case. `update_umbraco_content` already sets a name, which a new version needs.
 - [x] Expose cultures: init-only `Cultures` on `UmbracoContentItem` from `BuildContentItem` and
       `BuildEnrichedContentItem`; document adapter serializes existing + active cultures;
       `CmsEntityFormatHelper` prints them. Unit tests (C#) and Vitest.
-- [ ] Copilot refuses to stage into a variant the document doesn't have yet. Vitest for the tool
+- [x] Copilot refuses to stage into a variant the document doesn't have yet. Vitest for the tool
       base. Screen: Content > the Swedish-only page opened with English selected above the tree,
       Copilot panel.
 - [ ] Live smoke on the demo site with Anthropic: both repro paths refused, Swedish writes still
@@ -122,6 +122,7 @@ Choices made during the build that this file left open. Dated, with who decided.
 - 01-12-2026: An empty culture on a culture-variant item with one culture still uses that culture; invariant and segment-only items ignore any culture (change-build, task 2, agent)
 - 01-12-2026: Content item Default flag is null when the caller doesn't know the default language (published-content paths); Get, Create and Update tools fill it from ILanguageService (change-build, task 3, agent)
 - 01-12-2026: Adapter lists only saved variants: in-memory variants with no state are left out so an unsaved language isn't reported as existing (change-build, task 3, agent)
+- 01-12-2026: Copilot refuses a culture the document has no saved version in even for an invariant property, since staging targets the document variant; new documents and unknown state fail open (change-build, task 4, agent)
 
 ## Follow-ups
 
@@ -132,3 +133,4 @@ Demo site: https://127.0.0.1:44306 (admin@example.com / password1234). Start: `c
 - Task 1: `26d60dc5c`. Build 0 errors; 2512 unit tests pass (new denied-language tests for helper, update, create, publish, unpublish); format clean on changed src files; reviewer PASS. Live smoke deferred to the final task.
 - Task 2: `be829a3f8`. Build 0 errors; 2520 unit + 42 integration tests pass (new unknown-culture tests for update and helper); format clean on changed files; checks clean; reviewer PASS round 1. Live smoke deferred to the final task (needs a backoffice user context).
 - Task 3: `7f5cbac93`. Build 0 errors; 2525 unit + 324 vitest pass (new cultures tests for get tool, formatter, document adapter); prettier and dotnet format clean on changed files; checks clean; reviewer FAIL round 1 (unsaved culture counted as existing, Default false when unknown), both fixed with tests, fixes not re-reviewed. Live smoke deferred to the final task.
+- Task 4: `941f654fc`. Build 0 errors (core, copilot); 53 copilot + 331 core vitest pass (new tool-base and existing-cultures tests); prettier clean on changed files; reviewer FAIL round 1 (new documents refused, vitest alias, public helper, message wording), fixed with tests, round 2 PASS on code (only the Decisions line placement open, moved by hand). Live smoke deferred to the final task.

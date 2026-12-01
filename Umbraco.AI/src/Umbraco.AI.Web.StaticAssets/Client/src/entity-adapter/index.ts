@@ -41,6 +41,13 @@ export { resolveEntityAdapterByType, hasEntityAdapter } from "./helpers.js";
 export { UaiDocumentAdapter } from "./adapters/document.adapter.js";
 export { UaiMediaAdapter } from "./adapters/media.adapter.js";
 
+// Existing cultures helper
+export {
+    readDocumentCultures,
+    type UaiDocumentCultureInfo,
+    type UaiWorkspaceVariantLike,
+} from "./existing-cultures.js";
+
 // Types
 export type {
     UaiDetectedEntity,

@@ -252,7 +252,10 @@ export interface AgentClientCallbacks {
  */
 export interface RunFinishedEvent {
     outcome: "success" | "interrupt" | "error";
+    /** The first interrupt. Kept for consumers that handle one at a time; see {@link interrupts}. */
     interrupt?: UaiInterruptInfo;
+    /** Every interrupt the run paused with, in order (parallel tool calls each ask for approval). */
+    interrupts?: UaiInterruptInfo[];
     error?: string;
 }
 

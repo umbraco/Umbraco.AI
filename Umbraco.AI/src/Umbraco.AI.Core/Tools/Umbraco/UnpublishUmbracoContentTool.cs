@@ -13,7 +13,7 @@ public record UnpublishUmbracoContentArgs(
     [property: Description("The unique key (GUID) of the content item to unpublish.")]
     Guid Key,
 
-    [property: Description("Optional culture code to unpublish (e.g., 'en-US', 'da-DK'). Omit to unpublish all cultures (or the whole item, for invariant content).")]
+    [property: Description("Optional culture code to unpublish, as listed in the item's cultures. Omit to unpublish all cultures (or the whole item, for invariant content).")]
     string? Culture = null);
 
 /// <summary>

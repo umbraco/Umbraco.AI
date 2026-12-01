@@ -21,7 +21,7 @@ public record ClearUmbracoContentValueArgs(
     [property: Description("Path identifying the property to clear, potentially nested inside a block. An array alternating property-alias segments and block-key segments. Must start and end with an alias segment.")]
     IReadOnlyList<UmbracoPropertyPathSegmentArg> Path,
 
-    [property: Description("Optional culture code (e.g., 'en-US') when the content item varies by culture.")]
+    [property: Description("Optional culture code, as listed in the item's cultures. Omit for invariant content.")]
     string? Culture = null,
 
     [property: Description("Optional segment identifier when the content item is segmented.")]
@@ -38,10 +38,33 @@ public class ClearUmbracoContentValueTool(
     IUmbracoWriteAuthorizer authorizer,
     PropertyEditorCollection propertyEditors,
     IJsonSerializer jsonSerializer,
-    ITemplateService templateService)
+    ITemplateService templateService,
+    ILanguageService languageService)
     : AIToolBase<ClearUmbracoContentValueArgs>
 {
     private readonly ContentEditorValueReader _valueReader = new(propertyEditors, jsonSerializer);
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="ClearUmbracoContentValueTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an ILanguageService. Will be removed in v20.")]
+    public ClearUmbracoContentValueTool(
+        IContentEditingService contentEditingService,
+        IAIPropertyValueDispatcher dispatcher,
+        IUmbracoWriteAuthorizer authorizer,
+        PropertyEditorCollection propertyEditors,
+        IJsonSerializer jsonSerializer,
+        ITemplateService templateService)
+        : this(
+            contentEditingService,
+            dispatcher,
+            authorizer,
+            propertyEditors,
+            jsonSerializer,
+            templateService,
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+    {
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ClearUmbracoContentValueTool"/> class.
@@ -96,6 +119,7 @@ public class ClearUmbracoContentValueTool(
             dispatcher,
             _valueReader,
             templateService,
+            languageService,
             args.Key,
             args.Path,
             AIPropertyOperation.ClearValue,

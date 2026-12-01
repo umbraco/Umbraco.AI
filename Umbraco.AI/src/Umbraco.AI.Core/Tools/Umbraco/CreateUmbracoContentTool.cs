@@ -81,7 +81,10 @@ public class CreateUmbracoContentTool(
             return new CreateUmbracoContentResult(false, null, "Name cannot be empty.");
         }
 
-        var authResult = await authorizer.AuthorizeContentAsync(ActionNew.ActionLetter, args.ParentKey);
+        var authResult = await authorizer.AuthorizeContentAsync(
+            ActionNew.ActionLetter,
+            args.ParentKey,
+            string.IsNullOrWhiteSpace(args.Culture) ? null : [args.Culture]);
         if (!authResult.IsAuthorized)
         {
             return new CreateUmbracoContentResult(false, null, authResult.Message);

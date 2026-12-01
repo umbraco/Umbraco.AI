@@ -178,6 +178,9 @@ public class UpdateUmbracoContentToolTests
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
         _contentEditingServiceMock
             .Setup(x => x.GetAsync(key))
             .ReturnsAsync(CreateContentMock(key, "Existing Name", "blogPost").Object);
@@ -439,6 +442,9 @@ public class UpdateUmbracoContentToolTests
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
         var existingMock = CreateContentMock(key, "English name", "blogPost");
         Mock.Get(existingMock.Object.ContentType).Setup(x => x.Variations).Returns(ContentVariation.Culture);
         existingMock.Setup(x => x.GetCultureName("da-DK")).Returns("Dansk navn");
@@ -526,5 +532,31 @@ public class UpdateUmbracoContentToolTests
 
         description.ShouldNotBeNullOrWhiteSpace();
         description.ShouldContain("draft");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UserMayNotEditTheCulture_RefusesWithoutSaving()
+    {
+        var key = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(Guid.NewGuid()));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "sv-SE")))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no access to sv-SE"));
+        var existingMock = CreateContentMock(key, "Hem", "homePage");
+        Mock.Get(existingMock.Object.ContentType).Setup(x => x.Variations).Returns(ContentVariation.Culture);
+        existingMock.Setup(x => x.AvailableCultures).Returns(["sv-SE"]);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(existingMock.Object);
+
+        // Culture left out: resolved from the item's only culture, then checked.
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, "Nytt namn", null), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<UpdateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldBe("no access to sv-SE");
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
     }
 }

@@ -136,6 +136,17 @@ public class UpdateUmbracoContentTool(
             return new UpdateUmbracoContentResult(false, null, cultureError);
         }
 
+        // The language being edited is only known now. Check the user may edit it, like the backoffice
+        // does; otherwise the CMS quietly drops the change and the save looks successful.
+        if (culture is not null)
+        {
+            var cultureAuthResult = await authorizer.AuthorizeContentAsync(ActionUpdate.ActionLetter, args.Key, [culture]);
+            if (!cultureAuthResult.IsAuthorized)
+            {
+                return new UpdateUmbracoContentResult(false, null, cultureAuthResult.Message);
+            }
+        }
+
         var validationError = await ContentPropertyValueOperationHelper.ValidatePropertyValuesAsync(
             dispatcher, existing.ContentType.Key, existing.ContentType.Variations, culture, args.PropertyValues, cancellationToken);
         if (validationError is not null)

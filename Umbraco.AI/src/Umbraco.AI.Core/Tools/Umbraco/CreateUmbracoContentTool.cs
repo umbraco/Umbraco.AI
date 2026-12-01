@@ -40,9 +40,28 @@ public class CreateUmbracoContentTool(
     IContentEditingService contentEditingService,
     IContentTypeService contentTypeService,
     IUmbracoWriteAuthorizer authorizer,
-    IAIPropertyValueDispatcher dispatcher)
+    IAIPropertyValueDispatcher dispatcher,
+    ILanguageService languageService)
     : AIToolBase<CreateUmbracoContentArgs>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateUmbracoContentTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an ILanguageService. Will be removed in v20.")]
+    public CreateUmbracoContentTool(
+        IContentEditingService contentEditingService,
+        IContentTypeService contentTypeService,
+        IUmbracoWriteAuthorizer authorizer,
+        IAIPropertyValueDispatcher dispatcher)
+        : this(
+            contentEditingService,
+            contentTypeService,
+            authorizer,
+            dispatcher,
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+    {
+    }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="CreateUmbracoContentTool"/> class.
     /// </summary>
@@ -55,7 +74,8 @@ public class CreateUmbracoContentTool(
             contentEditingService,
             contentTypeService,
             authorizer,
-            StaticServiceProvider.Instance.GetRequiredService<IAIPropertyValueDispatcher>())
+            StaticServiceProvider.Instance.GetRequiredService<IAIPropertyValueDispatcher>(),
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
     {
     }
 
@@ -125,7 +145,7 @@ public class CreateUmbracoContentTool(
 
         return new CreateUmbracoContentResult(
             true,
-            ContentToolHelpers.BuildContentItem(attempt.Result.Content, args.Culture),
+            ContentToolHelpers.BuildContentItem(attempt.Result.Content, args.Culture, await languageService.GetDefaultIsoCodeAsync()),
             null);
     }
 

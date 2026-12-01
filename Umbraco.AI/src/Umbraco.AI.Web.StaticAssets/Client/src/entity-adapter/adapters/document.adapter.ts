@@ -5,7 +5,7 @@
  * Currently supports TextBox and TextArea property editors only.
  */
 
-import { map, type Observable } from "@umbraco-cms/backoffice/external/rxjs";
+import { firstValueFrom, map, type Observable } from "@umbraco-cms/backoffice/external/rxjs";
 import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
 import { UMB_DOCUMENT_PUBLISHING_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document";
 import type {
@@ -55,7 +55,7 @@ interface DocumentWorkspaceContextLike {
     // name() is a METHOD that returns Observable<string> (not a property!)
     name?(variantId?: unknown): Observable<string>;
     // variants observable - contains name for each variant
-    variants?: Observable<Array<{ name?: string; culture?: string | null }>>;
+    variants?: Observable<Array<{ name?: string; culture?: string | null; state?: string | null }>>;
     // Split-view manager exposing the variants currently focused in the editor.
     // For a single-pane edit there is one entry; in split view there can be more.
     splitView?: {
@@ -81,6 +81,25 @@ interface DocumentWorkspaceContextLike {
     // Note: Uses internal API as UMB_PARENT_ENTITY_CONTEXT is not reliably available
     // See: https://github.com/umbraco/Umbraco-CMS/issues/21368
     _internal_getCreateUnderParent?(): { entityType: string; unique: string | null } | undefined;
+}
+
+/**
+ * The cultures the document actually has a version in, read from the workspace's data variants.
+ * Variants that don't exist yet are left out: the editor's "not created" options, and a variant the
+ * workspace adds in memory (no saved state) the moment someone types into a language the page lacks. Empty for an invariant document.
+ */
+async function getExistingCultures(
+    ctx: DocumentWorkspaceContextLike,
+): Promise<Array<{ culture: string; name: string | null }>> {
+    if (!ctx.variants) return [];
+    try {
+        const variants = await firstValueFrom(ctx.variants);
+        return variants
+            .filter((v) => !!v.culture && !!v.state && v.state !== "NotCreated")
+            .map((v) => ({ culture: v.culture as string, name: v.name ?? null }));
+    } catch {
+        return [];
+    }
 }
 
 /**
@@ -290,6 +309,9 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
             }
         }
 
+        // Tell the model which languages the page has, so it doesn't guess one.
+        const cultures = await getExistingCultures(ctx);
+
         return {
             entityType: "document",
             unique: unique ?? "new",
@@ -300,6 +322,7 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
             data: {
                 contentType: contentType ?? undefined,
                 properties,
+                ...(cultures.length > 0 ? { cultures, activeCulture: active?.culture ?? null } : {}),
             },
         };
     }
@@ -343,7 +366,10 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
         // Prepare value for the target editor type. Resolve the editor alias (falling back to the
         // data type when the field is empty and has no existing value entry) so preparers still run.
         const editorAlias = await resolveEditorSchemaAlias(
-            ctx as unknown as UmbControllerHost, existingValue?.editorAlias, property?.dataType?.unique);
+            ctx as unknown as UmbControllerHost,
+            existingValue?.editorAlias,
+            property?.dataType?.unique,
+        );
         const valueToSet = await resolveAndPrepareValue(change.value, editorAlias, existingValue?.value);
 
         try {
@@ -412,7 +438,10 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
         } catch (error) {
             return {
                 success: false,
-                error: error instanceof Error ? error.message : "Publish failed (publishing context rejected the request).",
+                error:
+                    error instanceof Error
+                        ? error.message
+                        : "Publish failed (publishing context rejected the request).",
             };
         }
     }

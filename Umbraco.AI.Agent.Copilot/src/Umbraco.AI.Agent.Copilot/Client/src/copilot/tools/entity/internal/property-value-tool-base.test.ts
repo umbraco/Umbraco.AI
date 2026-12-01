@@ -90,10 +90,10 @@ describe("PropertyValueOperationToolBase variant check", () => {
         expect(result.error.message).toContain("update_umbraco_content");
     });
 
-    it("says so when no language version is saved", async () => {
+    it("says so when no culture is saved", async () => {
         const { tool } = setup({ variants: [{ culture: "en-US", name: "", state: "NotCreated" }], active: "en-US" });
         const result = JSON.parse(await tool.execute({}));
-        expect(result.error.message).toContain("no saved language versions");
+        expect(result.error.message).toContain("no saved cultures");
     });
 
     it("allows a saved variant, matching culture case-insensitively", async () => {

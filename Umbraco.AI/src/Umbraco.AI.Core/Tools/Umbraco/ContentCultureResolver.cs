@@ -23,11 +23,55 @@ internal sealed record ContentCultureResolution(bool Success, string? Culture, b
 /// language version. A culture the item already has is matched case-insensitively. A culture it lacks
 /// is only accepted when <c>update_umbraco_content</c> adds it with a name, it is a configured language,
 /// the type varies by culture and the user may edit that language — otherwise the write is refused and
-/// the error lists the item's cultures and the ones the user could add.
+/// the error lists the item's cultures and the ones the user could add. Whatever culture it settles on, it
+/// also checks the user may edit that language, so callers need no access check of their own.
 /// </summary>
 internal static class ContentCultureResolver
 {
     public static async Task<ContentCultureResolution> ResolveAsync(
+        IContent content,
+        Guid contentKey,
+        string? culture,
+        bool allowNewCulture,
+        IUmbracoWriteAuthorizer authorizer,
+        ILanguageService languageService)
+    {
+        var resolution = await ResolveCultureAsync(content, contentKey, culture, allowNewCulture, authorizer, languageService);
+        if (!resolution.Success || resolution.Culture is null || resolution.IsNewCulture)
+        {
+            // A new culture was already access-checked while being accepted.
+            return resolution;
+        }
+
+        // The language the write lands in is only known now. Check the user may edit it, like the
+        // backoffice does; otherwise the CMS quietly drops the change and the save looks successful.
+        var access = await authorizer.AuthorizeContentAsync(ActionUpdate.ActionLetter, contentKey, [resolution.Culture]);
+        return access.IsAuthorized ? resolution : ContentCultureResolution.Refused(access.Message!);
+    }
+
+    /// <summary>
+    /// The cultures a publish or unpublish touches, for the user's language access check. When a culture
+    /// is given, that one. Otherwise, for an item that varies by culture, every culture the item has, as the
+    /// CMS acts on all of them. Null for invariant items (no language to check).
+    /// </summary>
+    public static async Task<IReadOnlyCollection<string>?> GetAffectedCulturesAsync(
+        IContentEditingService contentEditingService, Guid key, string? culture)
+    {
+        if (!string.IsNullOrWhiteSpace(culture))
+        {
+            return [culture];
+        }
+
+        var content = await contentEditingService.GetAsync(key);
+        if (content is null || !content.ContentType.Variations.HasFlag(ContentVariation.Culture))
+        {
+            return null;
+        }
+
+        return content.AvailableCultures.ToArray();
+    }
+
+    private static async Task<ContentCultureResolution> ResolveCultureAsync(
         IContent content,
         Guid contentKey,
         string? culture,

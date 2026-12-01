@@ -120,3 +120,5 @@ Choices made during the build that this file left open. Dated, with who decided.
 ## Follow-ups
 
 ## Log
+
+Demo site: https://127.0.0.1:44306 (admin@example.com / password1234). Start: `cd demos/v18/Umbraco.AI.DemoSite && dotnet run --launch-profile DemoSite`. Log: `.umbraco-devkit/demo.log`. Anthropic connection `anthropic-demo`.

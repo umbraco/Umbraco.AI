@@ -102,7 +102,7 @@ case. `update_umbraco_content` already sets a name, which a new version needs.
 - [x] Copilot refuses to stage into a variant the document doesn't have yet. Vitest for the tool
       base. Screen: Content > the Swedish-only page opened with English selected above the tree,
       Copilot panel.
-- [ ] Live smoke on the demo site with Anthropic: both repro paths refused, Swedish writes still
+- [x] Live smoke on the demo site with Anthropic: both repro paths refused, Swedish writes still
       work, `update_umbraco_content` with `Culture` + `Name` adds a translation, and a user whose
       group is denied one language gets a clear refusal for it.
 
@@ -128,6 +128,11 @@ Choices made during the build that this file left open. Dated, with who decided.
 
 ## Follow-ups
 
+- A shared (non-language) property on a multi-language item is still dropped silently when the user can't edit the default language and `AllowEditInvariantFromNonDefault` is off; the tool still says Success.
+- Copilot's editor tools still stage values into a language the user can't edit; the backoffice drops them on save, but the tool says it worked.
+- `search_umbraco` doesn't find unpublished root pages, so the agent needed the page key during the live check.
+- Copilot keeps a copy of Core's internal "which cultures does this page have" read; keep the two in sync.
+
 ## Log
 
 Demo site: https://127.0.0.1:44306 (admin@example.com / password1234). Start: `cd demos/v18/Umbraco.AI.DemoSite && dotnet run --launch-profile DemoSite`. Log: `.umbraco-devkit/demo.log`. Anthropic connection `anthropic-demo`.
@@ -136,3 +141,5 @@ Demo site: https://127.0.0.1:44306 (admin@example.com / password1234). Start: `c
 - Task 2: `be829a3f8`. Build 0 errors; 2520 unit + 42 integration tests pass (new unknown-culture tests for update and helper); format clean on changed files; checks clean; reviewer PASS round 1. Live smoke deferred to the final task (needs a backoffice user context).
 - Task 3: `7f5cbac93`. Build 0 errors; 2525 unit + 324 vitest pass (new cultures tests for get tool, formatter, document adapter); prettier and dotnet format clean on changed files; checks clean; reviewer FAIL round 1 (unsaved culture counted as existing, Default false when unknown), both fixed with tests, fixes not re-reviewed. Live smoke deferred to the final task.
 - Task 4: `941f654fc`. Build 0 errors (core, copilot); 53 copilot + 331 core vitest pass (new tool-base and existing-cultures tests); prettier clean on changed files; reviewer FAIL round 1 (new documents refused, vitest alias, public helper, message wording), fixed with tests, round 2 PASS on code (only the Decisions line placement open, moved by hand). Live smoke deferred to the final task.
+- Review fixes: `48790a3f3`. Whole-change review FAIL (Copilot imported a new Core export; access check in two places), fixed, re-review PASS.
+- Task 5: live smoke on the demo site, UI only. Copilot on the Swedish-only page with English open: the model read the cultures and wrote to sv-SE; told to use en-US, `add_item` returned `variant-not-created` naming sv-SE (s1b). Entity Context answered "sv-SE only" (s2). `update_umbraco_content` en-US without Name refused with the cultures (s3); with Culture + Name created en-US "Swedish page B", sv-SE name kept (s4). English-only user: sv-SE update refused "You do not have access to edit the language(s): sv-SE.", en-US update saved (s6). Copilot runs used the site's default chat profile (OpenAI); Workspace runs used Anthropic.

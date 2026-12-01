@@ -1,8 +1,10 @@
 using System.ComponentModel;
 
 using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Web;
 
@@ -32,7 +34,8 @@ public class GetUmbracoContentTool(
     IContentEditingService contentEditingService,
     IContentService contentService,
     IUmbracoContextFactory umbracoContextFactory,
-    IUmbracoReadAuthorizer readAuthorizer)
+    IUmbracoReadAuthorizer readAuthorizer,
+    IVariationContextAccessor variationContextAccessor)
     : AIToolBase<GetUmbracoContentArgs>
 {
     /// <summary>
@@ -47,7 +50,26 @@ public class GetUmbracoContentTool(
             contentEditingService,
             contentService,
             umbracoContextFactory,
-            StaticServiceProvider.Instance.GetRequiredService<IUmbracoReadAuthorizer>())
+            StaticServiceProvider.Instance.GetRequiredService<IUmbracoReadAuthorizer>(),
+            StaticServiceProvider.Instance.GetRequiredService<IVariationContextAccessor>())
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetUmbracoContentTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an IVariationContextAccessor. Will be removed in v20.")]
+    public GetUmbracoContentTool(
+        IContentEditingService contentEditingService,
+        IContentService contentService,
+        IUmbracoContextFactory umbracoContextFactory,
+        IUmbracoReadAuthorizer readAuthorizer)
+        : this(
+            contentEditingService,
+            contentService,
+            umbracoContextFactory,
+            readAuthorizer,
+            StaticServiceProvider.Instance.GetRequiredService<IVariationContextAccessor>())
     {
     }
 
@@ -76,7 +98,7 @@ public class GetUmbracoContentTool(
             return new GetUmbracoContentResult(false, null, $"Content with key '{args.Key}' was not found.");
         }
 
-        var item = ContentToolHelpers.BuildEnrichedContentItem(content, contentService, umbracoContextFactory, args.Culture);
+        var item = ContentToolHelpers.BuildEnrichedContentItem(content, contentService, umbracoContextFactory, variationContextAccessor, args.Culture);
 
         return new GetUmbracoContentResult(true, item, null);
     }

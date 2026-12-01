@@ -1,5 +1,6 @@
 import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import type { UaiAgentToolApi } from "@umbraco-ai/agent-ui";
+import { readDocumentCultures } from "@umbraco-ai/core";
 import { UAI_ENTITY_ADAPTER_CONTEXT } from "../../../contexts/entity-adapter.context-token.js";
 import {
     invokePropertyValueOperation,
@@ -33,13 +34,12 @@ interface PropertyValueEntry {
 interface WorkspaceContextLike {
     getValues?: () => PropertyValueEntry[] | undefined;
     getContentTypeUnique?: () => string | undefined;
+    getIsNew?: () => boolean | undefined;
     getName?: (variantId?: unknown) => string | undefined;
     splitView?: {
-        getActiveVariants?: () =>
-            | Array<{ culture: string | null; segment: string | null }>
-            | undefined;
+        getActiveVariants?: () => Array<{ culture: string | null; segment: string | null }> | undefined;
     };
-    variants?: unknown;
+    variants?: Parameters<typeof readDocumentCultures>[0];
     // Content/media/block workspaces expose a structure manager that knows each property's
     // variance. Used to avoid staging an invariant property under a culture/segment.
     structure?: {
@@ -63,18 +63,13 @@ interface WorkspaceContextLike {
  *   <li>Return a JSON-stringified summary to the LLM.</li>
  * </ol>
  */
-export abstract class PropertyValueOperationToolBase
-    extends UmbControllerBase
-    implements UaiAgentToolApi
-{
+export abstract class PropertyValueOperationToolBase extends UmbControllerBase implements UaiAgentToolApi {
     /**
      * Map the LLM-supplied args to the dispatch operation, path, and operation-specific args.
      * Returns <c>null</c> when args are invalid; the base class then returns a structured
      * argument-validation error to the LLM.
      */
-    protected abstract buildOperation(
-        args: Record<string, unknown>,
-    ):
+    protected abstract buildOperation(args: Record<string, unknown>):
         | {
               operation: PropertyOperation;
               path: PropertyPathSegment[];
@@ -95,8 +90,7 @@ export abstract class PropertyValueOperationToolBase
                 success: false,
                 error: {
                     code: "no-adapter-context",
-                    message:
-                        "Entity adapter context not available. This tool requires an active entity editor.",
+                    message: "Entity adapter context not available. This tool requires an active entity editor.",
                 },
             });
         }
@@ -128,6 +122,16 @@ export abstract class PropertyValueOperationToolBase
         const values = workspace.getValues?.() ?? [];
 
         const variantHint = built.variant ?? this.#resolveActiveVariant(workspace);
+
+        // Refuse to stage into a language version the document doesn't have: the editor would
+        // create an empty one the user never asked for. This follows the document-level variant
+        // (what staging targets), whatever the property's own variance. No culture target
+        // (no explicit culture, no active variant) is never refused, and neither is an invariant
+        // document or a workspace that exposes no variants (fail open).
+        const missingVariant = await this.#checkVariantExists(workspace, variantHint);
+        if (missingVariant) {
+            return JSON.stringify({ success: false, error: missingVariant });
+        }
 
         // Normalise the variant against the ROOT property's variance. Falling back to the active
         // variant (above) tags EVERY value with the active culture/segment — but an invariant
@@ -239,6 +243,38 @@ export abstract class PropertyValueOperationToolBase
         return `Operation ${operation} succeeded. Changes are staged - user must save to persist.`;
     }
 
+    async #checkVariantExists(
+        workspace: WorkspaceContextLike,
+        variant: VariantId | undefined,
+    ): Promise<{ code: string; message: string } | undefined> {
+        const culture = variant?.culture;
+        // A new document's variants have no saved state yet, so nothing can be judged: fail open.
+        if (!culture || workspace.getIsNew?.()) {
+            return undefined;
+        }
+
+        const info = await readDocumentCultures(workspace.variants);
+        if (!info?.variesByCulture) {
+            return undefined;
+        }
+
+        if (info.existing.some((c) => c.culture.toLowerCase() === culture.toLowerCase())) {
+            return undefined;
+        }
+
+        const has =
+            info.existing.length > 0
+                ? `This page has these languages: ${info.existing.map((c) => c.culture).join(", ")}.`
+                : "This page has no saved language versions yet.";
+        return {
+            code: "variant-not-created",
+            message:
+                `This page has no '${culture}' language version, so nothing was changed. ${has} ` +
+                `Use one of those languages, or add a translation first with the update_umbraco_content ` +
+                `tool, passing Culture and Name. The user can also create the language version in the editor and save it.`,
+        };
+    }
+
     #findValueEntry(
         values: PropertyValueEntry[],
         propertyAlias: string,
@@ -250,10 +286,7 @@ export abstract class PropertyValueOperationToolBase
                 continue;
             }
 
-            if (
-                variant === undefined ||
-                (entry.culture === variant.culture && entry.segment === variant.segment)
-            ) {
+            if (variant === undefined || (entry.culture === variant.culture && entry.segment === variant.segment)) {
                 return entry;
             }
 

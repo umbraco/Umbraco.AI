@@ -5,7 +5,7 @@
  * Currently supports TextBox and TextArea property editors only.
  */
 
-import { firstValueFrom, map, type Observable } from "@umbraco-cms/backoffice/external/rxjs";
+import { map, type Observable } from "@umbraco-cms/backoffice/external/rxjs";
 import { UmbVariantId } from "@umbraco-cms/backoffice/variant";
 import { UMB_DOCUMENT_PUBLISHING_WORKSPACE_CONTEXT } from "@umbraco-cms/backoffice/document";
 import type {
@@ -19,6 +19,7 @@ import type {
 import { resolveAndPrepareValue } from "../value-preparers/resolver.js";
 import { resolveEditorSchemaAlias } from "../resolve-editor-schema-alias.js";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
+import { getExistingCultures } from "../existing-cultures.js";
 import { pickValueForVariant, type ActiveVariantInfo } from "./variant-selection.js";
 
 // Supported text-based property editors for initial implementation
@@ -81,25 +82,6 @@ interface DocumentWorkspaceContextLike {
     // Note: Uses internal API as UMB_PARENT_ENTITY_CONTEXT is not reliably available
     // See: https://github.com/umbraco/Umbraco-CMS/issues/21368
     _internal_getCreateUnderParent?(): { entityType: string; unique: string | null } | undefined;
-}
-
-/**
- * The cultures the document actually has a version in, read from the workspace's data variants.
- * Variants that don't exist yet are left out: the editor's "not created" options, and a variant the
- * workspace adds in memory (no saved state) the moment someone types into a language the page lacks. Empty for an invariant document.
- */
-async function getExistingCultures(
-    ctx: DocumentWorkspaceContextLike,
-): Promise<Array<{ culture: string; name: string | null }>> {
-    if (!ctx.variants) return [];
-    try {
-        const variants = await firstValueFrom(ctx.variants);
-        return variants
-            .filter((v) => !!v.culture && !!v.state && v.state !== "NotCreated")
-            .map((v) => ({ culture: v.culture as string, name: v.name ?? null }));
-    } catch {
-        return [];
-    }
 }
 
 /**
@@ -310,7 +292,7 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
         }
 
         // Tell the model which languages the page has, so it doesn't guess one.
-        const cultures = await getExistingCultures(ctx);
+        const cultures = await getExistingCultures(ctx.variants);
 
         return {
             entityType: "document",

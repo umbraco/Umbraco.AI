@@ -222,7 +222,7 @@ public class UpdateUmbracoContentTool(
 
         return new UpdateUmbracoContentResult(
             true,
-            ContentToolHelpers.BuildContentItem(attempt.Result.Content, culture),
+            ContentToolHelpers.BuildContentItem(attempt.Result.Content, culture, await languageService.GetDefaultIsoCodeAsync()),
             null);
     }
 

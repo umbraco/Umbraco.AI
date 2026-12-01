@@ -37,7 +37,8 @@ public class CreateUmbracoContentToolTests
             _contentEditingServiceMock.Object,
             _contentTypeServiceMock.Object,
             _authorizerMock.Object,
-            _dispatcherMock.Object);
+            _dispatcherMock.Object,
+            Mock.Of<ILanguageService>());
     }
 
     private static Mock<IContent> CreateContentMock(Guid key, string name, string contentTypeAlias)

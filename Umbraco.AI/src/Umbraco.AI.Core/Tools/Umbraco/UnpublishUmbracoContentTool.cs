@@ -39,7 +39,7 @@ public class UnpublishUmbracoContentTool(
             return new UnpublishUmbracoContentResult(false, "Content key cannot be empty.");
         }
 
-        var cultures = await ContentToolHelpers.GetAffectedCulturesAsync(contentEditingService, args.Key, args.Culture);
+        var cultures = await ContentCultureResolver.GetAffectedCulturesAsync(contentEditingService, args.Key, args.Culture);
         var authResult = await authorizer.AuthorizeContentAsync(ActionUnpublish.ActionLetter, args.Key, cultures);
         if (!authResult.IsAuthorized)
         {

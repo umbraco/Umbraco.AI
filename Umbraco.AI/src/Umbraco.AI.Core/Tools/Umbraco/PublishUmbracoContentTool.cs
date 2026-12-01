@@ -40,7 +40,7 @@ public class PublishUmbracoContentTool(
             return new PublishUmbracoContentResult(false, "Content key cannot be empty.");
         }
 
-        var cultures = await ContentToolHelpers.GetAffectedCulturesAsync(contentEditingService, args.Key, args.Culture, expandToAllCultures: false);
+        IReadOnlyCollection<string>? cultures = string.IsNullOrWhiteSpace(args.Culture) ? null : [args.Culture];
         var authResult = await authorizer.AuthorizeContentAsync(ActionPublish.ActionLetter, args.Key, cultures);
         if (!authResult.IsAuthorized)
         {

@@ -111,17 +111,6 @@ internal static class ContentPropertyValueOperationHelper
 
         culture = cultureResolution.Culture;
 
-        // The language the edit lands in is only known now. Check the user may edit it, like the
-        // backoffice does; otherwise the CMS quietly drops the change and the save looks successful.
-        if (culture is not null)
-        {
-            var cultureAuthResult = await authorizer.AuthorizeContentAsync(ActionUpdate.ActionLetter, contentKey, [culture]);
-            if (!cultureAuthResult.IsAuthorized)
-            {
-                return ContentPropertyValueOperationOutcome.Fail(cultureAuthResult.Message!);
-            }
-        }
-
         var documentMetadata = new AIDocumentMetadata(
             content.ContentType.Key,
             [culture is not null || segment is not null ? new AIVariantId(culture, segment) : AIVariantId.Invariant],

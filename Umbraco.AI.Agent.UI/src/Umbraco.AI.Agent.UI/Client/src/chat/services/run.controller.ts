@@ -168,6 +168,8 @@ export class UaiRunController extends UmbControllerBase {
 
     /** Starts a new turn, with a fresh signal for everything that belongs to it. */
     #startTurn(): AbortSignal {
+        // A new turn leaves behind any approvals still waiting for an answer from the previous one.
+        this.#approvalBatch = undefined;
         this.#turnAbort = new AbortController();
         return this.#turnAbort.signal;
     }
@@ -237,6 +239,7 @@ export class UaiRunController extends UmbControllerBase {
         this.#messages.next([]);
         this.#localOnlyMessageIds.clear();
         this.#runStartMessageId = null;
+        this.#approvalBatch = undefined;
         this.#streamingContent.next("");
         this.#agentState.next(undefined);
         this.#currentToolCalls = [];
@@ -671,7 +674,19 @@ export class UaiRunController extends UmbControllerBase {
         }
     }
 
-    #handleRunFinished(event: { outcome: string; interrupt?: UaiInterruptInfo; error?: string }): void {
+    /**
+     * The approvals a run paused with, when it asked for several at once (parallel tool calls). They are
+     * shown one card at a time and answered together in a single resume: a resume that leaves one out has
+     * the server deny it. Replaced or cleared when a new turn starts, so a stale card's answer is dropped.
+     */
+    #approvalBatch?: object;
+
+    #handleRunFinished(event: {
+        outcome: string;
+        interrupt?: UaiInterruptInfo;
+        interrupts?: UaiInterruptInfo[];
+        error?: string;
+    }): void {
         this.#streamingContent.next("");
 
         const assistantMessageId = this.#currentAssistantMessageId;
@@ -687,8 +702,17 @@ export class UaiRunController extends UmbControllerBase {
         }
 
         if (event.outcome === "interrupt" && event.interrupt) {
-            const context = this.#createInterruptContext(assistantMessageId, event.interrupt);
-            if (this.#handlerRegistry.handle(event.interrupt, context)) {
+            // Several approvals are asked together only when every interrupt is one; any other mix keeps
+            // the single-interrupt flow, which handles the first.
+            const approvals = event.interrupts?.length ? event.interrupts : [event.interrupt];
+            const handled =
+                approvals.length > 1 && approvals.every((i) => i.reason === "human_approval")
+                    ? this.#handleApprovalBatch(assistantMessageId, approvals)
+                    : this.#handlerRegistry.handle(
+                          event.interrupt,
+                          this.#createInterruptContext(assistantMessageId, event.interrupt),
+                      );
+            if (handled) {
                 // A "tool_call" interrupt only pauses here until UaiToolExecutionHandler runs the
                 // frontend tool and resumes -- persisting now would capture the assistant's tool_use
                 // with no matching tool_result yet, and a provider such as Anthropic rejects that
@@ -716,6 +740,34 @@ export class UaiRunController extends UmbControllerBase {
         this.#strategy.onTurnComplete?.(this.#messages.value);
 
         this.#agentState.next(undefined);
+    }
+
+    /** Shows each approval's card in turn, then resumes once with every answer. */
+    #handleApprovalBatch(assistantMessageId: string | null, interrupts: UaiInterruptInfo[]): boolean {
+        const batch = {};
+        this.#approvalBatch = batch;
+        const answers: Array<{ interrupt: UaiInterruptInfo; response?: unknown }> = [];
+
+        const show = (index: number): boolean => {
+            const interrupt = interrupts[index];
+            const context = this.#createInterruptContext(assistantMessageId, interrupt);
+            return this.#handlerRegistry.handle(interrupt, {
+                ...context,
+                resume: (response?: unknown) => {
+                    // Cancelled, or a new turn started: drop the answers collected so far.
+                    if (context.signal?.aborted || this.#approvalBatch !== batch) return;
+                    answers.push({ interrupt, response });
+                    if (index + 1 < interrupts.length) {
+                        show(index + 1);
+                        return;
+                    }
+                    this.#approvalBatch = undefined;
+                    this.#runStartMessageId = null;
+                    void this.#resumeApprovals(answers);
+                },
+            });
+        };
+        return show(0);
     }
 
     #createInterruptContext(assistantMessageId: string | null, interrupt?: UaiInterruptInfo): UaiInterruptContext {
@@ -794,35 +846,7 @@ export class UaiRunController extends UmbControllerBase {
         // in the assistant message history, so we must not inject the raw decision as a
         // user turn (it would pollute the conversation and skip the resume path entirely).
         if (interrupt?.reason === "human_approval") {
-            const payload = typeof response === "string" ? safeParseJson(response) : response;
-            const approved = (payload as { approved?: boolean } | null)?.approved === true;
-
-            // On denial, mark the pending approval tool-call entry as errored (red) so it matches
-            // the frontend-tool deny UX (#handleToolResult maps a denied result to "error", not a
-            // completed tick). The run still resumes so the model is told it was denied and can
-            // respond; the guards in onToolCallStart / #handleServerToolResult keep the resume
-            // stream from flipping this back to executing/completed.
-            if (!approved) {
-                const toolCallId =
-                    (interrupt.payload?.toolCallId as string | undefined) ??
-                    (interrupt.id.startsWith("approval:") ? interrupt.id.slice("approval:".length) : undefined);
-                if (toolCallId) {
-                    this.#setToolCallStatus(toolCallId, "error", "Approval denied");
-                }
-            }
-
-            this.#agentState.next({ status: "thinking" });
-            if (this.#collectContext && !(await this.#refreshPendingContext())) return;
-
-            const frontendTools = this.#frontendToolManager?.frontendTools ?? [];
-            this.#client?.sendMessage(
-                this.#outbound(this.#messages.value),
-                frontendTools,
-                this.#pendingContext,
-                [{ interruptId: interrupt.id, status: "resolved", payload }],
-                this.#previousAgentIdForRequest(),
-                this.#turnAbort?.signal,
-            );
+            await this.#resumeApprovals([{ interrupt, response }]);
             return;
         }
 
@@ -847,6 +871,42 @@ export class UaiRunController extends UmbControllerBase {
             frontendTools,
             this.#pendingContext,
             undefined,
+            this.#previousAgentIdForRequest(),
+            this.#turnAbort?.signal,
+        );
+    }
+
+    /** Resumes the run with one AG-UI resume entry per approval answered (one for a single approval). */
+    async #resumeApprovals(answers: Array<{ interrupt: UaiInterruptInfo; response?: unknown }>): Promise<void> {
+        const resume = answers.map(({ interrupt, response }) => {
+            const payload = typeof response === "string" ? safeParseJson(response) : response;
+            const approved = (payload as { approved?: boolean } | null)?.approved === true;
+
+            // On denial, mark the pending approval tool-call entry as errored (red) so it matches
+            // the frontend-tool deny UX (#handleToolResult maps a denied result to "error", not a
+            // completed tick). The run still resumes so the model is told it was denied and can
+            // respond; the guards in onToolCallStart / #handleServerToolResult keep the resume
+            // stream from flipping this back to executing/completed.
+            if (!approved) {
+                const toolCallId =
+                    (interrupt.payload?.toolCallId as string | undefined) ??
+                    (interrupt.id.startsWith("approval:") ? interrupt.id.slice("approval:".length) : undefined);
+                if (toolCallId) {
+                    this.#setToolCallStatus(toolCallId, "error", "Approval denied");
+                }
+            }
+            return { interruptId: interrupt.id, status: "resolved" as const, payload };
+        });
+
+        this.#agentState.next({ status: "thinking" });
+        if (this.#collectContext && !(await this.#refreshPendingContext())) return;
+
+        const frontendTools = this.#frontendToolManager?.frontendTools ?? [];
+        this.#client?.sendMessage(
+            this.#outbound(this.#messages.value),
+            frontendTools,
+            this.#pendingContext,
+            resume,
             this.#previousAgentIdForRequest(),
             this.#turnAbort?.signal,
         );

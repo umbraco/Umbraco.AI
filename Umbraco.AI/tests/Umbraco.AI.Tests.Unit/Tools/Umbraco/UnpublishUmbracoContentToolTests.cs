@@ -157,4 +157,26 @@ public class UnpublishUmbracoContentToolTests
         description.ShouldNotBeNull();
         description.ShouldContain(key.ToString());
     }
+
+    [Fact]
+    public async Task ExecuteAsync_VariantItemWithoutCulture_ChecksEveryCultureTheItemHas()
+    {
+        var key = Guid.NewGuid();
+        var contentMock = new Mock<IContent>();
+        var contentTypeMock = new Mock<ISimpleContentType>();
+        contentTypeMock.Setup(x => x.Variations).Returns(ContentVariation.Culture);
+        contentMock.Setup(x => x.ContentType).Returns(contentTypeMock.Object);
+        contentMock.Setup(x => x.AvailableCultures).Returns(["en-US", "sv-SE"]);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUnpublish.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Order().SequenceEqual(new[] { "en-US", "sv-SE" }))))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no access to sv-SE"));
+
+        var result = await _tool.ExecuteAsync(new UnpublishUmbracoContentArgs(key), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<UnpublishUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldBe("no access to sv-SE");
+        _contentPublishingServiceMock.VerifyNoOtherCalls();
+    }
 }

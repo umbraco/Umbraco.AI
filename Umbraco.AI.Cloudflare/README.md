@@ -14,7 +14,7 @@ parsing the reply.
   text in a single call
 - **Clairic model** - A single model (`@cf/cloudflare/clairic`) tuned for extraction
 - **Custom Endpoints** - Support for proxy servers or alternative endpoints
-- **AI Gateway** - Optionally route chat and extraction through a [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/) to see requests, tokens and cost in its analytics and logs. Set the gateway ID, and a gateway token if the gateway is authenticated
+- **AI Gateway** - Optionally route chat and extraction through a [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/) to see requests, tokens and cost in its analytics and logs. Set the gateway ID. The API token needs the **AI Gateway: Run** permission as well as Workers AI, and it must not use Client IP address filtering, because the gateway calls Workers AI from Cloudflare's own network and an IP allow-list rejects it (error `10000`). With AI Gateway: Run the API token also authenticates an authenticated gateway; a separate gateway token is only needed when it lacks that permission
 
 ### Requirements
 

@@ -53,6 +53,11 @@ With a `GatewayId`, chat and extraction go through `{GatewayEndpoint}/{AccountId
 (`CloudflareApi.BuildInferenceUri`) instead of the account's Workers AI routes. Model search and the connection
 check always call the Cloudflare API, because the gateway does not proxy them.
 
+The API token used through a gateway needs Workers AI Read/Write and AI Gateway: Run, and must not use Client IP
+address filtering: the gateway forwards to Workers AI from Cloudflare's network, so an allow-list fails with error
+`10000` "Authentication error". With AI Gateway: Run the API token also satisfies an authenticated gateway, so
+`GatewayToken` is only needed when it lacks that permission.
+
 ## Dependencies
 
 - Umbraco CMS 17.x

@@ -1,6 +1,9 @@
 using Microsoft.Extensions.DependencyInjection;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.AI.Tests.Unit.Api.Management;
@@ -48,7 +51,7 @@ public class SearchUmbracoToolMergeTests : IDisposable
     {
         var services = new ServiceCollection();
         services.AddSingleton(Mock.Of<IPublishedUrlProvider>(x => x.GetUrl(It.IsAny<IPublishedContent>(), It.IsAny<UrlMode>(), It.IsAny<string?>(), It.IsAny<Uri?>()) == "/url"));
-        services.AddSingleton(Mock.Of<IDocumentNavigationQueryService>());
+        services.AddSingleton(CultureVariantContentTestSupport.BuildRootNavigation());
         services.AddSingleton(Mock.Of<IMediaNavigationQueryService>());
         services.AddSingleton(Mock.Of<IPublishedContentStatusFilteringService>());
         services.AddSingleton(Mock.Of<IPublishedMediaStatusFilteringService>());

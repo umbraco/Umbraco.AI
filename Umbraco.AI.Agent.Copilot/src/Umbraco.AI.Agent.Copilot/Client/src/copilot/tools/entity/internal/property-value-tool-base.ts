@@ -1,6 +1,6 @@
 import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import type { UaiAgentToolApi } from "@umbraco-ai/agent-ui";
-import { readDocumentCultures } from "@umbraco-ai/core";
+import { readDocumentCultures } from "./document-cultures.js";
 import { UAI_ENTITY_ADAPTER_CONTEXT } from "../../../contexts/entity-adapter.context-token.js";
 import {
     invokePropertyValueOperation,
@@ -264,14 +264,13 @@ export abstract class PropertyValueOperationToolBase extends UmbControllerBase i
 
         const has =
             info.existing.length > 0
-                ? `This page has these languages: ${info.existing.map((c) => c.culture).join(", ")}.`
-                : "This page has no saved language versions yet.";
+                ? `Its cultures: ${info.existing.map((c) => c.culture).join(", ")}. `
+                : "It has no saved cultures yet. ";
         return {
             code: "variant-not-created",
             message:
-                `This page has no '${culture}' language version, so nothing was changed. ${has} ` +
-                `Use one of those languages, or add a translation first with the update_umbraco_content ` +
-                `tool, passing Culture and Name. The user can also create the language version in the editor and save it.`,
+                `This page has no '${culture}' version, so nothing was changed. ${has}` +
+                `To add a translation, use update_umbraco_content with both Culture and Name.`,
         };
     }
 

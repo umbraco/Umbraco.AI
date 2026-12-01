@@ -290,33 +290,6 @@ internal static class ContentToolHelpers
         => (culture is null ? item.Name : item.GetCultureName(culture) ?? item.Name) ?? string.Empty;
 
     /// <summary>
-    /// The cultures a publish or unpublish touches, for the user's language access check. When a culture
-    /// is given, that one. When it isn't and <paramref name="expandToAllCultures"/> is set (unpublish) and the
-    /// item varies by culture, every culture the item has, as the CMS acts on all of them. Null for invariant items (no language to check).
-    /// </summary>
-    public static async Task<IReadOnlyCollection<string>?> GetAffectedCulturesAsync(
-        IContentEditingService contentEditingService, Guid key, string? culture, bool expandToAllCultures = true)
-    {
-        if (!string.IsNullOrWhiteSpace(culture))
-        {
-            return [culture];
-        }
-
-        if (!expandToAllCultures)
-        {
-            return null;
-        }
-
-        var content = await contentEditingService.GetAsync(key);
-        if (content is null || !content.ContentType.Variations.HasFlag(ContentVariation.Culture))
-        {
-            return null;
-        }
-
-        return content.AvailableCultures.ToArray();
-    }
-
-    /// <summary>
     /// Gets the key of the content item's current template. ContentEditingService treats a null
     /// <see cref="Umbraco.Cms.Core.Models.ContentEditing.ContentUpdateModel.TemplateKey"/> as "no template"
     /// and clears it on every save, so an update that leaves it out silently unassigns the template and

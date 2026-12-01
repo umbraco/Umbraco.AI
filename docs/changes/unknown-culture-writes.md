@@ -123,6 +123,8 @@ Choices made during the build that this file left open. Dated, with who decided.
 - 01-12-2026: Content item Default flag is null when the caller doesn't know the default language (published-content paths); Get, Create and Update tools fill it from ILanguageService (change-build, task 3, agent)
 - 01-12-2026: Adapter lists only saved variants: in-memory variants with no state are left out so an unsaved language isn't reported as existing (change-build, task 3, agent)
 - 01-12-2026: Copilot refuses a culture the document has no saved version in even for an invariant property, since staging targets the document variant; new documents and unknown state fail open (change-build, task 4, agent)
+- 01-12-2026: Copilot keeps its own copy of the "which cultures does this page have" read instead of a new public Core export, so Copilot needs no newer Core (change-build, whole-change review, agent)
+- 01-12-2026: The language access check for the resolved culture lives in one place, `ContentCultureResolver`, which every content write calls (change-build, whole-change review, agent)
 
 ## Follow-ups
 

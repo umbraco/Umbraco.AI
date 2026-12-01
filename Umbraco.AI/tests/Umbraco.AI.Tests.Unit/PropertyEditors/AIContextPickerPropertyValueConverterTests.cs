@@ -140,7 +140,8 @@ public class AIContextPickerPropertyValueConverterTests
 
     private object? Convert(Guid[] ids, bool multiple)
     {
-        var config = new Dictionary<string, object> { ["multiple"] = multiple };
+        // The data type hands the converter its typed configuration object at runtime
+        var config = new AIContextPickerConfiguration { Multiple = multiple };
         var dataType = new PublishedDataType(
             1,
             Umbraco.AI.Core.Constants.PropertyEditors.Aliases.ContextPicker,

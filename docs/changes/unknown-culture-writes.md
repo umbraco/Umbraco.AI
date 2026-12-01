@@ -96,7 +96,7 @@ case. `update_umbraco_content` already sets a name, which a new version needs.
       culture only when it's a configured language, the type varies by culture, the user may edit
       it, and `Name` is set. No borrowed names. Errors list the item's cultures and the cultures
       the user may add. Neutral Culture descriptions on all content tools. Unit tests.
-- [ ] Expose cultures: init-only `Cultures` on `UmbracoContentItem` from `BuildContentItem` and
+- [x] Expose cultures: init-only `Cultures` on `UmbracoContentItem` from `BuildContentItem` and
       `BuildEnrichedContentItem`; document adapter serializes existing + active cultures;
       `CmsEntityFormatHelper` prints them. Unit tests (C#) and Vitest.
 - [ ] Copilot refuses to stage into a variant the document doesn't have yet. Vitest for the tool
@@ -120,6 +120,8 @@ Choices made during the build that this file left open. Dated, with who decided.
 - 01-12-2026: Publish with no culture on a culture-variant item is not expanded to all cultures; the CMS refuses that call itself. Unpublish with no culture checks all the item's cultures (change-build, task 1, agent)
 - 01-12-2026: Cultures the user may add are found by asking the write authorizer once per configured language the item lacks, so the public IUmbracoWriteAuthorizer interface is unchanged (change-build, task 2, agent)
 - 01-12-2026: An empty culture on a culture-variant item with one culture still uses that culture; invariant and segment-only items ignore any culture (change-build, task 2, agent)
+- 01-12-2026: Content item Default flag is null when the caller doesn't know the default language (published-content paths); Get, Create and Update tools fill it from ILanguageService (change-build, task 3, agent)
+- 01-12-2026: Adapter lists only saved variants: in-memory variants with no state are left out so an unsaved language isn't reported as existing (change-build, task 3, agent)
 
 ## Follow-ups
 
@@ -129,3 +131,4 @@ Demo site: https://127.0.0.1:44306 (admin@example.com / password1234). Start: `c
 
 - Task 1: `26d60dc5c`. Build 0 errors; 2512 unit tests pass (new denied-language tests for helper, update, create, publish, unpublish); format clean on changed src files; reviewer PASS. Live smoke deferred to the final task.
 - Task 2: `be829a3f8`. Build 0 errors; 2520 unit + 42 integration tests pass (new unknown-culture tests for update and helper); format clean on changed files; checks clean; reviewer PASS round 1. Live smoke deferred to the final task (needs a backoffice user context).
+- Task 3: `7f5cbac93`. Build 0 errors; 2525 unit + 324 vitest pass (new cultures tests for get tool, formatter, document adapter); prettier and dotnet format clean on changed files; checks clean; reviewer FAIL round 1 (unsaved culture counted as existing, Default false when unknown), both fixed with tests, fixes not re-reviewed. Live smoke deferred to the final task.

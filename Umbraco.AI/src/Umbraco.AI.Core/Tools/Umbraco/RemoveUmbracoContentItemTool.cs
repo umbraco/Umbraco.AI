@@ -25,7 +25,7 @@ public record RemoveUmbracoContentItemArgs(
     [property: Description("The key of the block/item to remove, as returned by add_umbraco_content_item or seen in the property's current value.")]
     Guid BlockKey,
 
-    [property: Description("Optional culture code (e.g., 'en-US') when the content item varies by culture.")]
+    [property: Description("Optional culture code, as listed in the item's cultures. Omit for invariant content.")]
     string? Culture = null,
 
     [property: Description("Optional segment identifier when the content item is segmented.")]
@@ -42,10 +42,33 @@ public class RemoveUmbracoContentItemTool(
     IUmbracoWriteAuthorizer authorizer,
     PropertyEditorCollection propertyEditors,
     IJsonSerializer jsonSerializer,
-    ITemplateService templateService)
+    ITemplateService templateService,
+    ILanguageService languageService)
     : AIToolBase<RemoveUmbracoContentItemArgs>
 {
     private readonly ContentEditorValueReader _valueReader = new(propertyEditors, jsonSerializer);
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="RemoveUmbracoContentItemTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an ILanguageService. Will be removed in v20.")]
+    public RemoveUmbracoContentItemTool(
+        IContentEditingService contentEditingService,
+        IAIPropertyValueDispatcher dispatcher,
+        IUmbracoWriteAuthorizer authorizer,
+        PropertyEditorCollection propertyEditors,
+        IJsonSerializer jsonSerializer,
+        ITemplateService templateService)
+        : this(
+            contentEditingService,
+            dispatcher,
+            authorizer,
+            propertyEditors,
+            jsonSerializer,
+            templateService,
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+    {
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="RemoveUmbracoContentItemTool"/> class.
@@ -101,6 +124,7 @@ public class RemoveUmbracoContentItemTool(
             dispatcher,
             _valueReader,
             templateService,
+            languageService,
             args.Key,
             args.Path,
             AIPropertyOperation.RemoveItem,

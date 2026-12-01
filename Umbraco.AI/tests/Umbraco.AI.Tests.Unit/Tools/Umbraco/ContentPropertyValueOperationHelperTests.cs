@@ -25,6 +25,7 @@ public class ContentPropertyValueOperationHelperTests
     private readonly Mock<IDataValueEditor> _valueEditorMock = new();
     private readonly Mock<IJsonSerializer> _jsonSerializerMock = new();
     private readonly Mock<ITemplateService> _templateServiceMock = new();
+    private readonly Mock<ILanguageService> _languageServiceMock = new();
     private readonly List<IDataEditor> _editors = [];
 
     public ContentPropertyValueOperationHelperTests()
@@ -51,6 +52,7 @@ public class ContentPropertyValueOperationHelperTests
         var contentMock = new Mock<IContent>();
         contentMock.Setup(x => x.ContentType).Returns(contentTypeMock.Object);
         contentMock.Setup(x => x.Name).Returns("Home");
+        contentMock.Setup(x => x.AvailableCultures).Returns(["nl-NL"]);
 
         // The root value is read from the root property itself; add one unless the test supplies its own.
         var properties = (otherProperties ?? []).ToList();
@@ -106,6 +108,7 @@ public class ContentPropertyValueOperationHelperTests
                 new PropertyEditorCollection(new DataEditorCollection(() => _editors)),
                 _jsonSerializerMock.Object),
             _templateServiceMock.Object,
+            _languageServiceMock.Object,
             key,
             path,
             operation,
@@ -1050,6 +1053,35 @@ public class ContentPropertyValueOperationHelperTests
         result.Message.ShouldBe("no access to sv-SE");
         _contentEditingServiceMock.Verify(
             x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CultureTheItemLacks_IsRefusedForAnyPropertyOperation()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.IsAny<IEnumerable<string>?>()))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        var language = new Mock<ILanguage>();
+        language.Setup(x => x.IsoCode).Returns("en-US");
+        var swedish = new Mock<ILanguage>();
+        swedish.Setup(x => x.IsoCode).Returns("nl-NL");
+        _languageServiceMock.Setup(x => x.GetAllAsync()).ReturnsAsync([swedish.Object, language.Object]);
+        var contentMock = CreateContentMock(Guid.NewGuid(), null, ContentVariation.Culture);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+
+        var result = await ExecuteAsync(key, [RootSegment], culture: "en-US");
+
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldContain("Its cultures: nl-NL.", Case.Sensitive);
+        result.Message.ShouldContain("Cultures you may add: en-US.", Case.Sensitive);
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+        _dispatcherMock.Verify(
+            x => x.DispatchAsync(It.IsAny<AIPropertyValueDispatchRequest>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 }

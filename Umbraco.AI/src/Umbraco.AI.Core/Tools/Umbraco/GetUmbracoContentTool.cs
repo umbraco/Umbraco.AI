@@ -19,7 +19,7 @@ public record GetUmbracoContentArgs(
     [property: Description("The unique key (GUID) of the content item to retrieve. Use IDs from search_umbraco results.")]
     Guid Key,
 
-    [property: Description("Optional culture code for variant content (e.g., 'en-US', 'da-DK'). Omit for invariant content.")]
+    [property: Description("Optional culture code, as listed in the item's cultures. Omit for invariant content.")]
     string? Culture = null);
 
 /// <summary>

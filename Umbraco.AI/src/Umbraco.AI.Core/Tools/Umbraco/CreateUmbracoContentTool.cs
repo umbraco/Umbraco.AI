@@ -29,7 +29,7 @@ public record CreateUmbracoContentArgs(
     [property: Description("Optional simple/scalar property values, keyed by property alias (e.g., text, number, date, toggle, dropdown, single pickers). NOT suitable for Block List, Block Grid, or other structured properties — use add_umbraco_content_item after creation for those instead. Call get_content_type_schema first to see each property's expected value shape.")]
     Dictionary<string, JsonElement>? PropertyValues,
 
-    [property: Description("Optional culture code for variant content (e.g., 'en-US', 'da-DK'). Omit for invariant content.")]
+    [property: Description("Optional culture code of a configured site language. Omit for invariant content.")]
     string? Culture = null);
 
 /// <summary>

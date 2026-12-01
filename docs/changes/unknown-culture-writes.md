@@ -87,7 +87,7 @@ case. `update_umbraco_content` already sets a name, which a new version needs.
 
 ## Tasks
 
-- [ ] Language access on every content write: pass the written culture(s) to
+- [x] Language access on every content write: pass the written culture(s) to
       `AuthorizeContentAsync` from the property-value helper, update, create, publish and
       unpublish (for a culture-variant item with no culture given, the cultures it would touch).
       Unit tests with a user denied one language, for each write path.
@@ -117,8 +117,12 @@ case. `update_umbraco_content` already sets a name, which a new version needs.
 
 Choices made during the build that this file left open. Dated, with who decided.
 
+- 01-12-2026: Publish with no culture on a culture-variant item is not expanded to all cultures; the CMS refuses that call itself. Unpublish with no culture checks all the item's cultures (change-build, task 1, agent)
+
 ## Follow-ups
 
 ## Log
 
 Demo site: https://127.0.0.1:44306 (admin@example.com / password1234). Start: `cd demos/v18/Umbraco.AI.DemoSite && dotnet run --launch-profile DemoSite`. Log: `.umbraco-devkit/demo.log`. Anthropic connection `anthropic-demo`.
+
+- Task 1: `26d60dc5c`. Build 0 errors; 2512 unit tests pass (new denied-language tests for helper, update, create, publish, unpublish); format clean on changed src files; reviewer PASS. Live smoke deferred to the final task.

@@ -74,7 +74,10 @@ internal static class ContentToolHelpers
                 content.Level,
                 GetContentPath(content),
                 parentInfo,
-                properties);
+                properties)
+            {
+                Cultures = BuildCultures(content),
+            };
         }
         finally
         {
@@ -97,8 +100,9 @@ internal static class ContentToolHelpers
     /// </summary>
     /// <param name="content">The draft content item.</param>
     /// <param name="culture">Optional culture for variant content.</param>
+    /// <param name="defaultCulture">The site's default culture code, to flag it in the item's cultures.</param>
     /// <returns>A content item populated from the draft/business-layer model.</returns>
-    public static UmbracoContentItem BuildContentItem(IContent content, string? culture = null)
+    public static UmbracoContentItem BuildContentItem(IContent content, string? culture = null, string? defaultCulture = null)
     {
         var properties = ExtractDraftProperties(content, culture);
 
@@ -112,7 +116,45 @@ internal static class ContentToolHelpers
             content.Level,
             content.Path,
             null,
-            properties);
+            properties)
+        {
+            Cultures = BuildCultures(content, defaultCulture),
+        };
+    }
+
+    /// <summary>
+    /// Lists the cultures a draft item has a version in, or null when it doesn't vary by culture.
+    /// </summary>
+    internal static IReadOnlyList<ContentCultureItem>? BuildCultures(IContent content, string? defaultCulture)
+    {
+        if (!content.ContentType.Variations.HasFlag(ContentVariation.Culture))
+        {
+            return null;
+        }
+
+        return content.AvailableCultures
+            .Select(c => new ContentCultureItem(
+                c,
+                content.GetCultureName(c),
+                content.IsCulturePublished(c),
+                defaultCulture is null ? null : string.Equals(c, defaultCulture, StringComparison.OrdinalIgnoreCase)))
+            .ToList();
+    }
+
+    /// <summary>
+    /// Lists the cultures a published item has a version in, or null when it doesn't vary by culture.
+    /// A published item's cultures are all published.
+    /// </summary>
+    private static IReadOnlyList<ContentCultureItem>? BuildCultures(IPublishedContent content)
+    {
+        if (!content.ContentType.VariesByCulture() || content.Cultures.Count == 0)
+        {
+            return null;
+        }
+
+        return content.Cultures
+            .Select(c => new ContentCultureItem(c.Key, c.Value.Name, true, null))
+            .ToList();
     }
 
     /// <summary>
@@ -138,13 +180,15 @@ internal static class ContentToolHelpers
     /// <param name="umbracoContextFactory">Used to resolve the item from the published cache in preview mode.</param>
     /// <param name="variationContextAccessor">Sets the requested culture as the ambient variation context while the published item is built.</param>
     /// <param name="culture">Optional culture for variant content.</param>
+    /// <param name="defaultCulture">The site's default culture code, to flag it in the item's cultures.</param>
     /// <returns>A fully populated content item, enriched with breadcrumb/parent/URL where resolvable.</returns>
     public static UmbracoContentItem BuildEnrichedContentItem(
         IContent content,
         IContentService contentService,
         IUmbracoContextFactory umbracoContextFactory,
         IVariationContextAccessor variationContextAccessor,
-        string? culture = null)
+        string? culture = null,
+        string? defaultCulture = null)
     {
         // Ensure UmbracoContext exists — not automatically created for backoffice API requests, and
         // never created at all when this is invoked from Umbraco.Automate's background dispatcher. A
@@ -155,7 +199,11 @@ internal static class ContentToolHelpers
         if (previewContent is not null)
         {
             var isPublished = culture is null ? content.Published : content.IsCulturePublished(culture);
-            var item = BuildContentItem(previewContent, variationContextAccessor, culture);
+            var item = BuildContentItem(previewContent, variationContextAccessor, culture) with
+            {
+                // The draft's own cultures, including ones that exist but aren't published yet.
+                Cultures = BuildCultures(content, defaultCulture),
+            };
             return isPublished ? item : item with { Url = null };
         }
 
@@ -184,7 +232,10 @@ internal static class ContentToolHelpers
             content.Level,
             breadcrumb,
             parentInfo,
-            properties);
+            properties)
+        {
+            Cultures = BuildCultures(content, defaultCulture),
+        };
     }
 
     /// <summary>

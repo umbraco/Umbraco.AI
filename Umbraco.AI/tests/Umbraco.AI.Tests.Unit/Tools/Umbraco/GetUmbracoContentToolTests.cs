@@ -43,7 +43,8 @@ public class GetUmbracoContentToolTests : IDisposable
             _contentServiceMock.Object,
             _umbracoContextFactoryMock.Object,
             _readAuthorizerMock.Object,
-            _variationContextAccessor);
+            _variationContextAccessor,
+            DefaultLanguage("en-US"));
 
         // Item not (yet) in the nucache by default, so BuildEnrichedContentItem falls back to the
         // raw/IContentService.GetAncestors path. Tests that cover the preview-cache path put the item in the cache.
@@ -55,6 +56,13 @@ public class GetUmbracoContentToolTests : IDisposable
     }
 
     public void Dispose() => StaticServiceProvider.Instance = _originalServiceProvider!;
+
+    private static ILanguageService DefaultLanguage(string isoCode)
+    {
+        var languageService = new Mock<ILanguageService>();
+        languageService.Setup(x => x.GetDefaultIsoCodeAsync()).ReturnsAsync(isoCode);
+        return languageService.Object;
+    }
 
     private static Mock<IContent> CreateContentMock(Guid key, string name, string contentTypeAlias, int level = 1)
     {
@@ -153,6 +161,53 @@ public class GetUmbracoContentToolTests : IDisposable
         contentResult.Content.Parent.ShouldNotBeNull();
         contentResult.Content.Parent!.Name.ShouldBe("Home");
         contentResult.Content.Path.ShouldBe("Home > Draft Page");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithCultureVariantContent_ListsTheItemsCultures_AndFlagsTheDefault()
+    {
+        // Arrange: a Swedish-only item on a site whose default language is English.
+        var key = Guid.NewGuid();
+        var contentMock = CreateContentMock(key, "Hem", "home");
+        var contentTypeMock = new Mock<ISimpleContentType>();
+        contentTypeMock.Setup(x => x.Alias).Returns("home");
+        contentTypeMock.Setup(x => x.Variations).Returns(ContentVariation.Culture);
+        contentMock.Setup(x => x.ContentType).Returns(contentTypeMock.Object);
+        contentMock.Setup(x => x.AvailableCultures).Returns(["sv-SE", "en-US"]);
+        contentMock.Setup(x => x.GetCultureName("en-US")).Returns("Home");
+        contentMock.Setup(x => x.GetCultureName("sv-SE")).Returns("Hem");
+        contentMock.Setup(x => x.IsCulturePublished("sv-SE")).Returns(true);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+        _contentServiceMock.Setup(x => x.GetAncestors(contentMock.Object)).Returns([]);
+
+        // Act
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentArgs(key, "sv-SE"), CancellationToken.None);
+
+        // Assert
+        var cultures = result.ShouldBeOfType<GetUmbracoContentResult>().Content!.Cultures;
+        cultures.ShouldNotBeNull();
+        cultures.Count.ShouldBe(2);
+        var sv = cultures.Single(c => c.Culture == "sv-SE");
+        sv.Name.ShouldBe("Hem");
+        sv.Published.ShouldBeTrue();
+        sv.Default.ShouldBe(false);
+        cultures.Single(c => c.Culture == "en-US").Default.ShouldBe(true);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithInvariantContent_HasNoCultures()
+    {
+        // Arrange
+        var key = Guid.NewGuid();
+        var contentMock = CreateContentMock(key, "Home", "home");
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+        _contentServiceMock.Setup(x => x.GetAncestors(contentMock.Object)).Returns([]);
+
+        // Act
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentArgs(key), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<GetUmbracoContentResult>().Content!.Cultures.ShouldBeNull();
     }
 
     [Fact]

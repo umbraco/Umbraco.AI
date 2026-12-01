@@ -147,4 +147,20 @@ public class PublishUmbracoContentToolTests
         description.ShouldNotBeNull();
         description.ShouldContain(key.ToString());
     }
+
+    [Fact]
+    public async Task ExecuteAsync_VariantItemWithoutCulture_LeavesTheMissingCultureToTheCms()
+    {
+        var key = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionPublish.ActionLetter, key, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no permission"));
+
+        var result = await _tool.ExecuteAsync(new PublishUmbracoContentArgs(key), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<PublishUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldBe("no permission");
+        _contentPublishingServiceMock.VerifyNoOtherCalls();
+    }
 }

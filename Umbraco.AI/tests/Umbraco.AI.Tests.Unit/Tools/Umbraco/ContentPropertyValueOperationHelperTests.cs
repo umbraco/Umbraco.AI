@@ -524,6 +524,9 @@ public class ContentPropertyValueOperationHelperTests
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
 
         var rootPropertyMock = CreatePropertyMock("contentBlocks", null);
         var contentMock = CreateContentMock(
@@ -569,6 +572,9 @@ public class ContentPropertyValueOperationHelperTests
         var userKey = Guid.NewGuid();
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
         return (key, userKey, Guid.NewGuid());
     }
@@ -994,4 +1000,56 @@ public class ContentPropertyValueOperationHelperTests
     }
 
     #endregion
+
+    [Fact]
+    public async Task ExecuteAsync_UserMayNotEditTheWrittenCulture_RefusesWithoutSaving()
+    {
+        var key = Guid.NewGuid();
+        var contentTypeKey = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(Guid.NewGuid()));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "sv-SE")))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no access to sv-SE"));
+        var contentMock = CreateContentMock(contentTypeKey, null, ContentVariation.Culture);
+        contentMock.Setup(x => x.AvailableCultures).Returns(["sv-SE"]);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+
+        // The culture is left out, so it is resolved from the item's only culture first.
+        var result = await ExecuteAsync(key, [RootSegment]);
+
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldBe("no access to sv-SE");
+        _dispatcherMock.Verify(
+            x => x.DispatchAsync(It.IsAny<AIPropertyValueDispatchRequest>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UserMayNotEditTheGivenCulture_RefusesWithoutSaving()
+    {
+        var key = Guid.NewGuid();
+        var contentTypeKey = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(Guid.NewGuid()));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "sv-SE")))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no access to sv-SE"));
+        var contentMock = CreateContentMock(contentTypeKey, null, ContentVariation.Culture);
+        contentMock.Setup(x => x.AvailableCultures).Returns(["en-US", "sv-SE"]);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+
+        var result = await ExecuteAsync(key, [RootSegment], culture: "sv-SE");
+
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldBe("no access to sv-SE");
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
 }

@@ -1,0 +1,122 @@
+# Refuse writes to a language a page doesn't have
+
+Branch `v18/topic/unknown-culture-writes`, cut from `v18/dev`. Source: tracker issue #825.
+
+## Problem
+
+On a page that exists only in Swedish, blocks the AI adds end up in a new, empty English version
+of the page. The editor never asked for an English version. The AI is never told which languages
+a page has, so it guesses, and nothing stops a wrong guess from creating a new language version.
+
+## Repro
+
+Demo site, English default language plus Swedish, English backoffice user. A culture-variant page
+that has only an `sv-SE` version.
+
+1. Agent tools: ask an agent to add a block to the page. When the model calls
+   `add_umbraco_content_item` with `culture: "en-US"`, it returns Success and the page gains an
+   `en-US` version. Expected: an error that lists `sv-SE` as the page's only language.
+2. Copilot: with English picked above the content tree, open the page (the editor opens its
+   empty `/en-US` version) and ask Copilot to add a block. The block is staged into `en-US`.
+   Expected: Copilot refuses and says the page has no English version, only `sv-SE`.
+3. Language access: a user whose group may edit only English asks an agent to change the
+   Swedish text on a page. The tool returns Success, but the CMS drops the Swedish change.
+   Expected: the tool refuses and says the user can't edit Swedish.
+
+## Cause
+
+- `ContentPropertyValueOperationHelper.TryResolveCulture`
+  (`Umbraco.AI/src/Umbraco.AI.Core/Tools/Umbraco/ContentPropertyValueOperationHelper.cs:207`)
+  returns early for any non-empty culture and never checks `content.AvailableCultures`.
+  - Same cause, same fix: every caller. That is `ExecuteAsync` in the same helper (set, add,
+    clear, remove and move through `set_umbraco_content_value`, `add_umbraco_content_item`,
+    `clear_umbraco_content_value`, `remove_umbraco_content_item`, `move_umbraco_content_item`)
+    and `UpdateUmbracoContentTool` (line 134).
+- Most content write tools don't pass the culture they write to
+  `IUmbracoWriteAuthorizer.AuthorizeContentAsync`, so the user's language access isn't checked
+  up front (`ContentPropertyValueOperationHelper.cs:93`, `UpdateUmbracoContentTool.cs:122`,
+  `CreateUmbracoContentTool.cs:84`). Only publish and unpublish pass it.
+- Copilot's write tools stage into the editor's active variant
+  (`#resolveActiveVariant`,
+  `Umbraco.AI.Agent.Copilot/src/Umbraco.AI.Agent.Copilot/Client/src/copilot/tools/entity/internal/property-value-tool-base.ts:268`)
+  without checking that the variant exists on the document.
+- Why the model guesses English:
+  - The Entity Context (`CmsEntityFormatHelper`) and `UmbracoContentItem` carry no cultures.
+  - The Culture argument descriptions on every content tool use `'en-US'` as the example.
+  - The user's backoffice language (`Language: en-US`) is in the prompt.
+
+## Approach
+
+Check the requested culture before every content write, the way the backoffice does, and tell
+the model the page's cultures up front so it doesn't have to guess.
+
+- **Language access on every content write.** Each content write tool passes the culture(s) it
+  writes to `IUmbracoWriteAuthorizer.AuthorizeContentAsync`, which already checks the user's
+  language access (`IsDeniedForCultures`). Today only publish and unpublish do. Covers set, add,
+  clear, remove and move (through `ContentPropertyValueOperationHelper.ExecuteAsync`), update,
+  create, publish and unpublish. Without it, the CMS quietly drops values for a language the user
+  can't edit, so the tool says "Success" while nothing changed. Now the tool says why.
+- **A culture the item doesn't have.** `TryResolveCulture` matches the culture case-insensitively
+  against `AvailableCultures` and returns the item's own spelling. A write into a new culture is
+  allowed only when all of these hold, which match the CMS's own rules:
+  - the culture is a configured site language,
+  - the content type varies by culture,
+  - the user's groups allow that language,
+  - the call is `update_umbraco_content` with both `Culture` and a `Name` for it.
+
+  Anything else is refused with the item's cultures and the other cultures this user may add,
+  and the hint to call `update_umbraco_content` with `Culture` and `Name`. A new version never
+  borrows another culture's name (the `ContentToolHelpers.GetCurrentName` fallback). A culture
+  passed for an invariant item is ignored (null), as the CMS expects.
+- **Read side:** `UmbracoContentItem` gains an init-only `Cultures` list (culture, name,
+  published, default). It's a non-positional property, so the record's constructor doesn't change
+  and no `[Obsolete]` proxy is needed. `get_umbraco_content` and the write tools' results fill it.
+- **Entity Context:** the document adapter adds the document's existing cultures and the one
+  being edited to its serialized data. `CmsEntityFormatHelper` prints them as two lines
+  (`Editing culture`, `Cultures on this item`). This only adds to the existing snapshot; the
+  runtime context stays in the system prompt (#824 moves it).
+- **Copilot:** before staging, the tool base checks the target variant exists on the document.
+  If it doesn't, the tool refuses with `variant-not-created`, naming the cultures the page has and
+  pointing to `update_umbraco_content` with `Culture` and `Name` to add a translation. This holds
+  whether the variant came from the open editor or from an explicit `culture` argument.
+- Culture argument descriptions drop the `'en-US'` example for neutral wording: "the item's
+  culture code, as listed in its cultures".
+
+Why not a new "create culture" flag on every tool: it adds an argument to ten tools for a rare
+case. `update_umbraco_content` already sets a name, which a new version needs.
+
+## Tasks
+
+- [ ] Language access on every content write: pass the written culture(s) to
+      `AuthorizeContentAsync` from the property-value helper, update, create, publish and
+      unpublish (for a culture-variant item with no culture given, the cultures it would touch).
+      Unit tests with a user denied one language, for each write path.
+- [ ] Unknown-culture rule: `TryResolveCulture` validates against `AvailableCultures`
+      (case-insensitive, invariant items ignore the culture); `update_umbraco_content` may add a
+      culture only when it's a configured language, the type varies by culture, the user may edit
+      it, and `Name` is set. No borrowed names. Errors list the item's cultures and the cultures
+      the user may add. Neutral Culture descriptions on all content tools. Unit tests.
+- [ ] Expose cultures: init-only `Cultures` on `UmbracoContentItem` from `BuildContentItem` and
+      `BuildEnrichedContentItem`; document adapter serializes existing + active cultures;
+      `CmsEntityFormatHelper` prints them. Unit tests (C#) and Vitest.
+- [ ] Copilot refuses to stage into a variant the document doesn't have yet. Vitest for the tool
+      base. Screen: Content > the Swedish-only page opened with English selected above the tree,
+      Copilot panel.
+- [ ] Live smoke on the demo site with Anthropic: both repro paths refused, Swedish writes still
+      work, `update_umbraco_content` with `Culture` + `Name` adds a translation, and a user whose
+      group is denied one language gets a clear refusal for it.
+
+## Out of scope
+
+- Moving the runtime context (user language etc.) out of the system prompt (#824, PR #826).
+- A separate `get_umbraco_content_cultures` tool.
+- Media and member cultures.
+- Porting to v17 and v19 (separate `change-backport` runs).
+
+## Decisions
+
+Choices made during the build that this file left open. Dated, with who decided.
+
+## Follow-ups
+
+## Log

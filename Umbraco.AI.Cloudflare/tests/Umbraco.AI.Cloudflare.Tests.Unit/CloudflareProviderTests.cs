@@ -42,13 +42,21 @@ public class CloudflareProviderTests
     public class GivenTheConnectionSettings
     {
         [Fact]
-        public void AreAccountIdApiTokenAndEndpoint()
+        public void AreTheAccountApiTokenEndpointAndGatewayFields()
         {
             typeof(CloudflareProviderSettings)
                 .GetProperties()
                 .Where(p => p.GetCustomAttribute<AIFieldAttribute>() is not null)
                 .Select(p => p.Name)
-                .ShouldBe(["AccountId", "ApiToken", "Endpoint"], ignoreOrder: true);
+                .ShouldBe(["AccountId", "ApiToken", "Endpoint", "GatewayId", "GatewayToken", "GatewayEndpoint"], ignoreOrder: true);
+        }
+
+        [Fact]
+        public void MarksTheGatewayTokenAsSensitiveAndTheGatewayFieldsAsOptional()
+        {
+            Property("GatewayToken").GetCustomAttribute<AIFieldAttribute>()!.IsSensitive.ShouldBeTrue();
+            Property("GatewayId").GetCustomAttribute<RequiredAttribute>().ShouldBeNull();
+            Property("GatewayToken").GetCustomAttribute<RequiredAttribute>().ShouldBeNull();
         }
 
         [Fact]

@@ -1,6 +1,7 @@
 #pragma warning disable UMBRACOAI_EXTRACTION // Registers the experimental extraction capability
 
 using System.ClientModel;
+using System.ClientModel.Primitives;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
@@ -47,9 +48,25 @@ public class CloudflareProvider : AIProviderBase<CloudflareProviderSettings>
         WithCapability<CloudflareExtractionCapability>();
     }
 
+    /// <summary>Adds the AI Gateway token header to every request the OpenAI client sends.</summary>
+    private sealed class GatewayAuthPolicy(string token) : PipelinePolicy
+    {
+        public override void Process(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int currentIndex)
+        {
+            message.Request.Headers.Set(CloudflareApi.GatewayAuthHeader, $"Bearer {token}");
+            ProcessNext(message, pipeline, currentIndex);
+        }
+
+        public override async ValueTask ProcessAsync(PipelineMessage message, IReadOnlyList<PipelinePolicy> pipeline, int currentIndex)
+        {
+            message.Request.Headers.Set(CloudflareApi.GatewayAuthHeader, $"Bearer {token}");
+            await ProcessNextAsync(message, pipeline, currentIndex);
+        }
+    }
+
     /// <summary>
-    /// Creates an <see cref="OpenAIClient"/> pointed at the account's OpenAI-compatible Workers AI route,
-    /// authenticated with the Cloudflare API token.
+    /// Creates an <see cref="OpenAIClient"/> pointed at the account's OpenAI-compatible Workers AI route
+    /// (through AI Gateway when a gateway ID is set), authenticated with the Cloudflare API token.
     /// </summary>
     internal static OpenAIClient CreateOpenAIClient(CloudflareProviderSettings settings)
     {
@@ -57,9 +74,14 @@ public class CloudflareProvider : AIProviderBase<CloudflareProviderSettings>
 
         var options = new OpenAIClientOptions
         {
-            Endpoint = CloudflareApi.BuildAccountUri(settings, "ai/v1"),
+            Endpoint = CloudflareApi.BuildInferenceUri(settings, "v1", isRun: false),
             RetryPolicy = AIClientRetryPolicy.Default,
         };
+
+        if (CloudflareApi.UsesGateway(settings) && !string.IsNullOrWhiteSpace(settings.GatewayToken))
+        {
+            options.AddPolicy(new GatewayAuthPolicy(settings.GatewayToken), PipelinePosition.PerCall);
+        }
 
         return new OpenAIClient(new ApiKeyCredential(settings.ApiToken!), options);
     }

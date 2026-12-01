@@ -45,7 +45,13 @@ Clairic apart from other models. Every file touching the extraction types carrie
 ### Settings
 
 `AccountId` (required), `ApiToken` (required, `IsSensitive = true`), `Endpoint` (default
-`https://api.cloudflare.com/client/v4`).
+`https://api.cloudflare.com/client/v4`), and the optional AI Gateway settings `GatewayId`,
+`GatewayToken` (`IsSensitive = true`, sent as `cf-aig-authorization`) and `GatewayEndpoint` (default
+`https://gateway.ai.cloudflare.com/v1`).
+
+With a `GatewayId`, chat and extraction go through `{GatewayEndpoint}/{AccountId}/{GatewayId}/workers-ai`
+(`CloudflareApi.BuildInferenceUri`) instead of the account's Workers AI routes. Model search and the connection
+check always call the Cloudflare API, because the gateway does not proxy them.
 
 ## Dependencies
 

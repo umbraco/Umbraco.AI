@@ -14,6 +14,7 @@ parsing the reply.
   text in a single call
 - **Clairic model** - A single model (`@cf/cloudflare/clairic`) tuned for extraction
 - **Custom Endpoints** - Support for proxy servers or alternative endpoints
+- **AI Gateway** - Optionally route chat and extraction through a [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/) to see requests, tokens and cost in its analytics and logs. Set the gateway ID, and a gateway token if the gateway is authenticated
 
 ### Requirements
 

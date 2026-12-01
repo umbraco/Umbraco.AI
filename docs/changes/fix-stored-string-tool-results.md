@@ -82,6 +82,9 @@ many entries. Cancelling the turn clears the queue, as it clears the single card
 
 ## Log
 
+PR: https://github.com/umbraco/Umbraco.AI/pull/818
+
+
 - Task 1: unit tests 2/5 failed before, 221/221 Workspace unit pass after. Review PASS.
 - Task 2: 11 new Vitest tests; agent 20, agent-ui 25, copilot 43, copilot-workspace 102 pass;
   all frontend builds pass. Review PASS.

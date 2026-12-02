@@ -5,6 +5,7 @@ using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Entities;
+using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
@@ -19,6 +20,7 @@ public class GetUmbracoContentChildrenToolTests
     private readonly Mock<IEntityService> _entityServiceMock = new();
     private readonly Mock<IDocumentNavigationQueryService> _navigationMock = new();
     private readonly Mock<IPublishedContentCache> _contentCacheMock = new();
+    private readonly CultureVariantContentTestSupport.FakeVariationContextAccessor _variationContextAccessor = new();
     private readonly IAITool _tool;
 
     public GetUmbracoContentChildrenToolTests()
@@ -28,7 +30,8 @@ public class GetUmbracoContentChildrenToolTests
             _umbracoContextFactoryMock.Object,
             _readAuthorizerMock.Object,
             _entityServiceMock.Object,
-            _navigationMock.Object);
+            _navigationMock.Object,
+            _variationContextAccessor);
 
         // The published cache holds nothing: every page in these tests is a draft or has no URL to resolve.
         var umbracoContextMock = new Mock<IUmbracoContext>();
@@ -195,6 +198,89 @@ public class GetUmbracoContentChildrenToolTests
         var childrenResult = result.ShouldBeOfType<GetUmbracoContentChildrenResult>();
         childrenResult.Success.ShouldBeFalse();
         childrenResult.Message.ShouldContain("not found");
+    }
+
+    private static readonly Dictionary<string, string> DanishName = new() { ["en-US"] = "Draft home", ["da-DK"] = "Kladde forside" };
+
+    [Fact]
+    public async Task ExecuteAsync_WithCulture_ReturnsTheNameInThatCulture()
+    {
+        // Arrange: a draft variant page, named differently per culture.
+        var key = Guid.NewGuid();
+        _entityServiceMock.Register(TestDocumentEntities.Create(key, "Draft home", "-1,1100", published: false, cultureNames: DanishName));
+        SetUpRoots(key);
+
+        // Act
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(Guid.Empty) { Culture = "da-DK" }, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<GetUmbracoContentChildrenResult>().Children.ShouldHaveSingleItem().Name.ShouldBe("Kladde forside");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithoutCulture_FollowsTheAmbientCulture()
+    {
+        // Arrange
+        var key = Guid.NewGuid();
+        _entityServiceMock.Register(TestDocumentEntities.Create(key, "Draft home", "-1,1100", published: false, cultureNames: DanishName));
+        SetUpRoots(key);
+        _variationContextAccessor.VariationContext = new VariationContext("da-DK");
+
+        // Act
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(Guid.Empty), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<GetUmbracoContentChildrenResult>().Children.ShouldHaveSingleItem().Name.ShouldBe("Kladde forside");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithACultureThePageLacks_FallsBackToTheDefaultName()
+    {
+        // Arrange
+        var key = Guid.NewGuid();
+        _entityServiceMock.Register(TestDocumentEntities.Create(key, "Draft home", "-1,1100", published: false, cultureNames: DanishName));
+        SetUpRoots(key);
+
+        // Act
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(Guid.Empty) { Culture = "sv-SE" }, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<GetUmbracoContentChildrenResult>().Children.ShouldHaveSingleItem().Name.ShouldBe("Draft home");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_RequestedCulture_WinsOverTheAmbientCulture()
+    {
+        // Arrange
+        var key = Guid.NewGuid();
+        _entityServiceMock.Register(TestDocumentEntities.Create(key, "Draft home", "-1,1100", published: false, cultureNames: DanishName));
+        SetUpRoots(key);
+        _variationContextAccessor.VariationContext = new VariationContext("da-DK");
+
+        // Act
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(Guid.Empty) { Culture = "en-US" }, CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<GetUmbracoContentChildrenResult>().Children.ShouldHaveSingleItem().Name.ShouldBe("Draft home");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_PublishedPageNotPublishedInTheRequestedCulture_ReportsUnpublishedWithoutUrl()
+    {
+        // Arrange: published in en-US only.
+        var key = Guid.NewGuid();
+        _entityServiceMock.Register(TestDocumentEntities.Create(
+            key, "Home", "-1,1100", published: true, cultureNames: DanishName, publishedCultures: ["en-US"]));
+        SetUpRoots(key);
+
+        // Act
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(Guid.Empty) { Culture = "da-DK" }, CancellationToken.None);
+
+        // Assert
+        var item = result.ShouldBeOfType<GetUmbracoContentChildrenResult>().Children.ShouldHaveSingleItem();
+        item.IsPublished.ShouldBeFalse();
+        item.Url.ShouldBeNull();
+        _contentCacheMock.Verify(x => x.GetById(key), Times.Never);
     }
 
     [Fact]

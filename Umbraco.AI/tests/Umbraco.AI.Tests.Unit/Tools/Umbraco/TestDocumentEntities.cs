@@ -18,11 +18,19 @@ internal static class TestDocumentEntities
         bool edited = true,
         string contentTypeAlias = "page",
         int sortOrder = 0,
-        int id = 0)
+        int id = 0,
+        IReadOnlyDictionary<string, string>? cultureNames = null,
+        string[]? publishedCultures = null,
+        string[]? editedCultures = null)
     {
         var mock = new Mock<IDocumentEntitySlim>();
         mock.SetupGet(x => x.Id).Returns(id);
         mock.SetupGet(x => x.Key).Returns(key);
+        mock.SetupGet(x => x.CultureNames).Returns(cultureNames ?? new Dictionary<string, string>());
+        // A page with per-culture names varies by culture; its published and edited cultures are explicit.
+        mock.SetupGet(x => x.Variations).Returns(cultureNames is { Count: > 0 } ? ContentVariation.Culture : ContentVariation.Nothing);
+        mock.SetupGet(x => x.PublishedCultures).Returns(publishedCultures ?? []);
+        mock.SetupGet(x => x.EditedCultures).Returns(editedCultures ?? []);
         mock.SetupGet(x => x.Name).Returns(name);
         mock.SetupGet(x => x.Path).Returns(path);
         mock.SetupGet(x => x.Level).Returns(path.Split(',').Length - 1);

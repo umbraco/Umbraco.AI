@@ -5,6 +5,7 @@ using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Entities;
+using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
 using Umbraco.Cms.Core.Web;
@@ -30,7 +31,14 @@ public record GetUmbracoContentChildrenArgs(
     int? Skip = 0,
 
     [property: Description("Number of items to return (default 20, max 50).")]
-    int? Take = 20);
+    int? Take = 20)
+{
+    /// <summary>
+    /// Optional culture code (e.g. 'da-DK'). Names and URLs are returned in it. Omit to use the current culture; a page with no name in that culture shows its default-language name.
+    /// </summary>
+    [Description("Optional culture code (e.g. 'da-DK') to return names and URLs in. Omit to use the current culture. A page with no name in that culture shows its default-language name.")]
+    public string? Culture { get; init; }
+}
 
 /// <summary>
 /// Tool that lists the children of a content item (published or draft), or the root pages of the content tree.
@@ -42,12 +50,13 @@ public class GetUmbracoContentChildrenTool : AIToolBase<GetUmbracoContentChildre
     private readonly IUmbracoReadAuthorizer _readAuthorizer;
     private readonly IEntityService _entityService;
     private readonly IDocumentNavigationQueryService _navigationQueryService;
+    private readonly IVariationContextAccessor _variationContextAccessor;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetUmbracoContentChildrenTool"/>.
     /// </summary>
     /// <param name="umbracoContextFactory">The Umbraco context factory.</param>
-    [Obsolete("Use the constructor that accepts an IEntityService and an IDocumentNavigationQueryService. Will be removed in v20.")]
+    [Obsolete("Use the constructor that accepts an IEntityService, an IDocumentNavigationQueryService and an IVariationContextAccessor. Will be removed in v20.")]
     public GetUmbracoContentChildrenTool(IUmbracoContextFactory umbracoContextFactory)
         : this(umbracoContextFactory, StaticServiceProvider.Instance.GetRequiredService<IUmbracoReadAuthorizer>())
     {
@@ -58,13 +67,14 @@ public class GetUmbracoContentChildrenTool : AIToolBase<GetUmbracoContentChildre
     /// </summary>
     /// <param name="umbracoContextFactory">The Umbraco context factory.</param>
     /// <param name="readAuthorizer">Limits results to what the acting user's content tree shows.</param>
-    [Obsolete("Use the constructor that accepts an IEntityService and an IDocumentNavigationQueryService. Will be removed in v20.")]
+    [Obsolete("Use the constructor that accepts an IEntityService, an IDocumentNavigationQueryService and an IVariationContextAccessor. Will be removed in v20.")]
     public GetUmbracoContentChildrenTool(IUmbracoContextFactory umbracoContextFactory, IUmbracoReadAuthorizer readAuthorizer)
         : this(
             umbracoContextFactory,
             readAuthorizer,
             StaticServiceProvider.Instance.GetRequiredService<IEntityService>(),
-            StaticServiceProvider.Instance.GetRequiredService<IDocumentNavigationQueryService>())
+            StaticServiceProvider.Instance.GetRequiredService<IDocumentNavigationQueryService>(),
+            StaticServiceProvider.Instance.GetRequiredService<IVariationContextAccessor>())
     {
     }
 
@@ -75,17 +85,20 @@ public class GetUmbracoContentChildrenTool : AIToolBase<GetUmbracoContentChildre
     /// <param name="readAuthorizer">Limits results to what the acting user's content tree shows.</param>
     /// <param name="entityService">Reads lightweight document entities, drafts included.</param>
     /// <param name="navigationQueryService">Reads the document tree structure, drafts included and the recycle bin excluded.</param>
+    /// <param name="variationContextAccessor">Supplies the current culture when none is requested.</param>
     [ActivatorUtilitiesConstructor]
     public GetUmbracoContentChildrenTool(
         IUmbracoContextFactory umbracoContextFactory,
         IUmbracoReadAuthorizer readAuthorizer,
         IEntityService entityService,
-        IDocumentNavigationQueryService navigationQueryService)
+        IDocumentNavigationQueryService navigationQueryService,
+        IVariationContextAccessor variationContextAccessor)
     {
         _umbracoContextFactory = umbracoContextFactory;
         _readAuthorizer = readAuthorizer;
         _entityService = entityService;
         _navigationQueryService = navigationQueryService;
+        _variationContextAccessor = variationContextAccessor;
     }
 
     /// <inheritdoc />
@@ -93,7 +106,7 @@ public class GetUmbracoContentChildrenTool : AIToolBase<GetUmbracoContentChildre
         "Lists the child content items of a given parent content item, including pages that are not published yet (drafts). " +
         "Pass the empty GUID (00000000-0000-0000-0000-000000000000) as the parent key to list the pages at the root of the content tree. " +
         "Use this to navigate the content tree structure (e.g., list blog posts under a blog, pages under a section). " +
-        "Children are returned in tree order. Supports paging with Skip/Take and optional content type filtering. " +
+        "Children are returned in tree order, with names and URLs in the requested Culture (default: the current culture). Supports paging with Skip/Take and optional content type filtering. " +
         "Returns summary info for each child (key, name, content type, whether it is published, " +
         "URL (only when published), update date, sort order). " +
         "Use get_umbraco_content with a child's key to get its full property values.";
@@ -157,19 +170,20 @@ public class GetUmbracoContentChildrenTool : AIToolBase<GetUmbracoContentChildre
 
         // Only published pages have a URL, so the published cache is read for the returned page only.
         var contentCache = contextReference.UmbracoContext.Content;
+        var culture = ContentCultureNames.ResolveCulture(args.Culture, _variationContextAccessor);
         var pagedChildren = allChildren
             .Skip(skip)
             .Take(take)
             .Select(c => new ContentChildItem(
                 c.Key,
-                c.Name ?? string.Empty,
+                ContentCultureNames.GetName(c, culture),
                 c.ContentTypeAlias,
-                c.Published ? contentCache?.GetById(c.Key)?.Url() : null,
+                ContentCultureNames.GetUrl(c, culture, contentCache),
                 c.UpdateDate,
                 c.SortOrder)
             {
-                IsPublished = c.Published,
-                HasUnpublishedChanges = c.Published && c.Edited,
+                IsPublished = ContentCultureNames.IsPublished(c, culture),
+                HasUnpublishedChanges = ContentCultureNames.HasUnpublishedChanges(c, culture),
             })
             .ToList();
 

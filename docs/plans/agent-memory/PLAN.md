@@ -406,7 +406,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: the listed specs green.
   depends-on: T7, T21
 
-- [ ] **T23** - **wire: Workspace spaces into memory.** story: MEM-14 (AC1), MEM-15 (AC1).
+- [x] **T23** - **wire: Workspace spaces into memory.** story: MEM-14 (AC1), MEM-15 (AC1).
   Register the resolver in `Copilot.Workspace.Startup` with
   `AIMemorySpaceResolvers().InsertBefore<UserAgentMemorySpaceResolver, WorkspaceMemorySpaceResolver>()`,
   and `[ComposeAfter(typeof(UmbracoAIAgentComposer))]` on the Workspace composer; set the project

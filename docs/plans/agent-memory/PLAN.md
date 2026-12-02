@@ -391,7 +391,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Copilot Workspace
 
-- [ ] **T21** - story: MEM-15 (AC1, AC2). `IAIConversationShareService.ConversationHasEverBeenSharedAsync`
+- [x] **T21** - story: MEM-15 (AC1, AC2). `IAIConversationShareService.ConversationHasEverBeenSharedAsync`
   as a default interface member that throws `NotSupportedException` (the built-in service
   overrides it), read from share rows including revoked ones.
   Acceptance: MEM-15 AC1, AC2 service specs green, plus a spec against a real SQLite database

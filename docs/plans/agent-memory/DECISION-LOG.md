@@ -368,3 +368,4 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Marker set via existing AIAgentExecutionOptions.AdditionalProperties plus the preview scope; no new public API, marker not added to audit LogKeys (feature-build, task T50, agent)
 - **02-12-2026** PromptTestFeature marks the run unattended through a new internal AIPromptExecutionOptions.Unattended flag, because prompt options have no additional-properties channel; no public API added (feature-build, task 51, agent)
 - **02-12-2026** Only RunAgentAction needs the unattended key; Automate has no prompt action (feature-build, task 52, agent)
+- **02-12-2026** ConversationHasEverBeenSharedAsync does no ownership check and returns false for a missing chat, because the memory space resolver calls it in agent run context and it returns only a yes/no (feature-build, task 21, agent)

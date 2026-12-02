@@ -43,6 +43,17 @@ export default {
         memorySiteOff: "Memory is turned off for all agents in AI Settings",
         suggestStartersFailed: "Couldn't suggest starter prompts. Try again, or add them manually.",
     },
+    uaiAgentMemorySettings: {
+        enabledLabel: "Agent Memory",
+        enabledDescription:
+            "Let agents that have memory turned on remember facts between chats. Turning this off stops every agent using memory. Saved memories are kept.",
+        personalLabel: "Personal Memory",
+        personalDescription:
+            'Whether agents may remember things about each person, like their preferences and role. Only agents set to "Work and person" use it. Turning it off keeps saved memories, paused.',
+        personalAllowed: "Allowed - On for everyone; each user can turn it off",
+        personalOptIn: "Opt-in - Off until each user turns it on",
+        personalNotAllowed: "Not allowed - Agents never remember things about people",
+    },
     uaiAgentSurface: {
         automationsLabel: "Automations",
         automationsDescription: "Make this agent available to Umbraco Automate workflows.",

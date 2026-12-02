@@ -76,7 +76,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Umbraco.AI/Umbraco.AI.slnx`.
   depends-on: T1 (same core registration file)
 
-- [ ] **T31** - story: MEM-19 (AC1-AC5, AC10, AC11, AC14). `PersonalContextResolver :
+- [x] **T31** - story: MEM-19 (AC1-AC5, AC10, AC11, AC14). `PersonalContextResolver :
   IAIContextResolver`, inserted before `AdditionalResourcesContextResolver` in core's
   `AIContextResolvers()` chain, plus `Constants.ContextKeys.IncludePersonalContext` and
   `Constants.ContextKeys.UnattendedRun`. Returns nothing without the flag or a backoffice user, or

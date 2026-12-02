@@ -292,3 +292,5 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Can't list a context means GetContextsByIdsAsync returns it (the picker lists all contexts, no per-user filter today). (feature-build, task T30, agent)
 - **02-12-2026** No resource-settings validation hook exists on IAIContextResourceType, so only unknown resource types are refused. (feature-build, task T30, agent)
 - **02-12-2026** Added DuplicateResourceId refusal for repeated or other-user resource ids to avoid a DB key error. (feature-build, task T30, agent)
+- **02-12-2026** Personal resources use ContextName 'Personal context' and a fixed ContextDescription, not localized, as the model-facing group heading (feature-build, task 31, agent)
+- **02-12-2026** Personal resource ids may not match any site AI Context resource id; save refuses with ResourceIdUsedByContext, because later resolvers override by id. Reverse gap (context saved later with a personal id) accepted, near-zero chance (feature-build, task 31, agent)

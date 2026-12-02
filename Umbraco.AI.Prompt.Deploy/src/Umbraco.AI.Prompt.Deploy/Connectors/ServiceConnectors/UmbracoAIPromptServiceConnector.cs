@@ -139,6 +139,7 @@ public class UmbracoAIPromptServiceConnector
             Instructions = entity.Instructions,
             ProfileUdi = profileUdi,
             ContextIds = entity.ContextIds.ToList(),
+            KnowledgeSetIds = entity.KnowledgeSetIds.ToList(),
             GuardrailIds = entity.GuardrailIds.ToList(),
             AllowedUserGroups = await UmbracoAIUserGroupMapper.GetAliasesAsync(_userGroupService, entity.AllowedUserGroupIds),
             Tags = entity.Tags.ToList(),
@@ -204,6 +205,7 @@ public class UmbracoAIPromptServiceConnector
         prompt.ProfileId = profileId;
         prompt.Instructions = artifact.Instructions;
         prompt.ContextIds = artifact.ContextIds.ToList();
+        prompt.KnowledgeSetIds = artifact.KnowledgeSetIds?.ToList() ?? [];
         prompt.GuardrailIds = artifact.GuardrailIds.ToList();
         prompt.AllowedUserGroupIds = allowedUserGroupIds;
         prompt.Tags = artifact.Tags.ToList();

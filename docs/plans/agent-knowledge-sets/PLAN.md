@@ -105,7 +105,7 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   site running) and commit the generated files.
   depends-on: T4, T5, T8. parallel-group: C
 
-- [ ] **T11** - Deploy. `AIPromptArtifact.KnowledgeSetIds` (`IEnumerable<string>`, default `[]`),
+- [x] **T11** - Deploy. `AIPromptArtifact.KnowledgeSetIds` (`IEnumerable<string>`, default `[]`),
   mapped in `UmbracoAIPromptServiceConnector` export and import; no dependencies. Agent Deploy: no
   code change; add a connector test that `KnowledgeSetIds` survives export/import, and a prompt
   connector test for the same plus "artifact without the field imports as `[]`".

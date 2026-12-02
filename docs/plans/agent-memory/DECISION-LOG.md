@@ -287,3 +287,5 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Panel box is drawn by the settings editor from meta.headline around the panel element, so add-ons supply only the inner element (feature-build, task T2, agent)
 - **02-12-2026** Add-on values are written through setAdditionalValue as a command keyed additional:<key>; read with getAdditionalValue (feature-build, task T2, agent)
 - **02-12-2026** Settings 'additional' keys keep exact casing through the Management API via ExactKeyMutableDictionaryJsonConverter on the response and request models; found by the T3 wiring smoke (feature-build, task 3, agent)
+- **02-12-2026** AC11 tested in a new NUnit project Umbraco.AI.Tests.Integration.Cms because UmbracoIntegrationTest is NUnit only; adds Umbraco.Cms.Tests.Integration, NUnit, NUnit3TestAdapter (dev-only) and a project-scoped Test.Sdk override (feature-build, task T49, agent)
+- **02-12-2026** Fixed 14 xUnit integration tests already red at HEAD by registering AISettingsProviderCollection and DistributedCache in their DI setups (feature-build, task T49, agent)

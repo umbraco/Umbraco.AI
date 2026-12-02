@@ -52,7 +52,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   after "Transparency". Remove the test panel before commit.
   depends-on: T2
 
-- [ ] **T49** - story: MEM-01 (AC11), MEM-22 (AC13). `AISettingsCacheRefresher` in
+- [x] **T49** - story: MEM-01 (AC11), MEM-22 (AC13). `AISettingsCacheRefresher` in
   `Umbraco.AI.Core/Settings/`: a distributed cache refresher (`CacheRefresherBase` with its own
   `Guid`), sent by `AISettingsService` after every save, clearing the `Umbraco.AI.Settings`
   runtime cache entry on each server. Deploy import saves through the service, so it fires too.

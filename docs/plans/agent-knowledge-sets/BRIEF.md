@@ -1,7 +1,7 @@
 # Assignable knowledge sets
 
 > **Status:** Exploration (02-12-2026). Decided: knowledge sets become opt-in (option A below), and
-> wherever a context can be attached or overridden, a knowledge set can be too. Targeting v19.
+> attach to agents and prompts only, matching contexts there. Targeting v19.
 > Next step: `/feature-design`.
 
 ## The problem
@@ -53,8 +53,7 @@ Request ─► AIContextResolutionService
 OnDemand knowledge is only useful when the model has the `get_context_resource` tool to fetch it.
 That tool is a system tool, and only agents (`AIAgentToolHelper`) and prompts (`AIPromptService`,
 `ToSystemToolFunctions`) hand system tools to the model. A plain profile chat (`AIChatBuilder`,
-`IAIChatService`) sees the listing but can't fetch anything. Profile-level assignment still matters,
-because agents and prompts run on a profile and `ProfileContextResolver` runs for their requests too.
+`IAIChatService`) sees the listing but can't fetch anything.
 
 ## Decision: opt-in (option A)
 
@@ -63,9 +62,8 @@ assigns them. Every other setting already works that way: an empty `ContextIds` 
 empty `AllowedToolIds` means no tools beyond the allowed scopes, guardrails are assigned explicitly.
 Global-by-default only existed because v1 had nowhere to attach a set.
 
-So from v19, **a knowledge set reaches a request only if it is assigned somewhere that request
-draws from** (its profile, agent, prompt, content node, workspace project/conversation, or a
-caller's override). Nothing assigned means no knowledge. A newly installed package's knowledge shows
+So from v19, **a knowledge set reaches a run only if it is assigned to the agent or prompt being
+run** (or passed in by the caller from code). Nothing assigned means no knowledge. A newly installed package's knowledge shows
 up only where an admin assigns it. This is a behaviour change for package authors ("install it and
 it's available" no longer holds) and ships in the v19 major.
 
@@ -76,43 +74,42 @@ Rejected:
 - **C. Package author declares Global or Assignable.** Puts the decision with the author instead of
   the site owner, and leaves global noise as the default for most sets.
 
-## Decision: parity with contexts
+## Decision: agents and prompts only
 
-Knowledge set properties follow contexts exactly. Wherever a context can be attached, picked,
-overridden or recorded, a knowledge set can be too, with the same names (`ContextIds` →
-`KnowledgeSetIds`), the same precedence and the same override behaviour. A developer or editor who
-knows how contexts work should never be surprised by knowledge sets.
+Knowledge sets belong to **the thing doing the work**: an agent or a prompt. Contexts can be layered
+on from anywhere (profile, content node, Workspace project or conversation), but knowledge sets are
+not. Every one of those layers adds on top of whatever agent runs, so each would let something
+outside the agent push knowledge into a specialist, which is what opt-in exists to stop.
 
-| Where contexts appear | Today | Knowledge set equivalent |
+Where knowledge sets *do* appear, they match contexts exactly: same names (`ContextIds` →
+`KnowledgeSetIds`), same shapes, same override and inherit rules.
+
+| Where contexts appear | Knowledge sets? | Why |
 |---|---|---|
-| Profile | `AIChatProfileSettings.ContextIds`, picker in chat profile settings | `KnowledgeSetIds` + picker |
-| Content | `Uai.ContextPicker` property editor, nearest node up the tree (`ContentContextResolver`) | A knowledge set picker property editor, same nearest-node rule |
-| Agent | `AIStandardAgentConfig.ContextIds`, picker on agent details | `KnowledgeSetIds` + picker |
-| Prompt | `AIPrompt.ContextIds`, picker on prompt details | `KnowledgeSetIds` + picker (new column) |
-| Copilot Workspace | `AIProject.ContextIds`, `AIConversation.ContextIds`, pickers on project and conversation | `KnowledgeSetIds` on both + pickers |
-| Execution options | `ContextIdsOverride` on `AIAgentExecutionOptions` / `AIPromptExecutionOptions` | `KnowledgeSetIdsOverride` |
-| Runtime context keys | `ContextIdsOverride`, `AdditionalContextIds` | `KnowledgeSetIdsOverride`, `AdditionalKnowledgeSetIds` |
-| Inline builders | `WithContexts` / `SetContexts` on `AIChatBuilder` and `AIInlineAgentBuilder` (by id and alias) | `WithKnowledgeSets` / `SetKnowledgeSets` (one overload: set ids are already aliases) |
-| Tests | `AITest.ContextIds`, `AITestVariation.ContextIds` (null = inherit), `AITestRun.ContextIds`, run request `ContextIdsOverride`, pickers on test and variation editors | The same fields and pickers, same inherit rule |
-| Deploy | Context ids become artifact dependencies | **The one difference:** sets are code, not artifacts, so no dependency. The ids still travel in the artifact JSON |
+| Agent (`AIStandardAgentConfig.ContextIds`, picker) | **Yes:** `KnowledgeSetIds` + picker | The specialist itself |
+| Prompt (`AIPrompt.ContextIds`, picker) | **Yes:** `KnowledgeSetIds` + picker (new column) | Prompts can fetch knowledge today |
+| Execution options (`ContextIdsOverride`) | **Yes:** `KnowledgeSetIdsOverride` on `AIAgentExecutionOptions` / `AIPromptExecutionOptions` | Callers running an agent or prompt from code |
+| Inline agent builder (`WithContexts` / `SetContexts`) | **Yes:** `WithKnowledgeSets` / `SetKnowledgeSets` on `AIInlineAgentBuilder` (one overload: set ids are already aliases) | Agents built in code |
+| Tests (`AITest.ContextIds`, `AITestVariation.ContextIds` with null = inherit, `AITestRun.ContextIds`, run request `ContextIdsOverride`, pickers) | **Yes:** the same fields and pickers, same inherit rule | Compare an agent or prompt with and without a set |
+| Inline chat builder (`AIChatBuilder`) | No | A plain chat never gets the `get_context_resource` tool, so knowledge could be listed but not fetched |
+| Profile (`AIChatProfileSettings.ContextIds`) | No | Many agents share one profile, so it would be near-global again |
+| Content node (`Uai.ContextPicker` property) | No | Adds on top of any agent from outside it |
+| Copilot Workspace project / conversation | No | User-owned layers added on top of the agent; editors would override the admin's choice of specialist |
+| Deploy dependencies | No | Sets are code, not artifacts. The ids still travel in the agent/prompt artifact JSON |
+
+Any of the "No" rows can be added later without breaking anything, if a real need shows up.
 
 ### How resolution changes
 
-Contexts are resolved per source: each resolver handles its own entity and they agree on override
-suppression (one resolver emits the override list, the others step aside). Knowledge sets need the
-same precedence, so they are resolved by the **same resolvers**, not a separate global one:
+Only one source applies per run (an agent *or* a prompt), so there is no precedence to work out
+between resolvers. Keep the single Core resolver:
 
-- Core gets a public way to turn set ids into resolver resources (e.g. an
-  `IAIKnowledgeSetResolver.ResolveKnowledgeSetsAsync(ids, entityName)` service), because only Core can
-  build knowledge resources (internal resource type, namespaced GUIDs).
-- `ProfileContextResolver`, `ContentContextResolver`, `AgentContextResolver`,
-  `PromptContextResolver` and the workspace path each resolve their entity's `KnowledgeSetIds`
-  alongside its `ContextIds`, using that service. The override and additional keys behave exactly as
-  the context ones do.
-- The global `KnowledgeSetContextResolver` goes away (its id derivation moves into the service, so
-  existing item GUIDs stay the same).
-- A set assigned at several levels is emitted once: item GUIDs are deterministic, so the existing
-  dedup handles it.
+- The agent and prompt services put the **effective** list on the runtime context under one new key
+  (e.g. `Constants.ContextKeys.KnowledgeSetIds`): the execution override if given, otherwise the
+  entity's `KnowledgeSetIds`, plus any inline `WithKnowledgeSets` ids. `SetKnowledgeSets` replaces
+  the list, as `SetContexts` does.
+- `KnowledgeSetContextResolver` emits only those sets. **Key absent → nothing.** Item GUIDs and the
+  internal resource type are unchanged.
 - An assigned set whose package was removed is skipped at run time and shown as missing in pickers.
 
 Orchestrated agents have no standard config and are out of scope.
@@ -128,9 +125,8 @@ knowledge. Nobody would get an error; answers would just get worse. Options:
 | 2. Do nothing, document it | Upgrade notes tell admins to assign sets. | Rejected. The failure is silent, so many sites won't notice. |
 | 3. "Unset means all" | Treat a missing field as "all sets" and an empty list as "none", until the entity is next saved. | Rejected. Keeps global behaviour alive in a hidden third state forever. Agents built in code would also default to "all", the opposite of opt-in. |
 
-Only agents and prompts are seeded: they are the only callers that could use knowledge before (they
-have the fetch tool). Profiles, content, workspace projects and tests start empty, so knowledge isn't
-emitted twice for every request.
+Agents and prompts are the only places sets attach, and the only callers that could use knowledge
+before (they have the fetch tool). Tests start empty, so they inherit from the agent or prompt.
 
 ### How the seed should run
 
@@ -156,29 +152,23 @@ by a key-value flag instead.
 
 1. **Always injection.** Should an assignment carry an injection mode (OnDemand / Always), so a
    specialist can have its core knowledge in the system prompt? Contexts set the mode per resource,
-   not per assignment, so parity doesn't answer this. Could ship after the opt-in change.
-2. **Picker permissions.** Editors of agents, prompts, profiles, tests and workspace projects need to
-   read the set list. Check that reading sets isn't gated behind `ManageKnowledgeSets`; follow what
-   the context picker does.
-3. **Property editor naming.** The content-level editor is `Uai.ContextPicker`. A separate
-   `Uai.KnowledgeSetPicker` keeps them independent; check the alias convention.
-4. **Package author guidance.** Update the knowledge set docs: installing a package no longer enables
+   not per assignment, so matching contexts doesn't answer this. Could ship after the opt-in change.
+2. **Picker permissions.** Agent, prompt and test editors need to read the set list. Check that
+   reading sets isn't gated behind `ManageKnowledgeSets`; follow what the context picker does.
+3. **Package author guidance.** Update the knowledge set docs: installing a package no longer enables
    its knowledge. Authors who want it on by default could ship their own agent with the set assigned.
-5. **Size.** Full parity touches Core, Agent, Prompt, Copilot Workspace and Tests. Decide in planning
-   whether it lands as one PR or a stack (Core service + resolvers first, then each surface).
-6. **v17.** Not ported. This is a v19 behaviour change; v17 and v18 keep global sets.
+4. **v17.** Not ported. This is a v19 behaviour change; v17 and v18 keep global sets.
 
 ## Where the change lands
 
 | Area | Files |
 |---|---|
-| Core service + keys | new knowledge-set resolving service in `Umbraco.AI.Core/Contexts/KnowledgeSets/`, remove `KnowledgeSetContextResolver`, `Umbraco.AI.Core/Constants.cs` |
-| Core resolvers | `ProfileContextResolver.cs`, `ContentContextResolver.cs` |
-| Core profile | `AIChatProfileSettings.cs`, profile API models/mapping, `chat-profile-settings.element.ts` |
-| Core inline chat | `InlineChat/AIChatBuilder.cs`, `AIContextBuilderState.cs` |
+| Core resolver + key | `Umbraco.AI.Core/Contexts/KnowledgeSets/KnowledgeSetContextResolver.cs` (read the key; absent = nothing), `Umbraco.AI.Core/Constants.cs` |
 | Core tests feature | `Tests/AITest.cs`, `AITestVariation.cs`, `AITestRun.cs`, `AITestRunner.cs`, `IAITestService.cs`, test-run request models, test and variation editors |
-| Core UI | new `uai-knowledge-set-picker` (barrel export), knowledge set picker property editor |
-| Agent | `AIStandardAgentConfig.cs`, `AIAgentExecutionOptions.cs`, `AIInlineAgentBuilder.cs`, `AIAgentService.cs`, `AgentContextResolver.cs`, API model/mapping, agent editor, seed step |
-| Prompt | `AIPrompt.cs` + entity column (EF migration), `AIPromptExecutionOptions.cs`, `AIPromptService.cs`, `PromptContextResolver.cs`, `PromptTestFeature.cs`, API model/mapping, prompt editor, seed step |
-| Copilot Workspace | `AIProject`, `AIConversation` + entity columns (EF migration), API models/mapping, project and conversation pickers |
-| Tests | resolver tests per source, override/suppression tests, seed step tests |
+| Core UI | new `uai-knowledge-set-picker` (barrel export) |
+| Agent | `AIStandardAgentConfig.cs`, `AIAgentExecutionOptions.cs`, `AIInlineAgentBuilder.cs`, `AIAgentService.cs` (set the key), agent test feature, API model/mapping, agent editor, seed step |
+| Prompt | `AIPrompt.cs` + entity column (EF migration), `AIPromptExecutionOptions.cs`, `AIPromptService.cs` (set the key), `PromptTestFeature.cs`, API model/mapping, prompt editor, seed step |
+| Tests | resolver (key absent / filtered), agent and prompt services (override vs entity list, inline With/Set), seed step |
+
+No changes to profiles, content, Copilot Workspace or Deploy beyond confirming the new agent config
+field round-trips.

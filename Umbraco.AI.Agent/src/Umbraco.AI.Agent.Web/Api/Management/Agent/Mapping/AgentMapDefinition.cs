@@ -179,6 +179,7 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
                 AllowedToolScopeIds = standard.AllowedToolScopeIds?.ToList() ?? [],
                 OutputSchema = standard.OutputSchema,
                 MemoryMode = MapMemoryModeFromRequest(standard.MemoryMode),
+                IncludePersonalContext = standard.IncludePersonalContext,
                 UserGroupPermissions = MapUserGroupPermissionsFromRequest(standard.UserGroupPermissions)
             },
             OrchestratedAgentConfigModel orchestrated => new AIOrchestratedAgentConfig
@@ -203,6 +204,7 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
                 AllowedToolScopeIds = standard.AllowedToolScopeIds.ToList(),
                 OutputSchema = standard.OutputSchema,
                 MemoryMode = MapMemoryModeToResponse(standard.MemoryMode),
+                IncludePersonalContext = standard.IncludePersonalContext,
                 UserGroupPermissions = MapUserGroupPermissionsToResponse(standard.UserGroupPermissions)
             },
             AIAgentType.Orchestrated when source.Config is AIOrchestratedAgentConfig orchestrated => new OrchestratedAgentConfigModel

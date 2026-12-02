@@ -7,6 +7,12 @@ export { UAI_MEMORY_UPDATED_EVENT, UAI_MEMORY_DELETED_EVENT } from "./components
 export type { UaiMemoryListElement } from "./components/memory-list.element.js";
 export { UAI_EDIT_MEMORY_MODAL } from "./modals/edit-memory/edit-memory-modal.token.js";
 export type { UaiEditMemoryModalData, UaiEditMemoryModalValue } from "./modals/edit-memory/edit-memory-modal.token.js";
-export { formatMemoryDate } from "./format.js";
+export { formatMemoryDate, getProblemMessage, isMemoryNotFound } from "./format.js";
 export { UAI_MEMORY_MAX_LENGTH } from "./types.js";
-export type { UaiMemoryModel, UaiMemoryGroupModel, UaiMemorySavedByModel, UaiMemoryUpdateModel } from "./types.js";
+export type {
+    UaiMemoryModel,
+    UaiMemoryGroupModel,
+    UaiMemorySavedByModel,
+    UaiMemoryUpdateModel,
+    UaiMemoryMoveTargetModel,
+} from "./types.js";

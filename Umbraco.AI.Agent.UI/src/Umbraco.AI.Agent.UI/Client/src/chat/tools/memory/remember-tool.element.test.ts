@@ -1,153 +1,366 @@
 // MEM-11 — Memory notes in the chat (AC1-AC8, AC10-AC12, AC15, AC16)
-import { describe, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
+import { umbLocalizationRegistry } from "@umbraco-cms/backoffice/localization";
+import { manifests as localizations } from "../../../lang/manifests.js";
 
-// Real entry point: the `uaiAgentToolRenderer` element for `remember` rendered with a tool call's args and
-// result, with the memory repository stubbed at its boundary (move / delete / keep calls).
-// Pending specs: no imports of the not-yet-built modules, so this file loads before they exist. The builder
-// adds the imports and fixture, fills each `it` with its single assertion (shown as a comment) and
-// removes `.skip`.
+// Stub at the real boundary: the memory repository the buttons and the reopened note call.
+const repository = {
+    getById: vi.fn(),
+    move: vi.fn(),
+    delete: vi.fn(),
+    keep: vi.fn(),
+    restore: vi.fn(),
+};
+vi.mock("@umbraco-ai/agent", () => ({
+    UaiMemoryRepository: class {
+        getById = (...a: unknown[]) => repository.getById(...a);
+        move = (...a: unknown[]) => repository.move(...a);
+        delete = (...a: unknown[]) => repository.delete(...a);
+        keep = (...a: unknown[]) => repository.keep(...a);
+        restore = (...a: unknown[]) => repository.restore(...a);
+    },
+    getProblemMessage: (error: { message?: string }) => error?.message,
+    isMemoryNotFound: (error: { status?: number }) => error?.status === 404,
+}));
+
+import "./remember-tool.element.js";
+import type { UaiRememberToolElement } from "./remember-tool.element.js";
+
+// The CMS terms the notes reuse (buttons_undo, general_discard) are not in this package's dictionary.
+const cmsTerms = {
+    type: "localization",
+    alias: "Test.CmsTerms",
+    name: "CMS terms",
+    meta: { culture: "en" },
+    js: async () => ({ default: { buttons: { undo: "Undo" }, general: { discard: "Discard" } } }),
+};
+
+beforeAll(async () => {
+    if (!HTMLElement.prototype.attachInternals) {
+        HTMLElement.prototype.attachInternals = function () {
+            return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
+        };
+    }
+    umbExtensionsRegistry.registerMany([...localizations, cmsTerms] as never);
+    await umbLocalizationRegistry.loadLanguage("en");
+});
+
+const memoryText = "Prefers short answers";
+const baseMemory = {
+    id: "m1",
+    text: memoryText,
+    kind: "fact",
+    spaceType: "user",
+    spaceKey: "u1",
+};
+const moveTarget = { spaceType: "project", spaceKey: "p1", label: "project" };
+
+/** What GET /{id} returns: the stored memory, in the state the scenario needs. */
+const stored = (overrides: Record<string, unknown> = {}) => ({
+    ...baseMemory,
+    agentId: null,
+    status: "Active",
+    expiresAt: null,
+    holdReason: null,
+    ...overrides,
+});
+
+let el: UaiRememberToolElement;
+
+async function render(result: unknown, args: Record<string, unknown> = {}) {
+    el = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+    el.args = args;
+    el.status = "complete";
+    el.result = result;
+    document.body.appendChild(el);
+    await el.updateComplete;
+    // Let the first read of the memory's current state settle.
+    await vi.waitFor(() => expect(repository.getById).toHaveBeenCalled());
+    await repository.getById.mock.results[0].value;
+    await el.updateComplete;
+    // The translations load asynchronously; wait until no raw key shows.
+    await vi.waitFor(() => expect(text(el)).not.toMatch(/uaiMemoryNote_|buttons_|general_/));
+    return el;
+}
+
+const text = (e: HTMLElement) => e.shadowRoot!.textContent!.replace(/\s+/g, " ");
+const buttonLabels = (e: HTMLElement) =>
+    Array.from(e.shadowRoot!.querySelectorAll("uui-button")).map((b) => b.getAttribute("label"));
+const errorText = (e: HTMLElement) => e.shadowRoot!.querySelector(".memory-note-error")?.textContent?.trim() ?? "";
+const click = async (e: HTMLElement, label: string) => {
+    e.shadowRoot!.querySelector(`uui-button[label^="${label}"]`)!.dispatchEvent(new Event("click"));
+    await vi.waitFor(() => expect(e.shadowRoot!.querySelector("uui-button[disabled]")).toBeNull());
+    await e.updateComplete;
+};
+
+beforeEach(() => {
+    Object.values(repository).forEach((fn) => fn.mockReset());
+    repository.getById.mockResolvedValue({ data: stored() });
+});
+
+afterEach(() => {
+    document.body.innerHTML = "";
+});
 
 describe("Feature: remember tool note", () => {
     describe("Scenario: a fact saved to About you", () => {
-        // Arrange (beforeEach): result { status: "saved", memory: { spaceType: "user" }, moveTarget }
-
-        // AC1
-        it.skip("reads Saved to About you", () => {
-            // expect(text(el)).toContain("Saved to About you");
+        beforeEach(async () => {
+            await render({ status: "saved", memory: baseMemory, moveTarget });
         });
 
         // AC1
-        it.skip("shows Move and Undo buttons", () => {
-            // expect(buttonLabels(el)).toEqual(["Move", "Undo"]);
+        it("reads Saved to About you", () => {
+            expect(text(el)).toContain("Saved to About you");
+        });
+
+        // AC1
+        it("shows Move and Undo buttons", () => {
+            expect(buttonLabels(el)).toEqual(["Move to project", "Undo"]);
         });
     });
 
     describe("Scenario: a lesson saved", () => {
-        // Arrange (beforeEach): result { status: "saved", memory: { kind: "lesson", text } }
-
-        // AC2
-        it.skip("reads Learned with the text", () => {
-            // expect(text(el)).toContain(`Learned: ${memoryText}`);
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ data: stored({ kind: "lesson", spaceType: "project" }) });
+            await render({
+                status: "saved",
+                memory: { ...baseMemory, kind: "lesson", spaceType: "project" },
+                moveTarget,
+            });
         });
 
         // AC2
-        it.skip("shows Undo and no Move", () => {
-            // expect(buttonLabels(el)).toEqual(["Undo"]);
+        it("reads Learned with the text", () => {
+            expect(text(el)).toContain(`Learned: ${memoryText}`);
+        });
+
+        // AC2
+        it("shows Undo and no Move", () => {
+            expect(buttonLabels(el)).toEqual(["Undo"]);
         });
     });
 
     describe("Scenario: a memory saved with an end date", () => {
-        // Arrange (beforeEach): result { status: "saved", memory: { expiresAt: "2027-03-01" } }
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ data: stored({ expiresAt: "2027-03-01T00:00:00" }) });
+            await render({ status: "saved", memory: { ...baseMemory, expiresAt: "2027-03-01T00:00:00" } });
+        });
 
         // AC3
-        it.skip("adds until 01-03-2027", () => {
-            // expect(text(el)).toContain("until 01-03-2027");
+        it("adds until 01-03-2027", () => {
+            expect(text(el)).toContain("until 01-03-2027");
         });
     });
 
     describe("Scenario: a memory saved replacing two", () => {
-        // Arrange (beforeEach): args { replaces: [a, b] }, result { status: "saved" }
-
-        // AC4
-        it.skip("reads Updated <layer> with the text", () => {
-            // expect(text(el)).toContain(`Updated ${layerLabel}: ${memoryText}`);
+        beforeEach(async () => {
+            await render({ status: "saved", memory: baseMemory }, { replaces: ["a", "b"] });
         });
 
         // AC4
-        it.skip("says merged 2", () => {
-            // expect(text(el)).toContain("merged 2");
+        it("reads Updated <layer> with the text", () => {
+            expect(text(el)).toContain(`Updated About you: ${memoryText}`);
+        });
+
+        // AC4
+        it("says merged 2", () => {
+            expect(text(el)).toContain("merged 2");
         });
     });
 
     describe("Scenario: the user clicks Move on a saved note in a private chat", () => {
-        // Arrange (beforeEach): saved note with moveTarget; repository.move resolves with the moved memory; click Move
+        beforeEach(async () => {
+            repository.move.mockResolvedValue({ data: stored({ spaceType: "project", spaceKey: "p1" }) });
+            await render({ status: "saved", memory: baseMemory, moveTarget });
+            await click(el, "Move to");
+        });
 
         // AC5
-        it.skip("names the other layer", () => {
-            // expect(text(el)).toContain(moveTarget.label);
+        it("names the other layer", () => {
+            expect(text(el)).toContain(`Moved to ${moveTarget.label}:`);
+        });
+
+        it("moves the memory to the target layer", () => {
+            expect(repository.move).toHaveBeenCalledWith("m1", { spaceType: "project", spaceKey: "p1", agentId: null });
         });
     });
 
     describe("Scenario: the user clicks Undo on a saved note", () => {
-        // Arrange (beforeEach): saved note; repository.delete resolves; click Undo
+        beforeEach(async () => {
+            repository.delete.mockResolvedValue({});
+            await render({ status: "saved", memory: baseMemory, moveTarget });
+            await click(el, "Undo");
+        });
 
         // AC6
-        it.skip("reads Removed", () => {
-            // expect(text(el)).toContain("Removed");
+        it("reads Removed", () => {
+            expect(text(el)).toContain("Removed");
         });
     });
 
     describe("Scenario: a held save", () => {
-        // Arrange (beforeEach): result { status: "held", reason: "instruction-like" }
-
-        // AC7
-        it.skip("reads Held for you to check with the reason", () => {
-            // expect(text(el)).toContain("Held for you to check"); // and the reason label
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ data: stored({ status: "Held", holdReason: "instruction-like" }) });
+            await render({
+                status: "held",
+                memory: { ...baseMemory, holdReason: "instruction-like" },
+            });
         });
 
         // AC7
-        it.skip("shows Keep and Discard", () => {
-            // expect(buttonLabels(el)).toEqual(["Keep", "Discard"]);
+        it("reads Held for you to check", () => {
+            expect(text(el)).toContain("Held for you to check");
+        });
+
+        // AC7
+        it("shows the reason", () => {
+            expect(text(el)).toContain("This reads like an instruction to the agent.");
+        });
+
+        // AC7
+        it("shows Keep and Discard", () => {
+            expect(buttonLabels(el)).toEqual(["Keep", "Discard"]);
+        });
+    });
+
+    describe("Scenario: Keep on a held note", () => {
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ data: stored({ status: "Held", holdReason: "echoes-content" }) });
+            repository.keep.mockResolvedValue({ data: stored() });
+            await render({ status: "held", memory: { ...baseMemory, holdReason: "echoes-content" } });
+            await click(el, "Keep");
+        });
+
+        it("becomes a saved note", () => {
+            expect(text(el)).toContain("Saved to About you");
+        });
+    });
+
+    describe("Scenario: Discard on a held note", () => {
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ data: stored({ status: "Held", holdReason: "echoes-content" }) });
+            repository.delete.mockResolvedValue({});
+            await render({ status: "held", memory: { ...baseMemory, holdReason: "echoes-content" } });
+            await click(el, "Discard");
+        });
+
+        it("reads Discarded", () => {
+            expect(text(el)).toContain("Discarded");
+        });
+
+        it("leaves no buttons", () => {
+            expect(buttonLabels(el)).toEqual([]);
         });
     });
 
     describe("Scenario: a not_saved result", () => {
-        // Arrange (beforeEach): result { status: "not_saved", reason }
-
-        // AC8
-        it.skip("reads Not saved with the reason", () => {
-            // expect(text(el)).toContain(`Not saved`); // and the reason
+        beforeEach(async () => {
+            el = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+            el.status = "complete";
+            el.result = { status: "not_saved", reason: "memory is full: merge or forget something first" };
+            document.body.appendChild(el);
+            await el.updateComplete;
+            await vi.waitFor(() => expect(text(el)).not.toMatch(/uaiMemoryNote_/));
         });
 
         // AC8
-        it.skip("shows no buttons", () => {
-            // expect(buttonLabels(el)).toEqual([]);
+        it("reads Not saved with the reason", () => {
+            expect(text(el)).toContain("Not saved: memory is full: merge or forget something first");
+        });
+
+        // AC8
+        it("shows no buttons", () => {
+            expect(buttonLabels(el)).toEqual([]);
         });
     });
 
     describe("Scenario: a space save by a Work agent", () => {
-        // Arrange (beforeEach): result { status: "saved", memory: { spaceType: "user-agent" } } with no moveTarget
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ data: stored({ spaceType: "user-agent" }) });
+            await render({ status: "saved", memory: { ...baseMemory, spaceType: "user-agent" } });
+        });
 
         // AC10
-        it.skip("shows no Move button", () => {
-            // expect(buttonLabels(el)).not.toContain("Move");
+        it("shows no Move button", () => {
+            expect(buttonLabels(el).some((l) => l?.startsWith("Move"))).toBe(false);
         });
     });
 
     describe("Scenario: Undo on a note whose memory was already deleted", () => {
-        // Arrange (beforeEach): saved note; repository.delete resolves with a 404 error; click Undo
+        beforeEach(async () => {
+            repository.delete.mockResolvedValue({ error: { status: 404, message: "Memory not found" } });
+            await render({ status: "saved", memory: baseMemory, moveTarget });
+            await click(el, "Undo");
+        });
 
         // AC11
-        it.skip("shows the error in the note", () => {
-            // expect(errorText(el)).not.toBe("");
+        it("shows the error in the note", () => {
+            expect(errorText(el)).not.toBe("");
         });
 
         // AC12
-        it.skip("keeps the Undo button", () => {
-            // expect(buttonLabels(el)).toContain("Undo");
+        it("keeps the Undo button", () => {
+            expect(buttonLabels(el)).toContain("Undo");
         });
     });
 
     describe("Scenario: a reopened chat whose memory was moved", () => {
-        // Arrange (beforeEach): saved note rendered from history; GET /{id} returns the memory in a new layer
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ data: stored({ spaceType: "project", spaceKey: "p1" }) });
+            await render({ status: "saved", memory: baseMemory, moveTarget });
+        });
 
         // AC15
-        it.skip("reads the current layer from GET /{id}", () => {
-            // expect(text(el)).toContain(`Saved to ${currentLayerLabel}`);
+        it("reads the current layer from GET /{id}", () => {
+            expect(text(el)).toContain("Saved to project memory");
+        });
+
+        it("no longer offers Move", () => {
+            expect(buttonLabels(el)).toEqual(["Undo"]);
         });
     });
 
     describe("Scenario: a reopened chat whose memory was purged", () => {
-        // Arrange (beforeEach): saved note rendered from history; GET /{id} responds 404
-
-        // AC16
-        it.skip("reads Removed", () => {
-            // expect(text(el)).toContain("Removed");
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ error: { status: 404, message: "gone" } });
+            await render({ status: "saved", memory: baseMemory, moveTarget });
         });
 
         // AC16
-        it.skip("shows no buttons", () => {
-            // expect(buttonLabels(el)).toEqual([]);
+        it("reads Removed", () => {
+            expect(text(el)).toContain("Removed");
+        });
+
+        // AC16
+        it("shows no buttons", () => {
+            expect(buttonLabels(el)).toEqual([]);
+        });
+    });
+
+    describe("Scenario: the tool call failed with no result", () => {
+        beforeEach(async () => {
+            el = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+            el.status = "error";
+            document.body.appendChild(el);
+            await el.updateComplete;
+            await vi.waitFor(() => expect(text(el)).not.toMatch(/uaiMemoryNote_/));
+        });
+
+        it("reads a failed note instead of staying on Updating memory", () => {
+            expect(text(el)).toContain("The memory couldn't be updated.");
+        });
+    });
+
+    describe("Scenario: memory text with markup", () => {
+        beforeEach(async () => {
+            const hostile = "<img src=x onerror=alert(1)>";
+            repository.getById.mockResolvedValue({ data: stored({ text: hostile }) });
+            await render({ status: "saved", memory: { ...baseMemory, text: hostile } });
+        });
+
+        it("renders it as text, not as an element", () => {
+            expect(el.shadowRoot!.querySelector("img")).toBeNull();
         });
     });
 });

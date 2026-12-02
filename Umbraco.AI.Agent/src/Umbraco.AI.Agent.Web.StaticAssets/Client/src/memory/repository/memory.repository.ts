@@ -1,9 +1,9 @@
 import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { UaiMemoryServerDataSource } from "./memory.server.data-source.js";
-import type { UaiMemoryUpdateModel } from "../types.js";
+import type { UaiMemoryMoveTargetModel, UaiMemoryUpdateModel } from "../types.js";
 
-/** Edits and deletes saved memories. Every call returns `{ data, error }` and never throws. */
+/** Edits, moves and deletes saved memories. Every call returns `{ data, error }` and never throws. */
 export class UaiMemoryRepository extends UmbControllerBase {
     #dataSource: UaiMemoryServerDataSource;
 
@@ -16,7 +16,27 @@ export class UaiMemoryRepository extends UmbControllerBase {
         return this.#dataSource.update(id, model);
     }
 
-    delete(id: string) {
-        return this.#dataSource.delete(id);
+    /** Pass `{ silent: true }` to skip the error notification when the caller shows the failure itself. */
+    delete(id: string, options?: { silent?: boolean }) {
+        return this.#dataSource.delete(id, options);
+    }
+
+    /** One memory in any state. A 404 (gone) is an `error`; test it with `isMemoryNotFound`. */
+    getById(id: string) {
+        return this.#dataSource.getById(id);
+    }
+
+    move(id: string, target: UaiMemoryMoveTargetModel) {
+        return this.#dataSource.move(id, target);
+    }
+
+    /** Makes a held memory active. */
+    keep(id: string) {
+        return this.#dataSource.keep(id);
+    }
+
+    /** Brings back a forgotten memory. */
+    restore(id: string) {
+        return this.#dataSource.restore(id);
     }
 }

@@ -1,41 +1,157 @@
 // MEM-11 — Memory notes in the chat (AC9, AC13, AC14)
-import { describe, it } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
+import { umbLocalizationRegistry } from "@umbraco-cms/backoffice/localization";
+import { manifests as localizations } from "../../../lang/manifests.js";
 
-// Real entry point: the `uaiAgentToolRenderer` element for `forget` rendered with a tool call's result.
-// Pending specs: no imports of the not-yet-built modules, so this file loads before they exist. The builder
-// adds the imports and fixture, fills each `it` with its single assertion (shown as a comment) and
-// removes `.skip`.
+// Stub at the real boundary: the memory repository the Undo button and the reopened note call.
+const repository = { getById: vi.fn(), restore: vi.fn() };
+vi.mock("@umbraco-ai/agent", () => ({
+    UaiMemoryRepository: class {
+        getById = (...a: unknown[]) => repository.getById(...a);
+        restore = (...a: unknown[]) => repository.restore(...a);
+    },
+    getProblemMessage: (error: { message?: string }) => error?.message,
+    isMemoryNotFound: (error: { status?: number }) => error?.status === 404,
+}));
+
+import "./forget-tool.element.js";
+import type { UaiForgetToolElement } from "./forget-tool.element.js";
+
+// The CMS term the note reuses (buttons_undo) is not in this package's dictionary.
+const cmsTerms = {
+    type: "localization",
+    alias: "Test.CmsTerms",
+    name: "CMS terms",
+    meta: { culture: "en" },
+    js: async () => ({ default: { buttons: { undo: "Undo" } } }),
+};
+
+beforeAll(async () => {
+    if (!HTMLElement.prototype.attachInternals) {
+        HTMLElement.prototype.attachInternals = function () {
+            return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
+        };
+    }
+    umbExtensionsRegistry.registerMany([...localizations, cmsTerms] as never);
+    await umbLocalizationRegistry.loadLanguage("en");
+});
+
+const memoryText = "Product pages keep the old SKU format";
+const forgotten = { id: "m1", text: memoryText, kind: "fact", spaceType: "project", spaceKey: "p1" };
+const stored = (status: string) => ({ ...forgotten, agentId: null, status, expiresAt: null, holdReason: null });
+
+let el: UaiForgetToolElement;
+
+async function render(result: unknown) {
+    el = document.createElement("uai-forget-tool") as UaiForgetToolElement;
+    el.status = "complete";
+    el.result = result;
+    document.body.appendChild(el);
+    await el.updateComplete;
+    await vi.waitFor(() => expect(repository.getById).toHaveBeenCalled());
+    await repository.getById.mock.results[0].value;
+    await el.updateComplete;
+    // The translations load asynchronously; wait until no raw key shows.
+    await vi.waitFor(() => expect(text(el)).not.toMatch(/uaiMemoryNote_|buttons_|general_/));
+}
+
+const text = (e: HTMLElement) => e.shadowRoot!.textContent!.replace(/\s+/g, " ");
+const buttonLabels = (e: HTMLElement) =>
+    Array.from(e.shadowRoot!.querySelectorAll("uui-button")).map((b) => b.getAttribute("label"));
+
+beforeEach(() => {
+    Object.values(repository).forEach((fn) => fn.mockReset());
+    repository.getById.mockResolvedValue({ data: stored("Forgotten") });
+});
+
+afterEach(() => {
+    document.body.innerHTML = "";
+});
 
 describe("Feature: forget tool note", () => {
     describe("Scenario: a forgotten result", () => {
-        // Arrange (beforeEach): result { status: "forgotten", memory: { text } }
+        beforeEach(async () => {
+            await render({ status: "forgotten", memory: forgotten });
+        });
 
         // AC9
-        it.skip("reads Forgot with the text", () => {
-            // expect(text(el)).toContain(`Forgot: ${memoryText}`);
+        it("reads Forgot with the text", () => {
+            expect(text(el)).toContain(`Forgot: ${memoryText}`);
         });
     });
 
     describe("Scenario: a forgotten result offers Undo", () => {
-        // Arrange (beforeEach): result { status: "forgotten", memory: { id, text } }
+        beforeEach(async () => {
+            await render({ status: "forgotten", memory: forgotten });
+        });
 
         // AC13
-        it.skip("shows an Undo button", () => {
-            // expect(buttonLabels(el)).toContain("Undo");
+        it("shows an Undo button", () => {
+            expect(buttonLabels(el)).toContain("Undo");
         });
     });
 
     describe("Scenario: the user clicks Undo on a forgotten note", () => {
-        // Arrange (beforeEach): forgotten note; repository.restore resolves; click Undo
-
-        // AC14
-        it.skip("calls POST /{id}/restore for the memory", () => {
-            // expect(repository.restore).toHaveBeenCalledWith(memoryId);
+        beforeEach(async () => {
+            repository.restore.mockResolvedValue({ data: stored("Active") });
+            await render({ status: "forgotten", memory: forgotten });
+            el.shadowRoot!.querySelector('uui-button[label="Undo"]')!.dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(repository.restore).toHaveBeenCalled());
+            await vi.waitFor(() => expect(text(el)).toContain("Restored"));
         });
 
         // AC14
-        it.skip("reads Restored", () => {
-            // expect(text(el)).toContain("Restored");
+        it("calls POST /{id}/restore for the memory", () => {
+            expect(repository.restore).toHaveBeenCalledWith("m1");
+        });
+
+        // AC14
+        it("reads Restored", () => {
+            expect(text(el)).toContain("Restored");
+        });
+    });
+
+    describe("Scenario: Undo fails because the layer is full", () => {
+        beforeEach(async () => {
+            repository.restore.mockResolvedValue({ error: { message: "The layer is full." } });
+            await render({ status: "forgotten", memory: forgotten });
+            el.shadowRoot!.querySelector('uui-button[label="Undo"]')!.dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".memory-note-error")).not.toBeNull());
+        });
+
+        it("shows the error in place", () => {
+            expect(text(el)).toContain("The layer is full.");
+        });
+
+        it("keeps Undo", () => {
+            expect(buttonLabels(el)).toContain("Undo");
+        });
+    });
+
+    describe("Scenario: the tool call failed with no result", () => {
+        beforeEach(async () => {
+            el = document.createElement("uai-forget-tool") as UaiForgetToolElement;
+            el.status = "error";
+            document.body.appendChild(el);
+            await el.updateComplete;
+            await vi.waitFor(() => expect(text(el)).not.toMatch(/uaiMemoryNote_/));
+        });
+
+        it("reads a failed note instead of staying on Updating memory", () => {
+            expect(text(el)).toContain("The memory couldn't be updated.");
+        });
+    });
+
+    describe("Scenario: a reopened chat whose forgotten memory was purged", () => {
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ error: { status: 404, message: "gone" } });
+            await render({ status: "forgotten", memory: forgotten });
+        });
+
+        // Departs from AC16 on purpose: a forgotten note keeps "Forgot: text" (no "Removed"), since Undo can't work.
+        it("offers no Undo", () => {
+            expect(buttonLabels(el)).toEqual([]);
         });
     });
 });

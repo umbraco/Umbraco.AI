@@ -28,6 +28,11 @@ export function getProblemMessage(error: unknown): string | undefined {
     return error instanceof Error ? error.message : undefined;
 }
 
+/** Whether a failed call was a 404: the memory is gone (purged, expired or not visible to the user). */
+export function isMemoryNotFound(error: unknown): boolean {
+    return UmbApiError.isUmbApiError(error) && error.status === 404;
+}
+
 /**
  * Makes user text safe to pass as HTML content to a dialog that localizes its content. Escapes markup,
  * and writes "#" as an entity so a `#word` in the text can't be read as a localization key.

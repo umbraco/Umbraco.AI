@@ -42,6 +42,13 @@ export interface UaiMemoryUpdateModel {
     expiresAt: string | null;
 }
 
+/** The layer a memory moves to. */
+export interface UaiMemoryMoveTargetModel {
+    spaceType: string;
+    spaceKey: string;
+    agentId?: string | null;
+}
+
 /** One agent's memories in "Your AI". */
 export interface UaiMyAgentMemoryModel {
     agentId: string;

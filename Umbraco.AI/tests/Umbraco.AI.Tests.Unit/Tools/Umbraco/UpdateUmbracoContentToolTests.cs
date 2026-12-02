@@ -176,6 +176,39 @@ public class UpdateUmbracoContentToolTests
             Times.Never);
     }
 
+    [Fact]
+    public async Task ExecuteAsync_SharedAndVariantProperties_SendsSharedWithNoCultureAndVariantWithCulture()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupUser(key, userKey);
+        var contentMock = CreateVariantContentMock(key, "Home", "en-US", "da-DK");
+        contentMock.Setup(x => x.Properties).Returns(new PropertyCollection(
+        [
+            CreatePropertyMock("sharedText", "old").Object,
+            CreatePropertyMock("variantText", "old", variesByCulture: true).Object,
+        ]));
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+        ContentUpdateModel? captured = null;
+        _contentEditingServiceMock
+            .Setup(x => x.UpdateAsync(key, It.IsAny<ContentUpdateModel>(), userKey))
+            .Callback<Guid, ContentUpdateModel, Guid>((_, m, _) => captured = m)
+            .ReturnsAsync(Attempt<ContentUpdateResult, ContentEditingOperationStatus>.Succeed(
+                ContentEditingOperationStatus.Success, new ContentUpdateResult { Content = CreateContentMock(key, "Home", "blogPost").Object }));
+        var values = new Dictionary<string, JsonElement>
+        {
+            ["sharedText"] = JsonDocument.Parse("\"new\"").RootElement,
+            ["variantText"] = JsonDocument.Parse("\"new\"").RootElement,
+        };
+
+        await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, values, "da-DK"), CancellationToken.None);
+
+        var properties = captured!.Properties.ToList();
+        properties.Single(p => p.Alias == "sharedText").Culture.ShouldBeNull();
+        properties.Single(p => p.Alias == "sharedText").Segment.ShouldBeNull();
+        properties.Single(p => p.Alias == "variantText").Culture.ShouldBe("da-DK");
+    }
+
     [Theory]
     [InlineData(false, false)]
     [InlineData(true, true)]

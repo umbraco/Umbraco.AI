@@ -2,7 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core;
@@ -700,6 +702,33 @@ public class ContentPropertyValueOperationHelperTests
         result.Message.ShouldContain("previous value has been kept");
         savedModels.Count.ShouldBe(2);
         savedModels[1].ShouldBe("Old intro");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SetValueSavedAsEmptyButValueUnchanged_BlamesUmbracoNotEditorAndDoesNotRestore()
+    {
+        // The CMS kept the previous value, so nothing changed and there is nothing to restore.
+        var (key, userKey, contentTypeKey) = AllowAuthorization();
+        _contentEditingServiceMock
+            .Setup(x => x.GetAsync(key))
+            .ReturnsAsync(CreateContentMock(contentTypeKey, "Old intro").Object);
+        _dispatcherMock
+            .Setup(x => x.DispatchAsync(It.IsAny<AIPropertyValueDispatchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIPropertyValueDispatchResult.Ok(JsonValue.Create("New intro")));
+        JsonNode? ignored = null;
+        _dispatcherMock.As<IAIPropertyValueReader>()
+            .Setup(x => x.TryReadValue(It.IsAny<AIPropertyValueDispatchRequest>(), out ignored))
+            .Returns(true);
+        AllowUpdate(key, userKey, savedContent: CreateContentMock(contentTypeKey, "Old intro").Object);
+
+        var result = await ExecuteAsync(key, [RootSegment], args: new JsonObject { ["value"] = "New intro" });
+
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldContain("Umbraco kept the previous value");
+        result.Message.ShouldNotContain("could not read");
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(key, It.IsAny<ContentUpdateModel>(), userKey),
+            Times.Once);
     }
 
     [Fact]

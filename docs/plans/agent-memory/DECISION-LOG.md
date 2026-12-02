@@ -326,3 +326,7 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Delete restores linked Replaced rows within 7 days only when the deleted memory is Active, and refuses with Full if they do not fit; bulk deletes publish no notifications and cannot be vetoed (GDPR) (feature-build, task 9, agent)
 - **02-12-2026** Deleting/Deleted notifications derive from core AIEntity bases so carry only EntityId (feature-build, task 9, agent)
 - **02-12-2026** MEM-02 AC6 and MEM-12 AC7 are regression guards only (service never deletes on a switch change); move specs mock the effective-memory rule (feature-build, task 9, agent)
+- **02-12-2026** Memory tools are a per-run AIMemoryTools built from AIMemoryToolsRun (user, space, AboutYouAllowed, visible memories, memory block resource id); T11 must build the run and show AIShortIdMap ids in the block (feature-build, task T10, agent)
+- **02-12-2026** Short ids are 32-char no-dash Guid prefixes, min 8, lengthened per run; later saves can make a held id ambiguous, which is refused not guessed (feature-build, task T10, agent)
+- **02-12-2026** Outside content for checks: last user message attachments, tool results after it (minus remember/forget), entity/element parts from runtime context, Always AdditionalResources minus the memory block (feature-build, task T10, agent)
+- **02-12-2026** remember expires is YYYY-MM-DD stored as start of next UTC day; empty/over-300 text refused before save checks to save the Decision model call (feature-build, task T10, agent)

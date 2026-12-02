@@ -205,7 +205,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Agent: in the run
 
-- [ ] **T10** - story: MEM-04 (AC5, AC6, AC9-AC12), MEM-05 (AC1, AC5-AC9), MEM-07 (all).
+- [x] **T10** - story: MEM-04 (AC5, AC6, AC9-AC12), MEM-05 (AC1, AC5-AC9), MEM-07 (all).
   `AIMemoryTools`: `remember` and `forget` as plain functions with the argument and result
   shapes in SPEC "Agent tools"; short ids through internal `AIShortIdMap` (first 8 characters,
   lengthened only where two would clash, ambiguous ids refused; ARCHITECTURE "Short ids") mapped

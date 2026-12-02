@@ -90,9 +90,20 @@ Choices made during the build that this file left open. Dated, with who decided.
 - 02-12-2026: Tree order from IDocumentNavigationQueryService, entities from IEntityService loaded in groups of 2000; a start-node user's root list is filtered by the read authorizer, as the backoffice tree does (change-build, task 1, agent)
 - 02-12-2026: Search result names come from the entity (default-language name), not the published item in the ambient culture; media still resolves from the published cache (change-build, task 2, agent)
 
+- 02-12-2026: `ParentKey` stays a required `Guid`; the empty GUID lists root pages. A
+  `= default` made it optional but broke the tool schema live (every agent with tools failed);
+  `Guid?` would change public types. A new test builds every core tool's schema. (change-build,
+  smoke fix, agent)
+- 02-12-2026: Names, published state and URL follow the requested culture, else the current one,
+  falling back to the default name. Each tool gets an optional `Culture` init property (binary
+  compatible). A page not published in that culture, or unroutable ("#"), has no URL. Replaces the
+  earlier default-language-name choice, which undid part of #821. (maintainer, stop 2)
+
 ## Follow-ups
 
 - Semantic search can't find draft pages: its index only holds published content. Drafted as an issue.
+- Tool results show the default-language name on multilingual sites: folded in at stop 2.
+- Children tool loads every child before paging; a very large folder costs several queries per call. Left as is (the old code also checked access per child).
 
 ## Log
 

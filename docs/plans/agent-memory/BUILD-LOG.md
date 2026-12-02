@@ -1,0 +1,8 @@
+# Build log: agent-memory
+
+Demo site: https://127.0.0.1:44303 | start: `cd demos/v18/Umbraco.AI.DemoSite && dotnet run --launch-profile DemoSite` | log: /private/tmp/claude-501/-Users-matt-Documents-Work-Umbraco-Umbraco-AI/c579b430-01c6-497d-9997-611b4d7df7e7/scratchpad/demosite.log
+PR: https://github.com/umbraco/Umbraco.AI/pull/811
+
+## Tasks
+
+- **T1** `994dfc620` Settings unit tests 204 passed/2 skipped (AC11 and an old PersonalContext spec pending); dotnet build Umbraco.AI.slnx ok; reviewer PASS round 1; smoke on demo site: GET settings 200 with additional {}, PUT unchanged 200, PUT unknown key 400 with built-ins unchanged (no screen)

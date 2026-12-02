@@ -22,7 +22,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Core: settings extension
 
-- [ ] **T1** - story: MEM-01 (AC1-AC4, AC7-AC10, AC12). Server side of the settings extension in
+- [x] **T1** - story: MEM-01 (AC1-AC4, AC7-AC10, AC12). Server side of the settings extension in
   `Umbraco.AI/src`: `AISettingDefinition` (key, type, default), `IAISettingsProvider`,
   `AISettingsProviderCollection` + `LazyCollectionBuilderBase` builder + `AISettingsProviders()`
   extension (mirror `AIGuardrailEvaluators()`), `AISettings` gains an additional-values map,

@@ -1,7 +1,10 @@
 using System.ComponentModel;
+
 using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Extensions;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Entities;
 using Umbraco.Cms.Core.Models.PublishedContent;
@@ -224,7 +227,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
             var filters = new List<Filter>
             {
                 // Keeps recycle bin items out, as the backoffice search does.
-                new KeywordFilter(global::Umbraco.Cms.Core.Constants.Search.FieldNames.PathIds, [recycleBinKey.ToString("D")], true),
+                new KeywordFilter(global::Umbraco.Cms.Core.Constants.Search.FieldNames.PathIds, [recycleBinKey.AsKeyword()], true),
             };
 
             // Tag filter - only when explicit Tags parameter provided. Values within a filter are ORed.
@@ -250,7 +253,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
     /// pass sends the query as typed (the CMS searcher requires every word to match). If that fills fewer than
     /// <paramref name="maxResults"/>, and the query has several words, a second pass searches each word on its
     /// own and appends what is new. The searcher is called at most indexes x cultures x (1 + MaxFallbackWords)
-    /// times; the published cache and the authorizer are consulted for at most MaxCandidates distinct items.
+    /// times; the entity service (content), the published media cache and the authorizer are consulted for at
+    /// most MaxCandidates distinct items.
     /// </summary>
     private async Task<IReadOnlyList<UmbracoSearchResultItem>> SearchAndEnrichAsync(
         SearchPlan plan,
@@ -312,8 +316,9 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
             {
                 foreach (var culture in plan.Cultures)
                 {
-                    // A null access context only matches unprotected content, the same as the CMS's public
-                    // search; member-protected pages must not be offered to the model.
+                    // The draft indexes hold no member protection, so a null access context matches every
+                    // item, as in the backoffice search. What the user may see is decided per result by the
+                    // backoffice read authorizer.
                     var result = await index.Searcher.SearchAsync(
                         index.Alias,
                         query: query,

@@ -289,7 +289,7 @@ public class SearchUmbracoToolMergeTests : IDisposable
     }
 
     [Fact]
-    public async Task SearchesWithoutAnAccessContext_SoProtectedContentIsNotReturned()
+    public async Task SearchesWithoutAnAccessContext_AsTheBackofficeSearchDoes()
     {
         // Arrange
         SetLanguages("en-US", "da-DK");
@@ -297,7 +297,7 @@ public class SearchUmbracoToolMergeTests : IDisposable
         // Act
         await SearchAsync("red shoes");
 
-        // Assert — a null access context only matches unprotected content in the CMS searcher.
+        // Assert — the draft indexes hold no member protection; the read authorizer decides visibility.
         _searcher.Calls.ShouldNotBeEmpty();
         _searcher.Calls.ShouldAllBe(x => x.AccessContext == null);
     }

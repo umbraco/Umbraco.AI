@@ -1,5 +1,7 @@
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core;

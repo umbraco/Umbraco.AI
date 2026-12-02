@@ -59,5 +59,10 @@ public enum AIMemoryOperationStatus
     /// <summary>
     /// The space is malformed: "about you" with an agent, or "you + this agent" without one.
     /// </summary>
-    InvalidSpace
+    InvalidSpace,
+
+    /// <summary>
+    /// The user's personal memory switch couldn't be stored.
+    /// </summary>
+    PreferenceNotSaved
 }

@@ -50,6 +50,19 @@ internal sealed class AIEffectiveMemoryResolver : IAIEffectiveMemoryResolver
         return await ResolvePersonalSwitchAsync(userKey, policy, cancellationToken);
     }
 
+    /// <inheritdoc />
+    public async Task<AIMemoryOperationStatus> SetPersonalSwitchAsync(Guid userKey, bool enabled, CancellationToken cancellationToken = default)
+    {
+        var policy = await _settingsService.GetSettingValueAsync<AIPersonalMemoryPolicy>(AIMemorySettings.PersonalMemoryKey, cancellationToken);
+        if (policy == AIPersonalMemoryPolicy.NotAllowed)
+        {
+            return AIMemoryOperationStatus.AboutYouNotAllowed;
+        }
+
+        var saved = await _userPreference.SetAboutYouEnabledAsync(userKey, enabled, cancellationToken);
+        return saved.Success ? AIMemoryOperationStatus.Success : AIMemoryOperationStatus.PreferenceNotSaved;
+    }
+
     private async Task<bool> ResolvePersonalSwitchAsync(Guid userKey, AIPersonalMemoryPolicy policy, CancellationToken cancellationToken)
     {
         if (policy == AIPersonalMemoryPolicy.NotAllowed)

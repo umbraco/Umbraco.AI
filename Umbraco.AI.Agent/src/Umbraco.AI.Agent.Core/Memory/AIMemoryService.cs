@@ -401,6 +401,22 @@ internal sealed class AIMemoryService : IAIMemoryService
            + await _repository.DeleteBySpaceKeyAsync(AIMemorySpaceTypes.UserAgent, userKey, cancellationToken);
 
     /// <inheritdoc />
+    public Task<bool> GetPersonalMemorySwitchAsync(Guid userKey, CancellationToken cancellationToken = default)
+        => _effectiveMemoryResolver.ResolvePersonalSwitchAsync(userKey, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<Attempt<AIMemoryOperationStatus>> SetPersonalMemorySwitchAsync(
+        Guid userKey,
+        bool enabled,
+        CancellationToken cancellationToken = default)
+    {
+        var status = await _effectiveMemoryResolver.SetPersonalSwitchAsync(userKey, enabled, cancellationToken);
+        return status == AIMemoryOperationStatus.Success
+            ? Attempt.Succeed(status)
+            : Attempt.Fail(status);
+    }
+
+    /// <inheritdoc />
     public Task<int> DeleteMemoriesByAgentAsync(Guid agentId, CancellationToken cancellationToken = default)
         => _repository.DeleteByAgentAsync(AIMemorySpaceTypes.UserAgent, agentId, cancellationToken);
 

@@ -149,4 +149,23 @@ public interface IAIMemoryService
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>How many were deleted.</returns>
     Task<int> DeleteMemoriesByAgentAsync(Guid agentId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a user's "let agents remember things about me" switch after the site policy: off under
+    /// <c>NotAllowed</c>, otherwise the user's own choice, otherwise on under <c>Allowed</c> and off under <c>OptIn</c>.
+    /// </summary>
+    /// <param name="userKey">The user.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task<bool> GetPersonalMemorySwitchAsync(Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores a user's "let agents remember things about me" switch. Stored "about you" memories are untouched.
+    /// </summary>
+    /// <param name="userKey">The user.</param>
+    /// <param name="enabled">The user's choice.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// Success, or <see cref="AIMemoryOperationStatus.AboutYouNotAllowed"/> when the site doesn't allow personal memory.
+    /// </returns>
+    Task<Attempt<AIMemoryOperationStatus>> SetPersonalMemorySwitchAsync(Guid userKey, bool enabled, CancellationToken cancellationToken = default);
 }

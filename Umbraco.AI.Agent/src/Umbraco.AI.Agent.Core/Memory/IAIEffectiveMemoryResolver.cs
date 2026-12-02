@@ -23,4 +23,16 @@ internal interface IAIEffectiveMemoryResolver
     /// <param name="userKey">The user.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     Task<bool> ResolvePersonalSwitchAsync(Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Stores a user's "let agents remember things about me" switch, unless the site doesn't allow personal memory.
+    /// </summary>
+    /// <param name="userKey">The user.</param>
+    /// <param name="enabled">The user's choice.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>
+    /// Success, <see cref="AIMemoryOperationStatus.AboutYouNotAllowed"/> under <c>NotAllowed</c>, or
+    /// <see cref="AIMemoryOperationStatus.PreferenceNotSaved"/> when the choice couldn't be stored.
+    /// </returns>
+    Task<AIMemoryOperationStatus> SetPersonalSwitchAsync(Guid userKey, bool enabled, CancellationToken cancellationToken = default);
 }

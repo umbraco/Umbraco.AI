@@ -1,5 +1,6 @@
 // MEM-09 — Other packages add their own memory spaces (AC1-AC6)
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Mvc;
 using Shouldly;
 using Umbraco.AI.Agent.Core.Configuration;
 using Umbraco.AI.Agent.Core.Memory;
@@ -10,9 +11,6 @@ namespace Umbraco.AI.Agent.Tests.Unit.Memory;
 
 // AC1, AC2, AC5: AIMemorySpaceResolverCollection (test resolver first, UserAgentMemorySpaceResolver last).
 // AC1's load and save are the provider's (T9) and the remember tool's (T10) use of the resolved space. AC3, AC4: the memory Management API controllers (T14) over the real service.
-//
-// Pending specs: each body is the intended arrange/act/assert as comments. The builder replaces
-// the comments with code and removes the Skip.
 public class MemorySpaceResolverTests
 {
     private const string TestKey = "Test.Key";
@@ -205,13 +203,33 @@ public class MemorySpaceResolverTests
         private readonly Guid _userA = Guid.NewGuid();
         private readonly Guid _userB = Guid.NewGuid();
 
-        // AC5
-        // AC5 (T14 maps the denied read to a 404 in the controller)
-        [Fact(Skip = "Pending")]
-        public void GetMemoriesForAnotherUsersSpace_ReturnsNotFound()
+        // AC5 (the controller maps the denied read to a 404)
+        [Fact]
+        public async Task GetMemoriesForAnotherUsersSpace_ReturnsNotFound()
         {
-            // When: user B calls GET memories?spaceType=user&spaceKey=<A>
-            // Then: result.ShouldBeAssignableTo<NotFoundResult>();
+            var harness = new MemoryApiHarness();
+            harness.Repository.Seed(new AIMemorySpace(AIMemorySpaceTypes.User, _userA));
+
+            (await harness.Space().GetMemoriesBySpace(AIMemorySpaceTypes.User, _userA)).ShouldBeOfType<NotFoundObjectResult>();
+        }
+
+        [Fact]
+        public async Task GetAnotherUsersMemoryById_ReturnsNotFound()
+        {
+            var harness = new MemoryApiHarness();
+            var theirs = harness.Repository.Seed(new AIMemorySpace(AIMemorySpaceTypes.User, _userA));
+
+            (await harness.ById().GetMemoryById(theirs.Id)).ShouldBeOfType<NotFoundObjectResult>();
+        }
+
+        [Fact]
+        public async Task DeleteAnotherUsersMemory_ReturnsNotFoundAndKeepsIt()
+        {
+            var harness = new MemoryApiHarness();
+            var theirs = harness.Repository.Seed(new AIMemorySpace(AIMemorySpaceTypes.UserAgent, _userA, Guid.NewGuid()));
+
+            (await harness.Delete().DeleteMemory(theirs.Id)).ShouldBeOfType<NotFoundObjectResult>();
+            harness.Repository.Find(theirs.Id).ShouldNotBeNull();
         }
 
         // AC5 (resolver level: the owner denies the read)

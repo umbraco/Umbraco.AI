@@ -64,7 +64,7 @@ result fields added as `init` properties rather than new positional parameters.
       without the published cache, add published state, URL only when published, update the
       tool description. Tests: a draft at root and a draft child are found; a start-node user
       doesn't get pages outside it.
-- [ ] `semantic_search` description says it covers published pages only and to use
+- [x] `semantic_search` description says it covers published pages only and to use
       `search_umbraco` to find drafts.
 
 ## Out of scope
@@ -101,3 +101,4 @@ Demo site: demos/v18/Umbraco.AI.DemoSite, started at the end for the smoke test 
 
 - Task 1: `6f4fd3d1d`. 2538 unit tests pass; draft at root and draft child listed, start-node user can't see outside; review PASS (round 2, chunked entity loads)
 - Task 2: `bf8b9f879`. 2544 unit tests pass; draft at root and draft child found, trashed and outside-start-node hits dropped; fail-first on trash exclusion; review PASS
+- Task 3: `09cc0d250`. Search unit tests 52 pass; description-only change, reviewed inline

@@ -339,7 +339,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   off, the next run's doesn't.
   depends-on: T35, T37
 
-- [ ] **T39** - story: MEM-20 (AC5-AC7, AC9), MEM-19 (AC6, AC9). `IncludePersonalContext` on
+- [x] **T39** - story: MEM-20 (AC5-AC7, AC9), MEM-19 (AC6, AC9). `IncludePersonalContext` on
   `AIPrompt` (default false), wired like `IncludeEntityContext`: `AIPromptEntity`, factory,
   DbContext, migration `UmbracoAIPrompt_AddIncludePersonalContext` (SQL Server and SQLite, default
   0), `AIPromptVersionableEntityAdapter`, create, update and response models and mapping, and

@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Microsoft.Extensions.Options;
+
 using Moq;
 
 using Shouldly;
@@ -9,6 +11,7 @@ using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Actions;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.ContentEditing;
 using Umbraco.Cms.Core.PropertyEditors;
@@ -26,6 +29,7 @@ public class UpdateUmbracoContentToolTests
     private readonly Mock<ITemplateService> _templateServiceMock;
     private readonly Mock<IAIPropertyValueDispatcher> _dispatcherMock;
     private readonly Mock<ILanguageService> _languageServiceMock = new();
+    private readonly ContentSettings _contentSettings = new();
     private readonly IAITool _tool;
 
     public UpdateUmbracoContentToolTests()
@@ -37,7 +41,7 @@ public class UpdateUmbracoContentToolTests
         _dispatcherMock
             .Setup(x => x.DispatchAsync(It.IsAny<AIPropertyValueDispatchRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(AIPropertyValueDispatchResult.Ok(null));
-        _tool = new UpdateUmbracoContentTool(_contentEditingServiceMock.Object, _authorizerMock.Object, new PropertyEditorCollection(new DataEditorCollection(() => [])), Mock.Of<IJsonSerializer>(), _templateServiceMock.Object, _dispatcherMock.Object, _languageServiceMock.Object);
+        _tool = new UpdateUmbracoContentTool(_contentEditingServiceMock.Object, _authorizerMock.Object, new PropertyEditorCollection(new DataEditorCollection(() => [])), Mock.Of<IJsonSerializer>(), _templateServiceMock.Object, _dispatcherMock.Object, _languageServiceMock.Object, Mock.Of<IOptionsMonitor<ContentSettings>>(m => m.CurrentValue == _contentSettings));
     }
 
     private static Mock<IContent> CreateContentMock(Guid key, string name, string contentTypeAlias, IEnumerable<IProperty>? properties = null)
@@ -243,6 +247,105 @@ public class UpdateUmbracoContentToolTests
         capturedModel!.Variants.Single().Name.ShouldBe("New Name");
         capturedModel.Variants.Single().Culture.ShouldBe("en-US");
         capturedModel.Properties.Single().Alias.ShouldBe("summary");
+    }
+
+    private void SetupSharedPropertyPage(Guid key, Guid userKey, string defaultIso, params string[] deniedCultures)
+    {
+        SetupUser(key, userKey, deniedCultures);
+        _languageServiceMock.Setup(x => x.GetDefaultIsoCodeAsync()).ReturnsAsync(defaultIso);
+        var contentMock = CreateVariantContentMock(key, "Home", "en-US", "da-DK");
+        contentMock.Setup(x => x.Properties).Returns(new PropertyCollection(
+        [
+            CreatePropertyMock("sharedText", "old").Object,
+            CreatePropertyMock("variantText", "old", variesByCulture: true).Object,
+        ]));
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+    }
+
+    private void SetupUpdateCapture(Guid key, Guid userKey, out Func<ContentUpdateModel?> captured)
+    {
+        ContentUpdateModel? model = null;
+        _contentEditingServiceMock
+            .Setup(x => x.UpdateAsync(key, It.IsAny<ContentUpdateModel>(), userKey))
+            .Callback<Guid, ContentUpdateModel, Guid>((_, m, _) => model = m)
+            .ReturnsAsync(Attempt<ContentUpdateResult, ContentEditingOperationStatus>.Succeed(
+                ContentEditingOperationStatus.Success, new ContentUpdateResult { Content = CreateContentMock(key, "Home", "blogPost").Object }));
+        captured = () => model;
+    }
+
+    private static Dictionary<string, JsonElement> Values(params string[] aliases)
+        => aliases.ToDictionary(a => a, _ => JsonDocument.Parse("\"new\"").RootElement);
+
+    [Fact]
+    public async Task ExecuteAsync_SharedPropertyWithoutDefaultLanguageAccess_IsRefusedAndNothingSaved()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupSharedPropertyPage(key, userKey, "en-US", deniedCultures: "en-US");
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, Values("sharedText"), "da-DK"), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<UpdateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldStartWith("Shared properties can only be edited in the default language", Case.Sensitive);
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SharedPropertyWithSettingOn_IsAllowed()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        _contentSettings.AllowEditInvariantFromNonDefault = true;
+        SetupSharedPropertyPage(key, userKey, "en-US", deniedCultures: "en-US");
+        SetupUpdateCapture(key, userKey, out _);
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, Values("sharedText"), "da-DK"), CancellationToken.None);
+
+        result.ShouldBeOfType<UpdateUmbracoContentResult>().Success.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SharedPropertyWithDefaultLanguageAccess_IsAllowed()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupSharedPropertyPage(key, userKey, "en-US");
+        SetupUpdateCapture(key, userKey, out _);
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, Values("sharedText"), "da-DK"), CancellationToken.None);
+
+        result.ShouldBeOfType<UpdateUmbracoContentResult>().Success.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CultureVariantPropertyWithoutDefaultLanguageAccess_IsAllowed()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupSharedPropertyPage(key, userKey, "en-US", deniedCultures: "en-US");
+        SetupUpdateCapture(key, userKey, out _);
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, Values("variantText"), "da-DK"), CancellationToken.None);
+
+        result.ShouldBeOfType<UpdateUmbracoContentResult>().Success.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SharedAndVariantProperties_SendsSharedWithNoCultureAndVariantWithCulture()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupSharedPropertyPage(key, userKey, "en-US");
+        SetupUpdateCapture(key, userKey, out var captured);
+
+        await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, Values("sharedText", "variantText"), "da-DK"), CancellationToken.None);
+
+        var properties = captured()!.Properties.ToList();
+        properties.Single(p => p.Alias == "sharedText").Culture.ShouldBeNull();
+        properties.Single(p => p.Alias == "sharedText").Segment.ShouldBeNull();
+        properties.Single(p => p.Alias == "variantText").Culture.ShouldBe("da-DK");
     }
 
     [Fact]

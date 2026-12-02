@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { firstValueFrom, of } from "@umbraco-cms/backoffice/external/rxjs";
 import { UaiBlockAdapter } from "./block.adapter.js";
 
@@ -62,5 +62,124 @@ describe("UaiBlockAdapter.getNameObservable", () => {
         const name = await firstValueFrom(adapter.getNameObservable(ctx)!);
 
         expect(name).toBe("Block");
+    });
+});
+
+/**
+ * The block's content element manager has its own property write guard. The adapter asks it before staging a
+ * value, so Copilot can't write into a field the editor shows as read-only.
+ */
+describe("UaiBlockAdapter.applyValueChange write guard", () => {
+    const adapter = new UaiBlockAdapter();
+    const SHARED_MESSAGE = "Shared properties can only be edited in the default language";
+
+    function workspace(guard?: unknown, opts: { variesByCulture?: boolean; readOnlyGuard?: unknown } = {}) {
+        const setPropertyValue = vi.fn(async () => {});
+        return {
+            setPropertyValue,
+            ctx: {
+                IS_BLOCK_WORKSPACE_CONTEXT: true as const,
+                content: {
+                    getVariantId: () => ({ culture: "da-DK", segment: null }),
+                    getValues: () => [
+                        { alias: "title", value: "Old", culture: null, segment: null, editorAlias: "Umbraco.TextBox" },
+                    ],
+                    propertyWriteGuard: guard,
+                    readOnlyGuard: opts.readOnlyGuard,
+                    setPropertyValue,
+                    structure: {
+                        getPropertyStructureByAlias: async () => ({
+                            unique: "prop-1",
+                            alias: "title",
+                            name: "Title",
+                            dataType: { unique: "dt-1" },
+                            variesByCulture: opts.variesByCulture ?? false,
+                        }),
+                    },
+                },
+            },
+        };
+    }
+
+    it("stages the value when the guard permits it", async () => {
+        const { ctx, setPropertyValue } = workspace({ getIsPermittedForVariantAndProperty: () => true });
+
+        const result = await adapter.applyValueChange(ctx, { path: "title", value: "New" });
+
+        expect(result.success).toBe(true);
+        expect(setPropertyValue).toHaveBeenCalled();
+    });
+
+    it("refuses with the rule's message and stages nothing when the guard denies it", async () => {
+        const { ctx, setPropertyValue } = workspace({
+            getIsPermittedForVariantAndProperty: () => false,
+            getRules: () => [{ permitted: false, message: SHARED_MESSAGE, datasetVariantId: { culture: "da-DK" } }],
+        });
+
+        const result = await adapter.applyValueChange(ctx, { path: "title", value: "New" });
+
+        expect(result).toEqual({ success: false, error: SHARED_MESSAGE });
+        expect(setPropertyValue).not.toHaveBeenCalled();
+    });
+
+    it("asks the guard with the block's own dataset variant, not the culture the tool sent", async () => {
+        const getIsPermittedForVariantAndProperty = vi.fn(() => false);
+        const { ctx, setPropertyValue } = workspace({
+            getIsPermittedForVariantAndProperty,
+            getRules: () => [{ permitted: false, message: SHARED_MESSAGE, datasetVariantId: { culture: "da-DK" } }],
+        });
+
+        const result = await adapter.applyValueChange(ctx, { path: "title", value: "New" });
+
+        const [propertyVariantId, , datasetVariantId] = getIsPermittedForVariantAndProperty.mock
+            .calls[0] as unknown as [{ culture: string | null }, unknown, { culture: string | null }];
+        expect(propertyVariantId.culture).toBeNull();
+        expect(datasetVariantId.culture).toBe("da-DK");
+        expect(result.error).toBe(SHARED_MESSAGE);
+        expect(setPropertyValue).not.toHaveBeenCalled();
+    });
+
+    it("stages the value when the block workspace has no guard", async () => {
+        const { ctx, setPropertyValue } = workspace(undefined);
+
+        const result = await adapter.applyValueChange(ctx, { path: "title", value: "New" });
+
+        expect(result.success).toBe(true);
+        expect(setPropertyValue).toHaveBeenCalled();
+    });
+
+    it("checks a culture-variant property for the culture it is written to, not the block's dataset", async () => {
+        const getIsPermittedForVariantAndProperty = vi.fn(() => true);
+        const { ctx } = workspace({ getIsPermittedForVariantAndProperty }, { variesByCulture: true });
+
+        await adapter.applyValueChange(ctx, { path: "title", value: "New", culture: "en-US" });
+
+        const [propertyVariantId, , datasetVariantId] = getIsPermittedForVariantAndProperty.mock
+            .calls[0] as unknown as [{ culture: string | null }, unknown, { culture: string | null }];
+        expect(propertyVariantId.culture).toBe("en-US");
+        expect(datasetVariantId.culture).toBe("da-DK");
+    });
+
+    it("refuses with the rule's message when the read-only guard marks the block's variant read-only", async () => {
+        const { ctx, setPropertyValue } = workspace(
+            { getIsPermittedForVariantAndProperty: () => true },
+            {
+                readOnlyGuard: {
+                    getIsPermittedForVariant: (v: { culture: string | null }) => v.culture === "da-DK",
+                    getRules: () => [
+                        {
+                            permitted: true,
+                            message: "No access to this language",
+                            variantId: { culture: "da-DK", segment: null },
+                        },
+                    ],
+                },
+            },
+        );
+
+        const result = await adapter.applyValueChange(ctx, { path: "title", value: "New" });
+
+        expect(result).toEqual({ success: false, error: "No access to this language" });
+        expect(setPropertyValue).not.toHaveBeenCalled();
     });
 });

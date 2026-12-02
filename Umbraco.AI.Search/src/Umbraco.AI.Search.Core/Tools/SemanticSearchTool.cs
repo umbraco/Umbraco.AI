@@ -135,6 +135,7 @@ public class SemanticSearchTool : AIToolBase<SemanticSearchArgs>
         "Searches Umbraco content using semantic similarity (meaning-based search). " +
         "Two modes: (1) provide a text Query to find content about that topic, or " +
         "(2) provide a DocumentId to find content similar to an existing page — perfect for discovering related content from the current content item in context. " +
+        "Only published pages are covered: unpublished (draft) pages are not found here, so use search_umbraco to find those. " +
         "Returns matching content items with name, type, URL, and similarity score. " +
         "**IMPORTANT** Use the Key from results to reference content items in other tools like get_umbraco_content.";
 

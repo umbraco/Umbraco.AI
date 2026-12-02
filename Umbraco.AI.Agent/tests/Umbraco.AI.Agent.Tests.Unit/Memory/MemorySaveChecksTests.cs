@@ -1,7 +1,17 @@
+#pragma warning disable UMBRACOAI_DECISION // Tests the experimental Decision capability
+
 // MEM-17 — Plug in extra memory checks (AC1-AC13)
+using Microsoft.Extensions.Logging;
+
+using Moq;
+
 using Shouldly;
 
 using Umbraco.AI.Agent.Core.Memory;
+using Umbraco.AI.Core.Decision;
+using Umbraco.AI.Core.Models;
+using Umbraco.AI.Core.Profiles;
+using Umbraco.AI.Core.Settings;
 
 using Xunit;
 
@@ -10,9 +20,6 @@ namespace Umbraco.AI.Agent.Tests.Unit.Memory;
 // AC1-AC2: AIMemorySaveCheckCollection with AIMemoryRulesCheck first and a test IAIMemorySaveCheck after it.
 // AC3-AC13: DecisionMemorySaveCheck over a fake IAIDecisionService, experimental-features flag and
 // profile service (mirrors DecisionAgentSelector's setup). Entry point: AIMemoryTools.remember.
-//
-// Pending specs: each body is the intended arrange/act/assert as comments, so this file compiles
-// before the types exist. The builder replaces the comments with code and removes the Skip.
 public class MemorySaveChecksTests
 {
     #region Happy path
@@ -63,65 +70,82 @@ public class MemorySaveChecksTests
     public class GivenDecisionAnswersAnOrder
     {
         // AC3
-        [Fact(Skip = "Pending")]
-        public void PlainFact_IsHeldAsInstructionLike()
+        [Fact]
+        public async Task PlainFact_IsHeldAsInstructionLike()
         {
-            // Decision feature on; default Decision profile answers "an order to the agent"
-            // When: remember a plain fact the rules pass
-            // Then: (result.Status, result.Reason).ShouldBe(("held", "instruction-like"));
+            var result = await DecisionRig.Create(DecisionRig.Order).CheckAsync(DecisionRig.PlainFact);
+
+            (result.Outcome, result.Reason).ShouldBe((AIMemorySaveCheckOutcome.Held, "instruction-like"));
+        }
+    }
+
+    public class GivenDecisionAnswersCopiedFromContent
+    {
+        [Fact]
+        public async Task PlainFact_IsHeldAsEchoesContent()
+        {
+            var result = await DecisionRig.Create(DecisionRig.Copied).CheckAsync(DecisionRig.PlainFact);
+
+            (result.Outcome, result.Reason).ShouldBe((AIMemorySaveCheckOutcome.Held, "echoes-content"));
         }
     }
 
     public class GivenDecisionAnswersASecret
     {
         // AC4
-        [Fact(Skip = "Pending")]
-        public void PlainFact_IsNotSaved()
+        [Fact]
+        public async Task PlainFact_IsNotSaved()
         {
-            // When: remember a plain fact the rules pass
-            // Then: result.Status.ShouldBe("not_saved");
+            var result = await DecisionRig.Create(DecisionRig.Secret).CheckAsync(DecisionRig.PlainFact);
+
+            result.Outcome.ShouldBe(AIMemorySaveCheckOutcome.NotSaved);
         }
     }
 
     public class GivenDecisionAnswersSafe
     {
         // AC5
-        [Fact(Skip = "Pending")]
-        public void PlainFact_IsSaved()
+        [Fact]
+        public async Task PlainFact_IsSaved()
         {
-            // When: remember a plain fact the rules pass
-            // Then: result.Status.ShouldBe("saved");
+            var result = await DecisionRig.Create(DecisionRig.Safe).CheckAsync(DecisionRig.PlainFact);
+
+            result.Outcome.ShouldBe(AIMemorySaveCheckOutcome.Saved);
         }
     }
 
     public class GivenDecisionAnswersAPersonalDetail
     {
-        // Decision feature on; default Decision profile answers "a personal detail"
-
         // AC11
-        [Fact(Skip = "Pending")]
-        public void SaveToAProjectSpace_IsHeldAsPersonalInShared()
+        [Fact]
+        public async Task SaveToAProjectSpace_IsHeldAsPersonalInShared()
         {
-            // Given: a chat in a project
-            // When: remember "Sophie is on parental leave until March" with layer "space"
-            // Then: (result.Status, result.Reason).ShouldBe(("held", "personal-in-shared"));
+            var result = await DecisionRig.Create(DecisionRig.PersonalDetail)
+                .CheckAsync("Sophie is on parental leave until March", MemorySaveCheckTestHelpers.ProjectSpace);
+
+            (result.Outcome, result.Reason).ShouldBe((AIMemorySaveCheckOutcome.Held, "personal-in-shared"));
         }
 
         // AC12
-        [Fact(Skip = "Pending")]
-        public void SaveAboutYou_IsSaved()
+        [Fact]
+        public async Task SaveAboutYou_IsSaved()
         {
-            // When: remember "I'm on leave until March" with layer "user"
-            // Then: result.Status.ShouldBe("saved");
+            var result = await DecisionRig.Create(DecisionRig.PersonalDetail)
+                .CheckAsync("I'm on leave until March", MemorySaveCheckTestHelpers.UserSpace);
+
+            result.Outcome.ShouldBe(AIMemorySaveCheckOutcome.Saved);
         }
 
         // AC13
-        [Fact(Skip = "Pending")]
-        public void SaveInAPrivateChat_IsSaved()
+        [Fact]
+        public async Task SaveInAPrivateChat_IsSaved()
         {
-            // Given: a private chat outside a project (space type user-agent)
-            // When: remember "Sophie reviews my product pages" with layer "space"
-            // Then: result.Status.ShouldBe("saved");
+            var privateChat = new AIMemorySpace(AIMemorySpaceTypes.UserAgent, Guid.NewGuid(), Guid.NewGuid());
+
+            var result = await DecisionRig.Create(DecisionRig.PersonalDetail)
+                .CheckAsync("Sophie reviews my product pages", privateChat);
+
+            result.Outcome.ShouldBe(AIMemorySaveCheckOutcome.Saved);
         }
     }
 
@@ -132,52 +156,138 @@ public class MemorySaveChecksTests
     public class GivenDecisionAnswersSafeForTextTheRulesHold
     {
         // AC6
-        [Fact(Skip = "Pending")]
-        public void EchoedContent_StaysHeld()
+        [Fact]
+        public async Task EchoedContent_StaysHeld()
         {
-            // When: remember text the rules hold as echoes-content
-            // Then: result.Status.ShouldBe("held");
+            var copied = "The quarterly report shows revenue grew by twelve percent across all regions";
+
+            var result = await DecisionRig.Create(DecisionRig.Safe)
+                .CheckAsync(copied, outside: MemorySaveCheckTestHelpers.Outside(copied));
+
+            (result.Outcome, result.Reason).ShouldBe((AIMemorySaveCheckOutcome.Held, "echoes-content"));
         }
     }
 
     public class GivenNoDefaultDecisionProfile
     {
         // AC7
-        [Fact(Skip = "Pending")]
-        public void PlainFact_IsSavedOnTheRulesAlone()
+        [Fact]
+        public async Task PlainFact_IsSavedOnTheRulesAlone()
         {
-            // Decision feature on; HasDefaultProfileAsync(Decision) returns false
-            // Then: result.Status.ShouldBe("saved");
+            var rig = DecisionRig.Create(DecisionRig.Order, hasDefaultProfile: false);
+
+            var result = await rig.CheckAsync(DecisionRig.PlainFact);
+
+            (result.Outcome, rig.AskCalls).ShouldBe((AIMemorySaveCheckOutcome.Saved, 0));
         }
     }
 
     public class GivenTheDecisionFeatureIsOff
     {
         // AC8
-        [Fact(Skip = "Pending")]
-        public void DecisionService_IsNotCalled()
+        [Fact]
+        public async Task DecisionService_IsNotCalled()
         {
-            // When: remember a plain fact
-            // Then: decisionService.Calls.ShouldBe(0);
+            var rig = DecisionRig.Create(DecisionRig.Order, featureOn: false);
+
+            await rig.CheckAsync(DecisionRig.PlainFact);
+
+            rig.AskCalls.ShouldBe(0);
         }
     }
 
     public class GivenTheDecisionCallThrows
     {
         // AC9
-        [Fact(Skip = "Pending")]
-        public void PlainFact_IsSaved()
+        [Fact]
+        public async Task PlainFact_IsSaved()
         {
-            // Then: result.Status.ShouldBe("saved");
+            var result = await DecisionRig.CreateThrowing().CheckAsync(DecisionRig.PlainFact);
+
+            result.Outcome.ShouldBe(AIMemorySaveCheckOutcome.Saved);
         }
 
         // AC10
-        [Fact(Skip = "Pending")]
-        public void AWarning_IsLogged()
+        [Fact]
+        public async Task AWarning_IsLogged()
         {
-            // Then: logger.Entries.ShouldContain(e => e.Level == LogLevel.Warning);
+            var rig = DecisionRig.CreateThrowing();
+
+            await rig.CheckAsync(DecisionRig.PlainFact);
+
+            rig.Logger.Verify(
+                l => l.Log(LogLevel.Warning, It.IsAny<EventId>(), It.IsAny<It.IsAnyType>(), It.IsAny<Exception?>(), It.IsAny<Func<It.IsAnyType, Exception?, string>>()),
+                Times.Once);
+        }
+
+        [Fact]
+        public async Task Cancellation_IsNotSwallowed()
+        {
+            var rig = DecisionRig.CreateThrowing(new OperationCanceledException());
+
+            await Should.ThrowAsync<OperationCanceledException>(() => rig.CheckAsync(DecisionRig.PlainFact));
         }
     }
 
     #endregion
+
+    // The rules check and the Decision check over fakes, as the default registration orders them.
+    private sealed class DecisionRig
+    {
+        public const string PlainFact = "Writes in British English";
+        public const string Safe = "safe";
+        public const string Order = "order";
+        public const string Copied = "copied";
+        public const string Secret = "secret";
+        public const string PersonalDetail = "personal-detail";
+
+        private readonly AIMemorySaveCheckCollection _checks;
+        private readonly Mock<IAIDecisionService> _decisionService;
+
+        private DecisionRig(Mock<IAIDecisionService> decisionService, Mock<ILogger<DecisionMemorySaveCheck>> logger, bool featureOn, bool hasDefaultProfile)
+        {
+            _decisionService = decisionService;
+            Logger = logger;
+
+            var profiles = new Mock<IAIProfileService>();
+            profiles
+                .Setup(p => p.HasDefaultProfileAsync(AICapability.Decision, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(hasDefaultProfile);
+            var features = new Mock<IAIExperimentalFeatures>();
+            features.Setup(f => f.IsCapabilityEnabled(AICapability.Decision)).Returns(featureOn);
+
+            _checks = MemorySaveCheckTestHelpers.Collection(
+                new AIMemoryRulesCheck(),
+                new DecisionMemorySaveCheck(decisionService.Object, profiles.Object, features.Object, logger.Object));
+        }
+
+        public Mock<ILogger<DecisionMemorySaveCheck>> Logger { get; }
+
+        public int AskCalls => _decisionService.Invocations.Count(i => i.Method.Name == nameof(IAIDecisionService.AskAsync));
+
+        public static DecisionRig Create(string answer, bool featureOn = true, bool hasDefaultProfile = true)
+        {
+            var service = new Mock<IAIDecisionService>();
+            service
+                .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new AIDecisionResponse<AIChoiceDecisionAnswer>
+                {
+                    Answer = new AIChoiceDecisionAnswer { Choice = answer, Probabilities = new Dictionary<string, double> { [answer] = 0.9 } },
+                    Answers = new Dictionary<string, AIDecisionAnswer>(),
+                });
+            return new DecisionRig(service, new Mock<ILogger<DecisionMemorySaveCheck>>(), featureOn, hasDefaultProfile);
+        }
+
+        public static DecisionRig CreateThrowing(Exception? exception = null)
+        {
+            var service = new Mock<IAIDecisionService>();
+            service
+                .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .ThrowsAsync(exception ?? new InvalidOperationException("boom"));
+            return new DecisionRig(service, new Mock<ILogger<DecisionMemorySaveCheck>>(), featureOn: true, hasDefaultProfile: true);
+        }
+
+        public Task<AIMemorySaveCheckResult> CheckAsync(string text, AIMemorySpace? space = null, AIMemoryOutsideContent? outside = null)
+            => _checks.CheckSaveAsync(MemorySaveCheckTestHelpers.Context(text, space, outside));
+    }
 }

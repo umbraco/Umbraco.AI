@@ -181,12 +181,12 @@ public static class UmbracoBuilderExtensions
         => selectors.Append<DecisionAgentSelector>().Append<LLMAgentSelector>();
 
     /// <summary>
-    /// Registers the default memory save checks: <see cref="AIMemoryRulesCheck"/> first.
+    /// Registers the default memory save checks: <see cref="AIMemoryRulesCheck"/> first, then <see cref="DecisionMemorySaveCheck"/>.
     /// </summary>
     /// <remarks>
     /// Extracted so a test can assert on the real default registration order - see
     /// <c>MemorySaveCheckRegistrationTests</c>.
     /// </remarks>
     internal static void AddDefaultAIMemorySaveChecks(AIMemorySaveCheckCollectionBuilder checks)
-        => checks.Append<AIMemoryRulesCheck>();
+        => checks.Append<AIMemoryRulesCheck>().Append<DecisionMemorySaveCheck>();
 }

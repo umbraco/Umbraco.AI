@@ -675,6 +675,12 @@ export type PagedTestItemResponseModel = {
     items: Array<TestItemResponseModel>;
 };
 
+export type PersonalContextResponseModel = {
+    contextIds: Array<string>;
+    resources: Array<ContextResourceModel>;
+    personalContextEnabled: boolean;
+};
+
 export type ProblemDetails = {
     type?: null | string;
     title?: null | string;
@@ -1168,6 +1174,11 @@ export type UpdateGuardrailRequestModel = {
     alias: string;
     name: string;
     rules: Array<GuardrailRuleModel>;
+};
+
+export type UpdatePersonalContextRequestModel = {
+    contextIds: Array<string>;
+    resources: Array<ContextResourceModel>;
 };
 
 export type UpdateProfileRequestModel = {
@@ -2563,6 +2574,58 @@ export type GetKnowledgeSetItemContentResponses = {
 };
 
 export type GetKnowledgeSetItemContentResponse = GetKnowledgeSetItemContentResponses[keyof GetKnowledgeSetItemContentResponses];
+
+export type GetPersonalContextData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/personal-context';
+};
+
+export type GetPersonalContextErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+};
+
+export type GetPersonalContextResponses = {
+    /**
+     * OK
+     */
+    200: PersonalContextResponseModel;
+};
+
+export type GetPersonalContextResponse = GetPersonalContextResponses[keyof GetPersonalContextResponses];
+
+export type UpdatePersonalContextData = {
+    body: UpdatePersonalContextRequestModel;
+    path?: never;
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/personal-context';
+};
+
+export type UpdatePersonalContextErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+};
+
+export type UpdatePersonalContextError = UpdatePersonalContextErrors[keyof UpdatePersonalContextErrors];
+
+export type UpdatePersonalContextResponses = {
+    /**
+     * OK
+     */
+    200: PersonalContextResponseModel;
+};
+
+export type UpdatePersonalContextResponse = UpdatePersonalContextResponses[keyof UpdatePersonalContextResponses];
 
 export type GetAllProfilesData = {
     body?: never;

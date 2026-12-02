@@ -18,7 +18,11 @@ import { resolveAndPrepareValue } from "../value-preparers/resolver.js";
 import { resolveEditorSchemaAlias } from "../resolve-editor-schema-alias.js";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { pickValueForVariant, type ActiveVariantInfo } from "./variant-selection.js";
-import { getPropertyWriteRefusal, type PropertyWriteGuardLike } from "./property-write-guard.js";
+import {
+    getPropertyWriteRefusal,
+    type PropertyWriteGuardLike,
+    type ReadOnlyGuardLike,
+} from "./property-write-guard.js";
 
 /**
  * Property structure from content type.
@@ -83,6 +87,8 @@ interface BlockWorkspaceContextLike {
         setPropertyValue?<T>(alias: string, value: T, variantId?: UmbVariantId): Promise<void>;
         // Decides which properties are writable in which variant (makes a field read-only in the editor).
         propertyWriteGuard?: PropertyWriteGuardLike;
+        // Makes a whole variant read-only (for example a language the user can't edit).
+        readOnlyGuard?: ReadOnlyGuardLike;
         structure: {
             ownerContentType?: Observable<{ alias?: string; icon?: string } | undefined>;
             contentTypeAliases?: Observable<string[]>;
@@ -348,7 +354,7 @@ export class UaiBlockAdapter implements UaiEntityAdapterApi {
             dataset ? dataset.culture : (change.culture ?? null),
             dataset ? dataset.segment : (change.segment ?? null),
         );
-        const refusal = getPropertyWriteRefusal(ctx.content.propertyWriteGuard, property, datasetVariantId);
+        const refusal = getPropertyWriteRefusal(ctx.content, property, datasetVariantId, change);
         if (refusal) {
             return { success: false, error: refusal };
         }

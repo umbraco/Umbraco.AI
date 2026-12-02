@@ -1,13 +1,15 @@
 using Microsoft.Extensions.Options;
 
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Umbraco;
-using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Actions;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.ContentEditing;
 using Umbraco.Cms.Core.PropertyEditors;

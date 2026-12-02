@@ -21,7 +21,11 @@ import { resolveEditorSchemaAlias } from "../resolve-editor-schema-alias.js";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { getExistingCultures } from "../existing-cultures.js";
 import { pickValueForVariant, type ActiveVariantInfo } from "./variant-selection.js";
-import { getPropertyWriteRefusal, type PropertyWriteGuardLike } from "./property-write-guard.js";
+import {
+    getPropertyWriteRefusal,
+    type PropertyWriteGuardLike,
+    type ReadOnlyGuardLike,
+} from "./property-write-guard.js";
 
 // Supported text-based property editors for initial implementation
 // const SUPPORTED_EDITOR_ALIASES = ["Umbraco.TextBox", "Umbraco.TextArea"];
@@ -75,6 +79,8 @@ interface DocumentWorkspaceContextLike {
     };
     // Decides which properties are writable in which variant (makes a field read-only in the editor).
     propertyWriteGuard?: PropertyWriteGuardLike;
+    // Makes a whole variant read-only (for example a language the user can't edit).
+    readOnlyGuard?: ReadOnlyGuardLike;
     // Property mutation - sets value in workspace (staged, not persisted)
     setPropertyValue?<T>(alias: string, value: T, variantId?: UmbVariantId): Promise<void>;
     // Persists staged changes (clicking the workspace Save button). Throws on validation failure.
@@ -351,7 +357,7 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
             active ? active.culture : (change.culture ?? null),
             active ? active.segment : (change.segment ?? null),
         );
-        const refusal = getPropertyWriteRefusal(ctx.propertyWriteGuard, property, datasetVariantId);
+        const refusal = getPropertyWriteRefusal(ctx, property, datasetVariantId, change);
         if (refusal) {
             return { success: false, error: refusal };
         }

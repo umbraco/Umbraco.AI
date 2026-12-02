@@ -348,3 +348,6 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Settings keys Agent.Memory.Enabled and Agent.Memory.PersonalMemory; dropdown writes PascalCase enum names and reads case-insensitively (feature-build, task 17, agent)
 - **02-12-2026** Box headline 'Agent Memory' is a plain string in the manifest because core renders meta.headline untranslated (feature-build, task 17, agent)
 - **02-12-2026** Left cosmetic gaps vs mockup (about 4px gap between boxes, no row divider, extra top padding) because core's settings-editor owns the box wrapper; Opt-in option reads 'Opt-in - Off until each user turns it on' (feature-build, task 17, agent)
+- **02-12-2026** Memory list omits row checkboxes and Keep/Discard on held rows; MEM-14 adds Keep/Discard (feature-build, task 18, agent)
+- **02-12-2026** Memory repository holds update and delete only; reads left to MEM-12/MEM-14 (feature-build, task 18, agent)
+- **02-12-2026** uai-memory-list registers via the internal-components chain; memory/exports.ts exports it type-only to avoid double registration (feature-build, task 18, agent)

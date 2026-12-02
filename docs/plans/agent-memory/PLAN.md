@@ -282,7 +282,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   is disabled while the toggle is off, and both values survive Save and a reload.
   depends-on: T3, T8, T15, T16 (same `lang/en.ts`)
 
-- [ ] **T18** - story: MEM-13 (all). Memory repository, shared `memory-list.element.ts` (Memory,
+- [x] **T18** - story: MEM-13 (all). Memory repository, shared `memory-list.element.ts` (Memory,
   Kind, Status, Until, Saved by, Saved, actions; group header rows on light grey), centred
   `edit-memory-modal` (300-character counter, "Forget after" date), and `memory/exports.ts` for
   Workspace, re-exported from the Agent package's root `exports.ts`. Matches

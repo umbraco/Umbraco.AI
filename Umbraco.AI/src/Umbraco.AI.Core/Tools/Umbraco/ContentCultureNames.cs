@@ -1,7 +1,7 @@
 using Umbraco.Cms.Core.Models;
-using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Models.Entities;
 using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Extensions;
 
 namespace Umbraco.AI.Core.Tools.Umbraco;

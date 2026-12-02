@@ -19,7 +19,7 @@ public record GetContentByRouteArgs(
     [property: Description("The URL path to resolve to a content item (e.g., '/about-us', '/blog/my-post'). Do not include the domain, only the path.")]
     string Route,
 
-    [property: Description("Optional culture code for variant content (e.g., 'en-US', 'da-DK'). Omit for the default culture.")]
+    [property: Description("Optional culture code, as listed in the item's cultures. Omit for the default culture.")]
     string? Culture = null);
 
 /// <summary>

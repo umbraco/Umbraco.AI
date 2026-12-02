@@ -19,6 +19,7 @@ import type {
 import { resolveAndPrepareValue } from "../value-preparers/resolver.js";
 import { resolveEditorSchemaAlias } from "../resolve-editor-schema-alias.js";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
+import { getExistingCultures } from "../existing-cultures.js";
 import { pickValueForVariant, type ActiveVariantInfo } from "./variant-selection.js";
 
 // Supported text-based property editors for initial implementation
@@ -55,7 +56,7 @@ interface DocumentWorkspaceContextLike {
     // name() is a METHOD that returns Observable<string> (not a property!)
     name?(variantId?: unknown): Observable<string>;
     // variants observable - contains name for each variant
-    variants?: Observable<Array<{ name?: string; culture?: string | null }>>;
+    variants?: Observable<Array<{ name?: string; culture?: string | null; state?: string | null }>>;
     // Split-view manager exposing the variants currently focused in the editor.
     // For a single-pane edit there is one entry; in split view there can be more.
     splitView?: {
@@ -290,6 +291,9 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
             }
         }
 
+        // Tell the model which languages the page has, so it doesn't guess one.
+        const cultures = await getExistingCultures(ctx.variants);
+
         return {
             entityType: "document",
             unique: unique ?? "new",
@@ -300,6 +304,7 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
             data: {
                 contentType: contentType ?? undefined,
                 properties,
+                ...(cultures.length > 0 ? { cultures, activeCulture: active?.culture ?? null } : {}),
             },
         };
     }
@@ -343,7 +348,10 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
         // Prepare value for the target editor type. Resolve the editor alias (falling back to the
         // data type when the field is empty and has no existing value entry) so preparers still run.
         const editorAlias = await resolveEditorSchemaAlias(
-            ctx as unknown as UmbControllerHost, existingValue?.editorAlias, property?.dataType?.unique);
+            ctx as unknown as UmbControllerHost,
+            existingValue?.editorAlias,
+            property?.dataType?.unique,
+        );
         const valueToSet = await resolveAndPrepareValue(change.value, editorAlias, existingValue?.value);
 
         try {
@@ -412,7 +420,10 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
         } catch (error) {
             return {
                 success: false,
-                error: error instanceof Error ? error.message : "Publish failed (publishing context rejected the request).",
+                error:
+                    error instanceof Error
+                        ? error.message
+                        : "Publish failed (publishing context rejected the request).",
             };
         }
     }

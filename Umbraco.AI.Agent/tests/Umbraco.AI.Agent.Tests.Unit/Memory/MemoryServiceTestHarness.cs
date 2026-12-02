@@ -35,7 +35,8 @@ internal sealed class FakeAIMemoryRepository : IAIMemoryRepository
         AIMemoryKind kind = AIMemoryKind.Fact,
         DateTime? dateModified = null,
         DateTime? expiresAt = null,
-        Guid? replacedById = null)
+        Guid? replacedById = null,
+        Guid? createdByUserKey = null)
     {
         var modified = dateModified ?? DateTime.UtcNow;
         var memory = new AIMemory
@@ -51,7 +52,7 @@ internal sealed class FakeAIMemoryRepository : IAIMemoryRepository
             ReplacedById = replacedById,
             ExpiresAt = expiresAt,
             LastConfirmedAt = modified,
-            CreatedByUserKey = space.SpaceKey,
+            CreatedByUserKey = createdByUserKey ?? space.SpaceKey,
             DateCreated = modified,
             DateModified = modified
         };

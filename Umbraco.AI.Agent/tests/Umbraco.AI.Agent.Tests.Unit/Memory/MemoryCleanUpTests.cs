@@ -1,6 +1,11 @@
 // MEM-16 — Memory is cleaned up with what it belongs to (AC1-AC3, AC6-AC8)
+using Moq;
 using Shouldly;
+using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Memory;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Notifications;
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
@@ -8,57 +13,79 @@ namespace Umbraco.AI.Agent.Tests.Unit.Memory;
 // AC1-AC3: UserDeletedMemoryHandler / AgentDeletedMemoryHandler handling the CMS user-deleted and
 // AIAgentDeletedNotification. AC6, AC7: AIMemoryService list reads over the repository fake.
 //
-// Pending specs: each body is the intended arrange/act/assert as comments, so this file compiles
-// before the types exist. The builder replaces the comments with code and removes the Skip.
 public class MemoryCleanUpTests
 {
+    private static void DeleteUser(MemoryServiceHarness harness, Guid userKey)
+    {
+        var user = new Mock<IUser>();
+        user.SetupGet(u => u.Key).Returns(userKey);
+        var notification = new UserDeletedNotification(user.Object, new EventMessages());
+        new UserDeletedMemoryHandler(harness.Service).HandleAsync(notification, CancellationToken.None).GetAwaiter().GetResult();
+    }
+
     #region Happy path
 
     public class GivenAUserWithOwnLayers
     {
+        private readonly MemoryServiceHarness _harness = new();
+
         public GivenAUserWithOwnLayers()
         {
-            // User has "user" and "user-agent" memories; the user-deleted notification is handled.
+            _harness.Repository.Seed(_harness.AboutYou);
+            _harness.Repository.Seed(_harness.PrivateSpace);
+            DeleteUser(_harness, _harness.UserKey);
         }
 
         // AC1
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void UserDeleted_RemovesTheirOwnLayers()
-        {
-            // When: the repository is read for that user
-            // Then: repository.Stored.Where(m => m.SpaceKey == userKey).ShouldBeEmpty();
-        }
+            => _harness.Repository.Stored.Where(m => m.SpaceKey == _harness.UserKey).ShouldBeEmpty();
     }
 
     public class GivenAUserWhoSavedIntoAProject
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _projectMemory;
+
         public GivenAUserWhoSavedIntoAProject()
         {
-            // User saved a "project" memory; the user-deleted notification is handled.
+            _projectMemory = _harness.Repository.Seed(new AIMemorySpace("project", Guid.NewGuid()), createdByUserKey: _harness.UserKey);
+            _harness.Repository.Seed(_harness.AboutYou);
+            DeleteUser(_harness, _harness.UserKey);
         }
 
         // AC2
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void UserDeleted_KeepsTheProjectMemory()
-        {
-            // When: the repository is read
-            // Then: repository.Find(projectMemory.Id).ShouldNotBeNull();
-        }
+            => _harness.Repository.Find(_projectMemory.Id).ShouldNotBeNull();
     }
 
     public class GivenUserAgentMemoriesForAgentA
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _otherAgent;
+        private readonly AIMemory _aboutYou;
+
         public GivenUserAgentMemoriesForAgentA()
         {
-            // "user-agent" memories for agent A; AIAgentDeletedNotification for A is handled.
+            _harness.Repository.Seed(_harness.PrivateSpace);
+            _otherAgent = _harness.Repository.Seed(new AIMemorySpace(AIMemorySpaceTypes.UserAgent, _harness.UserKey, Guid.NewGuid()));
+            _aboutYou = _harness.Repository.Seed(_harness.AboutYou);
+
+            var notification = new AIAgentDeletedNotification(_harness.AgentId, new EventMessages());
+            new AgentDeletedMemoryHandler(_harness.Service).HandleAsync(notification, CancellationToken.None).GetAwaiter().GetResult();
         }
 
         // AC3
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void AgentDeleted_RemovesItsPrivateMemories()
+            => _harness.Repository.Stored.Where(m => m.AgentId == _harness.AgentId).ShouldBeEmpty();
+
+        [Fact]
+        public void AgentDeleted_KeepsOtherAgentsAndAboutYou()
         {
-            // When: the repository is read
-            // Then: repository.Stored.Where(m => m.AgentId == agentA).ShouldBeEmpty();
+            _harness.Repository.Find(_otherAgent.Id).ShouldNotBeNull();
+            _harness.Repository.Find(_aboutYou.Id).ShouldNotBeNull();
         }
     }
 

@@ -23,6 +23,7 @@ using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Hosting;
 using Umbraco.Cms.Core.IO;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Infrastructure.Telemetry.Interfaces;
 using Umbraco.Extensions;
@@ -164,6 +165,8 @@ public static class UmbracoBuilderExtensions
         // Site-wide memory settings and the per-run effective memory.
         builder.AISettingsProviders().Add<AIMemorySettings>();
         AddAIMemoryServices(builder.Services);
+        builder.AddNotificationAsyncHandler<UserDeletedNotification, UserDeletedMemoryHandler>();
+        builder.AddNotificationAsyncHandler<AIAgentDeletedNotification, AgentDeletedMemoryHandler>();
 
         // Auto-discover agent workflows via [AIAgentWorkflow] attribute
         builder.AIAgentWorkflows()

@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+
 using Moq;
 
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
@@ -23,8 +25,29 @@ internal sealed class WorkspaceMemoryFixture
     public Mock<IAIConversationShareService> Shares { get; } = new();
     public Mock<IUserService> Users { get; } = new();
 
-    public WorkspaceMemorySpaceResolver Resolver => new(
-        Projects.Object, Conversations.Object, Shares.Object, Users.Object);
+    /// <summary>
+    /// Registers the mocks with the lifetimes the real services have: the conversation services scoped,
+    /// the user service singleton. A provider built with scope validation then rejects a singleton
+    /// that holds a scoped service.
+    /// </summary>
+    public void RegisterServices(IServiceCollection services)
+    {
+        services.AddScoped(_ => Projects.Object);
+        services.AddScoped(_ => Conversations.Object);
+        services.AddScoped(_ => Shares.Object);
+        services.AddSingleton(Users.Object);
+    }
+
+    public WorkspaceMemorySpaceResolver Resolver
+    {
+        get
+        {
+            var services = new ServiceCollection();
+            RegisterServices(services);
+            var provider = services.BuildServiceProvider(new ServiceProviderOptions { ValidateScopes = true, ValidateOnBuild = true });
+            return new(provider.GetRequiredService<IServiceScopeFactory>(), Users.Object);
+        }
+    }
 
     public WorkspaceMemoryFixture WithUser(Guid userKey, bool hasWorkspaceSection = true)
     {

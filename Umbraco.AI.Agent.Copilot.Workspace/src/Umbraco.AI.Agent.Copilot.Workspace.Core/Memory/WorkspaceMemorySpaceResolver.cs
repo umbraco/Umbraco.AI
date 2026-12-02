@@ -1,3 +1,5 @@
+using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Core.Memory;
@@ -17,26 +19,20 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
 /// a recipient with an active Live share may read it, and a Snapshot or revoked share reads nothing.
 /// The project and conversation services look up the signed-in user, which is the
 /// <c>userKey</c> the memory API passes; the Live-share check is keyed on <c>userKey</c> itself.
+/// The memory resolver collection is a singleton while those services are scoped, so each call
+/// resolves them from a fresh scope instead of holding them.
 /// </remarks>
 internal sealed class WorkspaceMemorySpaceResolver : IAIMemorySpaceResolver
 {
     private static readonly string[] _spaceTypes =
         [WorkspaceMemorySpaceTypes.Project, WorkspaceMemorySpaceTypes.Conversation];
 
-    private readonly IAIProjectService _projectService;
-    private readonly IAIConversationService _conversationService;
-    private readonly IAIConversationShareService _shareService;
+    private readonly IServiceScopeFactory _scopeFactory;
     private readonly IUserService _userService;
 
-    public WorkspaceMemorySpaceResolver(
-        IAIProjectService projectService,
-        IAIConversationService conversationService,
-        IAIConversationShareService shareService,
-        IUserService userService)
+    public WorkspaceMemorySpaceResolver(IServiceScopeFactory scopeFactory, IUserService userService)
     {
-        _projectService = projectService;
-        _conversationService = conversationService;
-        _shareService = shareService;
+        _scopeFactory = scopeFactory;
         _userService = userService;
     }
 
@@ -54,7 +50,7 @@ internal sealed class WorkspaceMemorySpaceResolver : IAIMemorySpaceResolver
 
         if (context.RuntimeContext.TryGetValue<Guid>(AgentConstants.ContextKeys.ConversationId, out var conversationId)
             && conversationId != Guid.Empty
-            && await _shareService.ConversationHasEverBeenSharedAsync(conversationId, cancellationToken))
+            && await ConversationHasEverBeenSharedAsync(conversationId, cancellationToken))
         {
             return new AIMemorySpace(WorkspaceMemorySpaceTypes.Conversation, conversationId);
         }
@@ -74,7 +70,7 @@ internal sealed class WorkspaceMemorySpaceResolver : IAIMemorySpaceResolver
         {
             WorkspaceMemorySpaceTypes.Project => await OwnsProjectAsync(space.SpaceKey, userKey, cancellationToken),
             WorkspaceMemorySpaceTypes.Conversation => await OwnsConversationAsync(space.SpaceKey, userKey, cancellationToken)
-                || await _shareService.UserHasActiveLiveShareAsync(space.SpaceKey, userKey, cancellationToken),
+                || await UserHasActiveLiveShareAsync(space.SpaceKey, userKey, cancellationToken),
             _ => false,
         };
     }
@@ -102,9 +98,31 @@ internal sealed class WorkspaceMemorySpaceResolver : IAIMemorySpaceResolver
     }
 
     private async Task<bool> OwnsProjectAsync(Guid projectId, Guid userKey, CancellationToken cancellationToken)
-        => await _projectService.GetProjectAsync(projectId, cancellationToken) is { } project && project.UserKey == userKey;
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var projectService = scope.ServiceProvider.GetRequiredService<IAIProjectService>();
+        return await projectService.GetProjectAsync(projectId, cancellationToken) is { } project && project.UserKey == userKey;
+    }
 
     private async Task<bool> OwnsConversationAsync(Guid conversationId, Guid userKey, CancellationToken cancellationToken)
-        => await _conversationService.GetConversationAsync(conversationId, cancellationToken) is { } conversation
-           && conversation.UserKey == userKey;
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var conversationService = scope.ServiceProvider.GetRequiredService<IAIConversationService>();
+        return await conversationService.GetConversationAsync(conversationId, cancellationToken) is { } conversation
+               && conversation.UserKey == userKey;
+    }
+
+    private async Task<bool> ConversationHasEverBeenSharedAsync(Guid conversationId, CancellationToken cancellationToken)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var shareService = scope.ServiceProvider.GetRequiredService<IAIConversationShareService>();
+        return await shareService.ConversationHasEverBeenSharedAsync(conversationId, cancellationToken);
+    }
+
+    private async Task<bool> UserHasActiveLiveShareAsync(Guid conversationId, Guid userKey, CancellationToken cancellationToken)
+    {
+        using var scope = _scopeFactory.CreateScope();
+        var shareService = scope.ServiceProvider.GetRequiredService<IAIConversationShareService>();
+        return await shareService.UserHasActiveLiveShareAsync(conversationId, userKey, cancellationToken);
+    }
 }

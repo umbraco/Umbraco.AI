@@ -1,7 +1,10 @@
 // MEM-06 — Suspect saves are held (AC1-AC15)
 using System.Text.Json;
+
 using Microsoft.Extensions.AI;
+
 using Moq;
+
 using Shouldly;
 
 using Umbraco.AI.Agent.Core.Memory;
@@ -316,6 +319,64 @@ public class SuspectSavesAreHeldTests
         // AC12
         [Fact]
         public async Task SaveToASharedSpace_IsHeldAsSharedAfterContent()
+        {
+            var result = await _harness.CallAsync("remember", new { text = "The project ships in March", layer = "space" });
+
+            (MemoryToolsHarness.Status(result), MemoryToolsHarness.Reason(result)).ShouldBe(("held", "shared-after-content"));
+        }
+    }
+
+    public class GivenAWorkspaceTurnWhoseOnlyAlwaysResourceIsTheHostsOwnContent
+    {
+        private readonly MemoryToolsHarness _harness = new(new AIMemorySpace(OpenProjectMemorySpaceResolver.SpaceType, Guid.NewGuid()));
+
+        public GivenAWorkspaceTurnWhoseOnlyAlwaysResourceIsTheHostsOwnContent()
+        {
+            var ownId = Guid.NewGuid();
+            _harness.RuntimeContext.SetValue(
+                Umbraco.AI.Core.Constants.ContextKeys.AdditionalResources,
+                new AIContextResolverResource[]
+                {
+                    new AIContextResolverResource
+                    {
+                        Id = ownId,
+                        ResourceTypeId = "text",
+                        Name = "Project framing",
+                        ContextName = "Project",
+                        InjectionMode = AIContextResourceInjectionMode.Always
+                    }
+                });
+            _harness.RuntimeContext.SetValue(Umbraco.AI.Agent.Core.Constants.ContextKeys.OwnContentResourceIds, new List<Guid> { ownId });
+        }
+
+        [Fact]
+        public async Task SaveToASharedSpace_IsSaved()
+        {
+            var result = await _harness.CallAsync("remember", new { text = "The project ships in March", layer = "space" });
+
+            MemoryToolsHarness.Status(result).ShouldBe("saved");
+        }
+    }
+
+    public class GivenAWorkspaceTurnWithOwnContentAndAnotherAlwaysResource
+    {
+        private readonly MemoryToolsHarness _harness = new(new AIMemorySpace(OpenProjectMemorySpaceResolver.SpaceType, Guid.NewGuid()));
+
+        public GivenAWorkspaceTurnWithOwnContentAndAnotherAlwaysResource()
+        {
+            var ownId = Guid.NewGuid();
+            _harness.RuntimeContext.SetValue(
+                Umbraco.AI.Core.Constants.ContextKeys.AdditionalResources,
+                new AIContextResolverResource[]
+                {
+                    new AIContextResolverResource { Id = ownId, ResourceTypeId = "text", Name = "Project framing", ContextName = "Project", InjectionMode = AIContextResourceInjectionMode.Always },
+                    new AIContextResolverResource { Id = Guid.NewGuid(), ResourceTypeId = "file", Name = "Uploaded brief", ContextName = "Project", InjectionMode = AIContextResourceInjectionMode.Always }
+                });
+            _harness.RuntimeContext.SetValue(Umbraco.AI.Agent.Core.Constants.ContextKeys.OwnContentResourceIds, new List<Guid> { ownId });
+        }
+
+        [Fact]
+        public async Task SaveToASharedSpace_IsStillHeldAsSharedAfterContent()
         {
             var result = await _harness.CallAsync("remember", new { text = "The project ships in March", layer = "space" });
 

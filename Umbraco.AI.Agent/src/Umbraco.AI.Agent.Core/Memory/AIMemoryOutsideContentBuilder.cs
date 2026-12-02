@@ -1,6 +1,8 @@
 using System.Text;
 using System.Text.Json;
+
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Contexts.Resolvers;
 using Umbraco.AI.Core.EntityAdapter;
@@ -63,9 +65,13 @@ internal static class AIMemoryOutsideContentBuilder
             var resources = runtimeContext.GetValue<IReadOnlyList<AIContextResolverResource>>(Umbraco.AI.Core.Constants.ContextKeys.AdditionalResources);
             if (resources is not null)
             {
+                var ownContentIds = runtimeContext.GetValue<IReadOnlyCollection<Guid>>(Constants.ContextKeys.OwnContentResourceIds) ?? [];
                 // Only "always" resources are in the prompt; an on-demand one reaches the model as a tool result.
+                // A resource the host authored itself for the run is the space's own content, not outside content.
                 texts.AddRange(resources
-                    .Where(r => r.InjectionMode == AIContextResourceInjectionMode.Always && r.Id != memoryBlockResourceId)
+                    .Where(r => r.InjectionMode == AIContextResourceInjectionMode.Always
+                                && r.Id != memoryBlockResourceId
+                                && !ownContentIds.Contains(r.Id))
                     .Select(ResourceText));
             }
         }

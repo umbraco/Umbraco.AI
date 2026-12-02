@@ -2,7 +2,10 @@ using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.AI.Agent.Conversations.Persistence.Configuration;
 using Umbraco.AI.Agent.Conversations.Web.Configuration;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Configuration;
+using Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Configuration;
+using Umbraco.AI.Agent.Core.Memory;
+using Umbraco.AI.Agent.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Extensions;
@@ -29,6 +32,18 @@ public static class UmbracoBuilderExtensions
         builder.AddUmbracoAICopilotWorkspaceCore();
         builder.AddUmbracoAICopilotWorkspaceWeb();
 
+        // Project and shared-chat memory spaces: ahead of the built-in user-agent fallback so it stays last.
+        AddWorkspaceMemorySpaceResolvers(builder.AIMemorySpaceResolvers());
+
         return builder;
     }
+
+    /// <summary>
+    /// Inserts the Workspace resolver ahead of the built-in user-agent fallback so the fallback stays last.
+    /// </summary>
+    /// <remarks>
+    /// Extracted so a test can assert on the real registration order.
+    /// </remarks>
+    internal static void AddWorkspaceMemorySpaceResolvers(AIMemorySpaceResolverCollectionBuilder resolvers)
+        => resolvers.InsertBefore<UserAgentMemorySpaceResolver, WorkspaceMemorySpaceResolver>();
 }

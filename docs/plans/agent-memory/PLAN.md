@@ -326,7 +326,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-20 AC1-AC3 and MEM-19 AC7, AC8, AC15-AC17 specs green.
   depends-on: T5, T31
 
-- [ ] **T37** - story: MEM-20 (AC4). "Include Personal Context" toggle after the Memory dropdown in
+- [x] **T37** - story: MEM-20 (AC4). "Include Personal Context" toggle after the Memory dropdown in
   "Agent Behavior", `agent-details-workspace-view.element.ts`. Regenerate the Agent OpenAPI client
   for `includePersonalContext` first. Matches `mockups/agent-memory-setting.png`.
   Acceptance: MEM-20 AC4 spec green; `npm run build:agent`; on the demo site the toggle shows under

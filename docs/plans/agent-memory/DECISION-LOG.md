@@ -299,3 +299,5 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Missing personalContextEnabled in a settings PUT resets it to true (a client that omits it switches the feature back on) (feature-build, task T43, agent)
 - **02-12-2026** AISettingsFactory keeps the default for an unreadable non-nullable setting row so a corrupt PersonalContextEnabled row stays on (feature-build, task T43, agent)
 - **02-12-2026** MEM-18 AC15 left pending and moved into T33 acceptance, since it needs the controller (feature-build, task T43, agent)
+- **02-12-2026** Personal context endpoints use the base BackOfficeAccess policy only, so editors without AI section access can use them (feature-build, task 33, agent)
+- **02-12-2026** PUT returns the saved set with personalContextEnabled so the client learns assigned resource IDs (feature-build, task 33, agent)

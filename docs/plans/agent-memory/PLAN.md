@@ -103,7 +103,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   shows after "Transparency" on the demo site and its value survives a reload.
   depends-on: T2, T31
 
-- [ ] **T33** - story: MEM-18 (AC1, AC3-AC6, AC9, AC10). Management API in
+- [x] **T33** - story: MEM-18 (AC1, AC3-AC6, AC9, AC10). Management API in
   `Umbraco.AI.Web/Api/Management/PersonalContext/`: `GET` and `PUT /personal-context`, request
   and response models reusing the project's resource model shape, mapping. Signed-in user only.
   The `GET` response also carries `personalContextEnabled`.

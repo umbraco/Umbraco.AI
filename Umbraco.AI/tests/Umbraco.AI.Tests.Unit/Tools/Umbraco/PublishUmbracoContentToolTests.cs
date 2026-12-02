@@ -1,5 +1,7 @@
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core;
@@ -149,18 +151,52 @@ public class PublishUmbracoContentToolTests
     }
 
     [Fact]
-    public async Task ExecuteAsync_VariantItemWithoutCulture_LeavesTheMissingCultureToTheCms()
+    public async Task ExecuteAsync_VariantItemWithoutCulture_UserDeniedOneLanguage_IsRefused()
     {
         var key = Guid.NewGuid();
+        SetupVariantItem(key, "en-US", "sv-SE");
         _authorizerMock
-            .Setup(x => x.AuthorizeContentAsync(ActionPublish.ActionLetter, key, null))
-            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no permission"));
+            .Setup(x => x.AuthorizeContentAsync(ActionPublish.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Order().SequenceEqual(new[] { "en-US", "sv-SE" }))))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no access to sv-SE"));
 
         var result = await _tool.ExecuteAsync(new PublishUmbracoContentArgs(key), CancellationToken.None);
 
         var typed = result.ShouldBeOfType<PublishUmbracoContentResult>();
         typed.Success.ShouldBeFalse();
-        typed.Message.ShouldBe("no permission");
+        typed.Message.ShouldBe("no access to sv-SE");
         _contentPublishingServiceMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_VariantItemWithoutCulture_UserAllowedEveryLanguage_Publishes()
+    {
+        var userKey = Guid.NewGuid();
+        var key = Guid.NewGuid();
+        SetupVariantItem(key, "en-US", "sv-SE");
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionPublish.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Order().SequenceEqual(new[] { "en-US", "sv-SE" }))))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        _contentPublishingServiceMock
+            .Setup(x => x.PublishAsync(key, It.IsAny<ICollection<CulturePublishScheduleModel>>(), userKey))
+            .ReturnsAsync(Attempt<ContentPublishingResult, ContentPublishingOperationStatus>.Succeed(
+                ContentPublishingOperationStatus.Success, new ContentPublishingResult()));
+
+        var result = await _tool.ExecuteAsync(new PublishUmbracoContentArgs(key), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<PublishUmbracoContentResult>();
+        typed.Success.ShouldBeTrue();
+        _contentPublishingServiceMock.Verify(
+            x => x.PublishAsync(key, It.IsAny<ICollection<CulturePublishScheduleModel>>(), userKey),
+            Times.Once);
+    }
+
+    private void SetupVariantItem(Guid key, params string[] cultures)
+    {
+        var contentTypeMock = new Mock<ISimpleContentType>();
+        contentTypeMock.Setup(x => x.Variations).Returns(ContentVariation.Culture);
+        var contentMock = new Mock<IContent>();
+        contentMock.Setup(x => x.ContentType).Returns(contentTypeMock.Object);
+        contentMock.Setup(x => x.AvailableCultures).Returns(cultures);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
     }
 }

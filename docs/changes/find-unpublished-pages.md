@@ -60,7 +60,7 @@ result fields added as `init` properties rather than new positional parameters.
       `ParentKey` optional (omitted = root), each item gets its published state and a URL only
       when published. Tests: a draft at the root and a draft child are both listed; a user with
       a start node sees nothing outside it.
-- [ ] `search_umbraco` finds drafts: search the `InternalIndex`, exclude trashed, resolve hits
+- [x] `search_umbraco` finds drafts: search the `InternalIndex`, exclude trashed, resolve hits
       without the published cache, add published state, URL only when published, update the
       tool description. Tests: a draft at root and a draft child are found; a start-node user
       doesn't get pages outside it.
@@ -87,6 +87,7 @@ Choices made during the build that this file left open. Dated, with who decided.
   points to `search_umbraco` instead, and draft indexing is a follow-up. (change-build, plan, agent)
 
 - 02-12-2026: Tree order from IDocumentNavigationQueryService, entities from IEntityService loaded in groups of 2000; a start-node user's root list is filtered by the read authorizer, as the backoffice tree does (change-build, task 1, agent)
+- 02-12-2026: Search result names come from the entity (default-language name), not the published item in the ambient culture; media still resolves from the published cache (change-build, task 2, agent)
 
 ## Follow-ups
 
@@ -99,3 +100,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/833
 Demo site: demos/v18/Umbraco.AI.DemoSite, started at the end for the smoke test (port via `git wdp-port`).
 
 - Task 1: `6f4fd3d1d`. 2538 unit tests pass; draft at root and draft child listed, start-node user can't see outside; review PASS (round 2, chunked entity loads)
+- Task 2: `bf8b9f879`. 2544 unit tests pass; draft at root and draft child found, trashed and outside-start-node hits dropped; fail-first on trash exclusion; review PASS

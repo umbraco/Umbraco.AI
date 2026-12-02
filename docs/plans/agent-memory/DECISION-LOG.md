@@ -301,3 +301,7 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** MEM-18 AC15 left pending and moved into T33 acceptance, since it needs the controller (feature-build, task T43, agent)
 - **02-12-2026** Personal context endpoints use the base BackOfficeAccess policy only, so editors without AI section access can use them (feature-build, task 33, agent)
 - **02-12-2026** PUT returns the saved set with personalContextEnabled so the client learns assigned resource IDs (feature-build, task 33, agent)
+- **02-12-2026** uaiUserProfileProperty meta is {label, description?}, plain or #key strings (feature-build, task T35, agent)
+- **02-12-2026** Site-off note has no mockup; rendered as muted paragraph in the same box with the memory row still visible (feature-build, task T35, agent)
+- **02-12-2026** Your AI rows stack label above control instead of the mockup's two-column layout; no per-row remove control in mockup but rows have Remove (feature-build, task T35, agent)
+- **02-12-2026** Failed save drops waiting changes and rolls back to the last server-accepted set; 'N resources' pill wording left as existing picker behaviour (feature-build, task T35, agent)

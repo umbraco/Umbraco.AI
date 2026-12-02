@@ -117,7 +117,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   id and a Text resource; a second user's `GET` is empty.
   depends-on: T33
 
-- [ ] **T35** - story: MEM-18 (AC2, AC7, AC8, AC11-AC14). Backoffice in
+- [x] **T35** - story: MEM-18 (AC2, AC7, AC8, AC11-AC14). Backoffice in
   `Umbraco.AI.Web.StaticAssets/Client/src/personal-context/`: the "Your AI" user profile app
   with `uai-context-picker` and `uai-resource-list` in compact mode, saving each change at once
   through a queue that sends one `PUT` at a time (error toast and roll back on failure), the

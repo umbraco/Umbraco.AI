@@ -5,6 +5,7 @@ using Umbraco.AI.Core.Analytics;
 using Umbraco.AI.Core.Analytics.Usage;
 using Umbraco.AI.Core.Chat;
 using Umbraco.AI.Core.Guardrails;
+using Umbraco.AI.Core.PersonalContext;
 using Umbraco.AI.Core.Guardrails.Evaluators;
 using Umbraco.AI.Core.Guardrails.Middleware;
 using Umbraco.AI.Core.Guardrails.Resolvers;
@@ -279,6 +280,8 @@ public static partial class UmbracoBuilderExtensions
         services.AddSingleton<IAIContextService, AIContextService>();
         services.AddSingleton<IAIContextProcessor, AIContextProcessor>();
         services.AddSingleton<IAIContextAccessor, AIContextAccessor>();
+        services.AddSingleton<IAIPersonalContextRepository, InMemoryAIPersonalContextRepository>();
+        services.AddSingleton<IAIPersonalContextService, AIPersonalContextService>();
 
         // Context resolution - pluggable resolver system
         // Order: Profile -> Content -> KnowledgeSet -> AdditionalResources. Later resolvers override

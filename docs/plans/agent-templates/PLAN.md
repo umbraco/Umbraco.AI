@@ -39,7 +39,7 @@ and recheck those steps.
 ## Implementation Overview
 
 - [ ] Phase 0: Worktree
-- [ ] Phase 1: Templates defined and listed
+- [x] Phase 1: Templates defined and listed (manual checks pending)
 - [ ] Phase 2: Create a linked agent (storage, service, API)
 - [ ] Phase 3: Linked agents run with template values
 - [ ] Phase 4: Template missing
@@ -75,28 +75,38 @@ The plan files reach `v19/dev` through PR #847 (docs only). Build on a fresh
 The template type, its discovery, startup checks, a list endpoint, and the demo-site sample. Nothing
 uses templates yet.
 
+> **Built 02-12-2026.** As planned, except: the list endpoint is `GET /agent/templates`, next to
+> `GET /agent/workflows`, mapped inline like workflows (no map definition); warnings come from a
+> separate `IAIAgentTemplateValidator` rather than the collection. See [BUILD-LOG.md](BUILD-LOG.md).
+
 ```diff
  Umbraco.AI.Agent/src/
  ├── Umbraco.AI.Agent.Core/Templates/                       + new folder
 +│   ├── IAIAgentTemplate.cs                                + interface (see ARCHITECTURE §1)
-+│   ├── AIAgentTemplateAttribute.cs                        + (id, name)
-+│   ├── AIAgentTemplateBase.cs                             + empty defaults, ReadEmbeddedResource()
-+│   ├── AIAgentTemplateCollection.cs                       + lookup by id, Warnings per template
-+│   └── AIAgentTemplateCollectionBuilder.cs                + discovery, duplicate-id: first wins + warning
++│   ├── AIAgentTemplateAttribute.cs                        + (id, name, Description, Icon)
++│   ├── AIAgentTemplateBase.cs                             + empty defaults, ReadEmbeddedResource<T>()
++│   ├── AIAgentTemplateCollection.cs                       + GetById; duplicate IDs: first wins
++│   ├── AIAgentTemplateCollectionBuilder.cs
++│   ├── IAIAgentTemplateValidator.cs                       + GetWarnings(template)
++│   ├── AIAgentTemplateValidator.cs                        + internal; cached per template
++│   └── AIAgentTemplateStartupNotificationHandler.cs       + logs warnings once the app has started
+ ├── Umbraco.AI.Agent.Core/Agents/AIAgentService.cs        ~ starter prompt limits private → internal
  ├── Umbraco.AI.Agent.Core/Configuration/
-+│   └── UmbracoBuilderExtensions.cs                        ~ register the builder next to workflows
- ├── Umbraco.AI.Agent.Web/Api/Management/AgentTemplate/    + new folder
-+│   ├── Controllers/AllAgentTemplateController.cs          + GET /agent-templates
-+│   ├── Models/AgentTemplateResponseModel.cs               + id, name, description, icon, warnings
-+│   └── Mapping/AgentTemplateMapDefinition.cs
- scripts/templates/UmbracoAISeedData.cs                    ~ + SeoReviewerAgentTemplate (no agent seeded)
++│   ├── UmbracoBuilderExtensions.Templates.cs              + builder.AIAgentTemplates()
++│   └── UmbracoBuilderExtensions.cs                        ~ discovery, validator, startup handler
+ ├── Umbraco.AI.Agent.Web/Api/Management/Agent/
++│   ├── Controllers/AllAgentTemplateController.cs          + GET /agent/templates
++│   └── Models/AgentTemplateItemResponseModel.cs           + id, name, description, icon, warnings
+ scripts/templates/UmbracoAISeedData.cs                    ~ + DemoSeoReviewerAgentTemplate
+                                                             + DemoSeoGuidelinesKnowledgeSet (no agent seeded)
 ```
 
-**Startup checks** run once, when the collection is first used, not in the builder. Tool and
-knowledge collections may not be complete while the builder runs. The checks cover unknown tool
-IDs, tool scopes and knowledge set IDs, more than 4 starter prompts, and empty instructions. Each
-problem is logged as a warning and kept on the collection for the API. A template with warnings
-can still be used.
+**Startup checks** happen in `IAIAgentTemplateValidator`, not the builder, because the tool and
+knowledge collections may not be complete while the builder runs. They cover duplicate IDs, unknown
+tool IDs, tool scopes and knowledge set IDs, more than 4 starter prompts, starter prompts over 200
+characters, and empty instructions. Results are cached per template, logged once on
+`UmbracoApplicationStartedNotification`, and returned by the API. A template with warnings can
+still be used.
 
 Commit: `feat(agent): Add agent templates defined in code`
 
@@ -104,13 +114,13 @@ Commit: `feat(agent): Add agent templates defined in code`
 
 #### Automated Verification
 
-- [ ] `dotnet build Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
-- [ ] Unit tests: discovery, duplicate IDs, each startup warning, `ReadEmbeddedResource`
-- [ ] `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
+- [x] `dotnet build Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
+- [x] Unit tests: duplicate IDs, each startup warning, caching, `ReadEmbeddedResource`, attribute metadata
+- [x] `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
 
 #### Manual Verification
 
-- [ ] Demo site: `GET /agent-templates` in Swagger lists "SEO Reviewer" with no warnings
+- [ ] Demo site: `GET /agent/templates` in Swagger lists "SEO Reviewer" with no warnings
 - [ ] Changing the sample to point at a made-up tool scope shows a warning in the log and in the response
 
 ---
@@ -297,7 +307,7 @@ Commit: `feat(agent): Detach agents from their template`
 ```diff
  Umbraco.AI.Agent/src/Umbraco.AI.Agent.Web.StaticAssets/Client/src/agent/
  ├── entity-actions/agent-create.action.ts        ~ open the options modal when workflows OR templates exist
- ├── modals/create-options/…                      ~ + "From template" choice listing GET /agent-templates
+ ├── modals/create-options/…                      ~ + "From template" choice listing GET /agent/templates
  │                                                  (with warnings shown)
  ├── workspace/agent/paths.ts + manifests.ts      ~ + create/template/:templateId route
  ├── workspace/agent/agent-workspace.context.ts   ~ scaffold from the template: name, description, alias,

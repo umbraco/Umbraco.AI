@@ -2,8 +2,11 @@ using System.ComponentModel;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
+using Microsoft.Extensions.Options;
+
 using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.Cms.Core.Actions;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.ContentEditing;
 using Umbraco.Cms.Core.Services;
@@ -57,6 +60,7 @@ internal static class ContentPropertyValueOperationHelper
         ContentEditorValueReader valueReader,
         ITemplateService templateService,
         ILanguageService languageService,
+        IOptionsMonitor<ContentSettings> contentSettings,
         Guid contentKey,
         IReadOnlyList<UmbracoPropertyPathSegmentArg>? path,
         AIPropertyOperation operation,
@@ -117,6 +121,14 @@ internal static class ContentPropertyValueOperationHelper
             content.ContentType.Variations.HasFlag(ContentVariation.Culture),
             content.ContentType.Variations.HasFlag(ContentVariation.Segment),
             content.Name);
+
+        // The CMS drops writes to shared properties for a user without default-language access (when
+        // AllowEditInvariantFromNonDefault is off) yet reports success, so refuse them up front.
+        var sharedRefusal = await SharedPropertyEditGuard.CheckAsync(content, [rootAlias], contentSettings, authorizer, languageService);
+        if (sharedRefusal is not null)
+        {
+            return ContentPropertyValueOperationOutcome.Fail(sharedRefusal);
+        }
 
         // The root property is read and written for the edited variant narrowed to its own variance:
         // Property.GetValue returns null for a culture on an invariant property, which would make the

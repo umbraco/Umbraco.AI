@@ -1,10 +1,13 @@
 using System.Text.Json.Nodes;
 
+using Microsoft.Extensions.Options;
+
 using Moq;
 using Shouldly;
 using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Umbraco;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Actions;
 using Umbraco.Cms.Core.Models;
@@ -25,7 +28,7 @@ public class RemoveUmbracoContentItemToolTests
 
     public RemoveUmbracoContentItemToolTests()
     {
-        _tool = new RemoveUmbracoContentItemTool(_contentEditingServiceMock.Object, _dispatcherMock.Object, _authorizerMock.Object, new PropertyEditorCollection(new DataEditorCollection(() => [])), Mock.Of<IJsonSerializer>(), Mock.Of<ITemplateService>(), Mock.Of<ILanguageService>());
+        _tool = new RemoveUmbracoContentItemTool(_contentEditingServiceMock.Object, _dispatcherMock.Object, _authorizerMock.Object, new PropertyEditorCollection(new DataEditorCollection(() => [])), Mock.Of<IJsonSerializer>(), Mock.Of<ITemplateService>(), Mock.Of<ILanguageService>(), Mock.Of<IOptionsMonitor<ContentSettings>>(m => m.CurrentValue == new ContentSettings()));
     }
 
     [Fact]

@@ -375,3 +375,5 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Memory save hold ignores host-written project framing/instructions resources via new public Constants.ContextKeys.OwnContentResourceIds (feature-build, task 23, agent); attached resources still count
 - **02-12-2026** WorkspaceMemorySpaceResolver injects IServiceScopeFactory and opens a scope per call because the resolver collection is singleton and project/conversation/share services are scoped (feature-build, task 23, agent)
 - **02-12-2026** Workspace.Startup now references Umbraco.AI.Agent.Startup to ComposeAfter UmbracoAIAgentComposer; version floor raise belongs to T27 (feature-build, task 23, agent)
+- **02-12-2026** Handlers are transient singleton-safe: they inject only the singleton IAIMemoryService; specs mock the service (bulk delete by space is the whole contract) (feature-build, task 24, agent)
+- **02-12-2026** Plan said 5 pending Workspace specs belong to T24, only 2 (MEM-16 AC4/AC5) were; the other 3 skips are existing 'verified live in SC-10' specs left alone (feature-build, task 24, agent)

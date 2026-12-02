@@ -416,7 +416,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   1 March; in a private chat it doesn't know.
   depends-on: T12, T22
 
-- [ ] **T24** - story: MEM-16 (AC4, AC5). `ProjectDeletedMemoryHandler` and
+- [x] **T24** - story: MEM-16 (AC4, AC5). `ProjectDeletedMemoryHandler` and
   `ConversationDeletedMemoryHandler`, using T9's bulk delete by space, registered in Startup.
   Acceptance: MEM-16 AC4, AC5 specs green; on the demo site, deleting a project with memories
   removes its rows.

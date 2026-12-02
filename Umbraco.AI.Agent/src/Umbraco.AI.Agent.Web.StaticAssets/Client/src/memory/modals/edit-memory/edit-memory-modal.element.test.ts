@@ -49,12 +49,12 @@ const memory: UaiMemoryModel = {
     canEdit: true,
 };
 
-async function openDialog() {
+async function openDialog(withMemory: UaiMemoryModel = memory) {
     const submit = vi.fn();
     const reject = vi.fn();
     const state = new UmbObjectState<unknown>({});
     const el = document.createElement("uai-edit-memory-modal") as UaiEditMemoryModalElement;
-    el.data = { memory };
+    el.data = { memory: withMemory };
     el.modalContext = {
         value: state.asObservable(),
         setValue: (v: unknown) => state.setValue(v),
@@ -82,7 +82,7 @@ describe("Feature: edit a memory", () => {
     describe("Scenario: picking a date", () => {
         // Given a memory with no end date; When the user picks 01-03-2027 and saves
         it("AC2: saves the date and hands back the saved memory", async () => {
-            const saved = { ...memory, expiresAt: "2027-03-01T00:00:00Z" };
+            const saved = { ...memory, expiresAt: "2027-03-02T00:00:00Z" };
             update.mockResolvedValue({ data: saved });
             const { el, submit } = await openDialog();
             const input = el.shadowRoot!.querySelector("#expires") as HTMLInputElement;
@@ -93,9 +93,25 @@ describe("Feature: edit a memory", () => {
             await vi.waitFor(() => expect(submit).toHaveBeenCalled());
             expect(update).toHaveBeenCalledWith("m1", {
                 text: "Prefers short answers",
-                expiresAt: "2027-03-01T00:00:00Z",
+                expiresAt: "2027-03-02T00:00:00Z",
             });
             expect(el.value).toEqual({ memory: saved });
+        });
+    });
+
+    describe("Scenario: saving a memory that already has an end date", () => {
+        it("shows the chosen day and sends the same stored end back on every save", async () => {
+            const stored = { ...memory, expiresAt: "2027-03-02T00:00:00Z" };
+            update.mockResolvedValue({ data: stored });
+            const sent: unknown[] = [];
+            for (let i = 0; i < 2; i++) {
+                const { el, submit } = await openDialog(stored);
+                expect((el.shadowRoot!.querySelector("#expires") as HTMLInputElement).value).toBe("2027-03-01");
+                saveButton(el).dispatchEvent(new Event("click"));
+                await vi.waitFor(() => expect(submit).toHaveBeenCalled());
+                sent.push(update.mock.calls[i][1].expiresAt);
+            }
+            expect(sent).toEqual(["2027-03-02T00:00:00Z", "2027-03-02T00:00:00Z"]);
         });
     });
 

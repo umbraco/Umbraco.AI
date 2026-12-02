@@ -10,14 +10,37 @@ export function formatMemoryDate(iso: string | null | undefined): string {
     return `${pad(date.getUTCDate())}-${pad(date.getUTCMonth() + 1)}-${date.getUTCFullYear()}`;
 }
 
-/** The value for a date input (YYYY-MM-DD) from an ISO date. */
-export function toDateInputValue(iso: string | null | undefined): string {
-    return iso ? iso.slice(0, 10) : "";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** Parses an ISO date-time as UTC when it carries no offset (a bare `new Date` would read it as local time). */
+function parseUtc(iso: string): Date {
+    const hasOffset = /(Z|[+-]\d{2}:?\d{2})$/i.test(iso);
+    return new Date(iso.includes("T") && !hasOffset ? `${iso}Z` : iso);
 }
 
-/** The ISO date (midnight UTC) for a date input value, or null when it is empty. */
+/**
+ * The last day a memory applies, as YYYY-MM-DD, from its stored expiry. The server stores the start of the
+ * day after the date the user chose (an exclusive end), so the day shown is one day earlier. UTC math only.
+ */
+export function toDateInputValue(iso: string | null | undefined): string {
+    if (!iso) return "";
+    const end = parseUtc(iso);
+    if (Number.isNaN(end.getTime())) return "";
+    return new Date(end.getTime() - DAY_MS).toISOString().slice(0, 10);
+}
+
+/** The stored expiry (the start of the day after the chosen date, UTC) for a YYYY-MM-DD value, or null when empty. */
 export function fromDateInputValue(value: string): string | null {
-    return value ? `${value}T00:00:00Z` : null;
+    if (!value) return null;
+    const day = new Date(`${value}T00:00:00Z`);
+    if (Number.isNaN(day.getTime())) return null;
+    return new Date(day.getTime() + DAY_MS).toISOString().replace(".000Z", "Z");
+}
+
+/** The last day a memory applies as DD-MM-YYYY, from its stored expiry. */
+export function formatMemoryExpiry(iso: string | null | undefined): string {
+    const day = toDateInputValue(iso);
+    return day ? `${day.slice(8, 10)}-${day.slice(5, 7)}-${day.slice(0, 4)}` : "";
 }
 
 /** The server's explanation from a failed call (its problem detail), when it sent one. */

@@ -67,6 +67,30 @@ public class EditAMemoryTests
         public void List_ShowsTheEndDate() => GetMine(_harness).AboutYou.Single().ExpiresAt!.Value.Date.ShouldBe(new DateTime(2027, 3, 1));
     }
 
+    // The API's expiresAt is the exclusive end the remember tool stores (the start of the day after the chosen
+    // date); the dialog shows one day earlier and sends it back one day later. Saving twice must not move it.
+    public class GivenAMemoryWithAStoredEndSavedTwiceUnchanged
+    {
+        private readonly MemoryApiHarness _harness = new();
+        private readonly AIMemory _memory;
+
+        public GivenAMemoryWithAStoredEndSavedTwiceUnchanged()
+        {
+            _memory = _harness.Repository.Seed(_harness.AboutYou);
+            var end = new DateTime(2027, 3, 2, 0, 0, 0, DateTimeKind.Utc);
+            for (var i = 0; i < 2; i++)
+            {
+                _harness.Update().UpdateMemory(_memory.Id, new UpdateMemoryRequestModel { Text = "new text", ExpiresAt = end }).GetAwaiter().GetResult();
+            }
+        }
+
+        [Fact]
+        public void Stored_KeepsTheExclusiveEnd() => _harness.Repository.Find(_memory.Id)!.ExpiresAt.ShouldBe(new DateTime(2027, 3, 2, 0, 0, 0, DateTimeKind.Utc));
+
+        [Fact]
+        public void List_ReturnsTheStoredEndAsUtc() => GetMine(_harness).AboutYou.Single().ExpiresAt.ShouldBe(new DateTime(2027, 3, 2, 0, 0, 0, DateTimeKind.Utc));
+    }
+
     #endregion
 
     #region Sad path

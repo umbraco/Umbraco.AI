@@ -58,12 +58,6 @@ export function sameLayer(
     );
 }
 
-/** DD-MM-YYYY from the date part of an ISO string, so the day never shifts with the time zone. */
-export function formatNoteDate(iso: string | null | undefined): string {
-    const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(iso ?? "");
-    return match ? `${match[3]}-${match[2]}-${match[1]}` : "";
-}
-
 /**
  * Shared base of the `remember` and `forget` notes: the memory API calls, the in-place error, and the
  * note's layout. Memory text is user and model content, so it only ever reaches the page as a plain text binding.

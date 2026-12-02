@@ -72,7 +72,7 @@ describe("Feature: the memory list", () => {
         });
 
         it("AC2: the Until column reads the new date as DD-MM-YYYY", async () => {
-            umbOpenModal.mockResolvedValue({ memory: { ...memory, expiresAt: "2027-03-01T00:00:00Z" } });
+            umbOpenModal.mockResolvedValue({ memory: { ...memory, expiresAt: "2027-03-02T00:00:00Z" } });
             const el = await renderList();
             editButton(el)!.dispatchEvent(new Event("click"));
             await vi.waitFor(() => expect(el.shadowRoot!.textContent).toContain("01-03-2027"));

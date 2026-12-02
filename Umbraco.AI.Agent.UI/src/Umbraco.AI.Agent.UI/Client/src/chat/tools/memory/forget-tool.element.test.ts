@@ -149,7 +149,11 @@ describe("Feature: forget tool note", () => {
             await render({ status: "forgotten", memory: forgotten });
         });
 
-        // Departs from AC16 on purpose: a forgotten note keeps "Forgot: text" (no "Removed"), since Undo can't work.
+        // AC16
+        it("reads Removed with the text", () => {
+            expect(text(el)).toContain(`Removed: ${memoryText}`);
+        });
+
         it("offers no Undo", () => {
             expect(buttonLabels(el)).toEqual([]);
         });

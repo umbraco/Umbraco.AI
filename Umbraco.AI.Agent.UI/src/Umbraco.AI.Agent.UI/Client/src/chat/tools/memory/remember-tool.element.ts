@@ -1,7 +1,7 @@
 import { customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { formatMemoryExpiry } from "@umbraco-ai/agent";
 import type { UaiMemoryMoveTargetModel } from "@umbraco-ai/agent";
 import {
-    formatNoteDate,
     readToolMemory,
     sameLayer,
     UaiMemoryNoteBase,
@@ -117,10 +117,12 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
             };
         }
 
+        // A reload has no Move click to remember, so a layer that differs from the one the tool saved to means it moved.
+        const moved = !!this._movedTo || (!!this._memory && !sameLayer(this._memory, original));
         const layer = this._movedTo ?? this.layerLabel(memory.spaceType);
         const replaced = Array.isArray(this.args.replaces) ? this.args.replaces.length : 0;
         const lesson = (memory.kind ?? "").toLowerCase() === "lesson";
-        const label = this._movedTo
+        const label = moved
             ? t("uaiMemoryNote_movedTo", layer)
             : replaced > 0
               ? t("uaiMemoryNote_updated", layer)
@@ -129,7 +131,7 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
                 : t("uaiMemoryNote_savedTo", layer);
 
         const extras: string[] = [];
-        const until = formatNoteDate(memory.expiresAt);
+        const until = formatMemoryExpiry(memory.expiresAt);
         if (until) extras.push(t("uaiMemoryNote_until", until));
         if (replaced > 1) extras.push(t("uaiMemoryNote_merged", replaced));
 

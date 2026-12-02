@@ -12,17 +12,23 @@ const repository = {
     keep: vi.fn(),
     restore: vi.fn(),
 };
-vi.mock("@umbraco-ai/agent", () => ({
-    UaiMemoryRepository: class {
-        getById = (...a: unknown[]) => repository.getById(...a);
-        move = (...a: unknown[]) => repository.move(...a);
-        delete = (...a: unknown[]) => repository.delete(...a);
-        keep = (...a: unknown[]) => repository.keep(...a);
-        restore = (...a: unknown[]) => repository.restore(...a);
-    },
-    getProblemMessage: (error: { message?: string }) => error?.message,
-    isMemoryNotFound: (error: { status?: number }) => error?.status === 404,
-}));
+vi.mock("@umbraco-ai/agent", async () => {
+    // The real helper, from its own file: the package barrel pulls in the whole Agent frontend.
+    const actual =
+        await import("../../../../../../../../Umbraco.AI.Agent/src/Umbraco.AI.Agent.Web.StaticAssets/Client/src/memory/format.js");
+    return {
+        UaiMemoryRepository: class {
+            getById = (...a: unknown[]) => repository.getById(...a);
+            move = (...a: unknown[]) => repository.move(...a);
+            delete = (...a: unknown[]) => repository.delete(...a);
+            keep = (...a: unknown[]) => repository.keep(...a);
+            restore = (...a: unknown[]) => repository.restore(...a);
+        },
+        getProblemMessage: (error: { message?: string }) => error?.message,
+        isMemoryNotFound: (error: { status?: number }) => error?.status === 404,
+        formatMemoryExpiry: actual.formatMemoryExpiry,
+    };
+});
 
 import "./remember-tool.element.js";
 import type { UaiRememberToolElement } from "./remember-tool.element.js";
@@ -143,8 +149,8 @@ describe("Feature: remember tool note", () => {
 
     describe("Scenario: a memory saved with an end date", () => {
         beforeEach(async () => {
-            repository.getById.mockResolvedValue({ data: stored({ expiresAt: "2027-03-01T00:00:00" }) });
-            await render({ status: "saved", memory: { ...baseMemory, expiresAt: "2027-03-01T00:00:00" } });
+            repository.getById.mockResolvedValue({ data: stored({ expiresAt: "2027-03-02T00:00:00Z" }) });
+            await render({ status: "saved", memory: { ...baseMemory, expiresAt: "2027-03-02T00:00:00Z" } });
         });
 
         // AC3
@@ -312,8 +318,8 @@ describe("Feature: remember tool note", () => {
         });
 
         // AC15
-        it("reads the current layer from GET /{id}", () => {
-            expect(text(el)).toContain("Saved to project memory");
+        it("reads Moved to the current layer from GET /{id}", () => {
+            expect(text(el)).toContain("Moved to project memory");
         });
 
         it("no longer offers Move", () => {

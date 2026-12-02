@@ -56,8 +56,13 @@ export class UaiForgetToolElement extends UaiMemoryNoteBase {
             return { variant: "default", icon: "icon-bookmark", label: t("uaiMemoryNote_restored"), text: memory.text };
         }
 
-        // Once the memory is past its 7 days (404) or already moved on, Undo can't bring it back.
-        const canRestore = !this._gone && (!this._memory || this._memory.status.toLowerCase() === "forgotten");
+        // Purged after its 7 days: nothing to bring back.
+        if (this._gone) {
+            return { variant: "muted", icon: "icon-trash", label: t("uaiMemoryNote_removed"), text: memory.text };
+        }
+
+        // Once the memory has moved on, Undo can't bring it back.
+        const canRestore = !this._memory || this._memory.status.toLowerCase() === "forgotten";
         return {
             variant: "muted",
             icon: "icon-trash",

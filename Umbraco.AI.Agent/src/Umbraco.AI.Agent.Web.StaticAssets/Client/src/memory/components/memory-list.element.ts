@@ -3,7 +3,7 @@ import type { PropertyValues } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { umbConfirmModal, umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { UAI_MEMORY_DELETED_EVENT, UAI_MEMORY_UPDATED_EVENT } from "./memory-list.events.js";
-import { escapeForLocalizedHtml, formatMemoryDate } from "../format.js";
+import { escapeForLocalizedHtml, formatMemoryDate, formatMemoryExpiry } from "../format.js";
 import { UaiMemoryRepository } from "../repository/memory.repository.js";
 import { UAI_EDIT_MEMORY_MODAL } from "../modals/edit-memory/edit-memory-modal.token.js";
 import type { UaiMemoryGroupModel, UaiMemoryModel } from "../types.js";
@@ -97,7 +97,7 @@ export class UaiMemoryListElement extends UmbLitElement {
             <td class="text">${memory.text}</td>
             <td>${this.#kind(memory)}</td>
             ${this.hideStatus ? nothing : html`<td>${this.#renderStatus(memory)}</td>`}
-            <td class="date">${formatMemoryDate(memory.expiresAt)}</td>
+            <td class="date">${formatMemoryExpiry(memory.expiresAt)}</td>
             ${this.hideSavedBy
                 ? nothing
                 : html`<td>${memory.savedBy?.name ?? this.localize.term("uaiMemory_deletedUser")}</td>`}

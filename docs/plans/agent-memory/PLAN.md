@@ -267,7 +267,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Agent: screens
 
-- [ ] **T16** - story: MEM-03 (AC1, AC2), MEM-02 (AC8). Memory dropdown (Off, Work only, Work
+- [x] **T16** - story: MEM-03 (AC1, AC2), MEM-02 (AC8). Memory dropdown (Off, Work only, Work
   and person) in "Agent Behavior" on `agent-details-workspace-view.element.ts`, with the
   site-off warning tag. Matches `mockups/agent-memory-setting.png`.
   Acceptance: specs green; `npm run build:agent`; on the demo site the mode saves and survives a

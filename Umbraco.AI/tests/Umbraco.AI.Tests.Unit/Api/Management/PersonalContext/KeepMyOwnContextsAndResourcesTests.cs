@@ -1,5 +1,13 @@
 // MEM-18 — Keep my own contexts and resources (AC1, AC3-AC6, AC9, AC10, AC15, AC16)
-using Xunit;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.Logging.Abstractions;
+
+using Umbraco.AI.Core.Settings;
+using Umbraco.AI.Web.Api.Management.Settings.Controllers;
+using Umbraco.AI.Web.Api.Management.Settings.Mapping;
+using Umbraco.AI.Web.Api.Management.Settings.Models;
+using Umbraco.Cms.Core.Mapping;
+using Umbraco.Cms.Core.Scoping;
 
 namespace Umbraco.AI.Tests.Unit.Api.Management.PersonalContext;
 
@@ -102,7 +110,7 @@ public class KeepMyOwnContextsAndResourcesTests
         }
 
         // AC15
-        [Fact(Skip = "Pending")]
+        [Fact(Skip = "Pending T33")]
         public void Get_StillReturnsTheResources()
         {
             // When: GET /personal-context
@@ -112,18 +120,25 @@ public class KeepMyOwnContextsAndResourcesTests
 
     public class GivenANewInstall
     {
+        private readonly IActionResult _result;
+
         public GivenANewInstall()
         {
-            // No settings rows stored.
+            // No settings rows stored: the service hands back a default AISettings.
+            var settingsService = new Mock<IAISettingsService>();
+            settingsService.Setup(x => x.GetSettingsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new AISettings());
+            var mapper = new UmbracoMapper(
+                new MapDefinitionCollection(() => new IMapDefinition[] { new SettingsMapDefinition() }),
+                Mock.Of<ICoreScopeProvider>(),
+                NullLogger<UmbracoMapper>.Instance);
+
+            _result = new GetSettingsController(settingsService.Object, mapper).GetSettings().GetAwaiter().GetResult();
         }
 
         // AC16
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void Settings_HavePersonalContextOn()
-        {
-            // When: GET the core settings
-            // Then: response.PersonalContextEnabled.ShouldBeTrue();
-        }
+            => ((SettingsResponseModel)((OkObjectResult)_result).Value!).PersonalContextEnabled.ShouldBeTrue();
     }
 
     #endregion

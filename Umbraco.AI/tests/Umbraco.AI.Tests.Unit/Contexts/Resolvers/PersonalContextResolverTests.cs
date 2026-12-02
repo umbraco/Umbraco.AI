@@ -6,6 +6,7 @@ using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.PersonalContext;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.RuntimeContext;
+using Umbraco.AI.Core.Settings;
 using Umbraco.AI.Tests.Common.Builders;
 
 namespace Umbraco.AI.Tests.Unit.Contexts.Resolvers;
@@ -15,8 +16,6 @@ namespace Umbraco.AI.Tests.Unit.Contexts.Resolvers;
 // ContextKeys.IncludePersonalContext = true unless the scenario says otherwise, and a fake backoffice
 // user. "The system prompt" is the formatted Always block; "the lookup tool" is the OnDemand tool list.
 // AC6-AC9 are in the Agent and Prompt test projects (they set the flag).
-//
-// AC12 and AC13 (the site switch) stay pending until the switch is built.
 public class PersonalContextResolverTests
 {
     private static AIContextResource Text(string name, string content, AIContextResourceInjectionMode mode)
@@ -30,6 +29,8 @@ public class PersonalContextResolverTests
         private readonly Mock<IAIPersonalContextService> _personalContextService = new();
         private readonly AIRuntimeContext _runtimeContext = new([]);
         private readonly Mock<IAIRuntimeContextAccessor> _accessor = new();
+        private readonly Mock<IAISettingsService> _settingsService = new();
+        private readonly AISettings _settings = new() { PersonalContextEnabled = true };
 
         public Harness(bool includePersonalContext = true)
         {
@@ -39,6 +40,14 @@ public class PersonalContextResolverTests
             }
 
             _accessor.Setup(x => x.Context).Returns(_runtimeContext);
+            _settingsService.Setup(x => x.GetSettingsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(_settings);
+        }
+
+        // Flips the site switch; the settings fake is read on every resolve, so this works mid-test.
+        public Harness WithPersonalContextEnabled(bool enabled)
+        {
+            _settings.PersonalContextEnabled = enabled;
+            return this;
         }
 
         public Harness WithUnattendedRun()
@@ -77,7 +86,7 @@ public class PersonalContextResolverTests
 
         // No WithPersonalContext call means the service returns null: no signed-in user.
         public PersonalContextResolver Resolver()
-            => new(_accessor.Object, _contextService.Object, _personalContextService.Object);
+            => new(_accessor.Object, _contextService.Object, _personalContextService.Object, _settingsService.Object);
 
         public async Task<AIResolvedContext> ResolveAsync()
         {
@@ -241,33 +250,37 @@ public class PersonalContextResolverTests
 
     public class GivenTheSitePersonalContextSwitchOff
     {
-        public GivenTheSitePersonalContextSwitchOff()
-        {
-            // Flag set; Anna has an Always resource; IAISettingsService fake returns PersonalContextEnabled = false.
-        }
+        // Flag set; the user has an Always resource; the site switch is off.
+        private readonly Harness _harness = new Harness().WithPersonalContext(null,
+            Text("How I write product pages", "Short and punchy.", AIContextResourceInjectionMode.Always))
+            .WithPersonalContextEnabled(false);
 
         // AC12
-        [Fact(Skip = "Pending")]
-        public void Resolver_ReturnsNothing()
+        [Fact]
+        public async Task Resolver_ReturnsNothing()
         {
-            // When: PersonalContextResolver.ResolveAsync()
-            // Then: result.Resources.ShouldBeEmpty();
+            var result = await _harness.Resolver().ResolveAsync();
+
+            result.Resources.ShouldBeEmpty();
         }
     }
 
     public class GivenTheSiteSwitchTurnedOffThenOnAgain
     {
-        public GivenTheSiteSwitchTurnedOffThenOnAgain()
-        {
-            // Flag set; Anna has an Always resource; settings fake returns false, then true.
-        }
+        private readonly Harness _harness = new Harness().WithPersonalContext(null,
+            Text("How I write product pages", "Short and punchy.", AIContextResourceInjectionMode.Always))
+            .WithPersonalContextEnabled(false);
 
         // AC13
-        [Fact(Skip = "Pending")]
-        public void SystemPrompt_ContainsTheResourceAgain()
+        [Fact]
+        public async Task SystemPrompt_ContainsTheResourceAgain()
         {
-            // When: context is resolved and formatted after the switch is back on
-            // Then: systemPrompt.ShouldContain("How I write product pages");
+            (await _harness.FormatAsync()).ShouldNotContain("How I write product pages");
+
+            _harness.WithPersonalContextEnabled(true);
+            var systemPrompt = await _harness.FormatAsync();
+
+            systemPrompt.ShouldContain("How I write product pages");
         }
     }
 

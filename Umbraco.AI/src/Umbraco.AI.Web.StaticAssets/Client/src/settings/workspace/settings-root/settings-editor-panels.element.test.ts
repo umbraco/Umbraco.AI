@@ -34,7 +34,7 @@ import type { UaiSettingsEditorElement } from "./settings-editor.element.js";
 beforeAll(() => {
     if (!HTMLElement.prototype.attachInternals) {
         HTMLElement.prototype.attachInternals = function () {
-            return { setValidity: vi.fn(), form: null } as unknown as ElementInternals;
+            return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
         };
     }
 });
@@ -95,7 +95,11 @@ describe("Feature: add-on settings panels on the AI Settings screen", () => {
             el = await renderEditor((host) => {
                 class FakeContext extends UmbControllerBase {
                     IS_SETTINGS_WORKSPACE_CONTEXT = true;
-                    model = new UmbObjectState({ disclosureNoticeMode: "Always", additional: {} }).asObservable();
+                    model = new UmbObjectState({
+                        disclosureNoticeMode: "Always",
+                        personalContextEnabled: true,
+                        additional: {},
+                    }).asObservable();
                     loading = new UmbBooleanState(false).asObservable();
                     handleCommand = vi.fn();
                     constructor(h: UmbControllerHost) {
@@ -108,8 +112,56 @@ describe("Feature: add-on settings panels on the AI Settings screen", () => {
         });
 
         // AC5
-        it("renders the panel's box after the Defaults and Transparency boxes", () => {
-            return vi.waitFor(() => expect(boxHeadlines(el)).toEqual(["Defaults", "Transparency", "Test panel"]));
+        it("renders the panel's box after the Defaults, Transparency and Personal Context boxes", () => {
+            return vi.waitFor(() =>
+                expect(boxHeadlines(el)).toEqual([
+                    "Defaults",
+                    "Transparency",
+                    "uaiSettings_personalContextLabel",
+                    "Test panel",
+                ]),
+            );
+        });
+    });
+
+    describe("Scenario: an admin switches personal context off", () => {
+        it("sends personalContextEnabled false through the workspace context", async () => {
+            const handleCommand = vi.fn();
+            const el = await renderEditor((host) => {
+                class FakeContext extends UmbControllerBase {
+                    IS_SETTINGS_WORKSPACE_CONTEXT = true;
+                    model = new UmbObjectState({
+                        disclosureNoticeMode: "Always",
+                        personalContextEnabled: true,
+                        additional: {},
+                    }).asObservable();
+                    loading = new UmbBooleanState(false).asObservable();
+                    handleCommand = handleCommand;
+                    constructor(h: UmbControllerHost) {
+                        super(h);
+                        this.provideContext(UAI_SETTINGS_WORKSPACE_CONTEXT, this as never);
+                    }
+                }
+                new FakeContext(host);
+            });
+
+            await vi.waitFor(() =>
+                expect(
+                    el.shadowRoot!.querySelector('uui-toggle[label="uaiSettings_personalContextLabel"]'),
+                ).not.toBeNull(),
+            );
+            const toggle = el.shadowRoot!.querySelector(
+                'uui-toggle[label="uaiSettings_personalContextLabel"]',
+            ) as HTMLElement & {
+                checked: boolean;
+            };
+            toggle.checked = false;
+            toggle.dispatchEvent(new Event("change"));
+
+            expect(handleCommand).toHaveBeenCalledTimes(1);
+            const receiver = { personalContextEnabled: true };
+            handleCommand.mock.calls[0][0].execute(receiver);
+            expect(receiver.personalContextEnabled).toBe(false);
         });
     });
 
@@ -123,7 +175,11 @@ describe("Feature: add-on settings panels on the AI Settings screen", () => {
                 },
             });
             updateSettings.mockResolvedValue({
-                data: { disclosureNoticeMode: "Always", additional: { "Test.Flag": false } },
+                data: {
+                    disclosureNoticeMode: "Always",
+                    personalContextEnabled: true,
+                    additional: { "Test.Flag": false },
+                },
             });
 
             const wrapper = document.createElement("div");

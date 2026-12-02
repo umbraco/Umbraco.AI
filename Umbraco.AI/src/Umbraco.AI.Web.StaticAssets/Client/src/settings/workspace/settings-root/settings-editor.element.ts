@@ -71,6 +71,17 @@ export class UaiSettingsEditorElement extends UmbLitElement {
         );
     }
 
+    #onPersonalContextEnabledChange(e: Event): void {
+        e.stopPropagation();
+        const checked = (e.target as HTMLElement & { checked?: boolean }).checked ?? true;
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiSettingsModel>(
+                { personalContextEnabled: checked },
+                "personalContextEnabled",
+            ),
+        );
+    }
+
     override render() {
         if (this._loading) {
             return html`<uui-loader></uui-loader>`;
@@ -219,6 +230,21 @@ export class UaiSettingsEditorElement extends UmbLitElement {
                             @change=${this.#onDisclosureNoticeModeChange}
                         >
                         </uui-select>
+                    </div>
+                </umb-property-layout>
+            </uui-box>
+
+            <uui-box headline=${this.localize.term("uaiSettings_personalContextLabel")}>
+                <umb-property-layout
+                    label=${this.localize.term("uaiSettings_personalContextLabel")}
+                    description=${this.localize.term("uaiSettings_personalContextDescription")}
+                >
+                    <div slot="editor">
+                        <uui-toggle
+                            label=${this.localize.term("uaiSettings_personalContextLabel")}
+                            .checked=${this._model?.personalContextEnabled ?? true}
+                            @change=${this.#onPersonalContextEnabledChange}
+                        ></uui-toggle>
                     </div>
                 </umb-property-layout>
             </uui-box>

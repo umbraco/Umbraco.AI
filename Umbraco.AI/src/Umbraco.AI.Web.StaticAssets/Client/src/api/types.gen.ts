@@ -800,6 +800,7 @@ export type SettingsResponseModel = {
     defaultDecisionProfileId?: null | string;
     defaultExtractionProfileId?: null | string;
     disclosureNoticeMode: string;
+    personalContextEnabled: boolean;
     additional: {
         [key: string]: unknown;
     };
@@ -1188,6 +1189,7 @@ export type UpdateSettingsRequestModel = {
     defaultDecisionProfileId?: null | string;
     defaultExtractionProfileId?: null | string;
     disclosureNoticeMode?: null | string;
+    personalContextEnabled?: null | boolean;
     additional?: null | {
         [key: string]: unknown;
     };

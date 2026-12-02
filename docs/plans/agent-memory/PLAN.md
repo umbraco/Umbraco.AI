@@ -107,7 +107,8 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   `Umbraco.AI.Web/Api/Management/PersonalContext/`: `GET` and `PUT /personal-context`, request
   and response models reusing the project's resource model shape, mapping. Signed-in user only.
   The `GET` response also carries `personalContextEnabled`.
-  Acceptance: MEM-18 API specs green.
+  Acceptance: MEM-18 API specs green; MEM-18 AC15 against the controller with the settings fake at
+  PersonalContextEnabled = false.
   depends-on: T30, T43
 
 - [ ] **T34** - **wire: personal context API into the Management API.** story: MEM-18 (AC1,

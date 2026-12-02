@@ -29,6 +29,32 @@ public class AISettingsFactoryTests
     }
 
     [Fact]
+    public void BuildDomain_WithNoStoredRows_HasPersonalContextOn()
+        => AISettingsFactory.BuildDomain([]).PersonalContextEnabled.ShouldBeTrue();
+
+    [Fact]
+    public void BuildDomain_WithUnreadablePersonalContextValue_KeepsItOn()
+    {
+        var entities = new[]
+        {
+            new AISettingsEntity { Id = Guid.NewGuid(), Key = nameof(AISettings.PersonalContextEnabled), Value = "not-a-bool" },
+        };
+
+        AISettingsFactory.BuildDomain(entities).PersonalContextEnabled.ShouldBeTrue();
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void PersonalContextEnabled_RoundTripsThroughEntities(bool enabled)
+    {
+        var entities = AISettingsFactory.BuildEntities(
+            new AISettings { PersonalContextEnabled = enabled }, [], userId: null).ToList();
+
+        AISettingsFactory.BuildDomain(entities).PersonalContextEnabled.ShouldBe(enabled);
+    }
+
+    [Fact]
     public void BuildDomain_WithUnreadableDisclosureValue_FallsBackToAlways()
     {
         var entities = new[]

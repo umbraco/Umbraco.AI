@@ -30,6 +30,7 @@ public class SettingsMapDefinition : IMapDefinition
         target.DefaultDecisionProfileId = source.DefaultDecisionProfileId;
         target.DefaultExtractionProfileId = source.DefaultExtractionProfileId;
         target.DisclosureNoticeMode = source.DisclosureNoticeMode.ToString();
+        target.PersonalContextEnabled = source.PersonalContextEnabled;
         target.Additional = new Dictionary<string, object?>(source.AdditionalValues);
     }
 
@@ -44,6 +45,7 @@ public class SettingsMapDefinition : IMapDefinition
         target.DefaultDecisionProfileId = source.DefaultDecisionProfileId;
         target.DefaultExtractionProfileId = source.DefaultExtractionProfileId;
         target.DisclosureNoticeMode = ParseDisclosureNoticeMode(source.DisclosureNoticeMode);
+        target.PersonalContextEnabled = source.PersonalContextEnabled ?? true;
         target.AdditionalValues = new Dictionary<string, object?>(source.Additional ?? new Dictionary<string, object?>());
     }
 

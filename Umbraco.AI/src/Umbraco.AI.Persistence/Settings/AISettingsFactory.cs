@@ -32,6 +32,13 @@ internal static class AISettingsFactory
             if (entityDict.TryGetValue(key, out var entity))
             {
                 var value = ConvertFromString(entity.Value, prop.PropertyType);
+
+                // An unreadable row keeps the property's default; SetValue(null) would reset a bool to false.
+                if (value is null && prop.PropertyType.IsValueType && Nullable.GetUnderlyingType(prop.PropertyType) is null)
+                {
+                    continue;
+                }
+
                 prop.SetValue(settings, value);
             }
         }

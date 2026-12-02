@@ -1,5 +1,6 @@
 using Umbraco.AI.Core.PersonalContext;
 using Umbraco.AI.Core.RuntimeContext;
+using Umbraco.AI.Core.Settings;
 
 namespace Umbraco.AI.Core.Contexts.Resolvers;
 
@@ -23,6 +24,7 @@ internal sealed class PersonalContextResolver : IAIContextResolver
     private readonly IAIRuntimeContextAccessor _runtimeContextAccessor;
     private readonly IAIContextService _contextService;
     private readonly IAIPersonalContextService _personalContextService;
+    private readonly IAISettingsService _settingsService;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="PersonalContextResolver"/> class.
@@ -30,14 +32,17 @@ internal sealed class PersonalContextResolver : IAIContextResolver
     /// <param name="runtimeContextAccessor">The runtime context accessor.</param>
     /// <param name="contextService">The context service.</param>
     /// <param name="personalContextService">The personal context service.</param>
+    /// <param name="settingsService">The settings service, read for the site-wide on/off switch.</param>
     public PersonalContextResolver(
         IAIRuntimeContextAccessor runtimeContextAccessor,
         IAIContextService contextService,
-        IAIPersonalContextService personalContextService)
+        IAIPersonalContextService personalContextService,
+        IAISettingsService settingsService)
     {
         _runtimeContextAccessor = runtimeContextAccessor;
         _contextService = contextService;
         _personalContextService = personalContextService;
+        _settingsService = settingsService;
     }
 
     /// <inheritdoc />
@@ -47,6 +52,12 @@ internal sealed class PersonalContextResolver : IAIContextResolver
         if (runtimeContext is null
             || !runtimeContext.GetValue<bool>(Constants.ContextKeys.IncludePersonalContext)
             || runtimeContext.GetValue<bool>(Constants.ContextKeys.UnattendedRun))
+        {
+            return AIContextResolverResult.Empty;
+        }
+
+        var settings = await _settingsService.GetSettingsAsync(cancellationToken);
+        if (!settings.PersonalContextEnabled)
         {
             return AIContextResolverResult.Empty;
         }

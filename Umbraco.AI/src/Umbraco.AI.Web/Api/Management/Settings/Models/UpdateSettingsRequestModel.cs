@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+
 using Umbraco.AI.Web.Api.Common.Json;
 
 namespace Umbraco.AI.Web.Api.Management.Settings.Models;
@@ -48,6 +49,12 @@ public class UpdateSettingsRequestModel
     /// Missing or unrecognised values fall back to Always.
     /// </summary>
     public string? DisclosureNoticeMode { get; set; }
+
+    /// <summary>
+    /// Whether the signed-in user's personal context is added to AI runs.
+    /// A missing value is treated as <c>true</c> so it never silently switches the feature off.
+    /// </summary>
+    public bool? PersonalContextEnabled { get; set; }
 
     /// <summary>
     /// Values of add-on settings, keyed by their registered setting key. Keys left out are not changed;

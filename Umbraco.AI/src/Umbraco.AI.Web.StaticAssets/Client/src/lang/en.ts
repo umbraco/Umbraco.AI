@@ -90,6 +90,9 @@ export default {
         noSettingsAvailable: "This capability has no additional settings to configure.",
     },
     uaiSettings: {
+        personalContextLabel: "Personal Context",
+        personalContextDescription:
+            "Let users add their own AI Contexts and resources in their profile, for prompts and agents that include personal context. Turning this off stops every prompt and agent using them. Saved contexts and resources are kept.",
         defaultChatProfileLabel: "Default Chat Profile",
         defaultChatProfileDescription:
             "The default profile to use for chat completions when no profile is specified in API calls.",

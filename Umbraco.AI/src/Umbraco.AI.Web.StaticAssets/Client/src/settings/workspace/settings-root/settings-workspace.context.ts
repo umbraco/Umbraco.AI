@@ -49,6 +49,7 @@ export class UaiSettingsWorkspaceContext extends UmbSubmittableWorkspaceContextB
         defaultExtractionProfileId: null,
         classifierChatProfileId: null,
         disclosureNoticeMode: "Always",
+        personalContextEnabled: true,
         additional: {},
     });
     readonly model = this.#model.asObservable();

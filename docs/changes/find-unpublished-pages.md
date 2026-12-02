@@ -1,6 +1,7 @@
 # Let the AI find unpublished pages
 
-Branch `v18/topic/find-unpublished-pages`, cut from `v18/dev`. Source: tracker issue #832.
+Branch `v19/topic/find-unpublished-pages`, cut from `v19/dev`. Source: tracker issue #832.
+Port of the v18 change (#833) to v19.
 
 ## Problem
 
@@ -97,8 +98,12 @@ Choices made during the build that this file left open. Dated, with who decided.
 
 PR: https://github.com/umbraco/Umbraco.AI/pull/833
 
-Demo site: demos/v18/Umbraco.AI.DemoSite, started at the end for the smoke test (port via `git wdp-port`).
+Demo site: demos/v19/Umbraco.AI.DemoSite, started at the end for the smoke test (port via `git wdp-port`).
 
 - Task 1: `6f4fd3d1d`. 2538 unit tests pass; draft at root and draft child listed, start-node user can't see outside; review PASS (round 2, chunked entity loads)
 - Task 2: `bf8b9f879`. 2544 unit tests pass; draft at root and draft child found, trashed and outside-start-node hits dropped; fail-first on trash exclusion; review PASS
 - Task 3: `09cc0d250`. Search unit tests 52 pass; description-only change, reviewed inline
+
+## v19 port
+
+- 02-12-2026: CMS 19 moved search into core, so v19's `search_umbraco` uses `ISearcherResolver`, not Examine. The port searches the `Umb_Content` draft index (`DraftContent`) in place of `Umb_PublishedContent`, and keeps the recycle bin out with a negated `Umb_PathIds` filter on the recycle bin key (content and media), as the CMS backoffice search does, in place of the `InternalIndex` and `__Path` query. Hits are keys, so content loads via `IEntityService.GetAll(Document, Guid[])`. The tree tools ported unchanged. (change-backport, agent)

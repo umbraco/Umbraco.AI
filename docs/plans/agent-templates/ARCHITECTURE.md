@@ -1,5 +1,7 @@
 # Architecture
 
+> **Target:** v19 (`v19/dev`). Code references checked against `v19/dev` on 02-12-2026.
+
 How agent templates fit into `Umbraco.AI.Agent`. Read [BRIEF.md](BRIEF.md) for the why, and
 [DECISION-LOG.md](DECISION-LOG.md) for the dated decisions this design rests on.
 

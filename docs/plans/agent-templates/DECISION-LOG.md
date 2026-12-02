@@ -46,3 +46,5 @@
 - 02-12-2026: The first sample template ships in the demo site seed data
   (`scripts/templates/UmbracoAISeedData.cs`), not in a package. The seed doesn't create an agent
   from it, so the create-from-template flow gets tested.
+- 02-12-2026: Targets v19 only. Per-agent knowledge sets are a breaking change and land in v19, and
+  templates depend on them, so there's no v18 or v17 port.

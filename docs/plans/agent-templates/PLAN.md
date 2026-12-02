@@ -1,7 +1,7 @@
 ---
 feature: agent-templates
 repo: Umbraco.AI
-base: v18/dev
+base: v19/dev
 ---
 
 > **Status:** Planned. Design in [ARCHITECTURE.md](ARCHITECTURE.md), decisions in
@@ -46,7 +46,7 @@ without reordering the phases.
 - [ ] Phase 6: Backoffice: create from template
 - [ ] Phase 7: Backoffice: editing a linked agent
 - [ ] Phase 8: Deploy
-- [ ] Phase 9: Docs and v17 port
+- [ ] Phase 9: Docs
 
 Phases 1 to 5 are backend and can be tested through the API alone. Phases 6 and 7 can't start
 before the Phase 2 API is in, because they need the regenerated client. Phase 8 can run in parallel
@@ -57,12 +57,15 @@ with 6 and 7.
 ## Phase 0: Worktree
 
 ```text
-EnterWorktree  name: agent-templates     → branch v18/topic/agent-templates from origin/v18/dev
+EnterWorktree  name: v19/agent-templates → branch v19/topic/agent-templates from origin/v19/dev
 npm install                              (repo root, never a nested Client/)
 ```
 
-This plan was written on `claude/peaceful-archimedes-hzazkb` (PR #847, docs only). Build on a fresh
-`v18/topic/agent-templates` branch, and bring the plan files across with it.
+**v19 only.** Templates depend on per-agent knowledge sets, which is a breaking change and so
+lands in v19. There's no v18 or v17 port.
+
+The plan files reach `v19/dev` through PR #847 (docs only). Build on a fresh
+`v19/topic/agent-templates` branch cut after that merges.
 
 ---
 
@@ -343,9 +346,9 @@ Commit: `feat(agent): Create agents from a template in the backoffice`
 ```
 
 **The tool pickers are in the core package**, so this phase changes `Umbraco.AI` too. Make that a
-separate `feat(frontend): …` commit. Raise the Agent package's minimum `Umbraco.AI` version (NuGet
-range in `Directory.Packages.props`, npm peer range for `@umbraco-ai/core`) to the release that
-ships `lockedValues`.
+separate `feat(frontend): …` commit. Core and Agent ship together in the first v19 release, so the
+Agent package's minimum `Umbraco.AI` version (NuGet range in `Directory.Packages.props`, npm peer
+range for `@umbraco-ai/core`) only needs checking, not raising, unless core ships first.
 
 Commits: `feat(frontend): Support locked values in tool pickers`, then
 `feat(agent): Show template values locked in the agent editor`.
@@ -406,27 +409,21 @@ Commit: `feat(agent-deploy): Carry an agent's template link through Deploy`
 
 ---
 
-## Phase 9: Docs and v17 port
+## Phase 9: Docs
 
 ```text
-Umbraco.Docs (18/ai-in-umbraco/, then 17/)
+Umbraco.Docs (19/ai-in-umbraco/)
   agents page     + Creating an agent from a template; what's locked, what can be added; Detach
   extending page  + Writing an agent template: IAIAgentTemplate, embedded instructions, pairing
                     with tool scopes and knowledge sets, startup warnings
-
-v17 line
-  port per the Backport Workflow in CLAUDE.md, branch v17/topic/agent-templates from v17/dev
-  migrations created on that line's own branch
 ```
 
-Both v17 and v18 are in active support. **Confirm the port with the user** before treating the work
-as done.
+No v18 or v17 port: templates need per-agent knowledge sets, a breaking change that only lands in
+v19.
 
 ### Validation
 
-- [ ] Docs PR open against `umbraco/UmbracoDocs`
-- [ ] On the v17 branch: `dotnet test` and `npm test` pass; migrations apply on a fresh v17 demo site
-- [ ] Phase 3 and 7 manual checks repeated on v17
+- [ ] Docs PR open against `umbraco/UmbracoDocs`, under `19/ai-in-umbraco/`
 
 ---
 
@@ -439,6 +436,5 @@ as done.
 
 ## Open Questions
 
-- **Release order with the knowledge prerequisite:** ship templates first, with the knowledge steps
-  added later, or wait for both? A template without knowledge is still useful (instructions, tools,
-  starter prompts), so shipping first is possible.
+- ~~**Release order with the knowledge prerequisite.**~~ **Resolved 02-12-2026:** both ship in v19.
+  The knowledge change is breaking, so templates follow it to v19.

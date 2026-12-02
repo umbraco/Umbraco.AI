@@ -1,5 +1,8 @@
 # Brief
 
+> **Target:** v19 (`v19/dev`). Depends on per-agent knowledge sets, a breaking change that
+> lands in v19.
+
 ## Problem
 
 We've been asked how a site could install agents already set up for a specific job, such as an

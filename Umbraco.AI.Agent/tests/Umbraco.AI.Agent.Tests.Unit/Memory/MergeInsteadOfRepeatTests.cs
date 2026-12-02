@@ -18,26 +18,27 @@ public class MergeInsteadOfRepeatTests
 
     public class GivenAMemoryInTheBlockThatIsReplaced
     {
+        private readonly MemoryToolsHarness _harness = new();
+        private readonly AIMemory _a;
+
         public GivenAMemoryInTheBlockThatIsReplaced()
         {
-            // Memory A in the block; remember { replaces: [A short id] } saves B.
+            _a = _harness.Show(_harness.Memory.Repository.Seed(_harness.Memory.PrivateSpace, text: "Prefers US English"));
+            _harness.CallAsync("remember", new { text = "Prefers British English", layer = "space", replaces = new[] { _harness.ShortId(_a) } })
+                .GetAwaiter().GetResult();
         }
 
-        // AC1
-        [Fact(Skip = "Pending")]
-        public void NextChat_MemoryBlockHoldsTheNewMemory()
-        {
-            // When: the user starts a new chat
-            // Then: memoryBlock.ShouldContain(B.Text);
-        }
+        // AC1 (the next chat's block loads the space's active memories)
+        [Fact]
+        public async Task NextChat_MemoryBlockHoldsTheNewMemory()
+            => (await _harness.Memory.Service.ListMemoriesAsync(_harness.Memory.PrivateSpace, _harness.Memory.UserKey)).Result!
+                .ShouldContain(m => m.Text == "Prefers British English");
 
         // AC1
-        [Fact(Skip = "Pending")]
-        public void NextChat_MemoryBlockDoesNotHoldTheReplacedMemory()
-        {
-            // When: the user starts a new chat
-            // Then: memoryBlock.ShouldNotContain(A.Text);
-        }
+        [Fact]
+        public async Task NextChat_MemoryBlockDoesNotHoldTheReplacedMemory()
+            => (await _harness.Memory.Service.ListMemoriesAsync(_harness.Memory.PrivateSpace, _harness.Memory.UserKey)).Result!
+                .ShouldNotContain(m => m.Id == _a.Id);
     }
 
     public class GivenALayerAt29Of30

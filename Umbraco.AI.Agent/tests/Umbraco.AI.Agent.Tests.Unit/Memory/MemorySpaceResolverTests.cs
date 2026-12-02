@@ -103,12 +103,17 @@ public class MemorySpaceResolverTests
             (await harness.Service.ListMemoriesAsync(space, harness.UserKey)).Result!.Single().Id.ShouldBe(stored.Id);
         }
 
-        // AC1 (T10 saves to the resolved space)
-        [Fact(Skip = "Pending")]
-        public void Remember_SavesToTheResolversSpace()
+        // AC1 (the remember tool saves to the resolved space)
+        [Fact]
+        public async Task Remember_SavesToTheResolversSpace()
         {
-            // When: remember { layer: "space" } in that run
-            // Then: repository.Stored.Single().SpaceType.ShouldBe("test");
+            var memory = new MemoryServiceHarness(new ClaimingResolver());
+            var space = (await _collection.ResolveSpaceAsync(_context))!;
+            var tools = new MemoryToolsHarness(space, memory: memory);
+
+            await tools.CallAsync("remember", new { text = "Prefers British English", layer = "space" });
+
+            memory.Repository.Stored.Single().SpaceType.ShouldBe("test");
         }
     }
 

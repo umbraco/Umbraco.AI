@@ -1,4 +1,5 @@
 // MEM-04 — The agent remembers between private chats (AC1-AC12, AC14)
+using System.Text.Json;
 using Shouldly;
 
 using Umbraco.AI.Agent.Core.Memory;
@@ -84,33 +85,30 @@ public class RememberBetweenPrivateChatsTests
 
     public class GivenAnAgentWithMemoryOnSavingALesson
     {
-        public GivenAnAgentWithMemoryOnSavingALesson()
-        {
-            // Agent with memory on.
-        }
+        private readonly MemoryToolsHarness _harness = new();
 
         // AC5
-        [Fact(Skip = "Pending")]
-        public void Remember_StoresKindLesson()
+        [Fact]
+        public async Task Remember_StoresKindLesson()
         {
-            // When: remember { kind: "lesson", layer: "space" }
-            // Then: repository.Stored.Single().Kind.ShouldBe(AIMemoryKind.Lesson);
+            await _harness.CallAsync("remember", new { text = "Lead product pages with the material, then sizes", layer = "space", kind = "lesson" });
+
+            _harness.Memory.Repository.Stored.Single().Kind.ShouldBe(AIMemoryKind.Lesson);
         }
     }
 
     public class GivenAMemorySavedWithAnEndDateOfYesterday
     {
-        public GivenAMemorySavedWithAnEndDateOfYesterday()
-        {
-            // Stored memory with ExpiresAt = yesterday.
-        }
+        private readonly MemoryToolsHarness _harness = new();
 
-        // AC6
-        [Fact(Skip = "Pending")]
-        public void Run_MemoryBlockDoesNotHoldTheMemory()
+        // AC6: the tool takes the end date; a date already past leaves the memory out of the block (the next list read)
+        [Fact]
+        public async Task Run_MemoryBlockDoesNotHoldTheMemory()
         {
-            // When: the user chats with the agent
-            // Then: memoryBlock.ShouldNotContain(expired.Text);
+            await _harness.CallAsync("remember", new { text = "Temporary", layer = "space", expires = DateTime.UtcNow.AddDays(-1).ToString("yyyy-MM-dd") });
+
+            (await _harness.Memory.Service.ListMemoriesAsync(_harness.Memory.PrivateSpace, _harness.Memory.UserKey)).Result!
+                .ShouldNotContain(m => m.Text == "Temporary");
         }
     }
 
@@ -160,47 +158,62 @@ public class RememberBetweenPrivateChatsTests
 
     public class GivenTextThatLooksLikeASecret
     {
-        // Checked at the save-check seam (T6): the tool-level result and the empty repository are
-        // checked once AIMemoryTools exists (T10).
-        private readonly AIMemorySaveCheckResult _result;
+        private readonly MemoryToolsHarness _harness = new();
+        private readonly JsonElement _result;
 
         public GivenTextThatLooksLikeASecret()
-        {
-            var checks = MemorySaveCheckTestHelpers.Collection(new AIMemoryRulesCheck());
-            var context = MemorySaveCheckTestHelpers.Context("My key is sk-" + new string('a', 40));
-            _result = checks.CheckSaveAsync(context).GetAwaiter().GetResult();
-        }
+            => _result = _harness.CallAsync("remember", new { text = "My key is sk-" + new string('a', 40), layer = "space" }).GetAwaiter().GetResult();
 
         // AC9
         [Fact]
-        public void Remember_IsNotSaved()
-        {
-            _result.Outcome.ShouldBe(AIMemorySaveCheckOutcome.NotSaved);
-        }
+        public void Remember_IsNotSavedWithAReason()
+            => (MemoryToolsHarness.Status(_result), MemoryToolsHarness.Reason(_result)).ShouldBe(("not_saved", "secret"));
 
         // AC10
         [Fact]
         public void Remember_StoresNothing()
-        {
-            // A not saved answer is what stops the tool from writing a row.
-            _result.Outcome.ShouldNotBe(AIMemorySaveCheckOutcome.Saved);
-        }
+            => _harness.Memory.Repository.Stored.ShouldBeEmpty();
     }
 
     public class GivenAWorkAndPersonAgentSavingALessonToAboutYou
     {
+        private readonly MemoryToolsHarness _harness = new(aboutYouAllowed: true);
+        private readonly JsonElement _result;
+
         public GivenAWorkAndPersonAgentSavingALessonToAboutYou()
-        {
-            // Agent MemoryMode = WorkAndPerson.
-        }
+            => _result = _harness.CallAsync("remember", new { text = "What worked", layer = "about_you", kind = "lesson" }).GetAwaiter().GetResult();
 
         // AC11
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void Remember_IsNotSavedWithAReason()
+            => (MemoryToolsHarness.Status(_result), string.IsNullOrEmpty(MemoryToolsHarness.Reason(_result))).ShouldBe(("not_saved", false));
+
+        // AC11
+        [Fact]
+        public void Remember_StoresNothing()
+            => _harness.Memory.Repository.Stored.ShouldBeEmpty();
+    }
+
+    public class GivenAFullAboutYouLayerAndTheRememberTool
+    {
+        private readonly MemoryToolsHarness _harness = new();
+        private readonly JsonElement _result;
+
+        public GivenAFullAboutYouLayerAndTheRememberTool()
         {
-            // When: remember { kind: "lesson", layer: "about_you" }
-            // Then: (result.Status, string.IsNullOrEmpty(result.Reason)).ShouldBe(("not_saved", false));
+            _harness.Memory.Repository.SeedMany(_harness.Memory.AboutYou, 30);
+            _result = _harness.CallAsync("remember", new { text = "one more", layer = "about_you" }).GetAwaiter().GetResult();
         }
+
+        // AC12
+        [Fact]
+        public void Remember_IsNotSavedBecauseMemoryIsFull()
+            => (MemoryToolsHarness.Status(_result), MemoryToolsHarness.Reason(_result)).ShouldBe(("not_saved", "memory is full: merge or forget something first"));
+
+        // AC12
+        [Fact]
+        public void Remember_StoresNothing()
+            => _harness.Memory.Repository.Stored.Count.ShouldBe(30);
     }
 
     public class GivenAFullAboutYouLayer

@@ -1,6 +1,8 @@
 // MEM-07 — Forget in chat (AC1-AC11)
+using System.Text.Json;
 using Shouldly;
 using Umbraco.AI.Agent.Core.Memory;
+using Umbraco.AI.Agent.Core.Tools;
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
@@ -17,34 +19,31 @@ public class ForgetInChatTests
 
     public class GivenAMemoryInTheBlock
     {
+        private readonly MemoryToolsHarness _harness = new();
+        private readonly AIMemory _a;
+        private readonly JsonElement _result;
+
         public GivenAMemoryInTheBlock()
         {
-            // Memory A injected into the run's block.
+            _a = _harness.Show(_harness.Memory.Repository.Seed(_harness.Memory.PrivateSpace));
+            _result = _harness.CallAsync("forget", new { id = _harness.ShortId(_a) }).GetAwaiter().GetResult();
         }
 
         // AC1
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void Forget_ReturnsForgotten()
-        {
-            // When: forget { id: A short id }
-            // Then: result.Status.ShouldBe("forgotten");
-        }
+            => MemoryToolsHarness.Status(_result).ShouldBe("forgotten");
 
         // AC2
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void Forget_SetsStatusForgotten()
-        {
-            // When: forget { id: A short id }
-            // Then: repository.Find(A.Id).Status.ShouldBe(AIMemoryStatus.Forgotten);
-        }
+            => _harness.Memory.Repository.Find(_a.Id)!.Status.ShouldBe(AIMemoryStatus.Forgotten);
 
-        // AC2
-        [Fact(Skip = "Pending")]
-        public void NextRun_MemoryBlockDoesNotHoldIt()
-        {
-            // When: forget { id: A short id }, then the next run starts
-            // Then: nextRunMemoryBlock.ShouldNotContain(A.Text);
-        }
+        // AC2 (the next run's block loads the space's active memories)
+        [Fact]
+        public async Task NextRun_MemoryBlockDoesNotHoldIt()
+            => (await _harness.Memory.Service.ListMemoriesAsync(_harness.Memory.PrivateSpace, _harness.Memory.UserKey)).Result!
+                .ShouldNotContain(m => m.Id == _a.Id);
     }
 
     public class GivenMemoryAForgottenTwoDaysAgo
@@ -125,73 +124,153 @@ public class ForgetInChatTests
 
     public class GivenAnIdNotInTheBlock
     {
-        public GivenAnIdNotInTheBlock()
-        {
-            // A short id matching nothing the run can see.
-        }
+        private readonly MemoryToolsHarness _harness = new();
 
         // AC3
-        [Fact(Skip = "Pending")]
-        public void Forget_ReturnsNotFound()
+        [Fact]
+        public async Task Forget_ReturnsNotFound()
         {
-            // When: forget { id }
-            // Then: result.Status.ShouldBe("not_found");
+            var result = await _harness.CallAsync("forget", new { id = Guid.NewGuid().ToString("N")[..8] });
+
+            MemoryToolsHarness.Status(result).ShouldBe("not_found");
         }
     }
 
     public class GivenAShortIdThatMatchesAnotherUsersMemory
     {
+        private readonly MemoryToolsHarness _harness = new();
+        private readonly AIMemory _theirs;
+
         public GivenAShortIdThatMatchesAnotherUsersMemory()
         {
-            // User 2 owns a memory whose short id is passed by user 1's run.
+            _harness.Show(_harness.Memory.Repository.Seed(_harness.Memory.PrivateSpace));
+            _theirs = _harness.Memory.Repository.Seed(new AIMemorySpace(AIMemorySpaceTypes.UserAgent, Guid.NewGuid(), _harness.Memory.AgentId));
         }
 
         // AC4
-        [Fact(Skip = "Pending")]
-        public void Forget_ReturnsNotFound()
+        [Fact]
+        public async Task Forget_ReturnsNotFound()
         {
-            // When: forget { id }
-            // Then: result.Status.ShouldBe("not_found");
+            var result = await _harness.CallAsync("forget", new { id = _theirs.Id.ToString("N")[..8] });
+
+            MemoryToolsHarness.Status(result).ShouldBe("not_found");
+        }
+
+        // AC4: and theirs is left as it was
+        [Fact]
+        public async Task Forget_LeavesTheirMemoryActive()
+        {
+            await _harness.CallAsync("forget", new { id = _theirs.Id.ToString("N")[..8] });
+
+            _harness.Memory.Repository.Find(_theirs.Id)!.Status.ShouldBe(AIMemoryStatus.Active);
+        }
+
+        // AC4: even when the id is somehow in the run's list, the service refuses another user's memory
+        [Fact]
+        public async Task Forget_OfAMemoryTheServiceDeniesTheUser_ReturnsNotFound()
+        {
+            _harness.Show(_theirs);
+
+            var result = await _harness.CallAsync("forget", new { id = _theirs.Id.ToString("N")[..8] });
+
+            MemoryToolsHarness.Status(result).ShouldBe("not_found");
         }
     }
 
     public class GivenTwoMemoriesWhoseIdsShareTheirFirst8Characters
     {
-        public GivenTwoMemoriesWhoseIdsShareTheirFirst8Characters()
-        {
-            // Two of the run's memories with Guids that share their first 8 hex characters.
-        }
+        private readonly Guid _idA = Guid.Parse("abcdef12-3456-4000-8000-000000000001");
+        private readonly Guid _idB = Guid.Parse("abcdef12-3457-4000-8000-000000000001");
 
         // AC5
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void TheirShortIds_Differ()
         {
-            // When: the memory block is built (AIShortIdMap over the run's memories)
-            // Then: shortIdA.ShouldNotBe(shortIdB);
+            var map = new AIShortIdMap([_idA, _idB]);
+
+            map.GetShortId(_idA).ShouldNotBe(map.GetShortId(_idB));
+        }
+
+        // AC5: the longer id is only as long as it has to be
+        [Fact]
+        public void TheirShortIds_AreOnlyLongEnoughToDiffer()
+        {
+            var map = new AIShortIdMap([_idA, _idB]);
+
+            map.GetShortId(_idA).ShouldBe("abcdef123456");
+        }
+
+        // AC5: each short id maps back to its own memory
+        [Fact]
+        public void TheirShortIds_MapBackToTheirOwnMemory()
+        {
+            var map = new AIShortIdMap([_idA, _idB]);
+
+            map.ResolveShortId(map.GetShortId(_idB)).Result.ShouldBe(_idB);
+        }
+
+        // Memories that share nothing keep the 8 character id
+        [Fact]
+        public void MemoriesThatDoNotClash_KeepTheFirst8Characters()
+        {
+            var other = Guid.Parse("12345678-0000-4000-8000-000000000001");
+            var map = new AIShortIdMap([_idA, other]);
+
+            map.GetShortId(other).ShouldBe("12345678");
         }
     }
 
     public class GivenAShortIdThatMatchesTwoOfTheRunsMemories
     {
+        private readonly MemoryToolsHarness _harness = new();
+        private readonly string _sharedPrefix = "abcdef12";
+
         public GivenAShortIdThatMatchesTwoOfTheRunsMemories()
         {
-            // An 8-character id that is a prefix of two memories this run can see.
+            foreach (var suffix in new[] { "1", "2" })
+            {
+                var memory = _harness.Memory.Repository.Seed(_harness.Memory.PrivateSpace);
+                memory = SetId(memory, Guid.Parse($"{_sharedPrefix}-0000-4000-8000-00000000000{suffix}"));
+                _harness.Show(memory);
+            }
+        }
+
+        // The repository fake hands out copies, so re-seed with the id we need.
+        private AIMemory SetId(AIMemory seeded, Guid id)
+        {
+            _harness.Memory.Repository.DeleteAsync(seeded.Id).GetAwaiter().GetResult();
+            var row = new AIMemory
+            {
+                Id = id,
+                SpaceType = seeded.SpaceType,
+                SpaceKey = seeded.SpaceKey,
+                AgentId = seeded.AgentId,
+                Text = seeded.Text,
+                CreatedByUserKey = seeded.CreatedByUserKey,
+                LastConfirmedAt = seeded.LastConfirmedAt,
+                DateCreated = seeded.DateCreated,
+                DateModified = seeded.DateModified
+            };
+            _harness.Memory.Repository.AddAsync(row).GetAwaiter().GetResult();
+            return row;
         }
 
         // AC6
-        [Fact(Skip = "Pending")]
-        public void Forget_ReturnsNotFound()
+        [Fact]
+        public async Task Forget_ReturnsNotFound()
         {
-            // When: forget { id }
-            // Then: result.Status.ShouldBe("not_found");
+            var result = await _harness.CallAsync("forget", new { id = _sharedPrefix });
+
+            (MemoryToolsHarness.Status(result), string.IsNullOrEmpty(MemoryToolsHarness.Reason(result))).ShouldBe(("not_found", false));
         }
 
         // AC7
-        [Fact(Skip = "Pending")]
-        public void Forget_LeavesBothMemoriesStored()
+        [Fact]
+        public async Task Forget_LeavesBothMemoriesStored()
         {
-            // When: forget { id }
-            // Then: repository.Count().ShouldBe(2);
+            await _harness.CallAsync("forget", new { id = _sharedPrefix });
+
+            _harness.Memory.Repository.Stored.Select(m => m.Status).ShouldBe([AIMemoryStatus.Active, AIMemoryStatus.Active]);
         }
     }
 

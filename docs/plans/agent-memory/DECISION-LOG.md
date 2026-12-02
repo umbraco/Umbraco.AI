@@ -312,3 +312,5 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** AIMemorySaveCheckContext carries UserText beyond the plan's inputs so the echo rule can ignore text the user typed (feature-build, task T6, agent)
 - **02-12-2026** AIMemoryRulesCheck registered by default via AddDefaultAIMemorySaveChecks; T29 appends the Decision check there (feature-build, task T6, agent)
 - **02-12-2026** Secret patterns and instruction start-word list chosen by builder within STORIES guess 2 shapes (feature-build, task T6, agent)
+- **02-12-2026** Shared space means any space type other than user or user-agent, same rule as AIMemoryRulesCheck (feature-build, task T29, agent)
+- **02-12-2026** Decision option keys safe/order/copied/secret/personal-detail, alias memory-save-check; safe, unknown answer and personal detail for a user space give no opinion (feature-build, task T29, agent)

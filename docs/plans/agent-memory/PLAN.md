@@ -160,7 +160,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-04 AC9, AC10, MEM-06 AC1-AC4 and MEM-17 AC1, AC2 specs green.
   depends-on: T4. parallel-group: B
 
-- [ ] **T29** - story: MEM-17 (AC3-AC13). `DecisionMemorySaveCheck`, second in the collection:
+- [x] **T29** - story: MEM-17 (AC3-AC13). `DecisionMemorySaveCheck`, second in the collection:
   one `AIChoiceDecisionQuestion` (safe, an order to the agent, copied from content, a secret, a
   personal detail) through `IAIDecisionService` on the default Decision profile, mapped to held
   `instruction-like`, held `echoes-content`, not saved, or held `personal-in-shared` when the

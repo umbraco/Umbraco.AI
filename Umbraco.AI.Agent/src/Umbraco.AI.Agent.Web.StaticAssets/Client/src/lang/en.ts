@@ -34,6 +34,13 @@ export default {
         suggestStartersUnsavedAgent: "Save the agent before suggesting starters.",
         suggestStartersNoProfile:
             "Select a profile for this agent, or configure a default chat profile in Settings, before suggesting starters.",
+        // Memory
+        memory: "Memory",
+        memoryDescription: "What this agent may remember between chats. Users can see and delete what it remembers.",
+        memoryOff: "Off",
+        memoryWork: "Work only: learns about projects and chats, never about the person",
+        memoryWorkAndPerson: "Work and person: also remembers each user's preferences",
+        memorySiteOff: "Memory is turned off for all agents in AI Settings",
         suggestStartersFailed: "Couldn't suggest starter prompts. Try again, or add them manually.",
     },
     uaiAgentSurface: {

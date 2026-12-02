@@ -37,6 +37,13 @@ export interface UaiStarterPrompt {
     prompt: string;
 }
 
+// ── Memory mode ─────────────────────────────────────────────────────────
+
+/** What an agent may remember between chats: nothing, work only, or work and the person. */
+export type UaiAgentMemoryMode = "off" | "work" | "workAndPerson";
+
+export const UAI_AGENT_MEMORY_MODES: readonly UaiAgentMemoryMode[] = ["off", "work", "workAndPerson"];
+
 // ── Polymorphic config ──────────────────────────────────────────────────
 
 export interface UaiStandardAgentConfig {
@@ -46,6 +53,7 @@ export interface UaiStandardAgentConfig {
     allowedToolIds: string[];
     allowedToolScopeIds: string[];
     outputSchema: Record<string, unknown> | null;
+    memoryMode: UaiAgentMemoryMode;
     userGroupPermissions: UaiUserGroupPermissionsMap;
 }
 

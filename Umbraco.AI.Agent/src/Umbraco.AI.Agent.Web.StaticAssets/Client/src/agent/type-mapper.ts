@@ -7,6 +7,7 @@ import type {
     OrchestratedAgentConfigModel,
 } from "../api/types.gen.js";
 import { UAI_AGENT_ENTITY_TYPE } from "./constants.js";
+import { UAI_AGENT_MEMORY_MODES } from "./types.js";
 import type {
     UaiAgentDetailModel,
     UaiAgentItemModel,
@@ -15,7 +16,13 @@ import type {
     UaiStandardAgentConfig,
     UaiOrchestratedAgentConfig,
     UaiStarterPrompt,
+    UaiAgentMemoryMode,
 } from "./types.js";
+
+// An unknown or missing value reads as Off, matching the server.
+function mapMemoryMode(value: string | null | undefined): UaiAgentMemoryMode {
+    return UAI_AGENT_MEMORY_MODES.find((mode) => mode === value) ?? "off";
+}
 
 function mapConfigFromResponse(
     agentType: string,
@@ -38,6 +45,7 @@ function mapConfigFromResponse(
         allowedToolIds?: string[];
         allowedToolScopeIds?: string[];
         outputSchema?: Record<string, unknown>;
+        memoryMode?: string;
         userGroupPermissions?: Record<string, unknown>;
     } | null;
     return {
@@ -47,6 +55,7 @@ function mapConfigFromResponse(
         allowedToolIds: standard?.allowedToolIds ?? [],
         allowedToolScopeIds: standard?.allowedToolScopeIds ?? [],
         outputSchema: (standard?.outputSchema as Record<string, unknown>) ?? null,
+        memoryMode: mapMemoryMode(standard?.memoryMode),
         userGroupPermissions: (standard?.userGroupPermissions as UaiStandardAgentConfig["userGroupPermissions"]) ?? {},
     } satisfies UaiStandardAgentConfig;
 }
@@ -67,6 +76,7 @@ function mapConfigToRequest(config: UaiAgentConfig): StandardAgentConfigModel | 
         allowedToolIds: config.allowedToolIds,
         allowedToolScopeIds: config.allowedToolScopeIds,
         outputSchema: config.outputSchema,
+        memoryMode: config.memoryMode,
         userGroupPermissions: config.userGroupPermissions,
     } as StandardAgentConfigModel;
 }

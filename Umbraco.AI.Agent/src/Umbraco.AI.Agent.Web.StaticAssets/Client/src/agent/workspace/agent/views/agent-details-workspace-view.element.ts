@@ -5,8 +5,16 @@ import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { umbBindToValidation } from "@umbraco-cms/backoffice/validation";
 import { UaiPartialUpdateCommand } from "@umbraco-ai/core";
 import type { UaiModelEditorChangeEventDetail } from "@umbraco-ai/core";
-import type { UaiAgentDetailModel, UaiStandardAgentConfig, UaiOrchestratedAgentConfig, UaiWorkflowItem, UaiStarterPrompt } from "../../../types.js";
+import type {
+    UaiAgentMemoryMode,
+    UaiAgentDetailModel,
+    UaiStandardAgentConfig,
+    UaiOrchestratedAgentConfig,
+    UaiWorkflowItem,
+    UaiStarterPrompt,
+} from "../../../types.js";
 import { isStandardConfig, isOrchestratedConfig } from "../../../types.js";
+import { UaiSiteMemoryServerDataSource } from "../../../../memory/site-memory.server.data-source.js";
 import { UAI_AGENT_WORKSPACE_CONTEXT } from "../agent-workspace.context-token.js";
 import { UAI_AGENT_STARTER_PROMPTS_PROPERTY_EDITOR_UI_ALIAS } from "../../../property-actions/constants.js";
 import type { UaiWorkflowPickerElement } from "../../../components/workflow-picker/workflow-picker.element.js";
@@ -30,6 +38,11 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
     @state()
     private _selectedWorkflow?: UaiWorkflowItem;
 
+    @state()
+    private _siteMemoryEnabled = true;
+
+    #siteMemoryRequested = false;
+
     // Remembers the schema when toggling to Text, so switching back to Structured restores it
     #cachedOutputSchema?: Record<string, unknown>;
 
@@ -40,6 +53,13 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                 this.#workspaceContext = context;
                 this.observe(context.model, (model) => {
                     this._model = model;
+                    // Only standard agents have a Memory setting, so only they need the site switch (read once)
+                    if (model && isStandardConfig(model.config) && !this.#siteMemoryRequested) {
+                        this.#siteMemoryRequested = true;
+                        new UaiSiteMemoryServerDataSource(this).getSiteMemoryEnabled().then((enabled) => {
+                            this._siteMemoryEnabled = enabled;
+                        });
+                    }
                     // Clear stale workflow state when not orchestrated
                     if (!model || !isOrchestratedConfig(model.config)) {
                         this._selectedWorkflow = undefined;
@@ -98,6 +118,19 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
         };
         this.#workspaceContext?.handleCommand(
             new UaiPartialUpdateCommand<UaiAgentDetailModel>({ config }, "config.contextIds"),
+        );
+    }
+
+    #onMemoryModeChange(event: UmbChangeEvent) {
+        event.stopPropagation();
+        const select = event.target as HTMLElement & { value: string };
+        if (!this._model || !isStandardConfig(this._model.config)) return;
+        const config: UaiStandardAgentConfig = {
+            ...this._model.config,
+            memoryMode: select.value as UaiAgentMemoryMode,
+        };
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiAgentDetailModel>({ config }, "config.memoryMode"),
         );
     }
 
@@ -222,8 +255,7 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                 </umb-property-layout>
             </uui-box>
 
-            ${this.#renderStandardSection()}
-            ${this.#renderOrchestratedSection()}
+            ${this.#renderStandardSection()} ${this.#renderOrchestratedSection()}
         `;
     }
 
@@ -251,6 +283,34 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
         `;
     }
 
+    #renderMemoryProperty(config: UaiStandardAgentConfig) {
+        const modes: { value: UaiAgentMemoryMode; name: string }[] = [
+            { value: "off", name: this.localize.term("uaiAgent_memoryOff") },
+            { value: "work", name: this.localize.term("uaiAgent_memoryWork") },
+            { value: "workAndPerson", name: this.localize.term("uaiAgent_memoryWorkAndPerson") },
+        ];
+
+        return html`
+            <umb-property-layout
+                label=${this.localize.term("uaiAgent_memory")}
+                description=${this.localize.term("uaiAgent_memoryDescription")}
+            >
+                <div slot="editor">
+                    <uui-select
+                        label=${this.localize.term("uaiAgent_memory")}
+                        .options=${modes.map((mode) => ({ ...mode, selected: mode.value === config.memoryMode }))}
+                        @change=${this.#onMemoryModeChange}
+                    ></uui-select>
+                    ${this._siteMemoryEnabled
+                        ? nothing
+                        : html`<uui-tag class="memory-site-off" look="secondary" color="warning">
+                              ${this.localize.term("uaiAgent_memorySiteOff")}
+                          </uui-tag>`}
+                </div>
+            </umb-property-layout>
+        `;
+    }
+
     #renderStandardSection() {
         const config = this.#standardConfig;
         if (!config) return nothing;
@@ -269,7 +329,11 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                     ></uai-context-picker>
                 </umb-property-layout>
 
-                <umb-property-layout label="Instructions" description="Instructions that define how this agent behaves" mandatory>
+                <umb-property-layout
+                    label="Instructions"
+                    description="Instructions that define how this agent behaves"
+                    mandatory
+                >
                     <umb-input-markdown
                         slot="editor"
                         .value=${config.instructions ?? ""}
@@ -279,20 +343,21 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                     ></umb-input-markdown>
                 </umb-property-layout>
 
-                ${this.#renderStarterPromptsProperty()}
+                ${this.#renderStarterPromptsProperty()} ${this.#renderMemoryProperty(config)}
             </uui-box>
 
             <uui-box headline="Output">
-                <umb-property-layout
-                    label="Output Format"
-                    description="How the agent's response should be formatted"
-                >
+                <umb-property-layout label="Output Format" description="How the agent's response should be formatted">
                     <uui-select
                         slot="editor"
                         .value=${config.outputSchema != null ? "structured" : "text"}
                         .options=${[
                             { name: "Text", value: "text", selected: config.outputSchema == null },
-                            { name: "Structured (JSON Schema)", value: "structured", selected: config.outputSchema != null },
+                            {
+                                name: "Structured (JSON Schema)",
+                                value: "structured",
+                                selected: config.outputSchema != null,
+                            },
                         ]}
                         @change=${this.#onOutputFormatChange}
                         style="width: 100%;"
@@ -380,8 +445,13 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                 margin-top: var(--uui-size-layout-1);
             }
 
-            uui-input {
+            uui-input,
+            uui-select {
                 width: 100%;
+            }
+
+            .memory-site-off {
+                margin-top: var(--uui-size-space-2);
             }
 
             umb-input-markdown {

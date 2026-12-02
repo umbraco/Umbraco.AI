@@ -83,9 +83,13 @@ describe("UaiDocumentAdapter.serializeForLlm cultures", () => {
  */
 describe("UaiDocumentAdapter.applyValueChange write guard", () => {
     const adapter = new UaiDocumentAdapter();
-    const SHARED_MESSAGE = "Shared properties can only be edited in the default language";
+    const SHARED_MESSAGE = "You do not have permission to edit shared (invariant) properties on this content.";
 
-    function workspace(guard?: unknown, setPropertyValue = vi.fn(async () => {})) {
+    function workspace(
+        guard?: unknown,
+        setPropertyValue = vi.fn(async () => {}),
+        opts: { variesByCulture?: boolean; readOnlyGuard?: unknown } = {},
+    ) {
         return {
             ctx: {
                 getEntityType: () => "document",
@@ -102,11 +106,12 @@ describe("UaiDocumentAdapter.applyValueChange write guard", () => {
                         alias: "title",
                         name: "Title",
                         dataType: { unique: "dt-1" },
-                        variesByCulture: false,
+                        variesByCulture: opts.variesByCulture ?? false,
                         variesBySegment: false,
                     }),
                 },
                 propertyWriteGuard: guard,
+                readOnlyGuard: opts.readOnlyGuard,
                 setPropertyValue,
             },
             setPropertyValue,
@@ -159,6 +164,62 @@ describe("UaiDocumentAdapter.applyValueChange write guard", () => {
 
     it("stages the value when the workspace has no guard", async () => {
         const { ctx, setPropertyValue } = workspace(undefined);
+
+        const result = await adapter.applyValueChange(ctx, { path: "title", value: "New" });
+
+        expect(result.success).toBe(true);
+        expect(setPropertyValue).toHaveBeenCalled();
+    });
+
+    it("checks a culture-variant property for the culture it is written to, not the active view", async () => {
+        const getIsPermittedForVariantAndProperty = vi.fn(() => true);
+        const { ctx } = workspace({ getIsPermittedForVariantAndProperty }, undefined, { variesByCulture: true });
+
+        await adapter.applyValueChange(ctx, { path: "title", value: "New", culture: "en-US" });
+
+        const [propertyVariantId, , datasetVariantId] = getIsPermittedForVariantAndProperty.mock
+            .calls[0] as unknown as [{ culture: string | null }, unknown, { culture: string | null }];
+        expect(propertyVariantId.culture).toBe("en-US");
+        expect(datasetVariantId.culture).toBe("da-DK");
+    });
+
+    it("refuses with the rule's message when the read-only guard marks the edited variant read-only", async () => {
+        const { ctx, setPropertyValue } = workspace({ getIsPermittedForVariantAndProperty: () => true }, undefined, {
+            readOnlyGuard: {
+                getIsPermittedForVariant: (v: { culture: string | null }) => v.culture === "da-DK",
+                getRules: () => [
+                    {
+                        permitted: true,
+                        message: "No access to this language",
+                        variantId: { culture: "da-DK", segment: null },
+                    },
+                ],
+            },
+        });
+
+        const result = await adapter.applyValueChange(ctx, { path: "title", value: "New" });
+
+        expect(result).toEqual({ success: false, error: "No access to this language" });
+        expect(setPropertyValue).not.toHaveBeenCalled();
+    });
+
+    it("refuses a write to a culture the read-only guard locks, even when another culture is in view", async () => {
+        const { ctx, setPropertyValue } = workspace({ getIsPermittedForVariantAndProperty: () => true }, undefined, {
+            variesByCulture: true,
+            readOnlyGuard: { getIsPermittedForVariant: (v: { culture: string | null }) => v.culture === "en-US" },
+        });
+
+        const result = await adapter.applyValueChange(ctx, { path: "title", value: "New", culture: "en-US" });
+
+        expect(result.success).toBe(false);
+        expect(result.error).toContain("read-only");
+        expect(setPropertyValue).not.toHaveBeenCalled();
+    });
+
+    it("stages the value when the read-only guard permits editing", async () => {
+        const { ctx, setPropertyValue } = workspace({ getIsPermittedForVariantAndProperty: () => true }, undefined, {
+            readOnlyGuard: { getIsPermittedForVariant: () => false },
+        });
 
         const result = await adapter.applyValueChange(ctx, { path: "title", value: "New" });
 

@@ -1,4 +1,8 @@
 // MEM-17 — Plug in extra memory checks (AC1-AC13)
+using Shouldly;
+
+using Umbraco.AI.Agent.Core.Memory;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
@@ -16,22 +20,43 @@ public class MemorySaveChecksTests
     public class GivenARegisteredCheckThatHoldsEverything
     {
         // AC1
-        [Fact(Skip = "Pending")]
-        public void PlainFact_IsHeld()
+        [Fact]
+        public async Task PlainFact_IsHeld()
         {
-            // When: remember "Writes in British English" (the rules pass it)
-            // Then: result.Status.ShouldBe("held");
+            var checks = MemorySaveCheckTestHelpers.Collection(
+                new AIMemoryRulesCheck(),
+                new MemorySaveCheckTestHelpers.RecordingCheck(AIMemorySaveCheckResult.Held("test")));
+
+            var result = await checks.CheckSaveAsync(MemorySaveCheckTestHelpers.Context("Writes in British English"));
+
+            result.Outcome.ShouldBe(AIMemorySaveCheckOutcome.Held);
+        }
+
+        [Fact]
+        public async Task StrictestAnswerWins_EvenWhenALaterCheckSaysSaved()
+        {
+            var checks = MemorySaveCheckTestHelpers.Collection(
+                new MemorySaveCheckTestHelpers.RecordingCheck(AIMemorySaveCheckResult.Held("first")),
+                new MemorySaveCheckTestHelpers.RecordingCheck(AIMemorySaveCheckResult.Saved));
+
+            var result = await checks.CheckSaveAsync(MemorySaveCheckTestHelpers.Context("Writes in British English"));
+
+            (result.Outcome, result.Reason).ShouldBe((AIMemorySaveCheckOutcome.Held, "first"));
         }
     }
 
     public class GivenALaterCheckThatRecordsWhetherItRan
     {
         // AC2
-        [Fact(Skip = "Pending")]
-        public void SecretLikeText_StopsTheLaterCheck()
+        [Fact]
+        public async Task SecretLikeText_StopsTheLaterCheck()
         {
-            // When: remember text containing "sk-" + 40 characters
-            // Then: laterCheck.Ran.ShouldBeFalse();
+            var later = new MemorySaveCheckTestHelpers.RecordingCheck(AIMemorySaveCheckResult.Saved);
+            var checks = MemorySaveCheckTestHelpers.Collection(new AIMemoryRulesCheck(), later);
+
+            await checks.CheckSaveAsync(MemorySaveCheckTestHelpers.Context("key sk-" + new string('b', 40)));
+
+            later.Ran.ShouldBeFalse();
         }
     }
 

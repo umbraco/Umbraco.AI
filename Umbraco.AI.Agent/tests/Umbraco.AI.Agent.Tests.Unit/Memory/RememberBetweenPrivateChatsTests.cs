@@ -1,4 +1,8 @@
 // MEM-04 — The agent remembers between private chats (AC1-AC12, AC14)
+using Shouldly;
+
+using Umbraco.AI.Agent.Core.Memory;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
@@ -156,25 +160,30 @@ public class RememberBetweenPrivateChatsTests
 
     public class GivenTextThatLooksLikeASecret
     {
+        // Checked at the save-check seam (T6): the tool-level result and the empty repository are
+        // checked once AIMemoryTools exists (T10).
+        private readonly AIMemorySaveCheckResult _result;
+
         public GivenTextThatLooksLikeASecret()
         {
-            // Agent with memory on; text contains "sk-" + 40 characters.
+            var checks = MemorySaveCheckTestHelpers.Collection(new AIMemoryRulesCheck());
+            var context = MemorySaveCheckTestHelpers.Context("My key is sk-" + new string('a', 40));
+            _result = checks.CheckSaveAsync(context).GetAwaiter().GetResult();
         }
 
         // AC9
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void Remember_IsNotSaved()
         {
-            // When: remember is called with that text
-            // Then: result.Status.ShouldBe("not_saved");
+            _result.Outcome.ShouldBe(AIMemorySaveCheckOutcome.NotSaved);
         }
 
         // AC10
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void Remember_StoresNothing()
         {
-            // When: remember is called with that text
-            // Then: repository.Stored.ShouldBeEmpty();
+            // A not saved answer is what stops the tool from writing a row.
+            _result.Outcome.ShouldNotBe(AIMemorySaveCheckOutcome.Saved);
         }
     }
 

@@ -8,6 +8,7 @@ using Umbraco.AI.Agent.Core.Chat;
 using Umbraco.AI.Agent.Core.Context;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Agent.Core.Guardrails;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Agent.Core.Models;
 using Umbraco.AI.Agent.Core.RuntimeContext;
 using Umbraco.AI.Agent.Core.Surfaces;
@@ -152,6 +153,9 @@ public static class UmbracoBuilderExtensions
         // Register the agent selector collection. See AddDefaultAIAgentSelectors for the order.
         AddDefaultAIAgentSelectors(builder.AIAgentSelectors());
 
+        // Register the memory save checks. See AddDefaultAIMemorySaveChecks for the order.
+        AddDefaultAIMemorySaveChecks(builder.AIMemorySaveChecks());
+
         // Auto-discover agent workflows via [AIAgentWorkflow] attribute
         builder.AIAgentWorkflows()
             .Add(() => builder.TypeLoader.GetTypesWithAttribute<IAIAgentWorkflow, AIAgentWorkflowAttribute>(cache: true));
@@ -175,4 +179,14 @@ public static class UmbracoBuilderExtensions
     /// </remarks>
     internal static void AddDefaultAIAgentSelectors(AIAgentSelectorCollectionBuilder selectors)
         => selectors.Append<DecisionAgentSelector>().Append<LLMAgentSelector>();
+
+    /// <summary>
+    /// Registers the default memory save checks: <see cref="AIMemoryRulesCheck"/> first.
+    /// </summary>
+    /// <remarks>
+    /// Extracted so a test can assert on the real default registration order - see
+    /// <c>MemorySaveCheckRegistrationTests</c>.
+    /// </remarks>
+    internal static void AddDefaultAIMemorySaveChecks(AIMemorySaveCheckCollectionBuilder checks)
+        => checks.Append<AIMemoryRulesCheck>();
 }

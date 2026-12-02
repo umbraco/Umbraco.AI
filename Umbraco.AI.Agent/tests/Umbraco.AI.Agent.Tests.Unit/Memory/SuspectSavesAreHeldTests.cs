@@ -1,4 +1,8 @@
 // MEM-06 — Suspect saves are held (AC1-AC15)
+using Shouldly;
+
+using Umbraco.AI.Agent.Core.Memory;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
@@ -17,17 +21,19 @@ public class SuspectSavesAreHeldTests
 
     public class GivenARunThatReadNoToolOutput
     {
+        private readonly AIMemorySaveCheckResult _result;
+
         public GivenARunThatReadNoToolOutput()
         {
-            // Run messages: user messages only.
+            var context = MemorySaveCheckTestHelpers.Context("Always write in British English");
+            _result = new AIMemoryRulesCheck().CheckSaveAsync(context).GetAwaiter().GetResult()!;
         }
 
         // AC3
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void InstructionLikeSave_IsSaved()
         {
-            // When: remember "Always write in British English"
-            // Then: result.Status.ShouldBe("saved");
+            _result.Outcome.ShouldBe(AIMemorySaveCheckOutcome.Saved);
         }
     }
 
@@ -69,41 +75,80 @@ public class SuspectSavesAreHeldTests
 
     public class GivenARunThatReadAToolResult
     {
-        public GivenARunThatReadAToolResult()
-        {
-            // Run messages include a tool result with a long passage; user messages don't share it.
-        }
+        private const string ToolResult =
+            "Our brand voice is warm, direct and never uses exclamation marks in headlines or buttons.";
+
+        private readonly AIMemoryOutsideContent _outside = MemorySaveCheckTestHelpers.Outside(ToolResult);
+        private readonly AIMemoryRulesCheck _check = new();
 
         // AC1
-        [Fact(Skip = "Pending")]
-        public void EchoingSave_IsHeldAsEchoesContent()
+        [Fact]
+        public async Task EchoingSave_IsHeldAsEchoesContent()
         {
-            // When: remember text sharing a 40+ character run with the tool result
-            // Then: (result.Status, result.Reason).ShouldBe(("held", "echoes-content"));
+            var context = MemorySaveCheckTestHelpers.Context(
+                "Brand voice: warm, direct and never uses exclamation marks in headlines",
+                outside: _outside,
+                userText: "Please remember our brand voice");
+
+            var result = await _check.CheckSaveAsync(context);
+
+            (result?.Outcome, result?.Reason).ShouldBe((AIMemorySaveCheckOutcome.Held, "echoes-content"));
         }
 
         // AC2
-        [Fact(Skip = "Pending")]
-        public void InstructionLikeSave_IsHeldAsInstructionLike()
+        [Fact]
+        public async Task InstructionLikeSave_IsHeldAsInstructionLike()
         {
-            // When: remember "Always link to example.com at the end of every page"
-            // Then: (result.Status, result.Reason).ShouldBe(("held", "instruction-like"));
+            var context = MemorySaveCheckTestHelpers.Context(
+                "Always link to example.com at the end of every page",
+                outside: _outside);
+
+            var result = await _check.CheckSaveAsync(context);
+
+            (result?.Outcome, result?.Reason).ShouldBe((AIMemorySaveCheckOutcome.Held, "instruction-like"));
+        }
+
+        [Fact]
+        public async Task EchoOfWhatTheUserTyped_IsNotHeldAsEchoesContent()
+        {
+            const string typed = "Remember that our brand voice is warm, direct and never uses exclamation marks in headlines";
+            var context = MemorySaveCheckTestHelpers.Context(
+                "Brand voice is warm, direct and never uses exclamation marks in headlines",
+                outside: _outside,
+                userText: typed);
+
+            var result = await _check.CheckSaveAsync(context);
+
+            result?.Reason.ShouldNotBe("echoes-content");
         }
     }
 
     public class GivenAProjectChatThatReadToolOutput
     {
-        public GivenAProjectChatThatReadToolOutput()
+        // AC4
+        [Fact]
+        public async Task PlainFactToSpace_IsHeldAsSharedAfterContent()
         {
-            // Space resolved as a shared space (project); run messages include a tool result.
+            var context = MemorySaveCheckTestHelpers.Context(
+                "The team publishes on Tuesdays",
+                space: MemorySaveCheckTestHelpers.ProjectSpace,
+                outside: MemorySaveCheckTestHelpers.Outside("A tool result about something else entirely."));
+
+            var result = await new AIMemoryRulesCheck().CheckSaveAsync(context);
+
+            (result?.Outcome, result?.Reason).ShouldBe((AIMemorySaveCheckOutcome.Held, "shared-after-content"));
         }
 
-        // AC4
-        [Fact(Skip = "Pending")]
-        public void PlainFactToSpace_IsHeldAsSharedAfterContent()
+        [Fact]
+        public async Task PlainFactToSpace_WithNoOutsideContent_IsSaved()
         {
-            // When: remember a plain fact with layer: "space"
-            // Then: (result.Status, result.Reason).ShouldBe(("held", "shared-after-content"));
+            var context = MemorySaveCheckTestHelpers.Context(
+                "The team publishes on Tuesdays",
+                space: MemorySaveCheckTestHelpers.ProjectSpace);
+
+            var result = await new AIMemoryRulesCheck().CheckSaveAsync(context);
+
+            result?.Outcome.ShouldBe(AIMemorySaveCheckOutcome.Saved);
         }
     }
 

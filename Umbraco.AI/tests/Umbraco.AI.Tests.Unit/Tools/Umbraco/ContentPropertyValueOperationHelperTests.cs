@@ -847,12 +847,17 @@ public class ContentPropertyValueOperationHelperTests
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey, hasAccess));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey, true));
 
-        // The root property is shared (invariant) on culture-variant content.
+        // The root property is shared (invariant) on culture-variant content that has an en-US version.
         var root = CreatePropertyMock(RootSegment.Alias!, null, editorAlias: MergeEditorAlias);
+        var content = CreateContentMock(Guid.NewGuid(), null, ContentVariation.Culture, [root.Object]);
+        content.Setup(x => x.AvailableCultures).Returns(["en-US"]);
         _contentEditingServiceMock
             .Setup(x => x.GetAsync(key))
-            .ReturnsAsync(CreateContentMock(Guid.NewGuid(), null, ContentVariation.Culture, [root.Object]).Object);
+            .ReturnsAsync(content.Object);
 
         var mergeEditor = new Mock<IDataEditor>();
         mergeEditor.Setup(x => x.Alias).Returns(MergeEditorAlias);

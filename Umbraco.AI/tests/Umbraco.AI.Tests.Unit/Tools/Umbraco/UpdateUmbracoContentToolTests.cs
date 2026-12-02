@@ -186,6 +186,9 @@ public class UpdateUmbracoContentToolTests
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey, hasAccess));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey, true));
         var contentMock = CreateContentMock(key, "Home", "homePage", [CreatePropertyMock("shared", "old").Object]);
         Mock.Get(contentMock.Object.ContentType).Setup(x => x.Variations).Returns(ContentVariation.Culture);
         contentMock.Setup(x => x.AvailableCultures).Returns(["en-US"]);

@@ -298,7 +298,7 @@ public class CreateUmbracoContentToolTests
     {
         var userKey = Guid.NewGuid();
         _authorizerMock
-            .Setup(x => x.AuthorizeContentAsync(ActionNew.ActionLetter, null, null))
+            .Setup(x => x.AuthorizeContentAsync(ActionNew.ActionLetter, null, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "en-US")))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey, false));
         var sharedType = new Mock<IPropertyType>();
         sharedType.Setup(x => x.Alias).Returns("shared");

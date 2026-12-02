@@ -20,8 +20,8 @@ namespace Umbraco.AI.Core.Tools.Umbraco;
 /// <param name="Skip">Number of items to skip (for paging).</param>
 /// <param name="Take">Number of items to return (for paging).</param>
 public record GetUmbracoContentChildrenArgs(
-    [property: Description("The unique key (GUID) of the parent content item whose children to list. Omit to list pages at the root of the content tree.")]
-    Guid ParentKey = default,
+    [property: Description("The unique key (GUID) of the parent content item whose children to list. Use 00000000-0000-0000-0000-000000000000 to list the pages at the root of the content tree.")]
+    Guid ParentKey,
 
     [property: Description("Optional content type alias to filter children (e.g., 'blogPost', 'article'). Omit to return all children.")]
     string? ContentTypeFilter = null,
@@ -91,7 +91,7 @@ public class GetUmbracoContentChildrenTool : AIToolBase<GetUmbracoContentChildre
     /// <inheritdoc />
     public override string Description =>
         "Lists the child content items of a given parent content item, including pages that are not published yet (drafts). " +
-        "Omit the parent key to list the pages at the root of the content tree. " +
+        "Pass the empty GUID (00000000-0000-0000-0000-000000000000) as the parent key to list the pages at the root of the content tree. " +
         "Use this to navigate the content tree structure (e.g., list blog posts under a blog, pages under a section). " +
         "Children are returned in tree order. Supports paging with Skip/Take and optional content type filtering. " +
         "Returns summary info for each child (key, name, content type, whether it is published, " +

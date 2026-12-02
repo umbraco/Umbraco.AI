@@ -22,6 +22,7 @@ export class UaiSettingsRepository {
             defaultExtractionProfileId: data?.defaultExtractionProfileId ?? null,
             classifierChatProfileId: data?.classifierChatProfileId ?? null,
             disclosureNoticeMode: toDisclosureNoticeMode(data?.disclosureNoticeMode),
+            additional: data?.additional ?? {},
         };
     }
 
@@ -36,6 +37,7 @@ export class UaiSettingsRepository {
                 defaultExtractionProfileId: model.defaultExtractionProfileId ?? undefined,
                 classifierChatProfileId: model.classifierChatProfileId ?? undefined,
                 disclosureNoticeMode: model.disclosureNoticeMode,
+                additional: model.additional,
             },
         });
         return {
@@ -47,6 +49,7 @@ export class UaiSettingsRepository {
             defaultExtractionProfileId: data?.defaultExtractionProfileId ?? null,
             classifierChatProfileId: data?.classifierChatProfileId ?? null,
             disclosureNoticeMode: toDisclosureNoticeMode(data?.disclosureNoticeMode),
+            additional: data?.additional ?? {},
         };
     }
 }

@@ -12,4 +12,6 @@ export interface UaiSettingsModel {
     defaultExtractionProfileId: string | null;
     classifierChatProfileId: string | null;
     disclosureNoticeMode: UaiDisclosureNoticeMode;
+    /** Values of settings registered by add-ons, by key. */
+    additional: Record<string, unknown>;
 }

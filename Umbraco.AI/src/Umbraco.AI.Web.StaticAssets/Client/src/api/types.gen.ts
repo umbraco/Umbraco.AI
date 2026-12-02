@@ -800,6 +800,9 @@ export type SettingsResponseModel = {
     defaultDecisionProfileId?: null | string;
     defaultExtractionProfileId?: null | string;
     disclosureNoticeMode: string;
+    additional: {
+        [key: string]: unknown;
+    };
 };
 
 export type SpeechToTextProfileSettingsModel = {
@@ -1185,6 +1188,9 @@ export type UpdateSettingsRequestModel = {
     defaultDecisionProfileId?: null | string;
     defaultExtractionProfileId?: null | string;
     disclosureNoticeMode?: null | string;
+    additional?: null | {
+        [key: string]: unknown;
+    };
 };
 
 export type UpdateTestRequestModel = {

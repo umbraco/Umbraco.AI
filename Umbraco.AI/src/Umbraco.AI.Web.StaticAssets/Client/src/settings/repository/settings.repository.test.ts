@@ -22,6 +22,7 @@ const stored: UaiSettingsModel = {
     defaultExtractionProfileId: null,
     classifierChatProfileId: null,
     disclosureNoticeMode: "Always",
+    additional: {},
 };
 
 describe("Feature: saving settings", () => {

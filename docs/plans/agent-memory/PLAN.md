@@ -370,7 +370,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Unattended runs
 
-- [ ] **T50** - story: MEM-04 (AC14), MEM-19 (AC14). `AgentTestFeature` sets
+- [x] **T50** - story: MEM-04 (AC14), MEM-19 (AC14). `AgentTestFeature` sets
   `ContextKeys.UnattendedRun` on every test run, so the runner's memories and personal context
   never load. Follows ARCHITECTURE "Unattended runs get no memory and no personal context".
   Acceptance: MEM-04 AC14 and the agent half of MEM-19 AC14 specs green.

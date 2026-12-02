@@ -365,3 +365,4 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Update model includePersonalContext is bool?, a missing value keeps the stored value (like AllowedUserGroupIds) (feature-build, task T39, agent)
 - **02-12-2026** Prompt toggle label/description use new uaiPrompt_ localization keys though the rest of the prompt view is hard-coded English (feature-build, task 40, agent)
 - **02-12-2026** Older-artifact spec relies on bool default; JSON-level case checked only in scratch smoke (feature-build, task T41, agent)
+- **02-12-2026** Marker set via existing AIAgentExecutionOptions.AdditionalProperties plus the preview scope; no new public API, marker not added to audit LogKeys (feature-build, task T50, agent)

@@ -349,7 +349,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Umbraco.AI.Prompt/Umbraco.AI.Prompt.slnx`.
   depends-on: T31. parallel-group: C
 
-- [ ] **T40** - story: MEM-20 (AC8). "Include Personal Context" toggle after "Include Entity
+- [x] **T40** - story: MEM-20 (AC8). "Include Personal Context" toggle after "Include Entity
   Context" in `prompt-details-workspace-view.element.ts`; regenerate the Prompt OpenAPI client.
   Matches `mockups/prompt-personal-context.png`.
   Acceptance: MEM-20 AC8 spec green; `npm run build:prompt`; on the demo site the toggle sits

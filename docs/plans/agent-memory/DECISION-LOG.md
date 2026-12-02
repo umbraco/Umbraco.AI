@@ -363,3 +363,4 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Run sets IncludePersonalContext only when the agent toggle is on and before caller additional properties, so a caller can override (feature-build, task 36, agent)
 - **02-12-2026** T38 needed no code: T36 already wired personal context into agent runs, so the task is smoke only, no builder or reviewer round (feature-build, task 38, agent)
 - **02-12-2026** Update model includePersonalContext is bool?, a missing value keeps the stored value (like AllowedUserGroupIds) (feature-build, task T39, agent)
+- **02-12-2026** Prompt toggle label/description use new uaiPrompt_ localization keys though the rest of the prompt view is hard-coded English (feature-build, task 40, agent)

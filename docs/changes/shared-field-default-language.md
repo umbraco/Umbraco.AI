@@ -1,0 +1,105 @@
+# Refuse AI writes to shared fields a user can't edit
+
+Branch `v18/topic/shared-field-default-language`, cut from `v18/dev`. Source: tracker issue #831.
+
+## Problem
+
+On a page with several languages, a user who can only edit a non-default language asks the AI
+to change a shared field (a property that doesn't vary by culture). The tool says it worked, but
+Umbraco keeps the old value. The backoffice shows that field as read-only for this user. This
+only happens when `Umbraco:CMS:Content:AllowEditInvariantFromNonDefault` is `false`.
+
+## Repro
+
+Demo site with English (default) and a second language, `AllowEditInvariantFromNonDefault`
+turned off with the environment variable
+`Umbraco__CMS__Content__AllowEditInvariantFromNonDefault=false` (the demo template turns it on).
+A culture-variant page with a shared text property. A backoffice user whose group may edit only
+the second language.
+
+1. Agent tools: ask an agent to change the shared property on that page in the second
+   language. `set_umbraco_content_value` (or `update_umbraco_content`) returns Success, but the
+   saved value is unchanged. Expected: the tool refuses with "Shared properties can only be
+   edited in the default language".
+2. Copilot: open the page in the second language and ask Copilot to change the shared property.
+   The backoffice shows the field as read-only, but Copilot stages a value into it. Expected:
+   Copilot refuses with the same message.
+
+## Cause
+
+- The CMS drops the write on purpose. `ContentEditingServiceBase.EnsureOnlyAllowedFieldsAreUpdated`
+  (Umbraco CMS `src/Umbraco.Core/Services/ContentEditingServiceBase.cs:902-929`,
+  `release-18.3.2`) restores every invariant property's old value when the setting is off and
+  the user can't edit the default language. Invariant properties whose editor can merge
+  (Block List, Block Grid, rich text) are merged instead, which keeps the shared parts as they
+  were. The save still reports success.
+- Our write tools never check this rule before saving, so they report Success.
+  - `ContentPropertyValueOperationHelper.ExecuteAsync`
+    (`Umbraco.AI/src/Umbraco.AI.Core/Tools/Umbraco/ContentPropertyValueOperationHelper.cs`):
+    `set_umbraco_content_value`, `clear_umbraco_content_value`, `add_umbraco_content_item`,
+    `remove_umbraco_content_item`, `move_umbraco_content_item` (the block-editor writes). Fixed here.
+  - `UpdateUmbracoContentTool.ExecuteAsync`
+    (`Umbraco.AI/src/Umbraco.AI.Core/Tools/Umbraco/UpdateUmbracoContentTool.cs`). Fixed here.
+  - Copilot's frontend adapters stage straight into the workspace with `setPropertyValue`, never
+    asking the workspace's `propertyWriteGuard`, which is what makes the field read-only in the
+    backoffice (`UmbDocumentAllowEditInvariantFromNonDefaultControllerBase`, rule message
+    "Shared properties can only be edited in the default language"):
+    `document.adapter.ts` `applyValueChange` and `block.adapter.ts` `applyValueChange`
+    (`Umbraco.AI/src/Umbraco.AI.Web.StaticAssets/Client/src/entity-adapter/adapters/`).
+    Copilot's property tools all go through these. Fixed here.
+- Same path, folded in:
+  - `update_umbraco_content` tags every value it sends with the page's culture, shared
+    properties included (`UpdateUmbracoContentTool.cs`, the `PropertyValueModel` built from
+    `args.PropertyValues`). Shared properties must be sent with no culture.
+  - The empty-value check after a set in `ContentPropertyValueOperationHelper` blames the
+    property editor ("could not read it") whenever the saved value is empty. For a shared field
+    that was already empty and that the CMS kept unchanged, that's wrong: the editor read it
+    fine, Umbraco just kept the old value.
+- Not the same cause: `CreateUmbracoContentTool` (a new page has no existing values to restore)
+  and media tools (media has no language access). `PublishUmbracoContentTool` is being changed
+  on another branch and isn't touched here.
+
+## Approach
+
+Add one internal check, `SharedPropertyEditGuard`, that matches the CMS rule: the content type
+varies by culture, the target root property doesn't vary by culture,
+`ContentSettings.AllowEditInvariantFromNonDefault` is `false`, and the user can't edit the
+default language (checked with `IUmbracoWriteAuthorizer.AuthorizeContentAsync` and the default
+language's ISO code). When all hold, the write is refused with "Shared properties can only be
+edited in the default language" plus one line of what to do next. It refuses every write to a
+shared root property, block editors included, because the backoffice makes the whole property
+read-only in that case too. `ContentPropertyValueOperationHelper.ExecuteAsync` checks the path's
+root property; `UpdateUmbracoContentTool` checks each alias in `PropertyValues`. The settings come
+from `IOptionsMonitor<ContentSettings>`. The tools' newest constructors (added after 18.8.2, so
+unreleased) take the extra dependency; released constructors stay as `[Obsolete]` proxies. On the
+frontend, both adapters ask the workspace's `propertyWriteGuard`
+(`getIsPermittedForVariantAndProperty`) before `setPropertyValue` and refuse with the rule's
+message, so Copilot follows exactly what the editor shows. Checking up front, not after the save,
+gives the model a clear reason instead of a quiet no-op.
+
+## Tasks
+
+- [ ] Backend guard: add `SharedPropertyEditGuard`, use it in `ContentPropertyValueOperationHelper.ExecuteAsync` (all five tools) and `UpdateUmbracoContentTool`; send shared properties from `update_umbraco_content` with no culture. Unit tests with the setting on and off, user with and without default-language access, shared and culture-variant properties, invariant page.
+- [ ] Empty-value check: when the saved value is the same as before the save, don't blame the property editor; say Umbraco kept the previous value. Keep the "could not read it" message when the value changed to empty. Unit tests for both.
+- [ ] Copilot adapters: `document.adapter.ts` and `block.adapter.ts` check the workspace's `propertyWriteGuard` before `setPropertyValue` and refuse with "Shared properties can only be edited in the default language". Vitest tests for permitted and refused. Screen: Content > a culture-variant page opened in a non-default language > Copilot.
+
+## Out of scope
+
+- `PublishUmbracoContentTool` (another branch, `v18/topic/publish-language-access`).
+- Variant values inside an invariant block property (the CMS merge would keep them). The
+  backoffice makes the whole property read-only here, so the tools refuse it too.
+- `CreateUmbracoContentTool` and media tools (not the same cause).
+- Telling the model up front which properties are shared (Entity Context changes).
+
+## Decisions
+
+Choices made during the build that this file left open. Dated, with who decided.
+
+- 02-12-2026: Refuse every write to a shared root property under the rule, block editors included, matching the backoffice's read-only field rather than the CMS's narrower merge (issue-resolve, plan, agent)
+- 02-12-2026: Default-language access checked through `IUmbracoWriteAuthorizer.AuthorizeContentAsync` with the default ISO code, reusing the CMS's own culture check (issue-resolve, plan, agent)
+- 02-12-2026: Change the unreleased newest constructors in place rather than adding another obsolete proxy layer (issue-resolve, plan, agent)
+
+## Follow-ups
+
+## Log
+

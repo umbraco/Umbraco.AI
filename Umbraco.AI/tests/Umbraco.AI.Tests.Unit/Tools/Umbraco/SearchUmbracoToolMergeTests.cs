@@ -10,6 +10,7 @@ using Umbraco.AI.Tests.Unit.Api.Management;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Models.Entities;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
@@ -28,7 +29,8 @@ namespace Umbraco.AI.Tests.Unit.Tools.Umbraco;
 
 /// <summary>
 /// Covers how <see cref="SearchUmbracoTool"/> turns searcher hits into results: merging across indexes,
-/// cultures and words, bounding the work done, and filtering by the published cache and the authorizer.
+/// cultures and words, bounding the work done, and filtering by the entity service (content, drafts included),
+/// the published media cache and the authorizer.
 /// </summary>
 /// <remarks>
 /// Building a result item uses the CMS's friendly <c>Url()</c>/<c>Ancestors()</c> extensions, which read
@@ -37,7 +39,7 @@ namespace Umbraco.AI.Tests.Unit.Tools.Umbraco;
 [Collection(nameof(StaticServiceProviderTestCollection))]
 public class SearchUmbracoToolMergeTests : IDisposable
 {
-    private const string PublishedContentIndex = "Umb_PublishedContent";
+    private const string ContentIndex = "Umb_Content";
     private const string MediaIndex = "Umb_Media";
 
     private readonly IServiceProvider? _originalServiceProvider = StaticServiceProvider.Instance;
@@ -45,6 +47,8 @@ public class SearchUmbracoToolMergeTests : IDisposable
     private readonly Mock<ILanguageService> _languageServiceMock = new();
     private readonly Mock<IPublishedContentCache> _contentCache = new();
     private readonly Mock<IPublishedMediaCache> _mediaCache = new();
+    private readonly Mock<IEntityService> _entityService = new();
+    private readonly List<IDocumentEntitySlim> _contentEntities = [];
     private readonly Mock<IBackOfficeSecurityAccessor> _securityAccessor = new();
 
     public SearchUmbracoToolMergeTests()
@@ -71,6 +75,13 @@ public class SearchUmbracoToolMergeTests : IDisposable
         var security = new Mock<IBackOfficeSecurity>();
         security.SetupGet(x => x.CurrentUser).Returns(user.Object);
         _securityAccessor.SetupGet(x => x.BackOfficeSecurity).Returns(security.Object);
+
+        _entityService
+            .Setup(x => x.GetAll(UmbracoObjectTypes.Document, It.IsAny<Guid[]>()))
+            .Returns((UmbracoObjectTypes _, Guid[] keys) => _contentEntities.Where(e => keys.Contains(e.Key)).ToArray());
+        _entityService
+            .Setup(x => x.GetAll(UmbracoObjectTypes.Document, It.IsAny<int[]>()))
+            .Returns((UmbracoObjectTypes _, int[] ids) => _contentEntities.Where(e => ids.Contains(e.Id)).ToArray());
     }
 
     private Mock<IUmbracoContextFactory> UmbracoContextFactory { get; } = new();
@@ -83,11 +94,11 @@ public class SearchUmbracoToolMergeTests : IDisposable
         // Arrange — list order is index, then culture: content en, content da, media en, media da.
         SetLanguages("en-US", "da-DK");
         var (a, b, c, d, m1, m2) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        _searcher.Returns(PublishedContentIndex, "news", "en-US", a, b);
-        _searcher.Returns(PublishedContentIndex, "news", "da-DK", c, d);
+        _searcher.Returns(ContentIndex, "news", "en-US", a, b);
+        _searcher.Returns(ContentIndex, "news", "da-DK", c, d);
         _searcher.Returns(MediaIndex, "news", "en-US", m1);
         _searcher.Returns(MediaIndex, "news", "da-DK", m2);
-        PublishContent(a, b, c, d);
+        AddContent(a, b, c, d);
         PublishMedia(m1, m2);
 
         // Act
@@ -103,10 +114,10 @@ public class SearchUmbracoToolMergeTests : IDisposable
         // Arrange
         SetLanguages("en-US", "da-DK");
         var (shared, other) = (Guid.NewGuid(), Guid.NewGuid());
-        _searcher.Returns(PublishedContentIndex, "news", "en-US", shared);
-        _searcher.Returns(PublishedContentIndex, "news", "da-DK", shared, other);
+        _searcher.Returns(ContentIndex, "news", "en-US", shared);
+        _searcher.Returns(ContentIndex, "news", "da-DK", shared, other);
         _searcher.Returns(MediaIndex, "news", "en-US", shared);
-        PublishContent(shared, other);
+        AddContent(shared, other);
         PublishMedia(shared);
 
         // Act
@@ -120,10 +131,10 @@ public class SearchUmbracoToolMergeTests : IDisposable
     [Fact]
     public async Task SynthesizesDescendingScoresFromTheFinalOrder()
     {
-        // Arrange — the middle hit is dropped (not in the published cache), so scores follow what is returned.
+        // Arrange — the middle hit is dropped (no longer exists), so scores follow what is returned.
         var (a, gone, c) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        _searcher.Returns(PublishedContentIndex, "news", "en-US", a, gone, c);
-        PublishContent(a, c);
+        _searcher.Returns(ContentIndex, "news", "en-US", a, gone, c);
+        AddContent(a, c);
 
         // Act
         var result = await SearchAsync("news");
@@ -160,9 +171,9 @@ public class SearchUmbracoToolMergeTests : IDisposable
     {
         // Arrange
         var (allowed, deniedContent, deniedMedia) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        _searcher.Returns(PublishedContentIndex, "news", "en-US", deniedContent, allowed);
+        _searcher.Returns(ContentIndex, "news", "en-US", deniedContent, allowed);
         _searcher.Returns(MediaIndex, "news", "en-US", deniedMedia);
-        PublishContent(deniedContent, allowed);
+        AddContent(deniedContent, allowed);
         PublishMedia(deniedMedia);
 
         var authorizer = new Mock<IUmbracoReadAuthorizer>();
@@ -177,15 +188,15 @@ public class SearchUmbracoToolMergeTests : IDisposable
     }
 
     [Fact]
-    public async Task CapsTheCandidatesThatAreCheckedAgainstTheCacheAndAuthorizer()
+    public async Task CapsTheCandidatesThatAreCheckedAgainstTheAuthorizer()
     {
         // Arrange — three cultures each return 250 distinct hits (750 in all) and the user can see none.
         SetLanguages("en-US", "da-DK", "de-DE");
         foreach (var culture in new[] { "en-US", "da-DK", "de-DE" })
         {
             var keys = Enumerable.Range(0, 250).Select(_ => Guid.NewGuid()).ToArray();
-            _searcher.Returns(PublishedContentIndex, "news", culture, keys);
-            PublishContent(keys);
+            _searcher.Returns(ContentIndex, "news", culture, keys);
+            AddContent(keys);
         }
 
         var authorizer = new Mock<IUmbracoReadAuthorizer>();
@@ -197,7 +208,9 @@ public class SearchUmbracoToolMergeTests : IDisposable
         // Assert
         result.Results.ShouldBeEmpty();
         authorizer.Verify(x => x.CanSeeContentInTreeAsync(It.IsAny<Guid>(), It.IsAny<string>()), Times.Exactly(250));
-        _contentCache.Verify(x => x.GetById(It.IsAny<Guid>()), Times.Exactly(250));
+        _entityService.Verify(
+            x => x.GetAll(UmbracoObjectTypes.Document, It.Is<Guid[]>(k => k.Length == 250)),
+            Times.Once);
     }
 
     [Fact]
@@ -205,15 +218,17 @@ public class SearchUmbracoToolMergeTests : IDisposable
     {
         // Arrange
         var keys = Enumerable.Range(0, 15).Select(_ => Guid.NewGuid()).ToArray();
-        _searcher.Returns(PublishedContentIndex, "news", "en-US", keys);
-        PublishContent(keys);
+        _searcher.Returns(ContentIndex, "news", "en-US", keys);
+        AddContent(keys);
+
+        var authorizer = TestReadAuthorizers.AllowAll();
 
         // Act
-        var result = await SearchAsync("news", contentType: "content", maxResults: 3);
+        var result = await SearchAsync("news", contentType: "content", maxResults: 3, authorizer: authorizer.Object);
 
         // Assert
         result.Results.Select(x => x.Id).ShouldBe(keys.Take(3));
-        _contentCache.Verify(x => x.GetById(It.IsAny<Guid>()), Times.Exactly(3));
+        authorizer.Verify(x => x.CanSeeContentInTreeAsync(It.IsAny<Guid>(), It.IsAny<string>()), Times.Exactly(3));
     }
 
     [Fact]
@@ -221,10 +236,10 @@ public class SearchUmbracoToolMergeTests : IDisposable
     {
         // Arrange — the all-words search finds one page; each word on its own finds more.
         var (a, b, c) = (Guid.NewGuid(), Guid.NewGuid(), Guid.NewGuid());
-        _searcher.Returns(PublishedContentIndex, "red shoes", "en-US", a);
-        _searcher.Returns(PublishedContentIndex, "red", "en-US", b, a);
-        _searcher.Returns(PublishedContentIndex, "shoes", "en-US", c);
-        PublishContent(a, b, c);
+        _searcher.Returns(ContentIndex, "red shoes", "en-US", a);
+        _searcher.Returns(ContentIndex, "red", "en-US", b, a);
+        _searcher.Returns(ContentIndex, "shoes", "en-US", c);
+        AddContent(a, b, c);
 
         // Act
         var result = await SearchAsync("red shoes", contentType: "content");
@@ -239,8 +254,8 @@ public class SearchUmbracoToolMergeTests : IDisposable
     {
         // Arrange
         var a = Guid.NewGuid();
-        _searcher.Returns(PublishedContentIndex, "red shoes", "en-US", a);
-        PublishContent(a);
+        _searcher.Returns(ContentIndex, "red shoes", "en-US", a);
+        AddContent(a);
 
         // Act
         await SearchAsync("red shoes", contentType: "content", maxResults: 1);
@@ -301,7 +316,8 @@ public class SearchUmbracoToolMergeTests : IDisposable
             _languageServiceMock.Object,
             UmbracoContextFactory.Object,
             _securityAccessor.Object,
-            authorizer ?? TestReadAuthorizers.AllowAll().Object);
+            authorizer ?? TestReadAuthorizers.AllowAll().Object,
+            _entityService.Object);
 
         var result = await tool.ExecuteAsync(new SearchUmbracoArgs(query, contentType, null, maxResults), CancellationToken.None);
         var searchResult = result.ShouldBeOfType<SearchUmbracoResult>();
@@ -317,11 +333,12 @@ public class SearchUmbracoToolMergeTests : IDisposable
         _languageServiceMock.Setup(x => x.GetAllAsync()).ReturnsAsync(languages);
     }
 
-    private void PublishContent(params Guid[] keys)
+    private void AddContent(params Guid[] keys)
     {
         foreach (var key in keys)
         {
-            _contentCache.Setup(x => x.GetById(key)).Returns(CreatePublishedItem(key, isMedia: false));
+            var id = 1000 + _contentEntities.Count;
+            _contentEntities.Add(TestDocumentEntities.Create(key, $"Item {key}", $"-1,{id}", id: id));
         }
     }
 

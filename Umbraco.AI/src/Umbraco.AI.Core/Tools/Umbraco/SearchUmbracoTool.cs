@@ -2,6 +2,8 @@ using System.ComponentModel;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Models.Entities;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Search;
 using Umbraco.Cms.Core.Search.Querying;
@@ -52,6 +54,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
     private readonly IUmbracoContextFactory _umbracoContextFactory;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly IUmbracoReadAuthorizer _readAuthorizer;
+    private readonly IEntityService _entityService;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SearchUmbracoTool"/>.
@@ -61,28 +64,58 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
     /// <param name="umbracoContextFactory">The Umbraco context factory.</param>
     /// <param name="backOfficeSecurityAccessor">The backoffice security accessor for user context.</param>
     /// <param name="readAuthorizer">Limits results to what the acting user can access.</param>
+    [Obsolete("Use the constructor that accepts an IEntityService. Will be removed in v20.")]
     public SearchUmbracoTool(
         ISearcherResolver searcherResolver,
         ILanguageService languageService,
         IUmbracoContextFactory umbracoContextFactory,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         IUmbracoReadAuthorizer readAuthorizer)
+        : this(
+            searcherResolver,
+            languageService,
+            umbracoContextFactory,
+            backOfficeSecurityAccessor,
+            readAuthorizer,
+            StaticServiceProvider.Instance.GetRequiredService<IEntityService>())
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="SearchUmbracoTool"/>.
+    /// </summary>
+    /// <param name="searcherResolver">Resolves the searcher for a search index.</param>
+    /// <param name="languageService">The language service, used to search every culture.</param>
+    /// <param name="umbracoContextFactory">The Umbraco context factory.</param>
+    /// <param name="backOfficeSecurityAccessor">The backoffice security accessor for user context.</param>
+    /// <param name="readAuthorizer">Limits results to what the acting user can access.</param>
+    /// <param name="entityService">Reads lightweight document entities, drafts included.</param>
+    [ActivatorUtilitiesConstructor]
+    public SearchUmbracoTool(
+        ISearcherResolver searcherResolver,
+        ILanguageService languageService,
+        IUmbracoContextFactory umbracoContextFactory,
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
+        IUmbracoReadAuthorizer readAuthorizer,
+        IEntityService entityService)
     {
         _searcherResolver = searcherResolver;
         _languageService = languageService;
         _umbracoContextFactory = umbracoContextFactory;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _readAuthorizer = readAuthorizer;
+        _entityService = entityService;
     }
 
     /// <inheritdoc />
     public override string Description =>
         "Searches Umbraco content and media by text query. " +
         "Searches across content fields and tags. " +
-        "Only published content is searched: unpublished pages and unpublished changes are not found. " +
+        "Drafts are included: pages that are not published yet are found too, and each result says whether it is published. " +
+        "Items in the recycle bin are not searched. " +
         "Short keyword queries work best: every word of the query must match, and if that finds too little, " +
         "the words are searched individually. Avoid long sentences. " +
-        "Returns matching items with metadata including name, type, URL, and thumbnail for media. " +
+        "Returns matching items with metadata including name, type, whether it is published, URL (only when published), and thumbnail for media. " +
         "Use type parameter to filter results: 'content' for content only, 'media' for media only, or 'all' for both. " +
         "Use tags parameter to filter by exact tag values (results must have at least one matching tag). " +
         "**IMPORTANT** Use the ID or Key from results to reference content or media items in other tools.";
@@ -160,19 +193,27 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
     /// </summary>
     private async Task<SearchPlan?> CreateSearchPlanAsync(string typeFilter, string[]? tags)
     {
-        var aliases = new List<(string Alias, bool IsMedia)>();
+        // The draft indexes, as the backoffice search uses: they hold pages that are not published yet, and
+        // also the recycle bin, which each index's filters keep out.
+        var aliases = new List<(string Alias, bool IsMedia, Guid RecycleBinKey)>();
         if (typeFilter != "media")
         {
-            aliases.Add((global::Umbraco.Cms.Core.Constants.Search.IndexAliases.PublishedContent, false));
+            aliases.Add((
+                global::Umbraco.Cms.Core.Constants.Search.IndexAliases.DraftContent,
+                false,
+                global::Umbraco.Cms.Core.Constants.System.RecycleBinContentKey));
         }
 
         if (typeFilter != "content")
         {
-            aliases.Add((global::Umbraco.Cms.Core.Constants.Search.IndexAliases.DraftMedia, true));
+            aliases.Add((
+                global::Umbraco.Cms.Core.Constants.Search.IndexAliases.DraftMedia,
+                true,
+                global::Umbraco.Cms.Core.Constants.System.RecycleBinMediaKey));
         }
 
         var indexes = new List<SearchIndex>();
-        foreach (var (alias, isMedia) in aliases)
+        foreach (var (alias, isMedia, recycleBinKey) in aliases)
         {
             var searcher = _searcherResolver.GetSearcher(alias);
             if (searcher is null)
@@ -180,13 +221,20 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
                 return null;
             }
 
-            indexes.Add(new SearchIndex(alias, isMedia, searcher));
-        }
+            var filters = new List<Filter>
+            {
+                // Keeps recycle bin items out, as the backoffice search does.
+                new KeywordFilter(global::Umbraco.Cms.Core.Constants.Search.FieldNames.PathIds, [recycleBinKey.ToString("D")], true),
+            };
 
-        // Tag filter - only when explicit Tags parameter provided. Values within a filter are ORed.
-        Filter[]? filters = tags is { Length: > 0 }
-            ? [new KeywordFilter(global::Umbraco.Cms.Core.Constants.Search.FieldNames.Tags, tags, false)]
-            : null;
+            // Tag filter - only when explicit Tags parameter provided. Values within a filter are ORed.
+            if (tags is { Length: > 0 })
+            {
+                filters.Add(new KeywordFilter(global::Umbraco.Cms.Core.Constants.Search.FieldNames.Tags, tags, false));
+            }
+
+            indexes.Add(new SearchIndex(alias, isMedia, searcher, filters.ToArray()));
+        }
 
         var cultures = (await _languageService.GetAllAsync()).Select(x => x.IsoCode).ToArray();
         if (cultures.Length == 0)
@@ -194,7 +242,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
             cultures = [string.Empty];
         }
 
-        return new SearchPlan(indexes, cultures, filters);
+        return new SearchPlan(indexes, cultures);
     }
 
     /// <summary>
@@ -212,12 +260,12 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
     {
         // Ensure UmbracoContext exists — not automatically created for backoffice API requests, and
         // never created at all when this tool is invoked from Umbraco.Automate's background dispatcher.
-        // A no-op if a context is already ambient. Every result is checked against the published item,
-        // so a result that can't be loaded is dropped rather than returned unverified.
+        // A no-op if a context is already ambient. A result that can't be loaded is dropped rather than
+        // returned unverified.
         using var contextReference = _umbracoContextFactory.EnsureUmbracoContext();
         var umbracoContext = contextReference.UmbracoContext;
 
-        var results = new List<UmbracoSearchResultItem>();
+        var results = new List<VisibleHit>();
         var examined = new HashSet<Guid>();
 
         var candidates = MergeByRank(await SearchAsync(plan, [query], take), examined, MaxCandidates);
@@ -235,9 +283,17 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
             await EnrichResultsAsync(umbracoContext, fallback, examined, results, maxResults);
         }
 
+        // One query for the names of every ancestor of the content results, so the breadcrumbs cost no
+        // lookup per result.
+        var ancestorNames = LoadAncestorNames(results.Where(r => r.Content is not null).Select(r => r.Content!));
+
         // The search abstractions return documents in rank order without a score, so the score is
         // synthesized from the final order (highest first).
-        return results.Select((item, index) => item with { Score = results.Count - index }).ToList();
+        return results
+            .Select((hit, index) => hit.Content is not null
+                ? CreateContentResultItem(hit.Content, results.Count - index, ancestorNames, umbracoContext)
+                : CreateMediaResultItem(hit.Media!, results.Count - index))
+            .ToList();
     }
 
     /// <summary>
@@ -261,7 +317,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
                     var result = await index.Searcher.SearchAsync(
                         index.Alias,
                         query: query,
-                        filters: plan.Filters,
+                        filters: index.Filters,
                         culture: culture.Length == 0 ? null : culture,
                         accessContext: null,
                         skip: 0,
@@ -309,15 +365,21 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
 
     /// <summary>
     /// Adds the candidates the user may see to <paramref name="results"/>, in order, stopping once
-    /// <paramref name="maxResults"/> are held so later candidates cost no lookups.
+    /// <paramref name="maxResults"/> are held so later candidates cost no lookups. Content is read from the
+    /// entity service so drafts resolve; media has no draft state and stays on the published cache.
     /// </summary>
     private async Task EnrichResultsAsync(
         IUmbracoContext umbracoContext,
         IReadOnlyList<SearchHit> candidates,
         HashSet<Guid> examined,
-        List<UmbracoSearchResultItem> results,
+        List<VisibleHit> results,
         int maxResults)
     {
+        var contentKeys = candidates.Where(c => !c.IsMedia).Select(c => c.Key).ToArray();
+        var contentByKey = contentKeys.Length == 0
+            ? new Dictionary<Guid, IDocumentEntitySlim>()
+            : DocumentEntityLoader.LoadInOrder(_entityService, contentKeys).ToDictionary(e => e.Key);
+
         foreach (var (key, isMedia) in candidates)
         {
             if (results.Count >= maxResults)
@@ -327,46 +389,97 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
 
             examined.Add(key);
 
-            IPublishedContent? publishedItem = isMedia
-                ? umbracoContext.Media?.GetById(key)
-                : umbracoContext.Content?.GetById(key);
-
-            if (publishedItem is null)
+            if (isMedia)
             {
-                continue;
+                var media = umbracoContext.Media?.GetById(key);
+                if (media is not null && await _readAuthorizer.CanReadMediaAsync(media.Key))
+                {
+                    results.Add(new VisibleHit(null, media));
+                }
             }
-
-            var canSee = isMedia
-                ? await _readAuthorizer.CanReadMediaAsync(publishedItem.Key)
-                : await _readAuthorizer.CanSeeContentInTreeAsync(publishedItem.Key, publishedItem.Path);
-
-            if (canSee)
+            else if (contentByKey.TryGetValue(key, out var entity)
+                && !entity.Trashed
+                && await _readAuthorizer.CanSeeContentInTreeAsync(entity.Key, entity.Path))
             {
-                results.Add(CreateEnrichedResultItem(publishedItem, 0, isMedia));
+                results.Add(new VisibleHit(entity, null));
             }
         }
     }
 
-    private UmbracoSearchResultItem CreateEnrichedResultItem(IPublishedContent content, float score, bool isMedia)
+    private Dictionary<int, string> LoadAncestorNames(IEnumerable<IDocumentEntitySlim> entities)
     {
-        var thumbnailUrl = isMedia ? GetMediaThumbnailUrl(content) : null;
+        var ids = entities
+            .SelectMany(e => ParsePathIds(e.Path))
+            .Distinct()
+            .ToArray();
+
+        return ids.Length == 0
+            ? []
+            : _entityService.GetAll(UmbracoObjectTypes.Document, ids)
+                .Where(e => e.Name is not null)
+                .ToDictionary(e => e.Id, e => e.Name!);
+    }
+
+    private static IEnumerable<int> ParsePathIds(string path)
+        => path.Split(',', StringSplitOptions.RemoveEmptyEntries)
+            .Select(x => int.TryParse(x, out var id) ? id : -1)
+            .Where(id => id > 0);
+
+    private static UmbracoSearchResultItem CreateContentResultItem(
+        IDocumentEntitySlim content,
+        float score,
+        IReadOnlyDictionary<int, string> ancestorNames,
+        IUmbracoContext umbracoContext)
+    {
+        // Breadcrumb from the entity's id path (root to the item), using the names loaded in one query.
+        var breadcrumb = string.Join(
+            " > ",
+            ParsePathIds(content.Path)
+                .Where(ancestorNames.ContainsKey)
+                .Select(id => ancestorNames[id]));
 
         return new UmbracoSearchResultItem(
             content.Key,
-            content.Name,
-            isMedia ? "media" : "content",
-            content.ContentType.Alias,
-            content.Url(),
-            thumbnailUrl,
+            content.Name ?? string.Empty,
+            "content",
+            content.ContentTypeAlias,
+            // Only published pages have a URL.
+            content.Published ? umbracoContext.Content?.GetById(content.Key)?.Url() : null,
+            null,
             score,
             content.UpdateDate,
-            ContentToolHelpers.GetContentPath(content),
+            breadcrumb,
             new Dictionary<string, object>
             {
                 { "Level", content.Level },
-                { "ContentTypeAlias", content.ContentType.Alias }
-            });
+                { "ContentTypeAlias", content.ContentTypeAlias }
+            })
+        {
+            IsPublished = content.Published,
+            HasUnpublishedChanges = content.Published && content.Edited,
+        };
     }
+
+    private UmbracoSearchResultItem CreateMediaResultItem(IPublishedContent media, float score)
+        => new(
+            media.Key,
+            media.Name,
+            "media",
+            media.ContentType.Alias,
+            media.Url(),
+            GetMediaThumbnailUrl(media),
+            score,
+            media.UpdateDate,
+            ContentToolHelpers.GetContentPath(media),
+            new Dictionary<string, object>
+            {
+                { "Level", media.Level },
+                { "ContentTypeAlias", media.ContentType.Alias }
+            })
+        {
+            // Media has no draft state.
+            IsPublished = true,
+        };
 
     private string? GetMediaThumbnailUrl(IPublishedContent media)
     {
@@ -386,7 +499,9 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
 
     private readonly record struct SearchHit(Guid Key, bool IsMedia);
 
-    private sealed record SearchIndex(string Alias, bool IsMedia, ISearcher Searcher);
+    private readonly record struct VisibleHit(IDocumentEntitySlim? Content, IPublishedContent? Media);
 
-    private sealed record SearchPlan(IReadOnlyList<SearchIndex> Indexes, string[] Cultures, Filter[]? Filters);
+    private sealed record SearchIndex(string Alias, bool IsMedia, ISearcher Searcher, Filter[] Filters);
+
+    private sealed record SearchPlan(IReadOnlyList<SearchIndex> Indexes, string[] Cultures);
 }

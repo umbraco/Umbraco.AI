@@ -17,9 +17,11 @@ internal static class TestDocumentEntities
         bool published = false,
         bool edited = true,
         string contentTypeAlias = "page",
-        int sortOrder = 0)
+        int sortOrder = 0,
+        int id = 0)
     {
         var mock = new Mock<IDocumentEntitySlim>();
+        mock.SetupGet(x => x.Id).Returns(id);
         mock.SetupGet(x => x.Key).Returns(key);
         mock.SetupGet(x => x.Name).Returns(name);
         mock.SetupGet(x => x.Path).Returns(path);

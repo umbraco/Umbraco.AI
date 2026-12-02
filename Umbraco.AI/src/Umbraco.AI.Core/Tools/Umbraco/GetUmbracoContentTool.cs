@@ -19,7 +19,7 @@ public record GetUmbracoContentArgs(
     [property: Description("The unique key (GUID) of the content item to retrieve. Use IDs from search_umbraco results.")]
     Guid Key,
 
-    [property: Description("Optional culture code for variant content (e.g., 'en-US', 'da-DK'). Omit for invariant content.")]
+    [property: Description("Optional culture code, as listed in the item's cultures. Omit for invariant content.")]
     string? Culture = null);
 
 /// <summary>
@@ -35,9 +35,30 @@ public class GetUmbracoContentTool(
     IContentService contentService,
     IUmbracoContextFactory umbracoContextFactory,
     IUmbracoReadAuthorizer readAuthorizer,
-    IVariationContextAccessor variationContextAccessor)
+    IVariationContextAccessor variationContextAccessor,
+    ILanguageService languageService)
     : AIToolBase<GetUmbracoContentArgs>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="GetUmbracoContentTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an ILanguageService. Will be removed in v20.")]
+    public GetUmbracoContentTool(
+        IContentEditingService contentEditingService,
+        IContentService contentService,
+        IUmbracoContextFactory umbracoContextFactory,
+        IUmbracoReadAuthorizer readAuthorizer,
+        IVariationContextAccessor variationContextAccessor)
+        : this(
+            contentEditingService,
+            contentService,
+            umbracoContextFactory,
+            readAuthorizer,
+            variationContextAccessor,
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+    {
+    }
+
     /// <summary>
     /// Initializes a new instance of the <see cref="GetUmbracoContentTool"/> class.
     /// </summary>
@@ -69,7 +90,8 @@ public class GetUmbracoContentTool(
             contentService,
             umbracoContextFactory,
             readAuthorizer,
-            StaticServiceProvider.Instance.GetRequiredService<IVariationContextAccessor>())
+            StaticServiceProvider.Instance.GetRequiredService<IVariationContextAccessor>(),
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
     {
     }
 
@@ -98,7 +120,9 @@ public class GetUmbracoContentTool(
             return new GetUmbracoContentResult(false, null, $"Content with key '{args.Key}' was not found.");
         }
 
-        var item = ContentToolHelpers.BuildEnrichedContentItem(content, contentService, umbracoContextFactory, variationContextAccessor, args.Culture);
+        var defaultCulture = await languageService.GetDefaultIsoCodeAsync();
+        var item = ContentToolHelpers.BuildEnrichedContentItem(
+            content, contentService, umbracoContextFactory, variationContextAccessor, args.Culture, defaultCulture);
 
         return new GetUmbracoContentResult(true, item, null);
     }
@@ -145,7 +169,23 @@ public record UmbracoContentItem(
     int Level,
     string Path,
     ContentParentItem? Parent,
-    IReadOnlyList<ContentPropertyItem> Properties);
+    IReadOnlyList<ContentPropertyItem> Properties)
+{
+    /// <summary>
+    /// The cultures the item has a version in, or null for an item that doesn't vary by culture.
+    /// Lets a model pick a culture the item really has instead of guessing one.
+    /// </summary>
+    public IReadOnlyList<ContentCultureItem>? Cultures { get; init; }
+}
+
+/// <summary>
+/// One culture version of a content item.
+/// </summary>
+/// <param name="Culture">The culture code (e.g. "en-US").</param>
+/// <param name="Name">The item's name in this culture.</param>
+/// <param name="Published">Whether this culture is published.</param>
+/// <param name="Default">Whether this is the site's default language. Null when the caller doesn't know the default.</param>
+public record ContentCultureItem(string Culture, string? Name, bool Published, bool? Default);
 
 /// <summary>
 /// Summary info about a content item's parent.

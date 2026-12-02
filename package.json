@@ -66,7 +66,7 @@
         "@hey-api/openapi-ts": "0.97.3"
     },
     "peerDependencyVersions": {
-        "@umbraco-ai/core": "^18.8.2",
+        "@umbraco-ai/core": "^18.8.3",
         "@umbraco-ai/agent": "^18.4.4",
         "@umbraco-ai/agent-ui": "^18.4.0",
         "@umbraco-ai/agent-copilot": "^18.2.2",

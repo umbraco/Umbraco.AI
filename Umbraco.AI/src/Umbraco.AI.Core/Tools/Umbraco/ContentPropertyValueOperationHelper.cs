@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -57,6 +56,7 @@ internal static class ContentPropertyValueOperationHelper
         IAIPropertyValueDispatcher dispatcher,
         ContentEditorValueReader valueReader,
         ITemplateService templateService,
+        ILanguageService languageService,
         Guid contentKey,
         IReadOnlyList<UmbracoPropertyPathSegmentArg>? path,
         AIPropertyOperation operation,
@@ -102,10 +102,14 @@ internal static class ContentPropertyValueOperationHelper
             return ContentPropertyValueOperationOutcome.Fail($"Content with key '{contentKey}' was not found.");
         }
 
-        if (!TryResolveCulture(content, culture, out culture, out var cultureError))
+        // Only update_umbraco_content may add a language the item doesn't have; here it is refused.
+        var cultureResolution = await ContentCultureResolver.ResolveAsync(content, contentKey, culture, allowNewCulture: false, authorizer, languageService);
+        if (!cultureResolution.Success)
         {
-            return ContentPropertyValueOperationOutcome.Fail(cultureError);
+            return ContentPropertyValueOperationOutcome.Fail(cultureResolution.Error!);
         }
+
+        culture = cultureResolution.Culture;
 
         var documentMetadata = new AIDocumentMetadata(
             content.ContentType.Key,
@@ -196,35 +200,6 @@ internal static class ContentPropertyValueOperationHelper
         }
 
         return ContentPropertyValueOperationOutcome.Ok(dispatchResult.BlockKey);
-    }
-
-    /// <summary>
-    /// Fills in the culture when the caller left it out. On a culture-variant item, a missing culture
-    /// reads every culture-variant property as empty, which surfaces as misleading errors further down
-    /// (e.g. "Block was not found") — so use the item's only culture when there is one, and otherwise
-    /// ask for it, listing the options.
-    /// </summary>
-    internal static bool TryResolveCulture(IContent content, string? culture, out string? resolvedCulture, [NotNullWhen(false)] out string? error)
-    {
-        resolvedCulture = string.IsNullOrWhiteSpace(culture) ? null : culture;
-        error = null;
-
-        if (resolvedCulture is not null || !content.ContentType.Variations.HasFlag(ContentVariation.Culture))
-        {
-            return true;
-        }
-
-        var cultures = content.AvailableCultures.ToArray();
-        if (cultures.Length == 1)
-        {
-            resolvedCulture = cultures[0];
-            return true;
-        }
-
-        error = cultures.Length == 0
-            ? "This content item varies by culture, so a Culture is required."
-            : $"This content item varies by culture, so a Culture is required. Available cultures: {string.Join(", ", cultures)}.";
-        return false;
     }
 
     /// <summary>

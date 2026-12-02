@@ -1,4 +1,6 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+using Umbraco.AI.Web.Api.Common.Json;
 
 namespace Umbraco.AI.Web.Api.Management.Settings.Models;
 
@@ -52,5 +54,6 @@ public class SettingsResponseModel
     /// Values of add-on settings, keyed by their registered setting key.
     /// </summary>
     [Required]
+    [JsonConverter(typeof(ExactKeyMutableDictionaryJsonConverter<object?>))]
     public IDictionary<string, object?> Additional { get; set; } = new Dictionary<string, object?>();
 }

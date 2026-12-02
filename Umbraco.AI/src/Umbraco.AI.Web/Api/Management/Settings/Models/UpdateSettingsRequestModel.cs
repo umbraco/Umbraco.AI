@@ -1,3 +1,6 @@
+using System.Text.Json.Serialization;
+using Umbraco.AI.Web.Api.Common.Json;
+
 namespace Umbraco.AI.Web.Api.Management.Settings.Models;
 
 /// <summary>
@@ -50,5 +53,6 @@ public class UpdateSettingsRequestModel
     /// Values of add-on settings, keyed by their registered setting key. Keys left out are not changed;
     /// an unregistered key or a value of the wrong type is rejected.
     /// </summary>
+    [JsonConverter(typeof(ExactKeyMutableDictionaryJsonConverter<object?>))]
     public IDictionary<string, object?>? Additional { get; set; }
 }

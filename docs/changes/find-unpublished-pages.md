@@ -31,8 +31,11 @@ Every finding tool reads the published cache, which holds only published pages.
 - `GetUmbracoContentChildrenTool.cs:85,92`: parent and children come from the published
   cache. `ParentKey` is required, so root pages can't be listed at all.
 - `GetContentTreePathTool.cs:78`: item, ancestors and siblings come from the published cache.
-- Same cause: `Umbraco.AI.Search/src/Umbraco.AI.Search.Core/Tools/SemanticSearchTool.cs:234-241`
-  drops any vector hit with no published copy. Fixed here, same fix.
+- Related, not the same cause: `Umbraco.AI.Search/src/Umbraco.AI.Search.Core/Tools/SemanticSearchTool.cs:234-241`
+  drops any vector hit with no published copy, but the vector index is registered with
+  `IPublishedContentChangeStrategy` (`UmbracoAISearchComposer.cs:56`), so drafts are never in
+  it. A draft fallback in the tool would never fire. Indexing drafts is a bigger change
+  (embedding cost, re-index): a follow-up.
 - Same cause, kept on purpose: `GetContentByRouteTool` resolves a public URL, and only
   published pages have one.
 
@@ -42,7 +45,8 @@ Make the finding tools read what the backoffice tree and search read. Children a
 use `IEntityService` / `IDocumentNavigationQueryService` (drafts included, trash excluded),
 and `get_umbraco_content_children` lists root pages when `ParentKey` is left out. Search
 reads the `InternalIndex`, as the backoffice search does, with trashed items excluded.
-Semantic search falls back to the draft when a hit has no published copy. Every result says
+Semantic search only says that it covers published pages and points to `search_umbraco`
+for drafts. Every result says
 whether it's published, and has a URL only when it has one. Access stays as it is: the
 `CanBrowseTree` gate, `IUmbracoReadAuthorizer.CanSeeContentInTreeAsync` on every result, and
 user start nodes are always honored (never `ignoreUserStartNodes`). Public signatures stay
@@ -51,7 +55,7 @@ result fields added as `init` properties rather than new positional parameters.
 
 ## Tasks
 
-- [ ] Children and tree path tools find drafts: `get_umbraco_content_children` and
+- [x] Children and tree path tools find drafts: `get_umbraco_content_children` and
       `get_content_tree_path` read from `IEntityService` / `IDocumentNavigationQueryService`,
       `ParentKey` optional (omitted = root), each item gets its published state and a URL only
       when published. Tests: a draft at the root and a draft child are both listed; a user with
@@ -60,15 +64,14 @@ result fields added as `init` properties rather than new positional parameters.
       without the published cache, add published state, URL only when published, update the
       tool description. Tests: a draft at root and a draft child are found; a start-node user
       doesn't get pages outside it.
-- [ ] Semantic search falls back to the draft when a hit has no published copy, with its
-      published state. Tests: a draft-only hit is returned; a hit outside the user's start node
-      is not.
+- [ ] `semantic_search` description says it covers published pages only and to use
+      `search_umbraco` to find drafts.
 
 ## Out of scope
 
 - `get_content_by_route`: routes only exist for published pages.
 - Media: media has no draft state.
-- Indexing drafts into the semantic (vector) index, if it only indexes published content.
+- Indexing drafts into the semantic (vector) index: it only indexes published content today.
 - `PublishUmbracoContentTool` and the content write path (other changes in flight).
 
 ## Decisions
@@ -79,7 +82,20 @@ Choices made during the build that this file left open. Dated, with who decided.
   `IIndexedEntitySearchService`. The service has no tag filter and drops relevance scores, and
   `search_umbraco` exposes both. Same index the backoffice reads; start nodes are still enforced
   per result by the read authorizer. Reversible before merge. (change-build, plan, agent)
+- 02-12-2026: No draft fallback in `SemanticSearchTool`, against the approved note. The vector
+  index only holds published pages, so the fallback could never fire; the tool description
+  points to `search_umbraco` instead, and draft indexing is a follow-up. (change-build, plan, agent)
+
+- 02-12-2026: Tree order from IDocumentNavigationQueryService, entities from IEntityService loaded in groups of 2000; a start-node user's root list is filtered by the read authorizer, as the backoffice tree does (change-build, task 1, agent)
 
 ## Follow-ups
 
+- Semantic search can't find draft pages: its index only holds published content. Drafted as an issue.
+
 ## Log
+
+PR: https://github.com/umbraco/Umbraco.AI/pull/833
+
+Demo site: demos/v18/Umbraco.AI.DemoSite, started at the end for the smoke test (port via `git wdp-port`).
+
+- Task 1: `6f4fd3d1d`. 2538 unit tests pass; draft at root and draft child listed, start-node user can't see outside; review PASS (round 2, chunked entity loads)

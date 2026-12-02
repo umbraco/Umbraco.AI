@@ -99,10 +99,8 @@ public sealed class DecisionMemorySaveCheck : IAIMemorySaveCheck
         Order => AIMemorySaveCheckResult.Held(AIMemoryHoldReasons.InstructionLike),
         Copied => AIMemorySaveCheckResult.Held(AIMemoryHoldReasons.EchoesContent),
         Secret => AIMemorySaveCheckResult.NotSaved(AIMemoryHoldReasons.Secret),
-        PersonalDetail when IsSharedSpace(space) => AIMemorySaveCheckResult.Held(AIMemoryHoldReasons.PersonalInShared),
+        PersonalDetail when AIMemorySpaceTypes.IsShared(space.SpaceType) => AIMemorySaveCheckResult.Held(AIMemoryHoldReasons.PersonalInShared),
         _ => null,
     };
 
-    private static bool IsSharedSpace(AIMemorySpace space)
-        => space.SpaceType != AIMemorySpaceTypes.User && space.SpaceType != AIMemorySpaceTypes.UserAgent;
 }

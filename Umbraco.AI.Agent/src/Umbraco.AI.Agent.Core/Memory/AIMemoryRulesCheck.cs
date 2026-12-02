@@ -37,16 +37,13 @@ public sealed partial class AIMemoryRulesCheck : IAIMemorySaveCheck
             return AIMemorySaveCheckResult.Held(AIMemoryHoldReasons.InstructionLike);
         }
 
-        if (IsSharedSpace(context.Space))
+        if (AIMemorySpaceTypes.IsShared(context.Space.SpaceType))
         {
             return AIMemorySaveCheckResult.Held(AIMemoryHoldReasons.SharedAfterContent);
         }
 
         return AIMemorySaveCheckResult.Saved;
     }
-
-    private static bool IsSharedSpace(AIMemorySpace space)
-        => space.SpaceType != AIMemorySpaceTypes.User && space.SpaceType != AIMemorySpaceTypes.UserAgent;
 
     private static bool LooksLikeSecret(string text)
         => SecretPattern().IsMatch(text) || ContainsCardNumber(text);

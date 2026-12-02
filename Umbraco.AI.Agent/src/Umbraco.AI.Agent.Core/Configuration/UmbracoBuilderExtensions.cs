@@ -156,6 +156,10 @@ public static class UmbracoBuilderExtensions
         // Register the memory save checks. See AddDefaultAIMemorySaveChecks for the order.
         AddDefaultAIMemorySaveChecks(builder.AIMemorySaveChecks());
 
+        // Register the memory space resolvers. The built-in user-agent fallback stays last;
+        // add-ons InsertBefore it.
+        AddDefaultAIMemorySpaceResolvers(builder.AIMemorySpaceResolvers());
+
         // Auto-discover agent workflows via [AIAgentWorkflow] attribute
         builder.AIAgentWorkflows()
             .Add(() => builder.TypeLoader.GetTypesWithAttribute<IAIAgentWorkflow, AIAgentWorkflowAttribute>(cache: true));
@@ -189,4 +193,13 @@ public static class UmbracoBuilderExtensions
     /// </remarks>
     internal static void AddDefaultAIMemorySaveChecks(AIMemorySaveCheckCollectionBuilder checks)
         => checks.Append<AIMemoryRulesCheck>().Append<DecisionMemorySaveCheck>();
+
+    /// <summary>
+    /// Registers the default memory space resolvers: just <see cref="UserAgentMemorySpaceResolver"/>, the fallback.
+    /// </summary>
+    /// <remarks>
+    /// Extracted so a test can assert on the real default registration - see <c>MemorySpaceResolverTests</c>.
+    /// </remarks>
+    internal static void AddDefaultAIMemorySpaceResolvers(AIMemorySpaceResolverCollectionBuilder resolvers)
+        => resolvers.Append<UserAgentMemorySpaceResolver>();
 }

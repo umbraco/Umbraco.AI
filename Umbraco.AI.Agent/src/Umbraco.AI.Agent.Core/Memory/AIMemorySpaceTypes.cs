@@ -15,4 +15,10 @@ public static class AIMemorySpaceTypes
     /// "You + this agent": one user and one agent.
     /// </summary>
     public const string UserAgent = "user-agent";
+
+    /// <summary>
+    /// Whether a space type is shared between people, which is any type other than <see cref="User"/> or <see cref="UserAgent"/>.
+    /// </summary>
+    internal static bool IsShared(string spaceType)
+        => spaceType != User && spaceType != UserAgent;
 }

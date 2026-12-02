@@ -334,3 +334,6 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Session state stores an internal snapshot (id, space type, kind, text, expiry) plus a string fingerprint key, not AIMemory; unreadable state is treated as no state and the block is rebuilt (feature-build, task 11, agent)
 - **02-12-2026** Change note says 'removed: N memories shown earlier' and never repeats deleted text, so deleted text leaves the prompt at once (feature-build, task 11, agent)
 - **02-12-2026** MEM-08 AC1 order (after AI Context, before history) is not unit-provable because AIContextInjectingChatClient is internal to core; T12 live check must look at the run log order (feature-build, task 11, agent)
+- **02-12-2026** Pulled T36's AgentContextResolver InsertBefore<PersonalContextResolver, AgentContextResolver>() forward into T12 so the memory block (additional resource) lands after the agent's AI Context; T36 must keep and verify it (feature-build, task 12, agent)
+- **02-12-2026** Resolvers dedupe by id with the later winning, so a personal or additional resource now beats an agent resource on an id clash, as ARCHITECTURE intends (feature-build, task 12, agent)
+- **02-12-2026** No guard for an unknown stored MemoryMode string in the factory: AIAgentConfigSerializer already throws at load (feature-build, task 12, agent)

@@ -228,7 +228,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: the listed specs green.
   depends-on: T10
 
-- [ ] **T12** - **wire: memory provider into agent runs.** story: MEM-04 (AC1, AC2), MEM-08
+- [x] **T12** - **wire: memory provider into agent runs.** story: MEM-04 (AC1, AC2), MEM-08
   (AC6), MEM-17 (AC3, AC11). Attach the provider in `AIAgentFactory`; register the service,
   repository, resolver collection, settings, tools, and the save-check collection
   (`AIMemorySaveChecks().Append<AIMemoryRulesCheck>().Append<DecisionMemorySaveCheck>()`) in

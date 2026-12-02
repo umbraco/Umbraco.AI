@@ -1,4 +1,6 @@
 // MEM-07 — Forget in chat (AC1-AC11)
+using Shouldly;
+using Umbraco.AI.Agent.Core.Memory;
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
@@ -47,44 +49,76 @@ public class ForgetInChatTests
 
     public class GivenMemoryAForgottenTwoDaysAgo
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _a;
+
         public GivenMemoryAForgottenTwoDaysAgo()
-        {
-            // Memory A has status Forgotten, DateModified = now - 2 days.
-        }
+            => _a = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Forgotten, dateModified: DateTime.UtcNow.AddDays(-2));
 
         // AC8
-        [Fact(Skip = "Pending")]
-        public void Restore_MakesItActive()
+        [Fact]
+        public async Task Restore_MakesItActive()
         {
-            // When: the user calls POST /{id}/restore
-            // Then: repository.Find(A.Id).Status.ShouldBe(AIMemoryStatus.Active);
+            await _harness.Service.RestoreMemoryAsync(_a.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_a.Id)!.Status.ShouldBe(AIMemoryStatus.Active);
         }
 
-        // AC8
-        [Fact(Skip = "Pending")]
-        public void Restore_NextRunMemoryBlockHoldsIt()
+        // AC8 (the next run's block loads the space's active memories)
+        [Fact]
+        public async Task Restore_ListsItAgain()
         {
-            // When: the user calls POST /{id}/restore, then the next run starts
-            // Then: nextRunMemoryBlock.ShouldContain(A.Text);
+            await _harness.Service.RestoreMemoryAsync(_a.Id, _harness.UserKey);
+
+            (await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey)).Result!.ShouldContain(m => m.Id == _a.Id);
         }
+    }
+
+    public class GivenAMemoryThatIsActive
+    {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _a;
+
+        public GivenAMemoryThatIsActive() => _a = _harness.Repository.Seed(_harness.PrivateSpace);
+
+        // AC2 (service side of forget)
+        [Fact]
+        public async Task Forget_SetsStatusForgotten()
+        {
+            await _harness.Service.ForgetMemoryAsync(_a.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_a.Id)!.Status.ShouldBe(AIMemoryStatus.Forgotten);
+        }
+
+        // AC2
+        [Fact]
+        public async Task Forget_NoLongerListsIt()
+        {
+            await _harness.Service.ForgetMemoryAsync(_a.Id, _harness.UserKey);
+
+            (await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey)).Result!.ShouldNotContain(m => m.Id == _a.Id);
+        }
+
+        [Fact]
+        public async Task Restore_OfAnActiveMemory_IsNotFound()
+            => (await _harness.Service.RestoreMemoryAsync(_a.Id, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.NotFound);
     }
 
     public class GivenAFullLayerWithAForgottenMemory
     {
-        public GivenAFullLayerWithAForgottenMemory()
-        {
-            // Active memories fill the layer to its cap; memory A (same layer) is Forgotten.
-        }
+        private readonly MemoryServiceHarness _harness = new();
 
         // AC11
-        [Fact(Skip = "Pending")]
-        public void ForgetOneThenSave_Succeeds()
+        [Fact]
+        public async Task ForgetOneThenSave_Succeeds()
         {
-            // When: the agent forgets one memory and saves a new one
-            // Then: result.Status.ShouldBe("saved");
+            _harness.Repository.SeedMany(_harness.PrivateSpace, 49);
+            var last = _harness.Repository.Seed(_harness.PrivateSpace);
+            await _harness.Service.ForgetMemoryAsync(last.Id, _harness.UserKey);
+
+            (await _harness.Save("new")).Status.ShouldBe(AIMemoryOperationStatus.Success);
         }
     }
-
     #endregion
 
     #region Sad path
@@ -163,43 +197,50 @@ public class ForgetInChatTests
 
     public class GivenAForgottenMemoryWhoseLayerIsNowFull
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _a;
+
         public GivenAForgottenMemoryWhoseLayerIsNowFull()
         {
-            // Memory A is Forgotten and its layer now holds the maximum of active memories.
+            _a = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Forgotten);
+            _harness.Repository.SeedMany(_harness.PrivateSpace, 50);
         }
 
         // AC9
-        [Fact(Skip = "Pending")]
-        public void Restore_IsRefusedWith400()
-        {
-            // When: the user calls POST /{id}/restore
-            // Then: response.StatusCode.ShouldBe(400);
-        }
+        [Fact]
+        public async Task Restore_IsRefused()
+            => (await _harness.Service.RestoreMemoryAsync(_a.Id, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.Full);
 
         // AC9
-        [Fact(Skip = "Pending")]
-        public void Restore_LeavesItForgotten()
+        [Fact]
+        public async Task Restore_LeavesItForgotten()
         {
-            // When: the user calls POST /{id}/restore
-            // Then: repository.Find(A.Id).Status.ShouldBe(AIMemoryStatus.Forgotten);
+            await _harness.Service.RestoreMemoryAsync(_a.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_a.Id)!.Status.ShouldBe(AIMemoryStatus.Forgotten);
         }
     }
-
     public class GivenAMemoryForgotten8DaysAgo
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _a;
+
         public GivenAMemoryForgotten8DaysAgo()
-        {
-            // Memory A has status Forgotten, DateModified = now - 8 days.
-        }
+            => _a = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Forgotten, dateModified: DateTime.UtcNow.AddDays(-8));
 
         // AC10
-        [Fact(Skip = "Pending")]
-        public void ListRead_DeletesTheForgottenRow()
+        [Fact]
+        public async Task ListRead_DeletesTheForgottenRow()
         {
-            // When: its list is read
-            // Then: repository.Find(A.Id).ShouldBeNull();
-        }
-    }
+            await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey);
 
+            _harness.Repository.Find(_a.Id).ShouldBeNull();
+        }
+
+        // AC8: past its 7 days a restore finds nothing
+        [Fact]
+        public async Task Restore_IsNotFound()
+            => (await _harness.Service.RestoreMemoryAsync(_a.Id, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.NotFound);
+    }
     #endregion
 }

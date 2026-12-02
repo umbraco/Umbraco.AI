@@ -205,20 +205,81 @@ public class RememberBetweenPrivateChatsTests
 
     public class GivenAFullAboutYouLayer
     {
-        public GivenAFullAboutYouLayer()
-        {
-            // User's "about you" layer holds 30 active memories; agent WorkAndPerson.
-        }
+        private readonly MemoryServiceHarness _harness = new();
+
+        public GivenAFullAboutYouLayer() => _harness.Repository.SeedMany(_harness.AboutYou, 30);
+
+        // AC12 (the service refuses; the remember tool words it "memory is full: merge or forget something first")
+        [Fact]
+        public async Task Save_IsRefusedBecauseMemoryIsFull()
+            => (await _harness.Save("one more", _harness.AboutYou)).Status.ShouldBe(AIMemoryOperationStatus.Full);
 
         // AC12
-        [Fact(Skip = "Pending")]
-        public void Remember_IsNotSavedBecauseMemoryIsFull()
+        [Fact]
+        public async Task Save_StoresNothing()
         {
-            // When: remember with layer: "about_you"
-            // Then: (result.Status, result.Reason).ShouldBe(("not_saved", "memory is full: merge or forget something first"));
+            await _harness.Save("one more", _harness.AboutYou);
+
+            _harness.Repository.Stored.Count.ShouldBe(30);
+        }
+
+        // R23: the lesson rule lives in the service too (the tool-level AC11 is T10's)
+        [Fact]
+        public async Task SaveALesson_ToAboutYou_IsRefused()
+        {
+            var empty = new MemoryServiceHarness();
+
+            (await empty.Save("what worked", empty.AboutYou, AIMemoryKind.Lesson)).Status.ShouldBe(AIMemoryOperationStatus.LessonInAboutYou);
         }
     }
 
+    public class GivenTextOverTheLimit
+    {
+        private readonly MemoryServiceHarness _harness = new();
+
+        [Fact]
+        public async Task Save_Of301Characters_IsRefused()
+            => (await _harness.Save(new string('a', 301))).Status.ShouldBe(AIMemoryOperationStatus.TextTooLong);
+
+        [Fact]
+        public async Task Save_Of300Characters_Succeeds()
+            => (await _harness.Save(new string('a', 300))).Status.ShouldBe(AIMemoryOperationStatus.Success);
+
+        [Fact]
+        public async Task Save_OfOnlySpaces_IsRefused()
+            => (await _harness.Save("   ")).Status.ShouldBe(AIMemoryOperationStatus.EmptyText);
+    }
+
+    public class GivenAUserWhoSavedPrivately
+    {
+        private readonly MemoryServiceHarness _harness = new();
+
+        public GivenAUserWhoSavedPrivately() => _harness.Save("Prefers British English").GetAwaiter().GetResult();
+
+        // R10: another user is refused, and sees nothing
+        [Fact]
+        public async Task AnotherUser_CannotListIt()
+            => (await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, Guid.NewGuid())).Status.ShouldBe(AIMemoryOperationStatus.NotFound);
+
+        [Fact]
+        public async Task AnotherUser_CannotDeleteIt()
+        {
+            var id = _harness.Repository.Stored.Single().Id;
+
+            (await _harness.Service.DeleteMemoryAsync(id, Guid.NewGuid())).Status.ShouldBe(AIMemoryOperationStatus.NotFound);
+        }
+
+        // R25: an end date in the past is gone on the next read
+        [Fact]
+        public async Task ExpiredMemory_IsNotListed()
+        {
+            await _harness.Service.SaveMemoryAsync(
+                new AIMemorySaveRequest { Space = _harness.PrivateSpace, Text = "temporary", ExpiresAt = DateTime.UtcNow.AddDays(-1) },
+                _harness.UserKey);
+
+            (await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey)).Result!.ShouldNotContain(m => m.Text == "temporary");
+        }
+    }
     public class GivenAnAgentTestRunForAUserWithMemories
     {
         public GivenAnAgentTestRunForAUserWithMemories()

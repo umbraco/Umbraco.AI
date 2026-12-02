@@ -64,20 +64,19 @@ public class SiteWideMemorySettingsTests
 
     public class GivenPersonalMemoryIsNotAllowed
     {
-        public GivenPersonalMemoryIsNotAllowed()
-        {
-            // User has "about you" memories; Agent.Memory.PersonalMemory saved NotAllowed.
-        }
+        private readonly MemoryServiceHarness _harness = new() { Policy = AIPersonalMemoryPolicy.NotAllowed };
 
         // AC6
-        [Fact(Skip = "Pending")]
-        public void AboutYouMemories_AreStillStored()
+        [Fact]
+        public async Task AboutYouMemories_AreStillStored()
         {
-            // When: the repository is read for the user's "user" space
-            // Then: stored.Count.ShouldBe(aboutYouCount);
+            _harness.Repository.SeedMany(_harness.AboutYou, 3);
+
+            await _harness.Service.ListMemoriesAsync(_harness.AboutYou, _harness.UserKey);
+
+            _harness.Repository.ActiveCount(_harness.AboutYou).ShouldBe(3);
         }
     }
-
     #endregion
 
     #region Sad path

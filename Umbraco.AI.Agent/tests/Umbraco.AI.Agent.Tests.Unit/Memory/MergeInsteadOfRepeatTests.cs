@@ -1,4 +1,6 @@
 // MEM-05 — Merge instead of repeat (AC1-AC10)
+using Shouldly;
+using Umbraco.AI.Agent.Core.Memory;
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
@@ -40,41 +42,92 @@ public class MergeInsteadOfRepeatTests
 
     public class GivenALayerAt29Of30
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _a;
+        private readonly AIMemory _b;
+
         public GivenALayerAt29Of30()
         {
-            // Layer holds 29 active memories including A and B.
+            _a = _harness.Repository.Seed(_harness.AboutYou);
+            _b = _harness.Repository.Seed(_harness.AboutYou);
+            _harness.Repository.SeedMany(_harness.AboutYou, 27);
         }
 
         // AC2
-        [Fact(Skip = "Pending")]
-        public void Merge_LayerCounts28()
+        [Fact]
+        public async Task Merge_LayerCounts28()
         {
-            // When: one memory is saved replacing A and B
-            // Then: activeCountInLayer.ShouldBe(28);
+            await _harness.Save("merged", _harness.AboutYou, replaces: [_a.Id, _b.Id]);
+
+            _harness.Repository.ActiveCount(_harness.AboutYou).ShouldBe(28);
+        }
+
+        [Fact]
+        public async Task SaveNotReplacingAnything_Fills30()
+        {
+            await _harness.Save("one more", _harness.AboutYou);
+
+            _harness.Repository.ActiveCount(_harness.AboutYou).ShouldBe(30);
         }
     }
 
     public class GivenAMergeWithinTheLast7Days
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _a;
+        private readonly AIMemory _b;
+        private readonly AIMemory _c;
+
         public GivenAMergeWithinTheLast7Days()
         {
-            // Memory C replaced A and B 2 days ago.
+            _c = _harness.Repository.Seed(_harness.PrivateSpace);
+            var twoDaysAgo = DateTime.UtcNow.AddDays(-2);
+            _a = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Replaced, dateModified: twoDaysAgo, replacedById: _c.Id);
+            _b = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Replaced, dateModified: twoDaysAgo, replacedById: _c.Id);
         }
 
         // AC3
-        [Fact(Skip = "Pending")]
-        public void Undo_MakesTheReplacedMemoriesActive()
+        [Fact]
+        public async Task Undo_MakesTheFirstReplacedMemoryActive()
         {
-            // When: C is deleted (Undo)
-            // Then: new[] { A, B }.Select(m => stored(m).Status).ShouldAllBe(s => s == AIMemoryStatus.Active);
+            await _harness.Service.DeleteMemoryAsync(_c.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_a.Id)!.Status.ShouldBe(AIMemoryStatus.Active);
+        }
+
+        // AC3
+        [Fact]
+        public async Task Undo_MakesTheSecondReplacedMemoryActive()
+        {
+            await _harness.Service.DeleteMemoryAsync(_c.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_b.Id)!.Status.ShouldBe(AIMemoryStatus.Active);
         }
 
         // AC4
-        [Fact(Skip = "Pending")]
-        public void Undo_RemovesTheNewMemory()
+        [Fact]
+        public async Task Undo_RemovesTheNewMemory()
         {
-            // When: C is deleted (Undo)
-            // Then: repository.Find(C.Id).ShouldBeNull();
+            await _harness.Service.DeleteMemoryAsync(_c.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_c.Id).ShouldBeNull();
+        }
+    }
+
+    public class GivenAMergeThatReplacedAMemory8DaysAgo
+    {
+        private readonly MemoryServiceHarness _harness = new();
+
+        // R22: only what is still inside its 7 days comes back
+        [Fact]
+        public async Task Undo_DoesNotBringBackAnExpiredReplacedMemory()
+        {
+            var c = _harness.Repository.Seed(_harness.PrivateSpace);
+            var old = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Replaced, dateModified: DateTime.UtcNow.AddDays(-8), replacedById: c.Id);
+
+            await _harness.Service.DeleteMemoryAsync(c.Id, _harness.UserKey);
+
+            _harness.Repository.Find(old.Id).ShouldBeNull();
         }
     }
 
@@ -82,91 +135,116 @@ public class MergeInsteadOfRepeatTests
 
     #region Sad path
 
-    public class GivenAnIdTheRunCannotSee
+    public class GivenAnIdTheSpaceDoesNotHold
     {
-        public GivenAnIdTheRunCannotSee()
-        {
-            // A stored memory id not in the block and not saved this run.
-        }
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly Guid _unknown = Guid.NewGuid();
 
         // AC5
-        [Fact(Skip = "Pending")]
-        public void Remember_IsNotSavedWithAReason()
-        {
-            // When: remember { replaces: [that id] }
-            // Then: (result.Status, string.IsNullOrEmpty(result.Reason)).ShouldBe(("not_saved", false));
-        }
+        [Fact]
+        public async Task Save_IsRefusedWithAReason()
+            => (await _harness.Save("merged", replaces: [_unknown])).Status.ShouldBe(AIMemoryOperationStatus.InvalidReplaces);
 
         // AC6
-        [Fact(Skip = "Pending")]
-        public void Remember_ChangesNothing()
+        [Fact]
+        public async Task Save_ChangesNothing()
         {
-            // When: remember { replaces: [that id] }
-            // Then: repository.Snapshot().ShouldBe(before);
+            _harness.Repository.Seed(_harness.PrivateSpace);
+            var before = _harness.Repository.Snapshot();
+
+            await _harness.Save("merged", replaces: [_unknown]);
+
+            _harness.Repository.Snapshot().ShouldBe(before);
         }
     }
 
-    public class GivenAnAboutYouMemoryInTheBlock
+    public class GivenAnAboutYouMemoryAndASaveToTheSpaceReplacingIt
     {
-        public GivenAnAboutYouMemoryInTheBlock()
-        {
-            // Agent WorkAndPerson; an "about you" memory X in the block.
-        }
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _aboutYou;
+
+        public GivenAnAboutYouMemoryAndASaveToTheSpaceReplacingIt()
+            => _aboutYou = _harness.Repository.Seed(_harness.AboutYou);
 
         // AC7
-        [Fact(Skip = "Pending")]
-        public void RememberToSpace_ReplacingIt_IsNotSavedWithAReason()
-        {
-            // When: remember { layer: "space", replaces: [X short id] }
-            // Then: (result.Status, string.IsNullOrEmpty(result.Reason)).ShouldBe(("not_saved", false));
-        }
+        [Fact]
+        public async Task Save_IsRefusedWithAReason()
+            => (await _harness.Save("merged", _harness.PrivateSpace, replaces: [_aboutYou.Id])).Status.ShouldBe(AIMemoryOperationStatus.InvalidReplaces);
 
         // AC8
-        [Fact(Skip = "Pending")]
-        public void RememberToSpace_ReplacingIt_ChangesNothing()
+        [Fact]
+        public async Task Save_ChangesNothing()
         {
-            // When: remember { layer: "space", replaces: [X short id] }
-            // Then: repository.Snapshot().ShouldBe(before);
+            var before = _harness.Repository.Snapshot();
+
+            await _harness.Save("merged", _harness.PrivateSpace, replaces: [_aboutYou.Id]);
+
+            _harness.Repository.Snapshot().ShouldBe(before);
         }
     }
 
-    public class GivenElevenVisibleMemoriesInOneLayer
+    public class GivenElevenMemoriesInOneLayer
     {
-        public GivenElevenVisibleMemoriesInOneLayer()
-        {
-            // 11 visible memories in the space layer.
-        }
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly Guid[] _ids;
+
+        public GivenElevenMemoriesInOneLayer()
+            => _ids = Enumerable.Range(0, 11).Select(_ => _harness.Repository.Seed(_harness.PrivateSpace).Id).ToArray();
 
         // AC9
-        [Fact(Skip = "Pending")]
-        public void Remember_ReplacingAll11_IsNotSavedWithAReason()
+        [Fact]
+        public async Task Save_ReplacingAll11_IsRefusedWithAReason()
+            => (await _harness.Save("merged", replaces: _ids)).Status.ShouldBe(AIMemoryOperationStatus.InvalidReplaces);
+
+        [Fact]
+        public async Task Save_ReplacingTen_Succeeds()
+            => (await _harness.Save("merged", replaces: _ids.Take(10).ToArray())).Status.ShouldBe(AIMemoryOperationStatus.Success);
+    }
+
+    public class GivenAForgottenMemory
+    {
+        private readonly MemoryServiceHarness _harness = new();
+
+        // R20: only active memories can be replaced
+        [Fact]
+        public async Task Save_ReplacingIt_IsRefused()
         {
-            // When: remember replacing all 11
-            // Then: (result.Status, string.IsNullOrEmpty(result.Reason)).ShouldBe(("not_saved", false));
+            var forgotten = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Forgotten);
+
+            (await _harness.Save("merged", replaces: [forgotten.Id])).Status.ShouldBe(AIMemoryOperationStatus.InvalidReplaces);
         }
     }
 
     public class GivenAMergeThatReplaced3MemoriesAndTheLayerSinceFilled
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _merged;
+        private readonly IReadOnlyList<string> _before;
+
         public GivenAMergeThatReplaced3MemoriesAndTheLayerSinceFilled()
         {
-            // A merge replaced 3 memories; the layer has since filled to its cap with other active memories.
+            _merged = _harness.Repository.Seed(_harness.PrivateSpace);
+            for (var i = 0; i < 3; i++)
+            {
+                _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Replaced, dateModified: DateTime.UtcNow.AddDays(-1), replacedById: _merged.Id);
+            }
+
+            _harness.Repository.SeedMany(_harness.PrivateSpace, 49);
+            _before = _harness.Repository.Snapshot();
         }
 
         // AC10
-        [Fact(Skip = "Pending")]
-        public void Undo_IsRefusedWithMemoryIsFull400()
-        {
-            // When: the user clicks Undo (the undo endpoint)
-            // Then: (response.StatusCode, response.Detail).ShouldBe((400, "memory is full"));
-        }
+        [Fact]
+        public async Task Undo_IsRefusedWithMemoryIsFull()
+            => (await _harness.Service.DeleteMemoryAsync(_merged.Id, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.Full);
 
         // AC10
-        [Fact(Skip = "Pending")]
-        public void Undo_ChangesNothing()
+        [Fact]
+        public async Task Undo_ChangesNothing()
         {
-            // When: the user clicks Undo (the undo endpoint)
-            // Then: repository.Snapshot().ShouldBe(before);
+            await _harness.Service.DeleteMemoryAsync(_merged.Id, _harness.UserKey);
+
+            _harness.Repository.Snapshot().ShouldBe(_before);
         }
     }
 

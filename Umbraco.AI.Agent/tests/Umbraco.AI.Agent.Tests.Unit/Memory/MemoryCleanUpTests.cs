@@ -1,4 +1,6 @@
 // MEM-16 — Memory is cleaned up with what it belongs to (AC1-AC3, AC6-AC8)
+using Shouldly;
+using Umbraco.AI.Agent.Core.Memory;
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
@@ -62,49 +64,152 @@ public class MemoryCleanUpTests
 
     public class GivenAMemoryWhoseEndDatePassed
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _expired;
+
         public GivenAMemoryWhoseEndDatePassed()
-        {
-            // A stored memory with ExpiresAt in the past.
-        }
+            => _expired = _harness.Repository.Seed(_harness.PrivateSpace, expiresAt: DateTime.UtcNow.AddDays(-1));
 
         // AC6
-        [Fact(Skip = "Pending")]
-        public void ListRead_DeletesTheRow()
+        [Fact]
+        public async Task ListRead_DeletesTheRow()
         {
-            // When: its list is read
-            // Then: repository.Find(expired.Id).ShouldBeNull();
+            await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey);
+
+            _harness.Repository.Find(_expired.Id).ShouldBeNull();
         }
     }
 
     public class GivenAMemoryReplaced8DaysAgo
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _replaced;
+
         public GivenAMemoryReplaced8DaysAgo()
-        {
-            // A memory with Status Replaced, DateModified = now - 8 days.
-        }
+            => _replaced = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Replaced, dateModified: DateTime.UtcNow.AddDays(-8));
 
         // AC7
-        [Fact(Skip = "Pending")]
-        public void ListRead_DeletesTheReplacedRow()
+        [Fact]
+        public async Task ListRead_DeletesTheReplacedRow()
         {
-            // When: its layer's list is read
-            // Then: repository.Find(replaced.Id).ShouldBeNull();
+            await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey);
+
+            _harness.Repository.Find(_replaced.Id).ShouldBeNull();
+        }
+    }
+
+    public class GivenAMemoryReplaced6DaysAgo
+    {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _replaced;
+
+        public GivenAMemoryReplaced6DaysAgo()
+            => _replaced = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Replaced, dateModified: DateTime.UtcNow.AddDays(-6));
+
+        // AC7 (inside the 7 days it stays, for Undo)
+        [Fact]
+        public async Task ListRead_KeepsTheReplacedRow()
+        {
+            await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey);
+
+            _harness.Repository.Find(_replaced.Id).ShouldNotBeNull();
         }
     }
 
     public class GivenAMemoryForgotten8DaysAgo
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _forgotten;
+
         public GivenAMemoryForgotten8DaysAgo()
-        {
-            // A memory with Status Forgotten, DateModified = now - 8 days.
-        }
+            => _forgotten = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Forgotten, dateModified: DateTime.UtcNow.AddDays(-8));
 
         // AC8
-        [Fact(Skip = "Pending")]
-        public void ListRead_DeletesTheForgottenRow()
+        [Fact]
+        public async Task ListRead_DeletesTheForgottenRow()
         {
-            // When: its layer's list is read
-            // Then: repository.Find(forgotten.Id).ShouldBeNull();
+            await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey);
+
+            _harness.Repository.Find(_forgotten.Id).ShouldBeNull();
+        }
+    }
+
+    public class GivenABulkDelete
+    {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly Guid _otherUser = Guid.NewGuid();
+
+        [Fact]
+        public async Task ByUser_DeletesAboutYouAndPrivateMemories()
+        {
+            _harness.Repository.Seed(_harness.AboutYou);
+            _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Forgotten);
+
+            await _harness.Service.DeleteMemoriesByUserAsync(_harness.UserKey);
+
+            _harness.Repository.Stored.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task ByUser_KeepsTheirSharedSpaceMemories()
+        {
+            var project = _harness.Repository.Seed(new AIMemorySpace("project", Guid.NewGuid()));
+
+            await _harness.Service.DeleteMemoriesByUserAsync(project.CreatedByUserKey);
+
+            _harness.Repository.Find(project.Id).ShouldNotBeNull();
+        }
+
+        [Fact]
+        public async Task ByUser_KeepsAnotherUsersMemories()
+        {
+            var other = _harness.Repository.Seed(new AIMemorySpace(AIMemorySpaceTypes.User, _otherUser));
+
+            await _harness.Service.DeleteMemoriesByUserAsync(_harness.UserKey);
+
+            _harness.Repository.Find(other.Id).ShouldNotBeNull();
+        }
+
+        [Fact]
+        public async Task ByAgent_DeletesItsPrivateMemories()
+        {
+            _harness.Repository.Seed(_harness.PrivateSpace);
+
+            await _harness.Service.DeleteMemoriesByAgentAsync(_harness.AgentId);
+
+            _harness.Repository.Stored.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task ByAgent_KeepsAboutYou()
+        {
+            var aboutYou = _harness.Repository.Seed(_harness.AboutYou);
+
+            await _harness.Service.DeleteMemoriesByAgentAsync(_harness.AgentId);
+
+            _harness.Repository.Find(aboutYou.Id).ShouldNotBeNull();
+        }
+
+        [Fact]
+        public async Task BySpace_DeletesWhateverStatusItHolds()
+        {
+            var space = new AIMemorySpace("project", Guid.NewGuid());
+            _harness.Repository.Seed(space);
+            _harness.Repository.Seed(space, AIMemoryStatus.Held);
+
+            await _harness.Service.DeleteMemoriesBySpaceAsync(space);
+
+            _harness.Repository.Stored.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task BySpace_KeepsOtherSpaces()
+        {
+            var other = _harness.Repository.Seed(new AIMemorySpace("project", Guid.NewGuid()));
+
+            await _harness.Service.DeleteMemoriesBySpaceAsync(new AIMemorySpace("project", Guid.NewGuid()));
+
+            _harness.Repository.Find(other.Id).ShouldNotBeNull();
         }
     }
 

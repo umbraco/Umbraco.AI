@@ -1,4 +1,6 @@
 // MEM-12 — Your AI memory (server side of AC1, AC2, AC4, AC5, AC7-AC9, AC14, AC16; AC15 is a screen line in memory/user-profile-app)
+using Shouldly;
+using Umbraco.AI.Agent.Core.Memory;
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
@@ -63,20 +65,17 @@ public class YourAIMemoryTests
 
     public class GivenAUserWhoTurnedTheSwitchOff
     {
-        public GivenAUserWhoTurnedTheSwitchOff()
-        {
-            // User has "about you" memories; PUT memories/mine/preferences { aboutYouEnabled: false }.
-        }
+        private readonly MemoryServiceHarness _harness = new() { PersonalSwitchOn = false };
 
         // AC7
-        [Fact(Skip = "Pending")]
-        public void AboutYouMemories_AreStillStored()
+        [Fact]
+        public async Task AboutYouMemories_AreStillStored()
         {
-            // When: the repository is read
-            // Then: stored.Count.ShouldBe(aboutYouCount);
+            _harness.Repository.SeedMany(_harness.AboutYou, 3);
+
+            (await _harness.Service.ListMemoriesAsync(_harness.AboutYou, _harness.UserKey)).Result!.Count.ShouldBe(3);
         }
     }
-
     public class GivenAUserWhoTurnedTheSwitchOnUnderOptIn
     {
         public GivenAUserWhoTurnedTheSwitchOnUnderOptIn()

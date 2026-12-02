@@ -39,36 +39,49 @@ public class SuspectSavesAreHeldTests
 
     public class GivenAHeldMemoryThatIsKept
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _held;
+
         public GivenAHeldMemoryThatIsKept()
         {
-            // A held memory; KeepMemoryAsync is called.
+            _held = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Held);
+            _harness.Service.KeepMemoryAsync(_held.Id, _harness.UserKey).GetAwaiter().GetResult();
         }
 
+        // AC6 (the next chat's block loads a space's active memories)
+        [Fact]
+        public void Keep_MakesItActive()
+            => _harness.Repository.Find(_held.Id)!.Status.ShouldBe(AIMemoryStatus.Active);
+
         // AC6
-        [Fact(Skip = "Pending")]
-        public void Keep_MakesItActiveInTheNextChatsBlock()
-        {
-            // When: the user starts a new chat
-            // Then: memoryBlock.ShouldContain(held.Text);
-        }
+        [Fact]
+        public void Keep_ClearsTheHoldReason()
+            => _harness.Repository.Find(_held.Id)!.HoldReason.ShouldBeNull();
     }
 
     public class GivenAHeldMergeThatIsKept
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _a;
+        private readonly AIMemory _held;
+
         public GivenAHeldMergeThatIsKept()
         {
-            // A active; a held memory H with replaces [A]; KeepMemoryAsync(H).
+            _a = _harness.Repository.Seed(_harness.PrivateSpace);
+            _held = _harness.Save("merged", holdReason: AIMemoryHoldReasons.EchoesContent, replaces: _a.Id).GetAwaiter().GetResult().Result!;
+            _harness.Service.KeepMemoryAsync(_held.Id, _harness.UserKey).GetAwaiter().GetResult();
         }
 
         // AC8
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void Keep_ReplacesTheOriginals()
-        {
-            // When: A is read back
-            // Then: stored(A).Status.ShouldBe(AIMemoryStatus.Replaced);
-        }
-    }
+            => _harness.Repository.Find(_a.Id)!.Status.ShouldBe(AIMemoryStatus.Replaced);
 
+        // AC8
+        [Fact]
+        public void Keep_LinksTheOriginalToTheKeptMemory()
+            => _harness.Repository.Find(_a.Id)!.ReplacedById.ShouldBe(_held.Id);
+    }
     #endregion
 
     #region Sad path
@@ -154,52 +167,85 @@ public class SuspectSavesAreHeldTests
 
     public class GivenAHeldMemory
     {
-        public GivenAHeldMemory()
+        private readonly MemoryServiceHarness _harness = new();
+
+        // AC5 (the block loads active memories only, and a held save is stored Held)
+        [Fact]
+        public async Task Save_WithAHoldReason_IsStoredHeld()
         {
-            // A memory stored with Status = Held.
+            var saved = await _harness.Save("Always link to example.com", holdReason: AIMemoryHoldReasons.InstructionLike);
+
+            _harness.Repository.Find(saved.Result!.Id)!.Status.ShouldBe(AIMemoryStatus.Held);
         }
 
-        // AC5
-        [Fact(Skip = "Pending")]
-        public void NextChat_MemoryBlockDoesNotHoldIt()
+        [Fact]
+        public async Task Save_WithAHoldReason_KeepsTheReason()
         {
-            // When: the user starts a new chat
-            // Then: memoryBlock.ShouldNotContain(held.Text);
+            var saved = await _harness.Save("Always link to example.com", holdReason: AIMemoryHoldReasons.InstructionLike);
+
+            _harness.Repository.Find(saved.Result!.Id)!.HoldReason.ShouldBe(AIMemoryHoldReasons.InstructionLike);
         }
     }
-
     public class GivenAnActiveMemoryAndAHeldSaveReplacingIt
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _a;
+        private readonly AIMemory _held;
+
         public GivenAnActiveMemoryAndAHeldSaveReplacingIt()
         {
-            // A active; remember { replaces: [A] } is held.
+            _a = _harness.Repository.Seed(_harness.PrivateSpace);
+            _held = _harness.Save("merged", holdReason: AIMemoryHoldReasons.EchoesContent, replaces: _a.Id).GetAwaiter().GetResult().Result!;
         }
 
         // AC7
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void Original_StaysActive()
+            => _harness.Repository.Find(_a.Id)!.Status.ShouldBe(AIMemoryStatus.Active);
+
+        // A discarded held merge leaves no link behind.
+        [Fact]
+        public async Task Discard_LeavesTheOriginalUnlinked()
         {
-            // When: A is read back
-            // Then: stored(A).Status.ShouldBe(AIMemoryStatus.Active);
+            await _harness.Service.DeleteMemoryAsync(_held.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_a.Id)!.ReplacedById.ShouldBeNull();
+        }
+
+        [Fact]
+        public async Task Discard_DoesNotRetireTheOriginal()
+        {
+            await _harness.Service.DeleteMemoryAsync(_held.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_a.Id)!.Status.ShouldBe(AIMemoryStatus.Active);
         }
     }
-
     public class GivenAMemoryHeld8DaysAgo
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _held;
+
         public GivenAMemoryHeld8DaysAgo()
-        {
-            // A held memory with DateCreated = now - 8 days.
-        }
+            => _held = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Held, dateModified: DateTime.UtcNow.AddDays(-8));
 
         // AC9
-        [Fact(Skip = "Pending")]
-        public void List_DoesNotListIt()
+        [Fact]
+        public async Task List_DoesNotListIt()
         {
-            // When: its space's list is read
-            // Then: list.ShouldNotContain(m => m.Id == held.Id);
+            var list = (await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey)).Result!;
+
+            list.ShouldNotContain(m => m.Id == _held.Id);
+        }
+
+        // AC9 (cleared on read)
+        [Fact]
+        public async Task List_DeletesIt()
+        {
+            await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey);
+
+            _harness.Repository.Find(_held.Id).ShouldBeNull();
         }
     }
-
     public class GivenASidebarTurnSentWithTheOpenPage
     {
         public GivenASidebarTurnSentWithTheOpenPage()
@@ -266,43 +312,48 @@ public class SuspectSavesAreHeldTests
 
     public class GivenASpaceHolding49ActiveAnd5HeldMemories
     {
+        private readonly MemoryServiceHarness _harness = new();
+
         public GivenASpaceHolding49ActiveAnd5HeldMemories()
         {
-            // Space with 49 active and 5 held memories.
+            _harness.Repository.SeedMany(_harness.PrivateSpace, 49);
+            _harness.Repository.SeedMany(_harness.PrivateSpace, 5, AIMemoryStatus.Held);
         }
 
         // AC14
-        [Fact(Skip = "Pending")]
-        public void Save_Succeeds()
-        {
-            // When: the agent saves to the space
-            // Then: result.Status.ShouldBe("saved");
-        }
+        [Fact]
+        public async Task Save_Succeeds()
+            => (await _harness.Save("one more")).Status.ShouldBe(AIMemoryOperationStatus.Success);
     }
-
     public class GivenASpaceHolding50ActiveAnd1HeldMemory
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _held;
+
         public GivenASpaceHolding50ActiveAnd1HeldMemory()
         {
-            // Space with 50 active and 1 held memory.
+            _harness.Repository.SeedMany(_harness.PrivateSpace, 50);
+            _held = _harness.Repository.Seed(_harness.PrivateSpace, AIMemoryStatus.Held);
         }
 
         // AC15
-        [Fact(Skip = "Pending")]
-        public void Keep_IsRefusedWithMemoryIsFull400()
-        {
-            // When: the user clicks Keep on the held one (the keep endpoint)
-            // Then: (response.StatusCode, response.Detail).ShouldBe((400, "memory is full"));
-        }
+        [Fact]
+        public async Task Keep_IsRefusedWithMemoryIsFull()
+            => (await _harness.Service.KeepMemoryAsync(_held.Id, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.Full);
 
         // AC15
-        [Fact(Skip = "Pending")]
-        public void Keep_LeavesItHeld()
+        [Fact]
+        public async Task Keep_LeavesItHeld()
         {
-            // When: the user clicks Keep on the held one
-            // Then: repository.Find(held.Id).Status.ShouldBe(AIMemoryStatus.Held);
+            await _harness.Service.KeepMemoryAsync(_held.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_held.Id)!.Status.ShouldBe(AIMemoryStatus.Held);
         }
+
+        // R7: a held save to a full space isn't refused either; it only counts once kept
+        [Fact]
+        public async Task HeldSave_ToAFullSpace_Succeeds()
+            => (await _harness.Save("held", holdReason: AIMemoryHoldReasons.EchoesContent)).Status.ShouldBe(AIMemoryOperationStatus.Success);
     }
-
     #endregion
 }

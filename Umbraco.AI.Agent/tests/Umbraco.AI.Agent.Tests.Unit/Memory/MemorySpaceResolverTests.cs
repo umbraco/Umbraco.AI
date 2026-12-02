@@ -37,6 +37,21 @@ public class MemorySpaceResolverTests
 
     private sealed class PassingResolver() : TestResolver("test", claims: false);
 
+    // Owns space type "x" and answers access as told.
+    private sealed class AccessResolver(bool canRead, bool canWrite) : IAIMemorySpaceResolver
+    {
+        public IReadOnlyCollection<string> SpaceTypes { get; } = ["x"];
+
+        public Task<AIMemorySpace?> ResolveSpaceAsync(AIMemorySpaceRunContext context, CancellationToken cancellationToken = default)
+            => Task.FromResult<AIMemorySpace?>(null);
+
+        public Task<bool> CanReadSpaceAsync(AIMemorySpace space, Guid userKey, CancellationToken cancellationToken = default)
+            => Task.FromResult(canRead);
+
+        public Task<bool> CanWriteSpaceAsync(AIMemorySpace space, Guid userKey, CancellationToken cancellationToken = default)
+            => Task.FromResult(canWrite);
+    }
+
     // The real default registration, with the test resolver inserted before the fallback, as an add-on does.
     private static AIMemorySpaceResolverCollection BuildCollection(bool testResolverClaims)
     {
@@ -77,13 +92,15 @@ public class MemorySpaceResolverTests
         public async Task Run_ResolvesTheResolversSpace_ForLoading()
             => (await _collection.ResolveSpaceAsync(_context)).ShouldBe(new AIMemorySpace("test", _testKey));
 
-        // AC1
-        // AC1 (T9 loads from the resolved space)
-        [Fact(Skip = "Pending")]
-        public void Run_LoadsFromTheResolversSpace()
+        // AC1 (the service lists from the resolved space)
+        [Fact]
+        public async Task Run_LoadsFromTheResolversSpace()
         {
-            // When: a run with Test.Key starts
-            // Then: memoryBlock.ShouldContain(memoryInTestSpace.Text);
+            var harness = new MemoryServiceHarness(new ClaimingResolver());
+            var space = (await _collection.ResolveSpaceAsync(_context))!;
+            var stored = harness.Repository.Seed(space);
+
+            (await harness.Service.ListMemoriesAsync(space, harness.UserKey)).Result!.Single().Id.ShouldBe(stored.Id);
         }
 
         // AC1 (T10 saves to the resolved space)
@@ -122,36 +139,56 @@ public class MemorySpaceResolverTests
 
     public class GivenAResolverThatDeniesReadOnSpaceX
     {
-        public GivenAResolverThatDeniesReadOnSpaceX()
+        private readonly MemoryServiceHarness _harness = new(new AccessResolver(canRead: false, canWrite: false));
+
+        // AC3 (the API turns the NotFound status into a 404)
+        [Fact]
+        public async Task ListMemories_IsNotFound()
         {
-            // Test resolver owns space type X and returns false from its can-read check.
+            var space = new AIMemorySpace("x", Guid.NewGuid());
+            _harness.Repository.Seed(space);
+
+            (await _harness.Service.ListMemoriesAsync(space, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.NotFound);
         }
 
-        // AC3
-        [Fact(Skip = "Pending")]
-        public void GetMemories_ReturnsNotFound()
+        [Fact]
+        public async Task GetMemory_IsNotFound()
         {
-            // When: GET memories?spaceType=X&spaceKey=...
-            // Then: result.ShouldBeAssignableTo<NotFoundResult>();  // or the API's 404 problem result
+            var memory = _harness.Repository.Seed(new AIMemorySpace("x", Guid.NewGuid()));
+
+            (await _harness.Service.GetMemoryAsync(memory.Id, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.NotFound);
         }
     }
-
     public class GivenAResolverThatAllowsReadButDeniesWriteOnSpaceX
     {
+        private readonly MemoryServiceHarness _harness = new(new AccessResolver(canRead: true, canWrite: false));
+        private readonly AIMemory _memory;
+
         public GivenAResolverThatAllowsReadButDeniesWriteOnSpaceX()
-        {
-            // Test resolver: can-read true, can-write false; a memory in X.
-        }
+            => _memory = _harness.Repository.Seed(new AIMemorySpace("x", Guid.NewGuid()));
 
         // AC4
-        [Fact(Skip = "Pending")]
-        public void DeleteMemory_ReturnsNotFound()
-        {
-            // When: DELETE memories/{id}
-            // Then: result.ShouldBeAssignableTo<NotFoundResult>();
-        }
-    }
+        [Fact]
+        public async Task DeleteMemory_IsNotFound()
+            => (await _harness.Service.DeleteMemoryAsync(_memory.Id, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.NotFound);
 
+        // AC4
+        [Fact]
+        public async Task DeleteMemory_KeepsTheMemory()
+        {
+            await _harness.Service.DeleteMemoryAsync(_memory.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_memory.Id).ShouldNotBeNull();
+        }
+
+        [Fact]
+        public async Task GetMemory_Succeeds()
+            => (await _harness.Service.GetMemoryAsync(_memory.Id, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.Success);
+
+        [Fact]
+        public async Task SaveMemory_IsNotFound()
+            => (await _harness.Save("new", new AIMemorySpace("x", _memory.SpaceKey))).Status.ShouldBe(AIMemoryOperationStatus.NotFound);
+    }
     public class GivenUserASAboutYouMemories
     {
         public GivenUserASAboutYouMemories()
@@ -204,19 +241,21 @@ public class MemorySpaceResolverTests
 
     public class GivenNoResolverOwningSpaceTypeTeam
     {
-        public GivenNoResolverOwningSpaceTypeTeam()
-        {
-            // No resolver in the collection owns space type "team".
-        }
+        private readonly MemoryServiceHarness _harness = new();
 
         // AC6
-        [Fact(Skip = "Pending")]
-        public void GetMemoriesForTeam_ReturnsNotFound()
+        [Fact]
+        public async Task ListMemoriesForTeam_IsNotFound()
+            => (await _harness.Service.ListMemoriesAsync(new AIMemorySpace("team", Guid.NewGuid()), _harness.UserKey))
+                .Status.ShouldBe(AIMemoryOperationStatus.NotFound);
+
+        [Fact]
+        public async Task GetAMemoryInTeam_IsNotFound()
         {
-            // When: a user calls GET memories?spaceType=team&spaceKey=<any>
-            // Then: result.ShouldBeAssignableTo<NotFoundResult>();
+            var memory = _harness.Repository.Seed(new AIMemorySpace("team", Guid.NewGuid()));
+
+            (await _harness.Service.GetMemoryAsync(memory.Id, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.NotFound);
         }
     }
-
     #endregion
 }

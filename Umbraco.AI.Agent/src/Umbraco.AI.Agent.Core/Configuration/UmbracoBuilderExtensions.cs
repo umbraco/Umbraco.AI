@@ -164,6 +164,7 @@ public static class UmbracoBuilderExtensions
         builder.AISettingsProviders().Add<AIMemorySettings>();
         builder.Services.AddSingleton<IAIMemoryUserPreference, AIMemoryUserPreference>();
         builder.Services.AddSingleton<IAIEffectiveMemoryResolver, AIEffectiveMemoryResolver>();
+        builder.Services.AddSingleton<IAIMemoryService, AIMemoryService>();
 
         // Auto-discover agent workflows via [AIAgentWorkflow] attribute
         builder.AIAgentWorkflows()

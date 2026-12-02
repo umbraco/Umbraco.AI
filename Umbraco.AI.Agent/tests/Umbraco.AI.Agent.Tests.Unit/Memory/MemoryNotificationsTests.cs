@@ -1,46 +1,43 @@
 // MEM-10 — Hooks around saving and deleting (AC1-AC5)
+using Shouldly;
+using Umbraco.AI.Agent.Core.Memory;
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
 
-// AIMemoryService with a mocked IEventAggregator (as AIConversationServiceNotificationTests does);
-// AC1, AC2 via the remember tool, AC4 via the DELETE controller.
-//
-// Pending specs: each body is the intended arrange/act/assert as comments, so this file compiles
-// before the types exist. The builder replaces the comments with code and removes the Skip.
+// AIMemoryService with a mocked IEventAggregator (as AIConversationServiceNotificationTests does).
+// The remember tool (T10) and the DELETE controller (T14) call these service methods; AC1 and AC2 are
+// the service's answer to a cancelled save, which the tool turns into not_saved.
 public class MemoryNotificationsTests
 {
     #region Happy path
 
     public class GivenAHandlerForSaved
     {
-        public GivenAHandlerForSaved()
+        [Fact]
+        public async Task Save_PublishesTheSavedMemory()
         {
-            // IEventAggregator captures AIMemorySavedNotification.
-        }
+            var harness = new MemoryServiceHarness();
+            var saved = harness.Captured<AIMemorySavedNotification>();
 
-        // AC3
-        [Fact(Skip = "Pending")]
-        public void Save_PublishesTheSavedMemory()
-        {
-            // When: a memory is saved
-            // Then: savedNotification!.Memory.Text.ShouldBe(text);
+            await harness.Save("Prefers British English");
+
+            saved.Single().Entity.Text.ShouldBe("Prefers British English");
         }
     }
 
     public class GivenAHandlerForDeleted
     {
-        public GivenAHandlerForDeleted()
+        [Fact]
+        public async Task Delete_PublishesTheDeletedMemory()
         {
-            // IEventAggregator captures AIMemoryDeletedNotification.
-        }
+            var harness = new MemoryServiceHarness();
+            var memory = harness.Repository.Seed(harness.PrivateSpace);
+            var deleted = harness.Captured<AIMemoryDeletedNotification>();
 
-        // AC5
-        [Fact(Skip = "Pending")]
-        public void Delete_PublishesTheDeletedMemory()
-        {
-            // When: a memory is deleted
-            // Then: deletedNotification!.Memory.Id.ShouldBe(memory.Id);
+            await harness.Service.DeleteMemoryAsync(memory.Id, harness.UserKey);
+
+            deleted.Single().EntityId.ShouldBe(memory.Id);
         }
     }
 
@@ -50,42 +47,58 @@ public class MemoryNotificationsTests
 
     public class GivenAHandlerThatCancelsSaving
     {
-        public GivenAHandlerThatCancelsSaving()
-        {
-            // IEventAggregator cancels AIMemorySavingNotification.
-        }
+        private readonly MemoryServiceHarness _harness = new();
+
+        public GivenAHandlerThatCancelsSaving() => _harness.CancelSaving();
 
         // AC1
-        [Fact(Skip = "Pending")]
-        public void Remember_IsNotSaved()
-        {
-            // When: the agent calls remember
-            // Then: result.Status.ShouldBe("not_saved");
-        }
+        [Fact]
+        public async Task Save_IsCancelled()
+            => (await _harness.Save("Prefers British English")).Status.ShouldBe(AIMemoryOperationStatus.Cancelled);
 
         // AC2
-        [Fact(Skip = "Pending")]
-        public void Remember_StoresNothing()
+        [Fact]
+        public async Task Save_StoresNothing()
         {
-            // When: the agent calls remember
-            // Then: repository.Stored.ShouldBeEmpty();
+            await _harness.Save("Prefers British English");
+
+            _harness.Repository.Stored.ShouldBeEmpty();
+        }
+
+        [Fact]
+        public async Task Edit_LeavesTheTextAsItWas()
+        {
+            var memory = _harness.Repository.Seed(_harness.PrivateSpace, text: "old");
+
+            await _harness.Service.UpdateMemoryAsync(memory.Id, "new", null, _harness.UserKey);
+
+            _harness.Repository.Find(memory.Id)!.Text.ShouldBe("old");
         }
     }
 
     public class GivenAHandlerThatCancelsDeleting
     {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _memory;
+
         public GivenAHandlerThatCancelsDeleting()
         {
-            // IEventAggregator cancels AIMemoryDeletingNotification; a stored memory.
+            _memory = _harness.Repository.Seed(_harness.PrivateSpace);
+            _harness.CancelDeleting();
         }
 
         // AC4
-        [Fact(Skip = "Pending")]
-        public void Delete_KeepsTheMemoryStored()
+        [Fact]
+        public async Task Delete_KeepsTheMemoryStored()
         {
-            // When: DELETE memories/{id} through the API
-            // Then: repository.Find(memory.Id).ShouldNotBeNull();
+            await _harness.Service.DeleteMemoryAsync(_memory.Id, _harness.UserKey);
+
+            _harness.Repository.Find(_memory.Id).ShouldNotBeNull();
         }
+
+        [Fact]
+        public async Task Delete_IsCancelled()
+            => (await _harness.Service.DeleteMemoryAsync(_memory.Id, _harness.UserKey)).Status.ShouldBe(AIMemoryOperationStatus.Cancelled);
     }
 
     #endregion

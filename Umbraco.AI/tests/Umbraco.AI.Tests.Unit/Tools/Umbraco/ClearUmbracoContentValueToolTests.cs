@@ -23,7 +23,7 @@ public class ClearUmbracoContentValueToolTests
 
     public ClearUmbracoContentValueToolTests()
     {
-        _tool = new ClearUmbracoContentValueTool(_contentEditingServiceMock.Object, _dispatcherMock.Object, _authorizerMock.Object, new PropertyEditorCollection(new DataEditorCollection(() => [])), Mock.Of<IJsonSerializer>(), Mock.Of<ITemplateService>());
+        _tool = new ClearUmbracoContentValueTool(_contentEditingServiceMock.Object, _dispatcherMock.Object, _authorizerMock.Object, new PropertyEditorCollection(new DataEditorCollection(() => [])), Mock.Of<IJsonSerializer>(), Mock.Of<ITemplateService>(), Mock.Of<ILanguageService>());
     }
 
     [Fact]

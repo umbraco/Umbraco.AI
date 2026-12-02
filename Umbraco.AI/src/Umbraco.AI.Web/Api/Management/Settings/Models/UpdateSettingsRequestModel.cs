@@ -52,7 +52,8 @@ public class UpdateSettingsRequestModel
 
     /// <summary>
     /// Whether the signed-in user's personal context is added to AI runs.
-    /// A missing value is treated as <c>true</c> so it never silently switches the feature off.
+    /// <c>true</c> turns it on and <c>false</c> turns it off. A missing value keeps the current saved
+    /// value, so an older client can never undo an admin's "off".
     /// </summary>
     public bool? PersonalContextEnabled { get; set; }
 

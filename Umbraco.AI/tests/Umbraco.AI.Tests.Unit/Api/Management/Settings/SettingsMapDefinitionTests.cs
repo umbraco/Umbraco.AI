@@ -32,13 +32,12 @@ public class SettingsMapDefinitionTests
         NullLogger<UmbracoMapper>.Instance);
 
     [Theory]
-    [InlineData(true, true)]
-    [InlineData(false, false)]
-    [InlineData(null, true)]
-    public void MapFromUpdateRequest_PersonalContextEnabled_MissingMeansOn(bool? requested, bool expected)
-        // A request that omits the value must never switch personal context off.
+    [InlineData(true)]
+    [InlineData(false)]
+    public void MapFromUpdateRequest_PersonalContextEnabled_CarriesExplicitValue(bool requested)
+        // Resolving a missing value to the saved one is the controller's job, not the mapper's.
         => CreateMapper().Map<AISettings>(new UpdateSettingsRequestModel { PersonalContextEnabled = requested })!
-            .PersonalContextEnabled.ShouldBe(expected);
+            .PersonalContextEnabled.ShouldBe(requested);
 
     [Fact]
     public void MapToResponse_CarriesPersonalContextEnabled()

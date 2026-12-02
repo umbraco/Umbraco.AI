@@ -1,0 +1,161 @@
+// MEM-13 (AC2-AC6): the edit memory dialog
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
+import { UmbObjectState } from "@umbraco-cms/backoffice/observable-api";
+import { UmbApiError } from "@umbraco-cms/backoffice/resources";
+import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
+import { umbLocalizationRegistry } from "@umbraco-cms/backoffice/localization";
+import { manifests as localizations } from "../../../lang/manifests.js";
+import type { UaiMemoryModel } from "../../types.js";
+
+// Stub at the real boundary: the repository that calls the server.
+const update = vi.fn();
+vi.mock("../../repository/memory.repository.js", () => ({
+    UaiMemoryRepository: class {
+        update = update;
+    },
+}));
+
+import "./edit-memory-modal.element.js";
+import type { UaiEditMemoryModalElement } from "./edit-memory-modal.element.js";
+
+beforeAll(async () => {
+    if (!HTMLElement.prototype.attachInternals) {
+        HTMLElement.prototype.attachInternals = function () {
+            return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
+        };
+    }
+    umbExtensionsRegistry.registerMany(localizations);
+    await umbLocalizationRegistry.loadLanguage("en");
+});
+
+afterEach(() => {
+    document.body.innerHTML = "";
+    update.mockReset();
+});
+
+const memory: UaiMemoryModel = {
+    id: "m1",
+    text: "Prefers short answers",
+    spaceType: "User",
+    spaceKey: "u1",
+    agentId: null,
+    kind: "Fact",
+    status: "Active",
+    expiresAt: null,
+    holdReason: null,
+    savedBy: { key: "u1", name: "Anna Holm" },
+    dateCreated: "2026-11-24T10:00:00Z",
+    dateModified: "2026-11-24T10:00:00Z",
+    canEdit: true,
+};
+
+async function openDialog() {
+    const submit = vi.fn();
+    const reject = vi.fn();
+    const state = new UmbObjectState<unknown>({});
+    const el = document.createElement("uai-edit-memory-modal") as UaiEditMemoryModalElement;
+    el.data = { memory };
+    el.modalContext = {
+        value: state.asObservable(),
+        setValue: (v: unknown) => state.setValue(v),
+        submit,
+        reject,
+    } as never;
+    document.body.appendChild(el);
+    await el.updateComplete;
+    return { el, submit, reject };
+}
+
+const textarea = (el: HTMLElement) => el.shadowRoot!.querySelector("uui-textarea") as HTMLElement & { value: string };
+const saveButton = (el: HTMLElement) =>
+    el.shadowRoot!.querySelector('uui-button[look="primary"]') as HTMLElement & { disabled: boolean };
+const counter = (el: HTMLElement) => el.shadowRoot!.querySelector(".counter") as HTMLElement;
+
+async function typeText(el: UaiEditMemoryModalElement, text: string) {
+    const area = textarea(el);
+    area.value = text;
+    area.dispatchEvent(new Event("input"));
+    await el.updateComplete;
+}
+
+describe("Feature: edit a memory", () => {
+    describe("Scenario: picking a date", () => {
+        // Given a memory with no end date; When the user picks 01-03-2027 and saves
+        it("AC2: saves the date and hands back the saved memory", async () => {
+            const saved = { ...memory, expiresAt: "2027-03-01T00:00:00Z" };
+            update.mockResolvedValue({ data: saved });
+            const { el, submit } = await openDialog();
+            const input = el.shadowRoot!.querySelector("#expires") as HTMLInputElement;
+            input.value = "2027-03-01";
+            input.dispatchEvent(new Event("input"));
+            await el.updateComplete;
+            saveButton(el).dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(submit).toHaveBeenCalled());
+            expect(update).toHaveBeenCalledWith("m1", {
+                text: "Prefers short answers",
+                expiresAt: "2027-03-01T00:00:00Z",
+            });
+            expect(el.value).toEqual({ memory: saved });
+        });
+    });
+
+    describe("Scenario: the text is over 300 characters", () => {
+        it("AC3: Save is disabled at 301 characters", async () => {
+            const { el } = await openDialog();
+            await typeText(el, "a".repeat(301));
+            expect(saveButton(el).disabled).toBe(true);
+        });
+
+        it("AC3: Save is enabled at exactly 300 characters", async () => {
+            const { el } = await openDialog();
+            await typeText(el, "a".repeat(300));
+            expect(saveButton(el).disabled).toBe(false);
+        });
+
+        it("AC4: the counter turns red at 301 characters", async () => {
+            const { el } = await openDialog();
+            await typeText(el, "a".repeat(301));
+            expect(counter(el).classList.contains("over")).toBe(true);
+            expect(counter(el).textContent).toContain("301 / 300");
+        });
+    });
+
+    describe("Scenario: the Memory field is invalid", () => {
+        it("is flagged invalid over 300 characters and not at 300", async () => {
+            const { el } = await openDialog();
+            const invalid = () => el.shadowRoot!.querySelector("umb-property-layout")!.hasAttribute("invalid");
+            await typeText(el, "a".repeat(300));
+            expect(invalid()).toBe(false);
+            await typeText(el, "a".repeat(301));
+            expect(invalid()).toBe(true);
+        });
+    });
+
+    describe("Scenario: the text is empty", () => {
+        it("AC5: Save is disabled", async () => {
+            const { el } = await openDialog();
+            await typeText(el, "");
+            expect(saveButton(el).disabled).toBe(true);
+        });
+    });
+
+    describe("Scenario: the server refuses the text", () => {
+        // Given the server answers 400 with a problem detail
+        it("AC6: shows the reason under the field and keeps the dialog open", async () => {
+            update.mockResolvedValue({
+                error: new UmbApiError("Bad Request", 400, {}, {
+                    title: "Bad",
+                    detail: "This looks like a key.",
+                    status: 400,
+                    type: "x",
+                } as never),
+            });
+            const { el, submit } = await openDialog();
+            await typeText(el, "sk-" + "a".repeat(40));
+            saveButton(el).dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".error")).not.toBeNull());
+            expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain("This looks like a key.");
+            expect(submit).not.toHaveBeenCalled();
+        });
+    });
+});

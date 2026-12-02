@@ -56,8 +56,9 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                     // Only standard agents have a Memory setting, so only they need the site switch (read once)
                     if (model && isStandardConfig(model.config) && !this.#siteMemoryRequested) {
                         this.#siteMemoryRequested = true;
-                        new UaiSiteMemoryServerDataSource(this).getSiteMemoryEnabled().then((enabled) => {
-                            this._siteMemoryEnabled = enabled;
+                        new UaiSiteMemoryServerDataSource(this).getSiteMemoryEnabled().then(({ data }) => {
+                            // A failed call reads as on, so the "off" note never shows by mistake
+                            this._siteMemoryEnabled = data ?? true;
                         });
                     }
                     // Clear stale workflow state when not orchestrated

@@ -71,7 +71,7 @@ function agent(memoryMode: UaiAgentMemoryMode): UaiAgentDetailModel {
 }
 
 async function renderView(model: UaiAgentDetailModel, siteMemoryEnabled = true) {
-    getSiteMemoryEnabled.mockResolvedValue(siteMemoryEnabled);
+    getSiteMemoryEnabled.mockResolvedValue({ data: siteMemoryEnabled });
     const handleCommand = vi.fn();
     const wrapper = document.createElement("div");
     document.body.appendChild(wrapper);

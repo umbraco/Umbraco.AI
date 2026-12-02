@@ -13,11 +13,12 @@ export class UaiSiteMemoryServerDataSource {
         this.#host = host;
     }
 
-    /** Whether the site-wide memory switch is on. A failed call reads as on, so the note never shows by mistake. */
-    async getSiteMemoryEnabled(): Promise<boolean> {
-        const { data } = await tryExecute(this.#host, MemoriesService.getMineMemories(), {
+    /** Whether the site-wide memory switch is on. */
+    async getSiteMemoryEnabled(): Promise<{ data?: boolean; error?: unknown }> {
+        const { data, error } = await tryExecute(this.#host, MemoriesService.getMineMemories(), {
             disableNotifications: true,
         });
-        return data?.siteMemoryEnabled ?? true;
+        if (error || !data) return { error };
+        return { data: data.siteMemoryEnabled };
     }
 }

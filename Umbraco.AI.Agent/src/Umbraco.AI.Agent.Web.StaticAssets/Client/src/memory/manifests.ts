@@ -1,6 +1,7 @@
 import type { ManifestUaiSettingsPanel } from "@umbraco-ai/core";
+import { memoryModalManifests } from "./modals/manifests.js";
 
-export const memoryManifests: Array<ManifestUaiSettingsPanel> = [
+const settingsPanels: Array<ManifestUaiSettingsPanel> = [
     {
         type: "uaiSettingsPanel",
         alias: "Uai.SettingsPanel.AgentMemory",
@@ -11,3 +12,5 @@ export const memoryManifests: Array<ManifestUaiSettingsPanel> = [
         meta: { headline: "Agent Memory" },
     },
 ];
+
+export const memoryManifests = [...settingsPanels, ...memoryModalManifests];

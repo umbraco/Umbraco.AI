@@ -142,7 +142,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   a fresh demo site.
   depends-on: none. parallel-group: A
 
-- [ ] **T5** - story: MEM-03 (AC1, AC2). `MemoryMode` (`Off`, `Work`, `WorkAndPerson`, default
+- [x] **T5** - story: MEM-03 (AC1, AC2). `MemoryMode` (`Off`, `Work`, `WorkAndPerson`, default
   `Off`) on `AIStandardAgentConfig`, `memoryMode` on `AgentConfigModel`, mapped in
   `AgentMapDefinition`.
   Acceptance: MEM-03 AC1, AC2 specs green.

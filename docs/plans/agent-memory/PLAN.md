@@ -249,7 +249,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Agent: Management API
 
-- [ ] **T14** - story: MEM-12 (AC1, AC3, AC4, AC7, AC8, AC9, AC14, AC16; AC8/AC9 via `IAIEffectiveMemoryResolver.ResolvePersonalSwitchAsync`), MEM-13 (AC1, AC2, AC6), MEM-15 (AC6,
+- [x] **T14** - story: MEM-12 (AC1, AC3, AC4, AC7, AC8, AC9, AC14, AC16; AC8/AC9 via `IAIEffectiveMemoryResolver.ResolvePersonalSwitchAsync`), MEM-13 (AC1, AC2, AC6), MEM-15 (AC6,
   AC7), MEM-09 (AC3-AC6), MEM-07 (AC8, AC9), MEM-23 (all). Memory controllers, models and mapping
   under `Umbraco.AI.Agent.Web/Api/Management/Memory/`: `GET /mine` (with `siteMemoryEnabled`,
   `personalMemoryPolicy` and each agent's `memoryOff`, open to any signed-in user like

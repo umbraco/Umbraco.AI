@@ -337,3 +337,7 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Pulled T36's AgentContextResolver InsertBefore<PersonalContextResolver, AgentContextResolver>() forward into T12 so the memory block (additional resource) lands after the agent's AI Context; T36 must keep and verify it (feature-build, task 12, agent)
 - **02-12-2026** Resolvers dedupe by id with the later winning, so a personal or additional resource now beats an agent resource on an id clash, as ARCHITECTURE intends (feature-build, task 12, agent)
 - **02-12-2026** No guard for an unknown stored MemoryMode string in the factory: AIAgentConfigSerializer already throws at load (feature-build, task 12, agent)
+- **02-12-2026** Edit refuses only a NotSaved (secret) save-check outcome; a Decision 'held' outcome lets a person's own edit through, per MEM-13 AC6 (feature-build, task 14, agent)
+- **02-12-2026** Personal switch get/set added to public IAIMemoryService (plain members) and AIMemoryOperationStatus.PreferenceNotSaved added, so Core resolver types stay internal (feature-build, task 14, agent)
+- **02-12-2026** Move to 'user' with no agent on request or memory returns 400 Agent required; default mode otherwise Work (feature-build, task 14, agent)
+- **02-12-2026** GET /mine lists only agents the user has memories with, skips orchestrated agents; move into shared space skips Decision personal-in-shared check, needs human sign-off (feature-build, task 14, agent)

@@ -50,6 +50,23 @@ public class AIToolArgsSchemaTests
         function.ShouldNotBeNull();
     }
 
+    [Theory]
+    [InlineData(typeof(global::Umbraco.AI.Core.Tools.Umbraco.SearchUmbracoArgs), "{\"query\":\"x\",\"culture\":\"da-DK\"}")]
+    [InlineData(typeof(global::Umbraco.AI.Core.Tools.Umbraco.GetUmbracoContentChildrenArgs), "{\"parentKey\":\"00000000-0000-0000-0000-000000000000\",\"culture\":\"da-DK\"}")]
+    [InlineData(typeof(global::Umbraco.AI.Core.Tools.Umbraco.GetContentTreePathArgs), "{\"contentKey\":\"00000000-0000-0000-0000-000000000001\",\"culture\":\"da-DK\"}")]
+    public void FindToolArgs_ExposeAnInitOnlyCultureInTheSchemaAndBindIt(Type argsType, string json)
+    {
+        // Culture is a non-positional init property so the records' constructors stay binary compatible.
+        var function = (Microsoft.Extensions.AI.AIFunction)Activator.CreateInstance(
+            typeof(AIToolFunction<>).MakeGenericType(argsType), Mock.Of<IAITool>(), "tool", "description", null)!;
+        function.JsonSchema.GetProperty("properties").TryGetProperty("culture", out var culture).ShouldBeTrue();
+        culture.GetProperty("description").GetString().ShouldContain("culture");
+
+        var args = System.Text.Json.JsonSerializer.Deserialize(json, argsType, global::Umbraco.AI.Core.Constants.DefaultJsonSerializerOptions);
+
+        argsType.GetProperty("Culture")!.GetValue(args).ShouldBe("da-DK");
+    }
+
     [Fact]
     public void ToolArgsTypes_FindsTheTools()
     {

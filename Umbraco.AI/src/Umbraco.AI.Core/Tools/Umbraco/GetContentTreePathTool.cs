@@ -5,6 +5,7 @@ using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Entities;
+using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
 using Umbraco.Cms.Core.Web;
@@ -22,7 +23,14 @@ public record GetContentTreePathArgs(
     Guid ContentKey,
 
     [property: Description("Whether to include sibling items at the same level (default false). Useful for understanding what other pages exist alongside this one.")]
-    bool IncludeSiblings = false);
+    bool IncludeSiblings = false)
+{
+    /// <summary>
+    /// Optional culture code (e.g. 'da-DK'). Names and URLs are returned in it. Omit to use the current culture; a page with no name in that culture shows its default-language name.
+    /// </summary>
+    [Description("Optional culture code (e.g. 'da-DK') to return names and URLs in. Omit to use the current culture. A page with no name in that culture shows its default-language name.")]
+    public string? Culture { get; init; }
+}
 
 /// <summary>
 /// Tool that retrieves the ancestor chain and optionally siblings for a content item (published or draft),
@@ -35,12 +43,13 @@ public class GetContentTreePathTool : AIToolBase<GetContentTreePathArgs>
     private readonly IUmbracoReadAuthorizer _readAuthorizer;
     private readonly IEntityService _entityService;
     private readonly IDocumentNavigationQueryService _navigationQueryService;
+    private readonly IVariationContextAccessor _variationContextAccessor;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetContentTreePathTool"/>.
     /// </summary>
     /// <param name="umbracoContextFactory">The Umbraco context factory.</param>
-    [Obsolete("Use the constructor that accepts an IEntityService and an IDocumentNavigationQueryService. Will be removed in v20.")]
+    [Obsolete("Use the constructor that accepts an IEntityService, an IDocumentNavigationQueryService and an IVariationContextAccessor. Will be removed in v20.")]
     public GetContentTreePathTool(IUmbracoContextFactory umbracoContextFactory)
         : this(umbracoContextFactory, StaticServiceProvider.Instance.GetRequiredService<IUmbracoReadAuthorizer>())
     {
@@ -51,13 +60,14 @@ public class GetContentTreePathTool : AIToolBase<GetContentTreePathArgs>
     /// </summary>
     /// <param name="umbracoContextFactory">The Umbraco context factory.</param>
     /// <param name="readAuthorizer">Limits results to what the acting user's content tree shows.</param>
-    [Obsolete("Use the constructor that accepts an IEntityService and an IDocumentNavigationQueryService. Will be removed in v20.")]
+    [Obsolete("Use the constructor that accepts an IEntityService, an IDocumentNavigationQueryService and an IVariationContextAccessor. Will be removed in v20.")]
     public GetContentTreePathTool(IUmbracoContextFactory umbracoContextFactory, IUmbracoReadAuthorizer readAuthorizer)
         : this(
             umbracoContextFactory,
             readAuthorizer,
             StaticServiceProvider.Instance.GetRequiredService<IEntityService>(),
-            StaticServiceProvider.Instance.GetRequiredService<IDocumentNavigationQueryService>())
+            StaticServiceProvider.Instance.GetRequiredService<IDocumentNavigationQueryService>(),
+            StaticServiceProvider.Instance.GetRequiredService<IVariationContextAccessor>())
     {
     }
 
@@ -68,17 +78,20 @@ public class GetContentTreePathTool : AIToolBase<GetContentTreePathArgs>
     /// <param name="readAuthorizer">Limits results to what the acting user's content tree shows.</param>
     /// <param name="entityService">Reads lightweight document entities, drafts included.</param>
     /// <param name="navigationQueryService">Reads the document tree structure, drafts included and the recycle bin excluded.</param>
+    /// <param name="variationContextAccessor">Supplies the current culture when none is requested.</param>
     [ActivatorUtilitiesConstructor]
     public GetContentTreePathTool(
         IUmbracoContextFactory umbracoContextFactory,
         IUmbracoReadAuthorizer readAuthorizer,
         IEntityService entityService,
-        IDocumentNavigationQueryService navigationQueryService)
+        IDocumentNavigationQueryService navigationQueryService,
+        IVariationContextAccessor variationContextAccessor)
     {
         _umbracoContextFactory = umbracoContextFactory;
         _readAuthorizer = readAuthorizer;
         _entityService = entityService;
         _navigationQueryService = navigationQueryService;
+        _variationContextAccessor = variationContextAccessor;
     }
 
     /// <inheritdoc />
@@ -87,6 +100,7 @@ public class GetContentTreePathTool : AIToolBase<GetContentTreePathArgs>
         "including pages that are not published yet (drafts). " +
         "Optionally includes siblings (other items at the same level). " +
         "Each node says whether it is published and has a URL only when it is. " +
+        "Names and URLs are in the requested Culture (default: the current culture). " +
         "Use this to understand a content item's position in the site hierarchy, " +
         "find related pages, or navigate the content tree structure.";
 
@@ -119,15 +133,16 @@ public class GetContentTreePathTool : AIToolBase<GetContentTreePathArgs>
 
         // Only published pages have a URL, so the published cache is only asked about published ones.
         var contentCache = contextReference.UmbracoContext.Content;
+        var culture = ContentCultureNames.ResolveCulture(args.Culture, _variationContextAccessor);
         ContentTreeNode ToNode(IDocumentEntitySlim e) => new(
             e.Key,
-            e.Name ?? string.Empty,
+            ContentCultureNames.GetName(e, culture),
             e.ContentTypeAlias,
-            e.Published ? contentCache?.GetById(e.Key)?.Url() : null,
+            ContentCultureNames.GetUrl(e, culture, contentCache),
             e.Level)
         {
-            IsPublished = e.Published,
-            HasUnpublishedChanges = e.Published && e.Edited,
+            IsPublished = ContentCultureNames.IsPublished(e, culture),
+            HasUnpublishedChanges = ContentCultureNames.HasUnpublishedChanges(e, culture),
         };
 
         // Build ancestor chain (root to parent); the navigation service returns nearest ancestor first.

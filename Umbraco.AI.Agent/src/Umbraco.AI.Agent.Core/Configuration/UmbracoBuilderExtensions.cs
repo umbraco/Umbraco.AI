@@ -16,6 +16,7 @@ using Umbraco.AI.Agent.Core.Telemetry;
 using Umbraco.AI.Agent.Core.Workflows;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Core.Chat.Middleware;
+using Umbraco.AI.Core.Contexts.Resolvers;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.AI.Extensions;
@@ -120,7 +121,7 @@ public static class UmbracoBuilderExtensions
         builder.AIFileThreadLifecycleProviders();
 
         // Register agent context resolver
-        builder.AIContextResolvers().Append<AgentContextResolver>();
+        AddAgentContextResolver(builder.AIContextResolvers());
 
         // Register agent guardrail resolver (runs after profile resolver)
         builder.AIGuardrailResolvers().Append<AgentGuardrailResolver>();
@@ -162,9 +163,7 @@ public static class UmbracoBuilderExtensions
 
         // Site-wide memory settings and the per-run effective memory.
         builder.AISettingsProviders().Add<AIMemorySettings>();
-        builder.Services.AddSingleton<IAIMemoryUserPreference, AIMemoryUserPreference>();
-        builder.Services.AddSingleton<IAIEffectiveMemoryResolver, AIEffectiveMemoryResolver>();
-        builder.Services.AddSingleton<IAIMemoryService, AIMemoryService>();
+        AddAIMemoryServices(builder.Services);
 
         // Auto-discover agent workflows via [AIAgentWorkflow] attribute
         builder.AIAgentWorkflows()
@@ -189,6 +188,30 @@ public static class UmbracoBuilderExtensions
     /// </remarks>
     internal static void AddDefaultAIAgentSelectors(AIAgentSelectorCollectionBuilder selectors)
         => selectors.Append<DecisionAgentSelector>().Append<LLMAgentSelector>();
+
+    /// <summary>
+    /// Registers <see cref="AgentContextResolver"/> before <see cref="PersonalContextResolver"/>, so the agent's AI
+    /// Contexts come ahead of the user's personal context and of the memory block (an additional resource) in the prompt.
+    /// </summary>
+    /// <remarks>
+    /// Extracted so a test can assert on the real order - see <c>AgentContextResolverOrderTests</c>.
+    /// </remarks>
+    internal static void AddAgentContextResolver(AIContextResolverCollectionBuilder resolvers)
+        => resolvers.InsertBefore<PersonalContextResolver, AgentContextResolver>();
+
+    /// <summary>
+    /// Registers the memory services and the factory that attaches memory to an agent run.
+    /// </summary>
+    /// <remarks>
+    /// Extracted so a test can resolve the real registrations - see <c>AIAgentFactoryMemoryTests</c>.
+    /// </remarks>
+    internal static void AddAIMemoryServices(IServiceCollection services)
+    {
+        services.AddSingleton<IAIMemoryUserPreference, AIMemoryUserPreference>();
+        services.AddSingleton<IAIEffectiveMemoryResolver, AIEffectiveMemoryResolver>();
+        services.AddSingleton<IAIMemoryService, AIMemoryService>();
+        services.AddSingleton<AIMemoryContextProviderFactory>();
+    }
 
     /// <summary>
     /// Registers the default memory save checks: <see cref="AIMemoryRulesCheck"/> first, then <see cref="DecisionMemorySaveCheck"/>.

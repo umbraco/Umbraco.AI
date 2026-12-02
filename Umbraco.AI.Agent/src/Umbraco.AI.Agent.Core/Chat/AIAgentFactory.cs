@@ -3,6 +3,7 @@ using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Agent.Core.Surfaces;
 using Umbraco.AI.Agent.Core.Workflows;
 using Umbraco.AI.Core.Chat;
@@ -35,6 +36,7 @@ internal sealed class AIAgentFactory : IAIAgentFactory
     private readonly IAIFunctionFactory _functionFactory;
     private readonly AIAgentWorkflowCollection _workflowCollection;
     private readonly AIAgentSurfaceCollection _surfaceCollection;
+    private readonly AIMemoryContextProviderFactory _memoryProviderFactory;
     private readonly IBackOfficeSecurityAccessor? _backOfficeSecurityAccessor;
 
     /// <summary>
@@ -50,6 +52,7 @@ internal sealed class AIAgentFactory : IAIAgentFactory
         IAIFunctionFactory functionFactory,
         AIAgentWorkflowCollection workflowCollection,
         AIAgentSurfaceCollection surfaceCollection,
+        AIMemoryContextProviderFactory memoryProviderFactory,
         IBackOfficeSecurityAccessor? backOfficeSecurityAccessor = null)
     {
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
@@ -62,6 +65,7 @@ internal sealed class AIAgentFactory : IAIAgentFactory
         _functionFactory = functionFactory ?? throw new ArgumentNullException(nameof(functionFactory));
         _workflowCollection = workflowCollection ?? throw new ArgumentNullException(nameof(workflowCollection));
         _surfaceCollection = surfaceCollection ?? throw new ArgumentNullException(nameof(surfaceCollection));
+        _memoryProviderFactory = memoryProviderFactory ?? throw new ArgumentNullException(nameof(memoryProviderFactory));
     }
 
     /// <inheritdoc />
@@ -264,8 +268,18 @@ internal sealed class AIAgentFactory : IAIAgentFactory
             // OpenAI and Microsoft Foundry providers. If one doesn't, MAF's default conflict guard
             // surfaces a clear error.
             ChatHistoryProvider = chatHistoryProvider,
+
+            // The memory block and tools. Off adds no provider at all, so an agent without memory is
+            // unchanged. The block is an additional resource, which resolves after the agent's AI Context
+            // (see AddAgentContextResolver).
+            AIContextProviders = CreateContextProviders(agent, config),
         });
     }
+
+    private IEnumerable<AIContextProvider>? CreateContextProviders(UmbracoAIAgent agent, AIStandardAgentConfig? config)
+        => config is null || config.MemoryMode == AIAgentMemoryMode.Off
+            ? null
+            : [_memoryProviderFactory.Create(agent.Id, config.MemoryMode)];
 
     private async Task<MsAIAgent> CreateOrchestratedAgentAsync(
         UmbracoAIAgent agent,

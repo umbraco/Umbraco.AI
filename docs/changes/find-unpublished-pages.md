@@ -93,13 +93,15 @@ Choices made during the build that this file left open. Dated, with who decided.
   `= default` made it optional but broke the tool schema live (every agent with tools failed);
   `Guid?` would change public types. A new test builds every core tool's schema. (change-build,
   smoke fix, agent)
-- 02-12-2026: Names in all three tools now come from the entity (default-language name), not the
-  published item in the current culture. (change-build, whole review, agent)
+- 02-12-2026: Names, published state and URL follow the requested culture, else the current one,
+  falling back to the default name. Each tool gets an optional `Culture` init property (binary
+  compatible). A page not published in that culture, or unroutable ("#"), has no URL. Replaces the
+  earlier default-language-name choice, which undid part of #821. (maintainer, stop 2)
 
 ## Follow-ups
 
 - Semantic search can't find draft pages: its index only holds published content. Drafted as an issue.
-- Tool results show the default-language name on multilingual sites; could use the entity's culture names. Drafted as an issue.
+- Tool results show the default-language name on multilingual sites: folded in at stop 2.
 - Children tool loads every child before paging; a very large folder costs several queries per call. Left as is (the old code also checked access per child).
 
 ## Log

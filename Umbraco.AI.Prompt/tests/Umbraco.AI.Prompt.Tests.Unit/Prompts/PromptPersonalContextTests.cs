@@ -1,4 +1,6 @@
 // MEM-20 — Builders choose per prompt (AC5-AC7, AC9); MEM-19 — prompts use it (AC6, AC9, AC14 prompt half)
+using System.Text.Json;
+
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
@@ -16,6 +18,7 @@ using Umbraco.AI.Core.Configuration;
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Contexts.KnowledgeSets;
 using Umbraco.AI.Core.Contexts.Resolvers;
+using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.EntityAdapter;
 using Umbraco.AI.Core.InlineChat;
 using Umbraco.AI.Core.PersonalContext;
@@ -24,11 +27,13 @@ using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Security;
 using Umbraco.AI.Core.Settings;
+using Umbraco.AI.Core.Tests;
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Versioning;
 using Umbraco.AI.Prompt.Core.Configuration;
 using Umbraco.AI.Prompt.Core.Context;
 using Umbraco.AI.Prompt.Core.Prompts;
+using Umbraco.AI.Prompt.Core.Tests;
 using Umbraco.AI.Prompt.Persistence;
 using Umbraco.AI.Prompt.Persistence.Prompts;
 using Umbraco.AI.Prompt.Web.Api.Management.Prompt.Mapping;
@@ -49,7 +54,7 @@ namespace Umbraco.AI.Prompt.Tests.Unit.Prompts;
 // Real entry points: PromptMapDefinition (create, update, response), the SQLite migrations, the version
 // adapter, and a real AIPromptService.ExecutePromptAsync reading the flag from the runtime context the chat
 // service sees. AC8 (the toggle) is checked by T40's live acceptance: the Prompt client has no component tests.
-// AC14 (unattended test runs) belongs to T50 and stays pending.
+// AC14 (unattended test runs): PromptTestFeature marks its run, and the service puts the mark in the runtime context.
 public class PromptPersonalContextTests
 {
     private const string PreviousMigration = "20261124190729_UmbracoAIPrompt_AddAllowedUserGroupIds";
@@ -72,7 +77,10 @@ public class PromptPersonalContextTests
         => new AIPromptVersionableEntityAdapter(Mock.Of<IAIPromptService>(), Mock.Of<IAIEntityVersionService>());
 
     // Runs the prompt once and returns the flag the chat service saw in the runtime context (null when absent).
-    private static async Task<bool?> RunAndReadFlagAsync(AIPrompt prompt)
+    private static Task<bool?> RunAndReadFlagAsync(AIPrompt prompt)
+        => RunAndReadFlagAsync(prompt, new AIPromptExecutionOptions { ValidateScope = false }, CoreConstants.ContextKeys.IncludePersonalContext);
+
+    private static async Task<bool?> RunAndReadFlagAsync(AIPrompt prompt, AIPromptExecutionOptions options, string key)
     {
         var repository = new InMemoryAIPromptRepository();
         prompt.OptionCount = 0;
@@ -85,7 +93,7 @@ public class PromptPersonalContextTests
                 It.IsAny<Action<AIChatBuilder>>(),
                 It.IsAny<IEnumerable<ChatMessage>>(),
                 It.IsAny<CancellationToken>()))
-            .Callback(() => seen = scopeProvider.Context?.GetValue<bool?>(CoreConstants.ContextKeys.IncludePersonalContext))
+            .Callback(() => seen = scopeProvider.Context?.GetValue<bool?>(key))
             .ReturnsAsync(new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok")));
 
         var functionFactory = new Mock<IAIFunctionFactory>();
@@ -110,7 +118,7 @@ public class PromptPersonalContextTests
         await service.ExecutePromptAsync(
             prompt.Id,
             new AIPromptExecutionRequest { EntityId = Guid.NewGuid(), EntityType = "document", PropertyAlias = "title", ContentTypeAlias = "homePage" },
-            new AIPromptExecutionOptions { ValidateScope = false });
+            options);
 
         return seen;
     }
@@ -347,17 +355,70 @@ public class PromptPersonalContextTests
 
     public class GivenAPromptTestRunWithIncludePersonalContextOn
     {
-        public GivenAPromptTestRunWithIncludePersonalContextOn()
+        // MEM-19 AC14: the options the prompt service is called with mark the run unattended
+        [Fact]
+        public async Task Run_IsMarkedUnattended()
         {
-            // Prompt IncludePersonalContext = true, a user with an Always resource; run through PromptTestFeature.
+            var promptId = Guid.NewGuid();
+            AIPromptExecutionOptions? seen = null;
+            var promptService = new Mock<IAIPromptService>();
+            promptService
+                .Setup(x => x.ExecutePromptAsync(promptId, It.IsAny<AIPromptExecutionRequest>(), It.IsAny<AIPromptExecutionOptions>(), It.IsAny<CancellationToken>()))
+                .Callback<Guid, AIPromptExecutionRequest, AIPromptExecutionOptions, CancellationToken>((_, _, o, _) => seen = o)
+                .ReturnsAsync(new AIPromptExecutionResult { Content = "ok", ResultOptions = [] });
+
+            var modelResolver = new Mock<IAIEditableModelResolver>();
+            modelResolver
+                .Setup(x => x.ResolveModel(typeof(PromptTestFeatureConfig), It.IsAny<object?>(), It.IsAny<AIEditableModelSchema?>()))
+                .Returns(new PromptTestFeatureConfig { PropertyAlias = "title" });
+            var infrastructure = new Mock<IAITestFeatureInfrastructure>();
+            infrastructure.SetupGet(x => x.ContextResolver).Returns(new AITestContextResolver());
+            infrastructure.SetupGet(x => x.SchemaBuilder).Returns(Mock.Of<IAIEditableModelSchemaBuilder>());
+            infrastructure.SetupGet(x => x.ModelResolver).Returns(modelResolver.Object);
+
+            var feature = new PromptTestFeature(promptService.Object, infrastructure.Object);
+            var test = new AITest
+            {
+                Alias = "prompt-test",
+                Name = "Prompt test",
+                TestFeatureId = "prompt",
+                TestTargetId = promptId,
+                TestFeatureConfig = JsonSerializer.SerializeToElement(new { propertyAlias = "title" }),
+            };
+
+            await feature.ExecuteAsync(test, 1, null, null, null, CancellationToken.None);
+
+            seen.ShouldNotBeNull();
+            seen.Unattended.ShouldBeTrue();
         }
 
-        // MEM-19 AC14 (T50 owns this)
-        [Fact(Skip = "Pending")]
-        public void Run_SetsTheUnattendedRunKey()
+        // MEM-19 AC14: the unattended mark reaches the runtime context the chat service sees, next to the opt-in
+        [Fact]
+        public async Task TheRuntimeContext_CarriesTheUnattendedRunKey()
         {
-            // When: the prompt test run starts
-            // Then: runtimeContext.GetValue<bool>(ContextKeys.UnattendedRun).ShouldBeTrue();
+            var prompt = NewPrompt();
+            prompt.IncludePersonalContext = true;
+
+            var seen = await RunAndReadFlagAsync(
+                prompt,
+                new AIPromptExecutionOptions { ValidateScope = false, Unattended = true },
+                CoreConstants.ContextKeys.UnattendedRun);
+
+            seen.ShouldBe(true);
+        }
+
+        [Fact]
+        public async Task AnOrdinaryRun_DoesNotCarryTheUnattendedRunKey()
+        {
+            var prompt = NewPrompt();
+            prompt.IncludePersonalContext = true;
+
+            var seen = await RunAndReadFlagAsync(
+                prompt,
+                new AIPromptExecutionOptions { ValidateScope = false },
+                CoreConstants.ContextKeys.UnattendedRun);
+
+            seen.ShouldNotBe(true);
         }
     }
 

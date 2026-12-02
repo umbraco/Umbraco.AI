@@ -28,4 +28,10 @@ public class AIPromptExecutionOptions
     /// When set, this value is stored in the runtime context for guardrail resolvers to pick up.
     /// </summary>
     public IReadOnlyList<Guid>? GuardrailIdsOverride { get; init; }
+
+    /// <summary>
+    /// Marks the run unattended (a test run): the runner's personal context never loads into it.
+    /// Internal because only the prompt test feature in this assembly needs it.
+    /// </summary>
+    internal bool Unattended { get; init; }
 }

@@ -23,3 +23,23 @@
 - 02-12-2026: Guardrails shipped by templates are a follow-up feature, likely as guardrails defined
   in code.
 - 02-12-2026: Per-agent knowledge sets are a prerequisite, designed in a separate piece of work.
+- 02-12-2026: Template values are combined with the row's values where the agent runs, through
+  `GetEffective…` extension methods, not when it's read. Reads are shared by the editor, Deploy and
+  run-time code, and combining on read would leak template values into saves.
+- 02-12-2026: Templates have no contexts or guardrails: both are database entities with
+  site-specific IDs. Knowledge sets replace contexts for shipped knowledge.
+- 02-12-2026: Surfaces, name, description and alias are site-owned and start from the template on
+  create. Surfaces are queried in the database, so template-only surfaces wouldn't list the agent.
+- 02-12-2026: Output schema is locked only when the template defines one; otherwise it's site-owned.
+- 02-12-2026: Agents get ordinary random IDs, and a template can be installed more than once.
+  Deploy already carries IDs between environments.
+- 02-12-2026: Orchestrated-agent templates, multi-agent templates and install-time settings are out
+  of v1.
+- 02-12-2026: Creating from a template uses the normal create workspace with the template
+  preselected, reached from the existing create-options modal. No separate install wizard.
+- 02-12-2026: `TemplateId` travels with Deploy and isn't a Deploy dependency. No extra warning in
+  v1; the target shows the agent as "template missing".
+- 02-12-2026: Rollback restores `TemplateId` with the rest of the snapshot, so rolling back past a
+  detach re-links the agent. Accepted as the only way to re-link.
+- 02-12-2026: A missing template makes the agent unavailable to run and hides it from surfaces and
+  selection, but the editor still shows it with a warning and the Detach action.

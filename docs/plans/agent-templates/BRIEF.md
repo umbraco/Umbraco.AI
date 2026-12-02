@@ -121,10 +121,11 @@ job, no diffs, no merge UI.
 | Field                                                     | While linked                                                                                                      |
 | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | Instructions                                              | Template text is fixed; the site can append its own. When the agent runs: template text, a blank line, site text. |
-| Tool IDs, tool scopes, knowledge sets, contexts, surfaces | Template items are locked; the site can add more and remove its own.                                              |
+| Tool IDs, tool scopes, knowledge sets                     | Template items are locked; the site can add more and remove its own.                                              |
 | Starter prompts                                           | **The one field the site can replace.** If the site sets any, they replace the template's set (limit stays 4).    |
 | Output schema                                             | Fully locked; adding to a schema doesn't make sense.                                                              |
-| Profile, user groups, guardrails, scope, active           | Site-owned, edited as on any agent.                                                                               |
+| Profile, user groups, contexts, guardrails, scope, active | Site-owned, edited as on any agent.                                                                               |
+| Surfaces, name, description, alias                        | Site-owned; start from the template's values when the agent is created.                                           |
 
 The site can't remove a template's tool while linked, but can still turn it off per user group
 (`AIAgentUserGroupPermissions`) without detaching.
@@ -182,10 +183,7 @@ The site can't remove a template's tool while linked, but can still turn it off 
 
 ## Open questions
 
-1. **Several agents in one template:** can a template install an orchestrated agent plus the
-   sub-agents it uses, as one unit?
-2. **Settings at install time:** do templates need any in v1, or can they wait?
-3. **Deploy:** `TemplateId` should travel with the agent. Should Deploy also warn when the target
-   environment doesn't have the template installed, or is the "unavailable" status enough?
-4. **Installing twice:** can a site install the same template more than once (e.g. one per
-   language)? If so, the agent ID can't be derived from the template ID alone.
+Resolved in [ARCHITECTURE.md](ARCHITECTURE.md) and the [decision log](DECISION-LOG.md):
+orchestrated and multi-agent templates are out of v1, install-time settings are out of v1,
+`TemplateId` travels with Deploy without an extra warning, and a template can be installed more
+than once (agents get ordinary random IDs).

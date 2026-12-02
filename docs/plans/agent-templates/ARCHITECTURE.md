@@ -17,10 +17,16 @@ as-is, and the editor gets the template's values alongside it to show them locke
 
 ## Prerequisite
 
-Per-agent knowledge sets are designed separately. This design assumes the outcome is a
-`KnowledgeSetIds` list on `AIStandardAgentConfig`, read by a knowledge resolver, and a knowledge
-set picker in the editor. If the final shape differs, only the knowledge row of the tables below
-changes.
+Per-agent knowledge sets are built in PR #848 (`claude/relaxed-mayer-33ucbp`), and this work is
+stacked on it. What it gives us:
+
+- `AIStandardAgentConfig.KnowledgeSetIds`. Sets are opt-in: only assigned sets reach a run.
+- `AIAgentService` copies the agent's `KnowledgeSetIds` into `ContextKeys.KnowledgeSetIds` while it
+  prepares a run. Core's `KnowledgeSetContextResolver` reads that key. The resolver doesn't change;
+  the service is the call site.
+- `uai-knowledge-set-picker` in the core frontend (`knowledge-set/components/`).
+- An upgrade seed that gives every set to agents created before the upgrade. Agents created from
+  templates are always newer, so the seed never touches them.
 
 ## 1. Template definition (Core)
 
@@ -113,13 +119,13 @@ Combining where the agent is used keeps the row honest, at the cost of a known l
 
 ### Call sites that switch to the effective values
 
-| Call site                                                     | Reads                                                                                         |
-| ------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `Chat/AIAgentFactory.CreateStandardAgentAsync`                | instructions, output schema                                                                   |
-| `Agents/AIAgentToolHelper` (backend and frontend tool lists)  | tool IDs and scopes; called by the factory, `GetAllowedToolIdsAsync` and `IsToolAllowedAsync` |
-| Knowledge set resolver (from the prerequisite)                | knowledge set IDs                                                                             |
-| Agent → response mapping used by Copilot and surface listings | starter prompts                                                                               |
-| `AIStarterPromptSuggester` / `SuggestStartersAgentController` | instructions (suggestions should know the whole role)                                         |
+| Call site                                                             | Reads                                                                                         |
+| --------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
+| `Chat/AIAgentFactory.CreateStandardAgentAsync`                        | instructions, output schema                                                                   |
+| `Agents/AIAgentToolHelper` (backend and frontend tool lists)          | tool IDs and scopes; called by the factory, `GetAllowedToolIdsAsync` and `IsToolAllowedAsync` |
+| `AIAgentService` run preparation (sets `ContextKeys.KnowledgeSetIds`) | knowledge set IDs                                                                             |
+| Agent → response mapping used by Copilot and surface listings         | starter prompts                                                                               |
+| `AIStarterPromptSuggester` / `SuggestStartersAgentController`         | instructions (suggestions should know the whole role)                                         |
 
 `AgentContextResolver` and `AgentGuardrailResolver` don't change, because contexts and guardrails
 are site-owned. Each call site gets a test with a linked agent: the template's value must appear in
@@ -185,9 +191,9 @@ install wizard.
 - **Details view, instructions:** a new `uai-agent-instructions-input` element. The template text
   is a muted, read-only block, with `umb-input-markdown` for the site's text below it, inside one
   border. The `template` part of the API response supplies the fixed text.
-- **Pickers:** `uai-tool-picker`, `uai-tool-scope-permissions` and the knowledge set picker gain a
+- **Pickers:** `uai-tool-picker`, `uai-tool-scope-permissions` and `uai-knowledge-set-picker` gain a
   `lockedValues` property. Locked items show a lock icon and no remove button, and aren't part of
-  the picker's `value`. **The tool pickers live in the core package (`Umbraco.AI.Web.StaticAssets`),
+  the picker's `value`. **All three pickers live in the core package (`Umbraco.AI.Web.StaticAssets`),
   so this is a core frontend change, and the Agent package's core dependency floor goes up.**
 - **Starter prompts:** when the site has none, the template's are shown read-only with a
   "Customise" button that copies them in for editing. Once the site has its own, a "Use template

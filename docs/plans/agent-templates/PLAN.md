@@ -31,9 +31,10 @@ automatically until it chooses to detach.
 
 ## Prerequisite
 
-**Per-agent knowledge sets** are being built separately. Every phase here works without it, except
-where marked **(needs knowledge prerequisite)**. Those steps are small and can land after it,
-without reordering the phases.
+**Per-agent knowledge sets** are PR #848 (`claude/relaxed-mayer-33ucbp`). This branch is stacked on
+it, so its API (`AIStandardAgentConfig.KnowledgeSetIds`, `uai-knowledge-set-picker`) is available
+from Phase 1. Steps that use it are marked **(from #848)**. If #848 changes before it merges, rebase
+and recheck those steps.
 
 ## Implementation Overview
 
@@ -178,7 +179,7 @@ The `GetEffective…` extensions and the call sites that switch to them (ARCHITE
  ├── Agents/AIAgentToolHelper.cs                   ~ backend + frontend tool lists from effective config
  ├── Agents/AIAgentService.cs                      ~ GetAllowedToolIdsAsync / IsToolAllowedAsync pass templates through
  ├── Agents/AIStarterPromptSuggester.cs            ~ suggest from effective instructions
- └── (knowledge set resolver)                      ~ effective KnowledgeSetIds (needs knowledge prerequisite)
+ └── Agents/AIAgentService.cs (run preparation)    ~ ContextKeys.KnowledgeSetIds from effective config (from #848)
  Umbraco.AI.Agent.Web/Api/Management/Agent/Mapping/AgentMapDefinition.cs
                                                    ~ starter prompts for Copilot/surface lists use the effective set
 ```
@@ -342,7 +343,7 @@ Commit: `feat(agent): Create agents from a template in the backoffice`
  ├── entity-actions/agent-detach.action.ts + manifests   + Detach, confirm dialog ("can't be undone"),
  │                                                         only when linked or missing
  └── collection/…                                        ~ linked / missing badge
- (knowledge set picker)                                  ~ lockedValues (needs knowledge prerequisite)
+ Umbraco.AI/…/knowledge-set/components/knowledge-set-picker/ ~ + lockedValues (from #848)
 ```
 
 **The tool pickers are in the core package**, so this phase changes `Umbraco.AI` too. Make that a
@@ -432,7 +433,7 @@ v19.
 - Guardrails shipped by templates (follow-up feature: guardrails defined in code).
 - Orchestrated-agent templates, multi-agent templates, settings asked for at install time.
 - `AIInlineAgentBuilder.FromTemplate(id)`.
-- Per-agent knowledge sets themselves (separate work; see Prerequisite).
+- Per-agent knowledge sets themselves (PR #848; see Prerequisite).
 
 ## Open Questions
 

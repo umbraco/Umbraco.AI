@@ -48,3 +48,7 @@
   from it, so the create-from-template flow gets tested.
 - 02-12-2026: Targets v19 only. Per-agent knowledge sets are a breaking change and land in v19, and
   templates depend on them, so there's no v18 or v17 port.
+- 02-12-2026: Stacked on PR #848 (per-agent knowledge sets). The knowledge call site is
+  `AIAgentService` run preparation, which sets `ContextKeys.KnowledgeSetIds`, not the core
+  resolver. `uai-knowledge-set-picker` is in core, so all three pickers that need `lockedValues` are
+  core changes.

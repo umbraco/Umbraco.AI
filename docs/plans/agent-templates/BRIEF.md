@@ -34,15 +34,16 @@ reaches the agent automatically without losing those additions.
   They just aren't listed or persisted.
 - **Deploy** already serialises agents and imports them with `IAIAgentUnrestrictedWriter`.
 
-## Prerequisite: per-agent knowledge (separate piece of work)
+## Prerequisite: per-agent knowledge (PR #848)
 
 Every installed knowledge set is switched on for every agent (`KnowledgeSetContextResolver`
 iterates all of them). Install two specialists and each sees the other's knowledge. Before
 templates make sense, an agent must be able to say which knowledge sets it uses. One possible
 shape: an opt-in/global flag on the set, plus `KnowledgeSetIds` on `AIStandardAgentConfig`.
 
-**This is being designed separately.** It's worth doing whether or not templates ship. This brief
-assumes that an agent can reference knowledge set IDs, whatever the final shape turns out to be.
+**Built in PR #848**, which makes knowledge sets opt-in per agent through
+`AIStandardAgentConfig.KnowledgeSetIds`. It's a breaking change, so it and this feature land in v19.
+This work is stacked on it.
 
 ## Approaches considered
 
@@ -178,7 +179,7 @@ The site can't remove a template's tool while linked, but can still turn it off 
 - Template changes for detached agents: no diffs, baselines or "template updated" notices.
 - Re-linking a detached agent.
 - Removing or editing template items while linked (other than replacing starter prompts).
-- Per-agent knowledge scoping itself, which is designed separately (see Prerequisite).
+- Per-agent knowledge scoping itself, which is PR #848 (see Prerequisite).
 - **Guardrails shipped by templates:** a follow-up feature. Database guardrails already move
   between environments with Deploy (`AIGuardrailArtifact`), but a template can't point at a
   database guardrail ID. The likely shape is guardrails defined in code (`IAIGuardrailDefinition`,

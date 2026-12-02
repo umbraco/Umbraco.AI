@@ -284,3 +284,5 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Invalid/unknown add-on setting on save throws public AISettingsValidationException, controller returns 400 (feature-build, task T1, agent)
 - **02-12-2026** A save touches only add-on keys present in the request; GetSettingValueAsync throws KeyNotFoundException for unregistered keys; first provider wins on duplicate keys (feature-build, task T1, agent)
 - **02-12-2026** EFCoreAISettingsRepository.SaveAsync now returns all rows so the cache keeps untouched keys; null add-on value reads back as default (feature-build, task T1, agent)
+- **02-12-2026** Panel box is drawn by the settings editor from meta.headline around the panel element, so add-ons supply only the inner element (feature-build, task T2, agent)
+- **02-12-2026** Add-on values are written through setAdditionalValue as a command keyed additional:<key>; read with getAdditionalValue (feature-build, task T2, agent)

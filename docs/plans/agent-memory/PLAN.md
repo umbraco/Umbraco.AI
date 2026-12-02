@@ -35,7 +35,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-01 AC1-AC4, AC7-AC10, AC12 specs green; `dotnet build Umbraco.AI/Umbraco.AI.slnx`.
   depends-on: none. parallel-group: A
 
-- [ ] **T2** - story: MEM-01 (AC5, AC6). Backoffice side in
+- [x] **T2** - story: MEM-01 (AC5, AC6). Backoffice side in
   `Umbraco.AI.Web.StaticAssets/Client/src/settings/`: the `uaiSettingsPanel` manifest type
   (`extensions/uai-settings-panel.extension.ts`), get/set for additional values on
   `settings-workspace.context.ts`, an extension slot after the built-in boxes in

@@ -6,3 +6,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/811
 ## Tasks
 
 - **T1** `994dfc620` Settings unit tests 204 passed/2 skipped (AC11 and an old PersonalContext spec pending); dotnet build Umbraco.AI.slnx ok; reviewer PASS round 1; smoke on demo site: GET settings 200 with additional {}, PUT unchanged 200, PUT unknown key 400 with built-ins unchanged (no screen)
+- **T2** `9face361d` vitest src/settings 18 passed (AC5, AC6 specs now run); npm run build:core ok, new types in public rollup; reviewer PASS round 1; smoke on demo site: settings screen shows Defaults+Transparency, no console errors, PUT/GET carry additional {}, save persists after reload (no screen change to capture)

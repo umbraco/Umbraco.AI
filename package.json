@@ -63,7 +63,7 @@
         }
     },
     "peerDependencyVersions": {
-        "@umbraco-ai/core": "^17.8.2",
+        "@umbraco-ai/core": "^17.8.3",
         "@umbraco-ai/agent": "^17.4.4",
         "@umbraco-ai/agent-ui": "^17.4.0",
         "@umbraco-ai/agent-copilot": "^17.2.2",

@@ -41,3 +41,23 @@ export interface UaiMemoryUpdateModel {
     text: string;
     expiresAt: string | null;
 }
+
+/** One agent's memories in "Your AI". */
+export interface UaiMyAgentMemoryModel {
+    agentId: string;
+    agentName: string;
+    /** The agent's memory mode is Off, so it neither saves nor uses these. */
+    memoryOff: boolean;
+    memories: UaiMemoryModel[];
+}
+
+/** The signed-in user's own memories and the site settings that shape them. */
+export interface UaiMyMemoryModel {
+    aboutYou: UaiMemoryModel[];
+    agents: UaiMyAgentMemoryModel[];
+    /** The user's personal switch, after the site policy. */
+    aboutYouEnabled: boolean;
+    siteMemoryEnabled: boolean;
+    /** "allowed", "optIn" or "notAllowed". */
+    personalMemoryPolicy: string;
+}

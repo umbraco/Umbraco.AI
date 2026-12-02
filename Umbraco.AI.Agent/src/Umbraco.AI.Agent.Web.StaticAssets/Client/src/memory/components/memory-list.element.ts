@@ -1,10 +1,9 @@
 import { css, customElement, html, nothing, property, state } from "@umbraco-cms/backoffice/external/lit";
 import type { PropertyValues } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
-import { escapeHTML } from "@umbraco-cms/backoffice/utils";
 import { umbConfirmModal, umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { UAI_MEMORY_DELETED_EVENT, UAI_MEMORY_UPDATED_EVENT } from "./memory-list.events.js";
-import { formatMemoryDate } from "../format.js";
+import { escapeForLocalizedHtml, formatMemoryDate } from "../format.js";
 import { UaiMemoryRepository } from "../repository/memory.repository.js";
 import { UAI_EDIT_MEMORY_MODAL } from "../modals/edit-memory/edit-memory-modal.token.js";
 import type { UaiMemoryGroupModel, UaiMemoryModel } from "../types.js";
@@ -61,7 +60,7 @@ export class UaiMemoryListElement extends UmbLitElement {
         try {
             await umbConfirmModal(this, {
                 headline: this.localize.term("uaiMemory_deleteHeadline"),
-                content: this.localize.term("uaiMemory_deleteConfirm", escapeHTML(memory.text)),
+                content: this.localize.term("uaiMemory_deleteConfirm", escapeForLocalizedHtml(memory.text)),
                 color: "danger",
                 confirmLabel: this.localize.term("general_delete"),
             });
@@ -78,7 +77,8 @@ export class UaiMemoryListElement extends UmbLitElement {
     }
 
     #kind(memory: UaiMemoryModel) {
-        const key = `uaiMemory_kind${memory.kind}`;
+        // The server sends "fact" or "lesson"; the keys are kindFact and kindLesson.
+        const key = `uaiMemory_kind${memory.kind.charAt(0).toUpperCase()}${memory.kind.slice(1)}`;
         const label = this.localize.term(key);
         return label === key ? memory.kind : label;
     }

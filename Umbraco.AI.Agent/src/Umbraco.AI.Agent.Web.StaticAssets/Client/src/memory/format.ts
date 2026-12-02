@@ -1,4 +1,5 @@
 import { UmbApiError } from "@umbraco-cms/backoffice/resources";
+import { escapeHTML } from "@umbraco-cms/backoffice/utils";
 
 /** Formats an ISO date as DD-MM-YYYY (UTC, so a date picked in the edit dialog reads back the same). */
 export function formatMemoryDate(iso: string | null | undefined): string {
@@ -25,4 +26,12 @@ export function getProblemMessage(error: unknown): string | undefined {
         return error.problemDetails.detail ?? error.problemDetails.title ?? error.message;
     }
     return error instanceof Error ? error.message : undefined;
+}
+
+/**
+ * Makes user text safe to pass as HTML content to a dialog that localizes its content. Escapes markup,
+ * and writes "#" as an entity so a `#word` in the text can't be read as a localization key.
+ */
+export function escapeForLocalizedHtml(text: string): string {
+    return escapeHTML(text).replace(/#/g, "&#35;");
 }

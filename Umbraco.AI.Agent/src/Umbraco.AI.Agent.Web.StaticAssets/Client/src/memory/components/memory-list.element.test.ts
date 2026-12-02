@@ -14,6 +14,7 @@ vi.mock("@umbraco-cms/backoffice/modal", async (importOriginal) => ({
     umbConfirmModal: (...args: unknown[]) => umbConfirmModal(...args),
 }));
 
+import "@umbraco-cms/backoffice/modal";
 import "./memory-list.element.js";
 import type { UaiMemoryListElement } from "./memory-list.element.js";
 
@@ -107,6 +108,30 @@ describe("Feature: the memory list", () => {
             const content = umbConfirmModal.mock.calls[0][1].content as string;
             expect(content).not.toContain("<img");
             expect(content).toContain("&lt;img");
+        });
+    });
+
+    describe("Scenario: a memory whose text looks like a localization key is deleted", () => {
+        it("shows the text verbatim in the confirm dialog, not as a translation", async () => {
+            umbConfirmModal.mockRejectedValue(undefined);
+            const el = await renderList({
+                groups: [
+                    {
+                        key: "about",
+                        headline: "About you",
+                        memories: [{ ...memory, text: "Press #uaiMemory_saved today" }],
+                    },
+                ],
+            });
+            const deleteButton = el.shadowRoot!.querySelector(`uui-icon[name="icon-trash"]`)!.closest("uui-button")!;
+            deleteButton.dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(umbConfirmModal).toHaveBeenCalled());
+            // Render the content the way the real confirm dialog does.
+            const dialog = document.createElement("umb-confirm-modal") as HTMLElement & { data?: unknown };
+            dialog.data = umbConfirmModal.mock.calls[0][1];
+            document.body.appendChild(dialog);
+            await (dialog as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+            expect(dialog.shadowRoot!.textContent).toContain("Press #uaiMemory_saved today");
         });
     });
 

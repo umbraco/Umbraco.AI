@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Agent.Deploy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.2.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Deploy@18.1.2...Umbraco.AI.Agent.Deploy@18.2.0) (2026-12-02)
+
+### feat
+
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#779) ([a4de0c5](https://github.com/umbraco/Umbraco.AI/commit/a4de0c5e1a904faa5ab268ae7f4c0e4239c482c0)), closes [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+
 ## [18.1.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Deploy@18.1.1...Umbraco.AI.Agent.Deploy@18.1.2) (2026-11-03)
 
 ### Internal

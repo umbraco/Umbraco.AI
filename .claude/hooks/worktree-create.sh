@@ -4,6 +4,7 @@
 # Replaces the default git worktree creation to:
 #   1. Use topic/<name> branch naming (vN/topic/<name> on version-prefixed repos)
 #   2. Copy files specified in .worktreeinclude to the new worktree
+#      (via scripts/worktree-setup.sh, which other tools can call too)
 #
 # Input (JSON on stdin): { "name": "<slug>", "cwd": "<project-root>", ... }
 # Output (stdout):       Absolute path to the created worktree directory
@@ -57,6 +58,14 @@ if [[ -n "$CWD" && "$CWD" != "null" ]]; then
   GIT_ROOT=$(to_unix_path "$CWD")
 else
   GIT_ROOT=$(git rev-parse --show-toplevel)
+fi
+
+# Always work from the main checkout, even when called from inside a linked
+# worktree (however that worktree was made). Otherwise the new worktree would
+# be nested inside the current one. The common git dir is <main>/.git.
+COMMON_DIR=$(git -C "$GIT_ROOT" rev-parse --path-format=absolute --git-common-dir 2>/dev/null) || true
+if [[ -n "$COMMON_DIR" ]]; then
+  GIT_ROOT=$(dirname "$(to_unix_path "$COMMON_DIR")")
 fi
 
 WORKTREE_DIR="$GIT_ROOT/.claude/worktrees"
@@ -163,39 +172,16 @@ ABSOLUTE_PATH=$(cd "$WORKTREE_PATH" && pwd)
 echo "$(to_native_path "$ABSOLUTE_PATH")"
 
 # --- Copy .worktreeinclude files ---
-# .worktreeinclude uses gitignore syntax (globs, negation, directory patterns).
-# We pass it directly to git's pattern matching engine via --exclude-from,
-# so all gitignore rules work natively: *, **, !, trailing /, etc.
-INCLUDE_FILE="$GIT_ROOT/.worktreeinclude"
+# Shared with other worktree tools (e.g. Orca) via scripts/worktree-setup.sh.
+# The script sits in the same checkout as this hook. Its output goes to
+# stderr, so stdout stays clean for the path above. Non-fatal by design.
+SETUP_SCRIPT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)/scripts/worktree-setup.sh"
 
-if [[ -f "$INCLUDE_FILE" ]]; then
-  file_list=$(git -C "$GIT_ROOT" ls-files --others --ignored --exclude-from="$INCLUDE_FILE" 2>/dev/null) || true
-
-  if [[ -z "$file_list" ]]; then
-    echo "No files matched .worktreeinclude patterns" >&2
-  else
-    count=$(echo "$file_list" | wc -l | tr -d ' ')
-    echo "Copying $count file(s) from .worktreeinclude..." >&2
-
-    # Bulk copy via tar (fast even for thousands of files, handles paths with spaces)
-    # Non-fatal: file copy is nice-to-have, must not prevent path output to stdout
-    git -C "$GIT_ROOT" ls-files -z --others --ignored --exclude-from="$INCLUDE_FILE" 2>/dev/null | \
-      tar -C "$GIT_ROOT" --null -T - -cf - 2>/dev/null | \
-      tar -C "$WORKTREE_PATH" -xf - 2>/dev/null || \
-      echo "Warning: some files could not be copied" >&2
-
-    # Summary: group by top-level directory, show root files individually
-    echo "$file_list" | awk -F/ '{print ($2 ? $1"/" : $0)}' | sort | uniq -c | \
-      while read -r cnt path; do
-        if [[ "$cnt" -eq 1 && "$path" != */ ]]; then
-          echo "  + $path" >&2
-        else
-          echo "  + $path ($cnt files)" >&2
-        fi
-      done || true
-  fi
+if [[ -f "$SETUP_SCRIPT" ]]; then
+  bash "$SETUP_SCRIPT" "$WORKTREE_PATH" "$GIT_ROOT" >&2 || \
+    echo "Warning: worktree setup script failed" >&2
 else
-  echo "No .worktreeinclude file found - skipping file copy" >&2
+  echo "Warning: $SETUP_SCRIPT not found - skipping file copy" >&2
 fi
 
 echo "Worktree ready: $BRANCH_NAME -> $WORKTREE_SLUG" >&2

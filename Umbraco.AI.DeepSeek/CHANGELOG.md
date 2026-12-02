@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.DeepSeek will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.0.7](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.DeepSeek@18.0.6...Umbraco.AI.DeepSeek@18.0.7) (2026-12-02)
+
+### fix
+
+* **deepseek:** Require ImageSharp 3.2.0 or later (#795) ([c7c458a](https://github.com/umbraco/Umbraco.AI/commit/c7c458aa9cdce4c0c68d86e3dbe864b9045ea22b)), closes [#795](https://github.com/umbraco/Umbraco.AI/issues/795)
+
 ## [18.0.6](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.DeepSeek@18.0.5...Umbraco.AI.DeepSeek@18.0.6) (2026-11-11)
 
 ### fix

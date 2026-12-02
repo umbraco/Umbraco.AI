@@ -3,9 +3,11 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.Tools.Scopes;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Serialization;
@@ -26,7 +28,7 @@ public record SetUmbracoContentValueArgs(
     [property: Description("The value to set, in the shape get_content_type_schema/get_property_value_schema describes for this property.")]
     JsonElement Value,
 
-    [property: Description("Optional culture code (e.g., 'en-US') when the content item varies by culture.")]
+    [property: Description("Optional culture code, as listed in the item's cultures. Omit for invariant content.")]
     string? Culture = null,
 
     [property: Description("Optional segment identifier when the content item is segmented.")]
@@ -45,10 +47,35 @@ public class SetUmbracoContentValueTool(
     IUmbracoWriteAuthorizer authorizer,
     PropertyEditorCollection propertyEditors,
     IJsonSerializer jsonSerializer,
-    ITemplateService templateService)
+    ITemplateService templateService,
+    ILanguageService languageService,
+    IOptionsMonitor<ContentSettings> contentSettings)
     : AIToolBase<SetUmbracoContentValueArgs>
 {
     private readonly ContentEditorValueReader _valueReader = new(propertyEditors, jsonSerializer);
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SetUmbracoContentValueTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an ILanguageService. Will be removed in v20.")]
+    public SetUmbracoContentValueTool(
+        IContentEditingService contentEditingService,
+        IAIPropertyValueDispatcher dispatcher,
+        IUmbracoWriteAuthorizer authorizer,
+        PropertyEditorCollection propertyEditors,
+        IJsonSerializer jsonSerializer,
+        ITemplateService templateService)
+        : this(
+            contentEditingService,
+            dispatcher,
+            authorizer,
+            propertyEditors,
+            jsonSerializer,
+            templateService,
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>(),
+            StaticServiceProvider.Instance.GetRequiredService<IOptionsMonitor<ContentSettings>>())
+    {
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SetUmbracoContentValueTool"/> class.
@@ -107,6 +134,8 @@ public class SetUmbracoContentValueTool(
             dispatcher,
             _valueReader,
             templateService,
+            languageService,
+            contentSettings,
             args.Key,
             args.Path,
             AIPropertyOperation.SetValue,

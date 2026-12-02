@@ -1,6 +1,7 @@
 using System.ComponentModel;
 
 using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models.PublishedContent;
@@ -18,7 +19,7 @@ public record GetContentByRouteArgs(
     [property: Description("The URL path to resolve to a content item (e.g., '/about-us', '/blog/my-post'). Do not include the domain, only the path.")]
     string Route,
 
-    [property: Description("Optional culture code for variant content (e.g., 'en-US', 'da-DK'). Omit for the default culture.")]
+    [property: Description("Optional culture code, as listed in the item's cultures. Omit for the default culture.")]
     string? Culture = null);
 
 /// <summary>
@@ -31,6 +32,7 @@ public class GetContentByRouteTool : AIToolBase<GetContentByRouteArgs>
     private readonly IUmbracoContextFactory _umbracoContextFactory;
     private readonly IDocumentUrlService _documentUrlService;
     private readonly IUmbracoReadAuthorizer _readAuthorizer;
+    private readonly IVariationContextAccessor _variationContextAccessor;
 
     /// <summary>
     /// Initializes a new instance of <see cref="GetContentByRouteTool"/>.
@@ -44,7 +46,8 @@ public class GetContentByRouteTool : AIToolBase<GetContentByRouteArgs>
         : this(
             umbracoContextFactory,
             documentUrlService,
-            StaticServiceProvider.Instance.GetRequiredService<IUmbracoReadAuthorizer>())
+            StaticServiceProvider.Instance.GetRequiredService<IUmbracoReadAuthorizer>(),
+            StaticServiceProvider.Instance.GetRequiredService<IVariationContextAccessor>())
     {
     }
 
@@ -54,14 +57,36 @@ public class GetContentByRouteTool : AIToolBase<GetContentByRouteArgs>
     /// <param name="umbracoContextFactory">The Umbraco context factory.</param>
     /// <param name="documentUrlService">The document URL service for route resolution.</param>
     /// <param name="readAuthorizer">Authorizes the read against the acting user's access.</param>
+    [Obsolete("Use the constructor that accepts an IVariationContextAccessor. Will be removed in v20.")]
     public GetContentByRouteTool(
         IUmbracoContextFactory umbracoContextFactory,
         IDocumentUrlService documentUrlService,
         IUmbracoReadAuthorizer readAuthorizer)
+        : this(
+            umbracoContextFactory,
+            documentUrlService,
+            readAuthorizer,
+            StaticServiceProvider.Instance.GetRequiredService<IVariationContextAccessor>())
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="GetContentByRouteTool"/>.
+    /// </summary>
+    /// <param name="umbracoContextFactory">The Umbraco context factory.</param>
+    /// <param name="documentUrlService">The document URL service for route resolution.</param>
+    /// <param name="readAuthorizer">Authorizes the read against the acting user's access.</param>
+    /// <param name="variationContextAccessor">Sets the requested culture while the item is built.</param>
+    public GetContentByRouteTool(
+        IUmbracoContextFactory umbracoContextFactory,
+        IDocumentUrlService documentUrlService,
+        IUmbracoReadAuthorizer readAuthorizer,
+        IVariationContextAccessor variationContextAccessor)
     {
         _umbracoContextFactory = umbracoContextFactory;
         _documentUrlService = documentUrlService;
         _readAuthorizer = readAuthorizer;
+        _variationContextAccessor = variationContextAccessor;
     }
 
     /// <inheritdoc />
@@ -109,7 +134,7 @@ public class GetContentByRouteTool : AIToolBase<GetContentByRouteArgs>
                 false, null, $"Content resolved from route '{route}' could not be loaded from the published cache.");
         }
 
-        var item = ContentToolHelpers.BuildContentItem(content, args.Culture);
+        var item = ContentToolHelpers.BuildContentItem(content, _variationContextAccessor, args.Culture);
 
         return new GetUmbracoContentResult(true, item, null);
     }

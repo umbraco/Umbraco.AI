@@ -90,6 +90,8 @@ Built on Microsoft.Extensions.AI (M.E.AI), "thin wrapper" philosophy.
 /repo-setup  # First-time: git hooks, demo site, dependencies, build
 ```
 
+**New worktrees:** `scripts/worktree-setup.sh` copies local, gitignored files (demo site, `appsettings.*`, `.env*`, local settings) listed in `.worktreeinclude` from the main checkout into a worktree. Claude Code's `WorktreeCreate` hook runs it for you. If another tool made the worktree (e.g. Orca, plain `git worktree add`), run `scripts/worktree-setup.sh` from inside the new worktree, then `npm install`.
+
 ### Demo Site
 
 **Location:** `demos/vN/Umbraco.AI.DemoSite/` (N = major from `Umbraco.Cms.Core` lower bound in `Directory.Packages.props`) | **Credentials:** admin@example.com / password1234
@@ -104,6 +106,40 @@ Built on Microsoft.Extensions.AI (M.E.AI), "thin wrapper" philosophy.
 - **Path convention:** demo sites live under `demos/vN/` — one directory per CMS major version line (e.g. `demos/v18/`, `demos/v17/`). Never the old top-level `demo/`. The whole `demos/` tree is gitignored and generated per-developer.
 - One `DemoSite` profile for everyone — each worktree gets its own stable port, assigned once by the `Umbraco.Community.WorktreeDevPort` NuGet package and stored in a `wdp-port` file in that worktree's own git dir (git never copies it into new worktrees). The main checkout gets the familiar `44355` when free; other worktrees get the next free port from the pool
 - Port lookup: `git wdp-port` (the package adds this git alias on first start; empty until the site has run in this worktree)
+
+### Worktrees
+
+Skills that make or remove a worktree do it the way this section says, so a different setup only needs changing here.
+
+- **Make one:** the `EnterWorktree` tool. It runs `.claude/hooks/worktree-create.sh`, which names the branch (`vN/topic/<name>`; pass `v17/<name>` to pick a version line), bases it on that line's `origin/vN/dev`, creates it from the main checkout under `.claude/worktrees/`, and copies the local files `.worktreeinclude` lists.
+- **Leave or remove one this session entered:** the `ExitWorktree` tool (`action: "remove"` to delete it). It only works for a worktree this session made with `EnterWorktree`.
+- **Already started inside a worktree made for this work** (made by hand, a script or another tool; its branch is named for the work): use it. Don't make another, and don't delete the folder the session runs in. Leave removing it to whatever made it.
+
+### Testing provider: Anthropic
+
+When testing against a real AI provider (demo site smoke tests, live checks, Copilot/agent/prompt
+runs), default to **Anthropic** unless the task is about a different provider. OpenAI (the
+`openai-demo` connection, key `Umbraco:AI:Secrets:OpenAIApiKey`) is fine as a second provider to
+cross-check behavior, e.g. to tell a provider-specific bug from a general one, but Anthropic comes
+first.
+
+- API keys live only in .NET user secrets, under the demo site's fixed `UserSecretsId`
+  (`d4e8f2a1-6b3c-4e5f-9a8b-7c2d1e4f3a6b`, set by `scripts/install-demo-site.*`). Every demo site
+  and version line shares it, so one key works everywhere.
+- Connections point at the secret with a `$` reference, e.g.
+  `$Umbraco:AI:Secrets:AnthropicApiKey`. Never type, paste or commit a real key.
+- The seed data (`scripts/templates/UmbracoAISeedData.cs`) creates an `anthropic-demo` connection
+  on every start if it's missing. Fresh sites use it for the `default-chat` profile; older sites
+  get an `anthropic-chat` profile unless they already have a chat profile on that connection.
+  OpenAI stays for embeddings and speech to text.
+- **If Anthropic isn't set up**, check `dotnet user-secrets list --id d4e8f2a1-6b3c-4e5f-9a8b-7c2d1e4f3a6b`
+  (look at key names only, never print values). If `Umbraco:AI:Secrets:AnthropicApiKey` is
+  missing, ask the developer to run
+  `dotnet user-secrets set "Umbraco:AI:Secrets:AnthropicApiKey" "<key>" --id d4e8f2a1-6b3c-4e5f-9a8b-7c2d1e4f3a6b`.
+  If the connection is missing, restart the demo site so the seed adds it, or create it in the
+  backoffice with the `$` reference above.
+- Anything checked in (seed data, scripts, docs) holds only what is safe in an open source repo:
+  secret *names*, `$` references and the `UserSecretsId`. Never key values.
 
 ### Package Testing Site
 
@@ -512,7 +548,21 @@ Before saying a task is done, actually run the relevant build/test command and l
 - Never import Lit components by path; export through the barrel chain — see [.claude/memory/frontend-entry-points.md](.claude/memory/frontend-entry-points.md) for which entry point (`app.ts`/`exports.ts`/`index.ts`/`internal-components.ts`) a new export belongs in
 - Avoid god objects
 - Provider packages are named after the *company* (e.g. `Umbraco.AI.ZAI`, `Umbraco.AI.Alibaba`), never after the specific model they happen to ship first (e.g. not `Umbraco.AI.Qwen`) — see the `add-provider` skill
-- Worktrees pile up because cleanup is easy to forget — `ExitWorktree` alone does not delete anything. See CLAUDE.local.md's "Finishing a worktree" section, and actually run `/worktree-cleanup` or `/worktree-merge` before considering a worktree task done
+- Worktrees pile up because cleanup is easy to forget — `ExitWorktree` alone does not delete anything (unless given `action: "remove"`). See CLAUDE.local.md's "Finishing a worktree" section, and actually run `/worktree-cleanup` or `/worktree-merge` before considering a worktree task done
+
+## Security process
+
+How `advisory-fix` handles a reported vulnerability in this package.
+
+- Report a vulnerability to: security@umbraco.dk
+- Reports arrive as: a work item in the InfoSec project on Azure DevOps, which names the GitHub security advisory when there is one
+- Read with: the Azure DevOps MCP server
+- Updates go to: a private Slack channel per advisory, named dxp-security-{ticket}
+- Security team needs: affected and fixed version ranges for each package, and everything gathered for the advisory before release (description and impact, affected and patched versions, workarounds, severity, anything else known); InfoSec uses what they need, including to request the CVE
+- Approves release: the release date is approved in advance; the dev team pushes the release on that date
+- Release timing: InfoSec decides the severity (CVSS 3.1), sometimes asking the team for a view. Critical or High: fix every supported version as soon as possible; a blog post goes out on the Thursday and the release on the following Tuesday, or at once if the issue is under active exploitation. Moderate: fix every supported version within a reasonable time, with a blog post on release day. Low: decide whether to fix; if so, it ships in the next minor, with LTS versions patched the same day, and a short note in the release blog post. If, on a Cloud site with the product installed, the issue could affect Cloud's infrastructure or other sites on the same shared resources, InfoSec invites the Cloud team, who need to know before 14:00 CEST on the Thursday before release.
+- Advisory published by: InfoSec, once the release is out
+- Private fork: GitHub advisory fork
 
 ## Issue tracker
 

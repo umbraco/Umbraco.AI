@@ -37,7 +37,8 @@ public class CreateUmbracoContentToolTests
             _contentEditingServiceMock.Object,
             _contentTypeServiceMock.Object,
             _authorizerMock.Object,
-            _dispatcherMock.Object);
+            _dispatcherMock.Object,
+            Mock.Of<ILanguageService>());
     }
 
     private static Mock<IContent> CreateContentMock(Guid key, string name, string contentTypeAlias)
@@ -185,7 +186,7 @@ public class CreateUmbracoContentToolTests
         var args = new CreateUmbracoContentArgs(parentKey, "blogPost", "Home", propertyValues, "en-US");
 
         _authorizerMock
-            .Setup(x => x.AuthorizeContentAsync(ActionNew.ActionLetter, parentKey, null))
+            .Setup(x => x.AuthorizeContentAsync(ActionNew.ActionLetter, parentKey, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "en-US")))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
 
         var contentTypeMock = new Mock<IContentType>();
@@ -290,5 +291,23 @@ public class CreateUmbracoContentToolTests
         var description = await _tool.DescribeInvocationAsync(args);
 
         description.ShouldBe($"Create a new 'blogPost' content item named 'Home' under parent {parentKey}.");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UserMayNotEditTheCulture_RefusesWithoutCreating()
+    {
+        var parentKey = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionNew.ActionLetter, parentKey, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "sv-SE")))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no access to sv-SE"));
+
+        var result = await _tool.ExecuteAsync(
+            new CreateUmbracoContentArgs(parentKey, "blogPost", "Hem", null, "sv-SE"),
+            CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<CreateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldBe("no access to sv-SE");
+        _contentEditingServiceMock.Verify(x => x.CreateAsync(It.IsAny<ContentCreateModel>(), It.IsAny<Guid>()), Times.Never);
     }
 }

@@ -5,6 +5,16 @@ All notable changes to Umbraco.AI.Search will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.1.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Search@18.0.7...Umbraco.AI.Search@18.1.0) (2026-12-02)
+
+### feat
+
+* **core,search:** Let the AI find unpublished pages (#833) ([a5a4aac](https://github.com/umbraco/Umbraco.AI/commit/a5a4aac50cad5a397554116c8cbe81c9df5b2938)), closes [#833](https://github.com/umbraco/Umbraco.AI/issues/833) [#832](https://github.com/umbraco/Umbraco.AI/issues/832) [#821](https://github.com/umbraco/Umbraco.AI/issues/821)
+
+### fix
+
+* **core,search:** Read culture-variant content in the requested culture (#821) ([b35bef4](https://github.com/umbraco/Umbraco.AI/commit/b35bef47ab29ab0275308969d3288b9d47e80f09)), closes [#821](https://github.com/umbraco/Umbraco.AI/issues/821) [#814](https://github.com/umbraco/Umbraco.AI/issues/814)
+
 ## [18.0.7](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Search@18.0.6...Umbraco.AI.Search@18.0.7) (2026-11-17)
 
 ### fix

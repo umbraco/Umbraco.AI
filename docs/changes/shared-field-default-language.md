@@ -79,7 +79,7 @@ gives the model a clear reason instead of a quiet no-op.
 
 ## Tasks
 
-- [ ] Backend guard: add `SharedPropertyEditGuard`, use it in `ContentPropertyValueOperationHelper.ExecuteAsync` (all five tools) and `UpdateUmbracoContentTool`; send shared properties from `update_umbraco_content` with no culture. Unit tests with the setting on and off, user with and without default-language access, shared and culture-variant properties, invariant page.
+- [x] Backend guard: add `SharedPropertyEditGuard`, use it in `ContentPropertyValueOperationHelper.ExecuteAsync` (all five tools) and `UpdateUmbracoContentTool`; send shared properties from `update_umbraco_content` with no culture. Unit tests with the setting on and off, user with and without default-language access, shared and culture-variant properties, invariant page.
 - [ ] Empty-value check: when the saved value is the same as before the save, don't blame the property editor; say Umbraco kept the previous value. Keep the "could not read it" message when the value changed to empty. Unit tests for both.
 - [ ] Copilot adapters: `document.adapter.ts` and `block.adapter.ts` check the workspace's `propertyWriteGuard` before `setPropertyValue` and refuse with "Shared properties can only be edited in the default language". Vitest tests for permitted and refused. Screen: Content > a culture-variant page opened in a non-default language > Copilot.
 
@@ -98,6 +98,9 @@ Choices made during the build that this file left open. Dated, with who decided.
 - 02-12-2026: Refuse every write to a shared root property under the rule, block editors included, matching the backoffice's read-only field rather than the CMS's narrower merge (issue-resolve, plan, agent)
 - 02-12-2026: Default-language access checked through `IUmbracoWriteAuthorizer.AuthorizeContentAsync` with the default ISO code, reusing the CMS's own culture check (issue-resolve, plan, agent)
 - 02-12-2026: Change the unreleased newest constructors in place rather than adding another obsolete proxy layer (issue-resolve, plan, agent)
+- 02-12-2026: Guard returns no refusal when the default language ISO code is empty (change-build, task 1, agent)
+- 02-12-2026: A property alias not found on the content is treated as not shared; the CMS reports it as before (change-build, task 1, agent)
+- 02-12-2026: In update_umbraco_content an unknown alias keeps the page culture (change-build, task 1, agent)
 
 ## Follow-ups
 
@@ -106,3 +109,4 @@ Choices made during the build that this file left open. Dated, with who decided.
 PR: https://github.com/umbraco/Umbraco.AI/pull/834
 Demo site: https://localhost:$(git wdp-port) (port from `git wdp-port` in this worktree), started with `cd demos/v18/Umbraco.AI.DemoSite && Umbraco__CMS__Content__AllowEditInvariantFromNonDefault=false dotnet run --launch-profile DemoSite`, log /private/tmp/claude-501/-Users-matt-Documents-Work-Umbraco-Umbraco-AI/7a39bc3c-ee90-4df8-b13f-e9a3b4062eb3/scratchpad/demo-831.log. Restart with the same env var after server changes.
 
+- Task 1: `0eda4f4d1`. Full dotnet build clean; dotnet test Umbraco.AI.slnx: 2535 unit + 42 integration pass; new tests fail without the guard/null-culture change; dotnet format clean on changed files; pre-review checks clean; review round 1 FAIL (format only), round 2 fixes verified by format check + tests; demo site restarted with AllowEditInvariantFromNonDefault=false and answers 200 (no live refusal call made)

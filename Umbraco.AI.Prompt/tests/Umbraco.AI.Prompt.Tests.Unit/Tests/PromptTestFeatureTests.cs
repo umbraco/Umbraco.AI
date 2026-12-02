@@ -87,6 +87,57 @@ public class PromptTestFeatureTests
             .ShouldContain("\"error\"");
     }
 
+    [Fact]
+    public async Task ExecuteAsync_PassesEveryOverrideIntoTheExecutionOptions()
+    {
+        AIPromptExecutionOptions? captured = null;
+        var promptService = new Mock<IAIPromptService>();
+        promptService
+            .Setup(x => x.ExecutePromptAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<AIPromptExecutionRequest>(),
+                It.IsAny<AIPromptExecutionOptions>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<Guid, AIPromptExecutionRequest, AIPromptExecutionOptions, CancellationToken>((_, _, o, _) => captured = o)
+            .ThrowsAsync(new InvalidOperationException("stop after capture"));
+
+        var modelResolver = new Mock<IAIEditableModelResolver>();
+        modelResolver
+            .Setup(x => x.ResolveModel(typeof(PromptTestFeatureConfig), It.IsAny<object?>(), It.IsAny<AIEditableModelSchema?>()))
+            .Returns(new PromptTestFeatureConfig { PropertyAlias = "title" });
+
+        var feature = new PromptTestFeature(
+            promptService.Object,
+            Mock.Of<IAITestFeatureInfrastructure>(x =>
+                x.ContextResolver == new AITestContextResolver() &&
+                x.SchemaBuilder == Mock.Of<IAIEditableModelSchemaBuilder>() &&
+                x.ModelResolver == modelResolver.Object));
+
+        var overrides = new AITestRunOverrides
+        {
+            ProfileId = Guid.NewGuid(),
+            ContextIds = [Guid.NewGuid()],
+            GuardrailIds = [Guid.NewGuid()],
+            KnowledgeSetIds = ["engage"],
+        };
+        var test = new AITest
+        {
+            Alias = "prompt-test",
+            Name = "Prompt test",
+            TestFeatureId = "prompt",
+            TestTargetId = Guid.NewGuid(),
+            TestFeatureConfig = JsonSerializer.SerializeToElement(new { propertyAlias = "title" }),
+        };
+
+        await feature.ExecuteAsync(test, 1, overrides, CancellationToken.None);
+
+        captured.ShouldNotBeNull();
+        captured.ProfileIdOverride.ShouldBe(overrides.ProfileId);
+        captured.ContextIdsOverride.ShouldBe(overrides.ContextIds);
+        captured.GuardrailIdsOverride.ShouldBe(overrides.GuardrailIds);
+        captured.KnowledgeSetIdsOverride.ShouldBe(["engage"]);
+    }
+
     private static AITestTranscript BuildTranscript(object finalOutput) => new()
     {
         RunId = Guid.NewGuid(),

@@ -83,3 +83,20 @@ separate `KnowledgeSetIds` and `KnowledgeSetIdsOverride` runtime keys; no
 the picker; the seed fills only empty standard agents and prompts with every installed set via the
 unrestricted save; no agent/prompt name in the knowledge listing; test variations inherit when
 unset; a "Knowledge" field after "Contexts" in the agent, prompt and test editors.
+
+## 02-12-2026: Test versioning doesn't snapshot knowledge sets (matches contexts)
+
+`AITestVersionableEntityAdapter` has never snapshotted a test's profile, contexts or variations, so
+a rollback resets them. Knowledge sets follow the same rule rather than being the one list that
+survives a rollback.
+
+- **Revisit when** test versioning is fixed to cover profile, contexts and variations; add knowledge
+  sets in the same change.
+
+## 02-12-2026: `AITestFeatureBase`'s old `ExecuteAsync` is no longer abstract
+
+The obsolete overload becomes `virtual` and throws `NotImplementedException`; the new
+`AITestRunOverrides` overload is `virtual` and forwards to it. Features that override the old one
+keep working (minus knowledge set overrides); our own features override only the new one, so no
+obsolete member is left in our code. The trade-off: a new feature that overrides neither compiles
+and fails at run time with a message naming the overload to implement.

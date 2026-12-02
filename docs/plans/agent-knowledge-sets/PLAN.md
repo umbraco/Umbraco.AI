@@ -22,7 +22,7 @@ Specs live in each product's `tests/*.Tests.Unit` (and `*.Tests.Integration` whe
 task ends with the touched product's `dotnet build` and tests green, and `dotnet format` /
 `prettier` clean on its changed files.
 
-- [ ] **T1** - Core resolver. Add `ContextKeys.KnowledgeSetIds` and
+- [x] **T1** - Core resolver. Add `ContextKeys.KnowledgeSetIds` and
   `ContextKeys.KnowledgeSetIdsOverride` (`Umbraco.AI.Core/Constants.cs`, next to
   `ContextIdsOverride`, same doc style). `KnowledgeSetContextResolver` takes
   `IAIRuntimeContextAccessor`; ids = override ?? entity list; neither → `Empty`. Distinct
@@ -32,7 +32,7 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   GUIDs unchanged.
   depends-on: none. parallel-group: A
 
-- [ ] **T2** - Core test overrides record. Add `AITestRunOverrides` (init-only, nullable
+- [x] **T2** - Core test overrides record. Add `AITestRunOverrides` (init-only, nullable
   `ProfileId`, `ContextIds`, `GuardrailIds`, `KnowledgeSetIds`, `static None`). New overloads taking
   it on `IAITestRunner.ExecuteTestAsync` and `IAITestService.RunTestAsync` /
   `RunTestBatchAsync` / `RunTestsByTagsAsync`; old signatures build a record and proxy,
@@ -54,7 +54,7 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   client has a picker test pattern to follow.
   depends-on: none. parallel-group: A
 
-- [ ] **T4** - Prompt model and persistence. `AIPrompt.KnowledgeSetIds` (`IReadOnlyList<string>`,
+- [x] **T4** - Prompt model and persistence. `AIPrompt.KnowledgeSetIds` (`IReadOnlyList<string>`,
   default `[]`); `AIPromptEntity.KnowledgeSetIds` (`string?`, max 4000) in
   `UmbracoAIPromptDbContext`; serialize in `AIPromptEntityFactory` like `ContextIds`. EF migration
   `UmbracoAIPrompt_AddKnowledgeSetIds` for SQL Server and SQLite (commands in
@@ -62,7 +62,7 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   Tests: factory round-trip, versioning compare reports the change.
   depends-on: none. parallel-group: A
 
-- [ ] **T5** - Agent model and code API. `AIStandardAgentConfig.KnowledgeSetIds`
+- [x] **T5** - Agent model and code API. `AIStandardAgentConfig.KnowledgeSetIds`
   (`IReadOnlyList<string>`, default `[]`); `AIAgentExecutionOptions.KnowledgeSetIdsOverride`
   (`IReadOnlyList<string>?`). `AIInlineAgentBuilder.WithKnowledgeSets(params string[])` (additive,
   `Build()` writes the config list) and `SetKnowledgeSets(params string[])` (replace, internal
@@ -71,18 +71,18 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   deserializes to `[]`.
   depends-on: none. parallel-group: A
 
-- [ ] **T6** - Agent runtime. In `AIAgentService`'s shared run path (next to `AllowedToolIds` /
+- [x] **T6** - Agent runtime. In `AIAgentService`'s shared run path (next to `AllowedToolIds` /
   `ContextIdsOverride`, ~line 1377): standard agents set `KnowledgeSetIds`; `options.KnowledgeSetIdsOverride`
   sets the override key. `BuildAgentProperties` writes the builder's `SetKnowledgeSets` list to the
   override key. Orchestrated agents set nothing. Tests: each case puts the right keys on the run.
   depends-on: T1, T5. parallel-group: B
 
-- [ ] **T7** - Prompt runtime. `AIPromptExecutionOptions.KnowledgeSetIdsOverride`. In
+- [x] **T7** - Prompt runtime. `AIPromptExecutionOptions.KnowledgeSetIdsOverride`. In
   `AIPromptService` (next to the `ContextIdsOverride` block, ~line 407) set `KnowledgeSetIds` from
   the prompt and the override key from options. Tests: keys set for both cases.
   depends-on: T1, T4. parallel-group: B
 
-- [ ] **T8** - Core tests feature data. `AITest.KnowledgeSetIds`, `AITestVariation.KnowledgeSetIds`
+- [x] **T8** - Core tests feature data. `AITest.KnowledgeSetIds`, `AITestVariation.KnowledgeSetIds`
   (nullable, null = inherit), `AITestRun.KnowledgeSetIds`. Columns on `AITestEntity` and
   `AITestRunEntity` serialized like `ContextIds` in `AITestFactory` / `AITestRunFactory`; variations
   are JSON (no column). EF migration `UmbracoAI_AddTestKnowledgeSetIds` for SQL Server and SQLite.
@@ -92,7 +92,7 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   runner tests.
   depends-on: T2. parallel-group: B
 
-- [ ] **T9** - Test features pass knowledge sets. `AgentTestFeature` and `PromptTestFeature`
+- [x] **T9** - Test features pass knowledge sets. `AgentTestFeature` and `PromptTestFeature`
   implement the new `ExecuteAsync` and map every record property into the execution options,
   including `KnowledgeSetIdsOverride`. Tests: an override on the record reaches the options.
   depends-on: T2, T5, T7. parallel-group: C

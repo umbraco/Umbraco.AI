@@ -127,13 +127,37 @@ public abstract class AITestFeatureBase<TConfig> : IAITestFeature
     }
 
     /// <inheritdoc />
-    public abstract Task<AITestTranscript> ExecuteAsync(
+    /// <remarks>
+    /// No longer abstract: override <see cref="ExecuteAsync(AITest, int, AITestRunOverrides, CancellationToken)"/>
+    /// instead. Existing features that override this one keep working, minus knowledge set overrides.
+    /// </remarks>
+    [Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v21.")]
+    public virtual Task<AITestTranscript> ExecuteAsync(
         AITest test,
         int runNumber,
         Guid? profileIdOverride,
         IEnumerable<Guid>? contextIdsOverride,
         IEnumerable<Guid>? guardrailIdsOverride,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken)
+        => throw new NotImplementedException(
+            $"{GetType().Name} must override {nameof(ExecuteAsync)}(AITest, int, {nameof(AITestRunOverrides)}, CancellationToken).");
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Override this in derived features. The default forwards to the obsolete overload so features
+    /// written against it keep working.
+    /// </remarks>
+    public virtual Task<AITestTranscript> ExecuteAsync(
+        AITest test,
+        int runNumber,
+        AITestRunOverrides overrides,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+#pragma warning disable CS0618 // Forwarding to the obsolete overload keeps existing features working.
+        return ExecuteAsync(test, runNumber, overrides.ProfileId, overrides.ContextIds, overrides.GuardrailIds, cancellationToken);
+#pragma warning restore CS0618
+    }
 
     /// <summary>
     /// Deserializes the entity context from the config.

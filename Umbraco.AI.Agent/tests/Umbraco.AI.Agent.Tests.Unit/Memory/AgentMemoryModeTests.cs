@@ -1,4 +1,6 @@
 // MEM-03 — Memory mode per agent (AC1-AC8)
+using System.Text.Json;
+
 using Microsoft.Extensions.Logging.Abstractions;
 
 using Moq;
@@ -6,6 +8,7 @@ using Moq;
 using Shouldly;
 
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Mapping;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Models;
 using Umbraco.Cms.Core.Mapping;
@@ -21,9 +24,6 @@ namespace Umbraco.AI.Agent.Tests.Unit.Memory;
 // Real entry point: AIMemoryContextProvider (T11) invoked as AIAgentFactory attaches it, with the real
 // AIMemoryService + AIMemoryTools over an in-memory IAIMemoryRepository fake. "The memory block" is the
 // text resource the provider appends to Umbraco.AI.AdditionalResources; "the tools" are AIContext.Tools.
-//
-// Pending specs: each body is the intended arrange/act/assert as comments, so this file compiles
-// before the types exist. The builder replaces the comments with code and removes the Skip.
 public class AgentMemoryModeTests
 {
     #region Happy path
@@ -119,91 +119,120 @@ public class AgentMemoryModeTests
 
     public class GivenAnAgentSetToOffAndAUserWithMemories
     {
+        private readonly MemoryTurn _turn;
+
         public GivenAnAgentSetToOffAndAUserWithMemories()
         {
-            // Agent MemoryMode = Off; user has "about you" and "you + this agent" memories.
+            var harness = new MemoryProviderHarness(AIAgentMemoryMode.Off);
+            harness.Memory.Repository.Seed(harness.Memory.AboutYou);
+            harness.Memory.Repository.Seed(harness.Memory.PrivateSpace);
+            _turn = harness.RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC3
-        [Fact(Skip = "Pending")]
-        public void Run_HasNoMemoryBlock()
-        {
-            // When: the user chats with it
-            // Then: memoryBlock.ShouldBeNull();
-        }
+        [Fact]
+        public void Run_HasNoMemoryBlock() => _turn.Block.ShouldBeNull();
     }
 
     public class GivenAnAgentSetToOff
     {
-        public GivenAnAgentSetToOff()
-        {
-            // Agent MemoryMode = Off.
-        }
+        private readonly MemoryTurn _turn = new MemoryProviderHarness(AIAgentMemoryMode.Off).RunTurnAsync().GetAwaiter().GetResult();
 
         // AC4
-        [Fact(Skip = "Pending")]
-        public void Run_HasNoMemoryTools()
-        {
-            // When: the user chats with it
-            // Then: (aiContext?.Tools ?? []).ShouldBeEmpty();  // no remember / forget
-        }
+        [Fact]
+        public void Run_HasNoMemoryTools() => _turn.ToolNames.ShouldBeEmpty();
     }
 
     public class GivenAWorkAgentAndAUserWithAboutYouMemories
     {
+        private readonly MemoryTurn _turn;
+        private readonly AIMemory _aboutYou;
+        private readonly AIMemory _space;
+
         public GivenAWorkAgentAndAUserWithAboutYouMemories()
         {
-            // Agent MemoryMode = Work; user has "about you" memories.
+            var harness = new MemoryProviderHarness(AIAgentMemoryMode.Work);
+            _aboutYou = harness.Memory.Repository.Seed(harness.Memory.AboutYou, text: "Likes tea");
+            _space = harness.Memory.Repository.Seed(harness.Memory.PrivateSpace, text: "Uses British spelling");
+            _turn = harness.RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC5
-        [Fact(Skip = "Pending")]
-        public void Run_MemoryBlockHasNoAboutYouMemories()
-        {
-            // When: the user chats with it
-            // Then: memoryBlock.ShouldNotContain(aboutYouMemory.Text);
-        }
+        [Fact]
+        public void Run_MemoryBlockHasNoAboutYouMemories() => _turn.Block.ShouldNotContain(_aboutYou.Text);
+
+        // AC5 (the space layer is still read)
+        [Fact]
+        public void Run_MemoryBlockHoldsTheSpaceMemory() => _turn.Block.ShouldContain(_space.Text);
     }
 
     public class GivenAWorkAndPersonAgentWithBothLayers
     {
+        private readonly MemoryTurn _turn;
+        private readonly AIMemory _aboutYou;
+        private readonly AIMemory _space;
+
         public GivenAWorkAndPersonAgentWithBothLayers()
         {
-            // Agent MemoryMode = WorkAndPerson; user has an "about you" memory and a memory in the
-            // chat's space (user-agent).
+            var harness = new MemoryProviderHarness(AIAgentMemoryMode.WorkAndPerson);
+            _aboutYou = harness.Memory.Repository.Seed(harness.Memory.AboutYou, text: "Likes tea");
+            _space = harness.Memory.Repository.Seed(harness.Memory.PrivateSpace, text: "Uses British spelling");
+            _turn = harness.RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC6
-        [Fact(Skip = "Pending")]
-        public void Run_MemoryBlockHoldsTheAboutYouMemory()
-        {
-            // When: the user chats with it
-            // Then: memoryBlock.ShouldContain(aboutYou.Text);
-        }
+        [Fact]
+        public void Run_MemoryBlockHoldsTheAboutYouMemory() => _turn.Block.ShouldContain(_aboutYou.Text);
 
         // AC6
-        [Fact(Skip = "Pending")]
-        public void Run_MemoryBlockHoldsTheSpaceMemory()
-        {
-            // When: the user chats with it
-            // Then: memoryBlock.ShouldContain(spaceMemory.Text);
-        }
+        [Fact]
+        public void Run_MemoryBlockHoldsTheSpaceMemory() => _turn.Block.ShouldContain(_space.Text);
     }
 
     public class GivenAnAgentWithSavedMemoriesSwitchedFromOffToWork
     {
+        private readonly MemoryTurn _turn;
+        private readonly AIMemory _space;
+
         public GivenAnAgentWithSavedMemoriesSwitchedFromOffToWork()
         {
-            // Agent has saved space memories; MemoryMode Off, then saved as Work.
+            var harness = new MemoryProviderHarness(AIAgentMemoryMode.Off);
+            _space = harness.Memory.Repository.Seed(harness.Memory.PrivateSpace, text: "Uses British spelling");
+            harness.RunTurnAsync().GetAwaiter().GetResult();
+            harness.Mode = AIAgentMemoryMode.Work;
+            _turn = harness.RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC8
-        [Fact(Skip = "Pending")]
-        public void Run_MemoryBlockHoldsTheSavedSpaceMemories()
+        [Fact]
+        public void Run_MemoryBlockHoldsTheSavedSpaceMemories() => _turn.Block.ShouldContain(_space.Text);
+    }
+
+    // A chat on a Work or WorkAndPerson agent that is then set to Off keeps no old list for when it is turned on again.
+    public class GivenAWorkspaceChatWhoseAgentWasSetToOffAndBackOn
+    {
+        private readonly MemoryTurn _afterOn;
+        private readonly AIMemory _early;
+
+        public GivenAWorkspaceChatWhoseAgentWasSetToOffAndBackOn()
         {
-            // When: a user chats with it
-            // Then: memoryBlock.ShouldContain(spaceMemory.Text);
+            var harness = new MemoryProviderHarness(AIAgentMemoryMode.Work);
+            _early = harness.Memory.Repository.Seed(harness.Memory.PrivateSpace, text: "Early memory");
+            var first = harness.RunTurnAsync().GetAwaiter().GetResult();
+
+            harness.Mode = AIAgentMemoryMode.Off;
+            var off = harness.RunTurnAsync(first.Session).GetAwaiter().GetResult();
+
+            harness.Memory.Service.DeleteMemoryAsync(_early.Id, harness.Memory.UserKey).GetAwaiter().GetResult();
+            harness.Mode = AIAgentMemoryMode.Work;
+            _afterOn = harness.RunTurnAsync(off.Session).GetAwaiter().GetResult();
         }
+
+        [Fact]
+        public void BackOn_BlockIsBuiltAgainWithoutTheDeletedMemory() => _afterOn.Block.ShouldNotContain(_early.Text);
+
+        [Fact]
+        public void BackOn_NoChangeNoteIsAdded() => (_afterOn.PendingSystemMessage ?? string.Empty).ShouldNotContain("changed since this chat started");
     }
 
     #endregion
@@ -212,18 +241,32 @@ public class AgentMemoryModeTests
 
     public class GivenAWorkAgent
     {
-        public GivenAWorkAgent()
-        {
-            // Agent MemoryMode = Work; tools taken from the provider's AIContext.
-        }
+        private readonly JsonElement _result;
 
-        // AC7
-        [Fact(Skip = "Pending")]
+        public GivenAWorkAgent()
+            => _result = new MemoryToolsHarness(aboutYouAllowed: false)
+                .CallAsync("remember", new { text = "Likes tea", layer = "about_you" }).GetAwaiter().GetResult();
+
+        // AC7: the tools of a Work run are built with "about you" off
+        [Fact]
         public void RememberAboutYou_IsNotSavedWithAReason()
-        {
-            // When: remember is called with layer: "about_you"
-            // Then: (result.Status, string.IsNullOrEmpty(result.Reason)).ShouldBe(("not_saved", false));
-        }
+            => (MemoryToolsHarness.Status(_result), string.IsNullOrEmpty(MemoryToolsHarness.Reason(_result))).ShouldBe(("not_saved", false));
+    }
+
+    // AC7: the same, with the tools the provider offers on a Work agent
+    public class GivenAWorkAgentRunThroughTheProvider
+    {
+        private readonly MemoryProviderHarness _harness = new(AIAgentMemoryMode.Work);
+        private readonly MemoryTurn _turn;
+
+        public GivenAWorkAgentRunThroughTheProvider()
+            => _turn = _harness.RunTurnAsync(null, null, ("remember", new { text = "Likes tea", layer = "about_you" })).GetAwaiter().GetResult();
+
+        [Fact]
+        public void RememberAboutYou_StoresNothing() => _harness.Memory.Repository.Stored.ShouldBeEmpty();
+
+        [Fact]
+        public void Run_OffersTheTools() => _turn.ToolNames.ShouldBe(["remember", "forget"], ignoreOrder: true);
     }
 
     #endregion

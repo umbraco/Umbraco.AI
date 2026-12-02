@@ -130,18 +130,20 @@ public class YourAIMemoryTests
 
     public class GivenAWorkAndPersonAgentAndTheSwitchTurnedOff
     {
+        private readonly MemoryTurn _turn;
+        private readonly AIMemory _aboutYou;
+
         public GivenAWorkAndPersonAgentAndTheSwitchTurnedOff()
         {
-            // Agent WorkAndPerson; user has "about you" memories; PUT preferences { aboutYouEnabled: false }.
+            // The switch the user flips on Your AI is stored as the user's preference.
+            var harness = new MemoryProviderHarness(Umbraco.AI.Agent.Core.Agents.AIAgentMemoryMode.WorkAndPerson) { PersonalPreference = false };
+            _aboutYou = harness.Memory.Repository.Seed(harness.Memory.AboutYou, text: "Likes tea");
+            _turn = harness.RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC5
-        [Fact(Skip = "Pending")]
-        public void Run_MemoryBlockHasNoAboutYouMemories()
-        {
-            // When: the user chats
-            // Then: memoryBlock.ShouldNotContain(aboutYou.Text);
-        }
+        [Fact]
+        public void Run_MemoryBlockHasNoAboutYouMemories() => _turn.Block.ShouldNotContain(_aboutYou.Text);
     }
 
     public class GivenOptInAndAUserWhoNeverTouchedTheSwitch

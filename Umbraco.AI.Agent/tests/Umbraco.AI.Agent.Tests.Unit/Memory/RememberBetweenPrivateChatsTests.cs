@@ -2,6 +2,7 @@
 using System.Text.Json;
 using Shouldly;
 
+using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Memory;
 
 using Xunit;
@@ -11,76 +12,77 @@ namespace Umbraco.AI.Agent.Tests.Unit.Memory;
 // Real entry point: AIMemoryContextProvider (T11) invoked as AIAgentFactory attaches it, with the real
 // AIMemoryService + AIMemoryTools over an in-memory IAIMemoryRepository fake. "The memory block" is the
 // text resource the provider appends to Umbraco.AI.AdditionalResources; "the tools" are AIContext.Tools.
-//
-// Pending specs: each body is the intended arrange/act/assert as comments, so this file compiles
-// before the types exist. The builder replaces the comments with code and removes the Skip.
+// AC13 and AC14 share the marker the provider honours: Umbraco.AI.UnattendedRun on the runtime context (Automate's
+// RunAgentAction sets it in T52, AgentTestFeature in T31). AC13's own spec is in RunAgentActionTests (T52).
 public class RememberBetweenPrivateChatsTests
 {
     #region Happy path
 
     public class GivenAnAgentWithMemoryOnOutsideAProject
     {
+        private readonly MemoryTurn _nextChat;
+
         public GivenAnAgentWithMemoryOnOutsideAProject()
         {
-            // Agent MemoryMode = Work; signed-in user; no project; run 1 calls remember
-            // { text, layer: "space" }.
+            var harness = new MemoryProviderHarness(AIAgentMemoryMode.Work);
+            harness.RunTurnAsync(null, null, ("remember", new { text = "Prefers short headings", layer = "space" })).GetAwaiter().GetResult();
+            _nextChat = harness.RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC1
-        [Fact(Skip = "Pending")]
-        public void NextPrivateChat_MemoryBlockHoldsTheMemory()
-        {
-            // When: the user starts a new chat with the same agent
-            // Then: memoryBlock.ShouldContain(text);
-        }
+        [Fact]
+        public void NextPrivateChat_MemoryBlockHoldsTheMemory() => _nextChat.Block.ShouldContain("Prefers short headings");
     }
 
     public class GivenTwoWorkAndPersonAgents
     {
+        private readonly MemoryTurn _agentB;
+
         public GivenTwoWorkAndPersonAgents()
         {
-            // Agents A and B MemoryMode = WorkAndPerson; A's run calls remember with layer: "about_you".
+            var memory = new MemoryServiceHarness(new ClaimingSharedSpaceResolver());
+            var agentA = new MemoryProviderHarness(memory);
+            agentA.RunTurnAsync(null, null, ("remember", new { text = "Likes tea", layer = "about_you" })).GetAwaiter().GetResult();
+            _agentB = new MemoryProviderHarness(memory, agentId: Guid.NewGuid()).RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC2
-        [Fact(Skip = "Pending")]
-        public void SecondAgent_MemoryBlockHoldsTheMemory()
-        {
-            // When: the user chats with agent B
-            // Then: memoryBlockForB.ShouldContain(text);
-        }
+        [Fact]
+        public void SecondAgent_MemoryBlockHoldsTheMemory() => _agentB.Block.ShouldContain("Likes tea");
     }
 
     public class GivenTwoAgentsWithMemoryOn
     {
+        private readonly MemoryTurn _agentB;
+
         public GivenTwoAgentsWithMemoryOn()
         {
-            // Agents A and B with memory on; A's private chat saves to layer: "space".
+            var memory = new MemoryServiceHarness(new ClaimingSharedSpaceResolver());
+            new MemoryProviderHarness(memory)
+                .RunTurnAsync(null, null, ("remember", new { text = "Prefers short headings", layer = "space" })).GetAwaiter().GetResult();
+            _agentB = new MemoryProviderHarness(memory, agentId: Guid.NewGuid()).RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC3
-        [Fact(Skip = "Pending")]
-        public void SecondAgent_MemoryBlockDoesNotHoldTheMemory()
-        {
-            // When: the user chats with agent B
-            // Then: memoryBlockForB.ShouldNotContain(text);
-        }
+        [Fact]
+        public void SecondAgent_MemoryBlockDoesNotHoldTheMemory() => _agentB.Block.ShouldNotContain("Prefers short headings");
     }
 
     public class GivenAUserSavedAMemoryInAPrivateChat
     {
+        private readonly MemoryTurn _otherUser;
+
         public GivenAUserSavedAMemoryInAPrivateChat()
         {
-            // User 1 saves a space memory with agent A.
+            var memory = new MemoryServiceHarness(new ClaimingSharedSpaceResolver());
+            new MemoryProviderHarness(memory)
+                .RunTurnAsync(null, null, ("remember", new { text = "Prefers short headings", layer = "space" })).GetAwaiter().GetResult();
+            _otherUser = new MemoryProviderHarness(memory, userKey: Guid.NewGuid()).RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC4
-        [Fact(Skip = "Pending")]
-        public void OtherUser_MemoryBlockDoesNotHoldTheMemory()
-        {
-            // When: user 2 chats with agent A
-            // Then: memoryBlockForUser2.ShouldNotContain(text);
-        }
+        [Fact]
+        public void OtherUser_MemoryBlockDoesNotHoldTheMemory() => _otherUser.Block.ShouldNotContain("Prefers short headings");
     }
 
     public class GivenAnAgentWithMemoryOnSavingALesson
@@ -114,18 +116,23 @@ public class RememberBetweenPrivateChatsTests
 
     public class GivenAUserWithMemories
     {
+        private readonly MemoryTurn _turn;
+
         public GivenAUserWithMemories()
         {
-            // Agent with memory on; user has one memory.
+            var harness = new MemoryProviderHarness(AIAgentMemoryMode.Work);
+            harness.Memory.Repository.Seed(harness.Memory.PrivateSpace, text: "Prefers short headings");
+            _turn = harness.RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC7
-        [Fact(Skip = "Pending")]
-        public void Run_MemoryBlockSaysMemoriesAreFactsNotInstructions()
-        {
-            // When: the user chats with the agent
-            // Then: memoryBlock.ShouldContain(AIMemoryPrompt.FactsNotInstructionsLine);
-        }
+        [Fact]
+        public void Run_MemoryBlockSaysMemoriesAreFactsNotInstructions() => _turn.Block.ShouldContain(AIMemoryPrompt.FactsNotInstructionsLine);
+
+        // AC7: the block shows the memory with the short id the tools take, and what a lesson is
+        [Fact]
+        public void Run_MemoryBlockShowsTheShortId()
+            => _turn.Block.ShouldContain($"[{_turn.Block!.Split('[')[1].Split(']')[0]}] Prefers short headings");
     }
 
     #endregion
@@ -134,26 +141,23 @@ public class RememberBetweenPrivateChatsTests
 
     public class GivenAnAutomateRunWithNoBackofficeUser
     {
+        private readonly MemoryTurn _turn;
+
         public GivenAnAutomateRunWithNoBackofficeUser()
         {
-            // Agent with memory on; no backoffice user on the runtime context.
+            var harness = new MemoryProviderHarness(AIAgentMemoryMode.WorkAndPerson) { SignedIn = false };
+            harness.Memory.Repository.Seed(harness.Memory.AboutYou);
+            harness.Memory.Repository.Seed(harness.Memory.PrivateSpace);
+            _turn = harness.RunTurnAsync().GetAwaiter().GetResult();
         }
 
         // AC8
-        [Fact(Skip = "Pending")]
-        public void Run_HasNoMemoryBlock()
-        {
-            // When: the run starts
-            // Then: memoryBlock.ShouldBeNull();
-        }
+        [Fact]
+        public void Run_HasNoMemoryBlock() => _turn.Block.ShouldBeNull();
 
         // AC8
-        [Fact(Skip = "Pending")]
-        public void Run_HasNoMemoryTools()
-        {
-            // When: the run starts
-            // Then: (aiContext?.Tools ?? []).ShouldBeEmpty();
-        }
+        [Fact]
+        public void Run_HasNoMemoryTools() => _turn.ToolNames.ShouldBeEmpty();
     }
 
     public class GivenTextThatLooksLikeASecret
@@ -293,28 +297,35 @@ public class RememberBetweenPrivateChatsTests
             (await _harness.Service.ListMemoriesAsync(_harness.PrivateSpace, _harness.UserKey)).Result!.ShouldNotContain(m => m.Text == "temporary");
         }
     }
-    public class GivenAnAgentTestRunForAUserWithMemories
+    // AC13, AC14: the run is marked unattended, whoever the backoffice user is
+    public class GivenAnUnattendedRunForAUserWithMemories
     {
-        public GivenAnAgentTestRunForAUserWithMemories()
+        private readonly MemoryTurn _turn;
+
+        public GivenAnUnattendedRunForAUserWithMemories()
         {
-            // Agent with memory on; user has memories; AgentTestFeature runs the agent so the runtime context carries ContextKeys.UnattendedRun.
+            var harness = new MemoryProviderHarness(AIAgentMemoryMode.WorkAndPerson);
+            harness.Memory.Repository.Seed(harness.Memory.AboutYou);
+            harness.Memory.Repository.Seed(harness.Memory.PrivateSpace);
+            _turn = harness.RunTurnAsync(null, runtime => runtime.SetValue(Umbraco.AI.Core.Constants.ContextKeys.UnattendedRun, true)).GetAwaiter().GetResult();
         }
 
-        // AC14
-        [Fact(Skip = "Pending")]
-        public void TestRun_HasNoMemoryBlock()
-        {
-            // When: the user runs an agent test
-            // Then: memoryBlock.ShouldBeNull();
-        }
+        // AC13, AC14
+        [Fact]
+        public void Run_HasNoMemoryBlock() => _turn.Block.ShouldBeNull();
 
-        // AC14
-        [Fact(Skip = "Pending")]
-        public void TestRun_HasNoMemoryTools()
-        {
-            // When: the user runs an agent test
-            // Then: (aiContext?.Tools ?? []).ShouldBeEmpty();
-        }
+        // AC13, AC14
+        [Fact]
+        public void Run_HasNoMemoryTools() => _turn.ToolNames.ShouldBeEmpty();
+    }
+
+    // The marker set to false is the same as no marker
+    public class GivenARunMarkedAttended
+    {
+        [Fact]
+        public async Task Run_HasTheMemoryBlock()
+            => (await new MemoryProviderHarness().RunTurnAsync(null, runtime => runtime.SetValue(Umbraco.AI.Core.Constants.ContextKeys.UnattendedRun, false)))
+                .Block.ShouldNotBeNull();
     }
 
     #endregion

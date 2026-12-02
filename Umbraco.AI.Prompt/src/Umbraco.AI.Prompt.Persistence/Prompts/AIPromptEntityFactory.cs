@@ -33,6 +33,7 @@ internal static class AIPromptEntityFactory
             Instructions = entity.Instructions,
             ProfileId = entity.ProfileId,
             ContextIds = contextIds,
+            KnowledgeSetIds = DeserializeStringList(entity.KnowledgeSetIds),
             GuardrailIds = guardrailIds,
             AllowedUserGroupIds = allowedUserGroupIds,
             Tags = tags,
@@ -63,6 +64,7 @@ internal static class AIPromptEntityFactory
             Instructions = aiPrompt.Instructions,
             ProfileId = aiPrompt.ProfileId,
             ContextIds = SerializeGuidList(aiPrompt.ContextIds),
+            KnowledgeSetIds = SerializeStringList(aiPrompt.KnowledgeSetIds),
             GuardrailIds = SerializeGuidList(aiPrompt.GuardrailIds),
             AllowedUserGroupIds = SerializeGuidList(aiPrompt.AllowedUserGroupIds),
             Tags = SerializeTags(aiPrompt.Tags),
@@ -90,6 +92,7 @@ internal static class AIPromptEntityFactory
         entity.Instructions = aiPrompt.Instructions;
         entity.ProfileId = aiPrompt.ProfileId;
         entity.ContextIds = SerializeGuidList(aiPrompt.ContextIds);
+        entity.KnowledgeSetIds = SerializeStringList(aiPrompt.KnowledgeSetIds);
         entity.GuardrailIds = SerializeGuidList(aiPrompt.GuardrailIds);
         entity.AllowedUserGroupIds = SerializeGuidList(aiPrompt.AllowedUserGroupIds);
         entity.Tags = SerializeTags(aiPrompt.Tags);
@@ -144,6 +147,28 @@ internal static class AIPromptEntityFactory
         catch
         {
             return null;
+        }
+    }
+
+    private static string? SerializeStringList(IReadOnlyList<string> values)
+    {
+        return values.Count == 0 ? null : JsonSerializer.Serialize(values, JsonOptions);
+    }
+
+    private static IReadOnlyList<string> DeserializeStringList(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return [];
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json, JsonOptions) ?? [];
+        }
+        catch (JsonException)
+        {
+            return [];
         }
     }
 

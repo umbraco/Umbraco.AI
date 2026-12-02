@@ -202,6 +202,56 @@ public class AIAgentServiceExecutionTests
             new AIPermissionService(Mock.Of<IBackOfficeSecurityAccessor>()),
             null); // IBackOfficeSecurityAccessor
 
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAgentAsync_PutsKnowledgeSetKeysOnTheRun(bool withOverride)
+    {
+        // Arrange
+        var agent = CreateAgent(TestAgentId);
+        ((AIStandardAgentConfig)agent.Config!).KnowledgeSetIds = ["engage"];
+        var repositoryMock = new Mock<IAIAgentRepository>();
+        repositoryMock
+            .Setup(x => x.GetByIdAsync(TestAgentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(agent);
+
+        IReadOnlyDictionary<string, object?>? captured = null;
+        var agentFactoryMock = new Mock<IAIAgentFactory>();
+        agentFactoryMock
+            .Setup(x => x.CreateAgentAsync(
+                agent,
+                It.IsAny<IEnumerable<AIRequestContextItem>?>(),
+                It.IsAny<IEnumerable<AITool>?>(),
+                It.IsAny<IReadOnlyDictionary<string, object?>?>(),
+                It.IsAny<AIApprovalPolicy>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<AIAgent, IEnumerable<AIRequestContextItem>?, IEnumerable<AITool>?, IReadOnlyDictionary<string, object?>?, AIApprovalPolicy, CancellationToken>(
+                (_, _, _, properties, _, _) => captured = properties)
+            .ReturnsAsync(CreateRespondingAgent());
+
+        var eventAggregatorMock = new Mock<IEventAggregator>();
+        var service = CreateService(repositoryMock.Object, agentFactoryMock.Object, eventAggregatorMock.Object);
+
+        // Act
+        await service.RunAgentAsync(
+            TestAgentId,
+            [new ChatMessage(ChatRole.User, "Hello")],
+            new AIAgentExecutionOptions { KnowledgeSetIdsOverride = withOverride ? ["commerce"] : null },
+            CancellationToken.None);
+
+        // Assert — the agent's own list is always on the run; the override only when given.
+        captured.ShouldNotBeNull();
+        captured![AI.Core.Constants.ContextKeys.KnowledgeSetIds].ShouldBe(new[] { "engage" });
+        if (withOverride)
+        {
+            captured[AI.Core.Constants.ContextKeys.KnowledgeSetIdsOverride].ShouldBe(new[] { "commerce" });
+        }
+        else
+        {
+            captured.ContainsKey(AI.Core.Constants.ContextKeys.KnowledgeSetIdsOverride).ShouldBeFalse();
+        }
+    }
+
     [Fact]
     public async Task StreamAgentAGUIAsync_ForwardsOptionsAdditionalPropertiesToAgentFactory()
     {

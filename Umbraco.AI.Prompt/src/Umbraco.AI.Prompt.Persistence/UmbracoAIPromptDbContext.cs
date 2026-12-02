@@ -95,6 +95,9 @@ public class UmbracoAIPromptDbContext : DbContext
             entity.Property(e => e.ContextIds)
                 .HasMaxLength(4000);
 
+            entity.Property(e => e.KnowledgeSetIds)
+                .HasMaxLength(4000);
+
             entity.Property(e => e.GuardrailIds)
                 .HasMaxLength(4000);
 

@@ -49,6 +49,11 @@ public class PromptResponseModel
     public IEnumerable<Guid> ContextIds { get; set; } = [];
 
     /// <summary>
+    /// Knowledge set IDs the prompt can look up.
+    /// </summary>
+    public IEnumerable<string> KnowledgeSetIds { get; set; } = [];
+
+    /// <summary>
     /// Guardrail IDs for safety and compliance checks.
     /// </summary>
     public IEnumerable<Guid> GuardrailIds { get; set; } = [];

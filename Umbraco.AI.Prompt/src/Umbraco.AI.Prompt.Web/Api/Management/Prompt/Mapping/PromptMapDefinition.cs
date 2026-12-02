@@ -55,6 +55,7 @@ internal class PromptMapDefinition(IShortStringHelper shortStringHelper) : IMapD
         target.Description = source.Description;
         target.ProfileId = source.ProfileId;
         target.ContextIds = source.ContextIds?.ToList() ?? [];
+        target.KnowledgeSetIds = source.KnowledgeSetIds?.ToList() ?? [];
         target.GuardrailIds = source.GuardrailIds?.ToList() ?? [];
         target.Tags = source.Tags?.ToList() ?? [];
         target.AllowedUserGroupIds = source.AllowedUserGroupIds?.Distinct().ToList() ?? [];
@@ -77,6 +78,7 @@ internal class PromptMapDefinition(IShortStringHelper shortStringHelper) : IMapD
         target.Description = source.Description;
         target.ProfileId = source.ProfileId;
         target.ContextIds = source.ContextIds?.ToList() ?? [];
+        target.KnowledgeSetIds = source.KnowledgeSetIds?.ToList() ?? [];
         target.GuardrailIds = source.GuardrailIds?.ToList() ?? [];
         target.Tags = source.Tags?.ToList() ?? [];
 
@@ -104,6 +106,7 @@ internal class PromptMapDefinition(IShortStringHelper shortStringHelper) : IMapD
         target.RequiresSelection = AITemplateExpression.ReferencesSelection(source.Instructions);
         target.ProfileId = source.ProfileId;
         target.ContextIds = source.ContextIds;
+        target.KnowledgeSetIds = source.KnowledgeSetIds;
         target.GuardrailIds = source.GuardrailIds;
         target.Tags = source.Tags;
         target.AllowedUserGroupIds = source.AllowedUserGroupIds;

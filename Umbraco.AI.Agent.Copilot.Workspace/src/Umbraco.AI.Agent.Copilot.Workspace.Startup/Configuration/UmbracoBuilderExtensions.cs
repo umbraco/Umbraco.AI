@@ -1,3 +1,5 @@
+using Umbraco.AI.Agent.Conversations.Core.Conversations;
+using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.AI.Agent.Conversations.Persistence.Configuration;
 using Umbraco.AI.Agent.Conversations.Web.Configuration;
@@ -7,6 +9,7 @@ using Umbraco.AI.Agent.Copilot.Workspace.Web.Configuration;
 using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Extensions;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Extensions;
 
@@ -34,6 +37,10 @@ public static class UmbracoBuilderExtensions
 
         // Project and shared-chat memory spaces: ahead of the built-in user-agent fallback so it stays last.
         AddWorkspaceMemorySpaceResolvers(builder.AIMemorySpaceResolvers());
+
+        // Memory goes with the project or shared chat it belongs to.
+        builder.AddNotificationAsyncHandler<AIProjectDeletedNotification, ProjectDeletedMemoryHandler>();
+        builder.AddNotificationAsyncHandler<AIConversationDeletedNotification, ConversationDeletedMemoryHandler>();
 
         return builder;
     }

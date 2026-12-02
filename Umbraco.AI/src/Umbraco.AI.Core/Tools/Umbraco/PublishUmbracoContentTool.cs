@@ -40,7 +40,9 @@ public class PublishUmbracoContentTool(
             return new PublishUmbracoContentResult(false, "Content key cannot be empty.");
         }
 
-        IReadOnlyCollection<string>? cultures = string.IsNullOrWhiteSpace(args.Culture) ? null : [args.Culture];
+        // Check the user's language access for every culture the publish touches, like the backoffice
+        // does and like unpublish. Without a culture, that's every culture a variant item has.
+        var cultures = await ContentCultureResolver.GetAffectedCulturesAsync(contentEditingService, args.Key, args.Culture);
         var authResult = await authorizer.AuthorizeContentAsync(ActionPublish.ActionLetter, args.Key, cultures);
         if (!authResult.IsAuthorized)
         {

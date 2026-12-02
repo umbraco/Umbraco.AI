@@ -403,13 +403,15 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
                 .Where(ancestorNames.ContainsKey)
                 .Select(id => ancestorNames[id]));
 
+        // Only published pages have a URL.
+        var url = content.Published ? umbracoContext.Content?.GetById(content.Key)?.Url() : null;
+
         return new UmbracoSearchResultItem(
             content.Key,
             content.Name ?? string.Empty,
             "content",
             content.ContentTypeAlias,
-            // Only published pages have a URL.
-            content.Published ? umbracoContext.Content?.GetById(content.Key)?.Url() : null,
+            url,
             null,
             score,
             content.UpdateDate,

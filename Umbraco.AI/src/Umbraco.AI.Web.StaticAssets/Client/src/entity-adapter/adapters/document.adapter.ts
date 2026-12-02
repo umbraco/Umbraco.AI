@@ -357,7 +357,15 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
             active ? active.culture : (change.culture ?? null),
             active ? active.segment : (change.segment ?? null),
         );
-        const refusal = getPropertyWriteRefusal(ctx, property, datasetVariantId, change);
+        // CMS 19 locks a language the user can't edit with write rules keyed on that language as the
+        // dataset (not the readOnlyGuard) when the user may edit shared data, so a write to a culture
+        // other than the one in view is also checked with that culture as the dataset.
+        const targetDatasetVariantId = new UmbVariantId(change.culture ?? null, change.segment ?? null);
+        const refusal =
+            getPropertyWriteRefusal(ctx, property, datasetVariantId, change) ??
+            (active && !targetDatasetVariantId.equal(datasetVariantId)
+                ? getPropertyWriteRefusal(ctx, property, targetDatasetVariantId, change)
+                : undefined);
         if (refusal) {
             return { success: false, error: refusal };
         }

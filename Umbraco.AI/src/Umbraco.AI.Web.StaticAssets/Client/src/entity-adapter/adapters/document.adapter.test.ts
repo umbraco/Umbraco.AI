@@ -183,6 +183,35 @@ describe("UaiDocumentAdapter.applyValueChange write guard", () => {
         expect(datasetVariantId.culture).toBe("da-DK");
     });
 
+    it("refuses a write to a culture whose write rules are keyed on that culture as the dataset (CMS 19)", async () => {
+        // CMS 19 shape for a user with invariant-for-variant access but no en-US access: a property rule
+        // with variantId and datasetVariantId both en-US. da-DK is in view.
+        const getIsPermittedForVariantAndProperty = vi.fn(
+            (property: { culture: string | null }, _type: unknown, dataset: { culture: string | null }) =>
+                !(property.culture === "en-US" && dataset.culture === "en-US"),
+        );
+        const { ctx, setPropertyValue } = workspace(
+            {
+                getIsPermittedForVariantAndProperty,
+                getRules: () => [
+                    {
+                        permitted: false,
+                        message: "You do not have permission to edit this culture",
+                        variantId: { culture: "en-US" },
+                        datasetVariantId: { culture: "en-US" },
+                    },
+                ],
+            },
+            undefined,
+            { variesByCulture: true },
+        );
+
+        const result = await adapter.applyValueChange(ctx, { path: "title", value: "New", culture: "en-US" });
+
+        expect(result).toEqual({ success: false, error: "You do not have permission to edit this culture" });
+        expect(setPropertyValue).not.toHaveBeenCalled();
+    });
+
     it("refuses with the rule's message when the read-only guard marks the edited variant read-only", async () => {
         const { ctx, setPropertyValue } = workspace({ getIsPermittedForVariantAndProperty: () => true }, undefined, {
             readOnlyGuard: {

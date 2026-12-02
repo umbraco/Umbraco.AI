@@ -218,6 +218,7 @@ public static partial class UmbracoBuilderExtensions
         builder.AISettingsProviders();
         services.AddSingleton<IAISettingsRepository, InMemoryAISettingsRepository>();
         services.AddSingleton<IAISettingsService, AISettingsService>();
+        builder.CacheRefreshers().Add<AISettingsCacheRefresher>();
 
         // Unified versioning service
         services.Configure<AIVersionCleanupPolicy>(config.GetSection("Umbraco:AI:VersionCleanupPolicy"));

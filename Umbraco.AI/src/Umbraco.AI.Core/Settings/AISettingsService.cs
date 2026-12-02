@@ -16,20 +16,23 @@ internal sealed class AISettingsService : IAISettingsService
     private readonly IAppPolicyCache _cache;
     private readonly IEventAggregator _eventAggregator;
     private readonly AISettingsProviderCollection _providers;
+    private readonly DistributedCache _distributedCache;
 
-    private const string SettingsCacheKey = "Umbraco.AI.Settings";
+    internal const string SettingsCacheKey = "Umbraco.AI.Settings";
 
     public AISettingsService(
         IAISettingsRepository repository,
         IAppPolicyCache cache,
         IEventAggregator eventAggregator,
         AISettingsProviderCollection providers,
+        DistributedCache distributedCache,
         IBackOfficeSecurityAccessor? backOfficeSecurityAccessor = null)
     {
         _repository = repository;
         _cache = cache;
         _eventAggregator = eventAggregator;
         _providers = providers;
+        _distributedCache = distributedCache;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
     }
 
@@ -76,7 +79,9 @@ internal sealed class AISettingsService : IAISettingsService
 
         // Perform save
         var settingResult = ApplyDefaults(await _repository.SaveAsync(settings, userId, cancellationToken));
-        _cache.Insert(SettingsCacheKey, () => settingResult);
+
+        // Clears the cached settings on every server (this one included), so the next read reloads them.
+        _distributedCache.RefreshAll(AISettingsCacheRefresher.UniqueId);
 
         // Publish saved notification (after save)
         var savedNotification = new AISettingsSavedNotification(settingResult, messages)

@@ -14,6 +14,7 @@ using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Scoping;
+using Umbraco.Cms.Core.Sync;
 
 namespace Umbraco.AI.Tests.Unit.Api.Management.Settings;
 
@@ -21,8 +22,8 @@ namespace Umbraco.AI.Tests.Unit.Api.Management.Settings;
 // DefaultDecisionProfileSettingsTests), over the real AISettingsService with a provider registering
 // Test.Flag (bool, default true) and a repository backed by the real AISettingsFactory over raw rows.
 //
-// AC11 is a cache-refresher check: no CMS integration harness exists in the unit project, so it stays
-// pending until the refresher is built (it needs UmbracoIntegrationTest with caching switched on).
+// AC11 (a second server reads the new value after a save) is covered by AISettingsCacheRefresherTests in
+// Umbraco.AI.Tests.Integration.Cms, which needs the CMS integration harness with cache refreshers on.
 public class AddOnSettingsTests
 {
     private sealed class FlagProvider : IAISettingsProvider
@@ -53,13 +54,18 @@ public class AddOnSettingsTests
         public Task<AISettings> SaveSettingsAsync(AISettings settings, CancellationToken cancellationToken = default) => Task.FromResult(settings);
     }
 
+    // DistributedCache looks the refresher up by id; the messenger is a mock, so nothing else runs.
+    private static readonly ICacheRefresher SettingsRefresher = Mock.Of<ICacheRefresher>(
+        r => r.RefresherUniqueId == AISettingsCacheRefresher.UniqueId);
+
     private sealed class Harness
     {
         public Harness(bool registerFlag = true)
         {
             var providers = new AISettingsProviderCollection(() => registerFlag ? [new FlagProvider()] : []);
             Repository = new RowBackedRepository(providers);
-            Service = new AISettingsService(Repository, NoAppCache.Instance, Mock.Of<IEventAggregator>(), providers);
+            Service = new AISettingsService(Repository, NoAppCache.Instance, Mock.Of<IEventAggregator>(), providers,
+                new DistributedCache(Mock.Of<IServerMessenger>(), new CacheRefresherCollection(() => [SettingsRefresher])));
             Mapper = new UmbracoMapper(
                 new MapDefinitionCollection(() => new IMapDefinition[] { new SettingsMapDefinition() }),
                 Mock.Of<ICoreScopeProvider>(),
@@ -157,22 +163,6 @@ public class AddOnSettingsTests
             }).ShouldBeAssignableTo<OkObjectResult>();
 
             _h.Repository.Rows.Single(r => r.Key == "Old.Addon.Flag").Value.ShouldBe("true");
-        }
-    }
-
-    public class GivenTwoServersSharingOneDatabase
-    {
-        public GivenTwoServersSharingOneDatabase()
-        {
-            // Two AISettingsService instances over one repository, each with settings cached; Test.Flag read on both.
-        }
-
-        // AC11
-        [Fact(Skip = "Pending")]
-        public void SecondServer_ReadsTheNewValueAfterASaveOnTheFirst()
-        {
-            // When: PUT Test.Flag = false on the first server, and the cache refresher runs for the second
-            // Then: (await secondServer.GetSettingValueAsync<bool>("Test.Flag")).ShouldBeFalse();
         }
     }
 

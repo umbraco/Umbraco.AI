@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Core.Analytics;
 using Umbraco.AI.Core.Analytics.Usage;
 using Umbraco.AI.Core.AuditLog;
@@ -7,8 +8,8 @@ using Umbraco.AI.Core.Chat;
 using Umbraco.AI.Core.Chat.Middleware;
 using Umbraco.AI.Core.Connections;
 using Umbraco.AI.Core.Contexts;
-using Umbraco.AI.Core.Embeddings;
 using Umbraco.AI.Core.EditableModels;
+using Umbraco.AI.Core.Embeddings;
 using Umbraco.AI.Core.Guardrails;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Observability;
@@ -24,6 +25,7 @@ using Umbraco.AI.Tests.Common.Builders;
 using Umbraco.AI.Tests.Common.Fakes;
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Sync;
 
 #pragma warning disable MEAI001 // ISpeechToTextClient / IImageGenerator are experimental in M.E.AI
 #pragma warning disable UMBRACOAI_IMAGEGEN // Exercises the experimental image-generation tracking middleware
@@ -250,6 +252,8 @@ public class AIOperationTrackerDiResolutionTests : IDisposable
         services.AddSingleton<IAppPolicyCache>(NoAppCache.Instance);
         services.AddSingleton<IAISettingsRepository, InMemoryAISettingsRepository>();
         services.AddSingleton<IAISettingsService, AISettingsService>();
+        services.AddSingleton(new AISettingsProviderCollection(() => []));
+        services.AddSingleton(new DistributedCache(new Mock<IServerMessenger>().Object, new CacheRefresherCollection(() => [])));
 
         // Event aggregator (required by services that publish notifications)
         services.AddSingleton(new Mock<IEventAggregator>().Object);

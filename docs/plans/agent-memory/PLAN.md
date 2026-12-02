@@ -216,7 +216,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: the listed specs, plus MEM-06 AC10-AC13, green.
   depends-on: T9, T29
 
-- [ ] **T11** - story: MEM-03 (AC3-AC7), MEM-04 (AC1-AC4, AC7, AC8, AC13, AC14), MEM-08 (AC1-AC5,
+- [x] **T11** - story: MEM-03 (AC3-AC7), MEM-04 (AC1-AC4, AC7, AC8, AC13, AC14), MEM-08 (AC1-AC5,
   AC7-AC12), MEM-02 (AC3-AC5), MEM-12 (AC5, block side; from T8, which covers the resolver half). `AIMemoryContextProvider` and `AIMemoryPrompt`: resolve the space,
   load both layers, append the block as a text resource to `Umbraco.AI.AdditionalResources`,
   freeze the injected list in the `AgentSession` state with its fingerprint (space type and key,

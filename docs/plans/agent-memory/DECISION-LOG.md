@@ -330,3 +330,7 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Short ids are 32-char no-dash Guid prefixes, min 8, lengthened per run; later saves can make a held id ambiguous, which is refused not guessed (feature-build, task T10, agent)
 - **02-12-2026** Outside content for checks: last user message attachments, tool results after it (minus remember/forget), entity/element parts from runtime context, Always AdditionalResources minus the memory block (feature-build, task T10, agent)
 - **02-12-2026** remember expires is YYYY-MM-DD stored as start of next UTC day; empty/over-300 text refused before save checks to save the Decision model call (feature-build, task T10, agent)
+- **02-12-2026** AIMemoryContextProviderFactory (internal) added so T12 injects one type into AIAgentFactory and calls Create(agentId, memoryMode) (feature-build, task 11, agent)
+- **02-12-2026** Session state stores an internal snapshot (id, space type, kind, text, expiry) plus a string fingerprint key, not AIMemory; unreadable state is treated as no state and the block is rebuilt (feature-build, task 11, agent)
+- **02-12-2026** Change note says 'removed: N memories shown earlier' and never repeats deleted text, so deleted text leaves the prompt at once (feature-build, task 11, agent)
+- **02-12-2026** MEM-08 AC1 order (after AI Context, before history) is not unit-provable because AIContextInjectingChatClient is internal to core; T12 live check must look at the run log order (feature-build, task 11, agent)

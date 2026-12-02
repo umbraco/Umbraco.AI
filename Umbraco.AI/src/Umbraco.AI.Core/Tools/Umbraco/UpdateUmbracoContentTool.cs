@@ -2,11 +2,14 @@ using System.ComponentModel;
 using System.Text.Json;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.Cms.Core.Actions;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.ContentEditing;
 using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Serialization;
@@ -44,7 +47,8 @@ public class UpdateUmbracoContentTool(
     IJsonSerializer jsonSerializer,
     ITemplateService templateService,
     IAIPropertyValueDispatcher dispatcher,
-    ILanguageService languageService)
+    ILanguageService languageService,
+    IOptionsMonitor<ContentSettings> contentSettings)
     : AIToolBase<UpdateUmbracoContentArgs>
 {
     private readonly ContentEditorValueReader _valueReader = new(propertyEditors, jsonSerializer);
@@ -67,7 +71,8 @@ public class UpdateUmbracoContentTool(
             jsonSerializer,
             templateService,
             dispatcher,
-            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>(),
+            StaticServiceProvider.Instance.GetRequiredService<IOptionsMonitor<ContentSettings>>())
     {
     }
 
@@ -165,6 +170,15 @@ public class UpdateUmbracoContentTool(
 
         var culture = cultureResolution.Culture;
 
+        // The CMS drops writes to shared properties for a user without default-language access (when
+        // AllowEditInvariantFromNonDefault is off) yet reports success, so refuse them up front.
+        var sharedRefusal = await SharedPropertyEditGuard.CheckAsync(
+            existing, (args.PropertyValues ?? []).Keys, contentSettings, authorizer, languageService);
+        if (sharedRefusal is not null)
+        {
+            return new UpdateUmbracoContentResult(false, null, sharedRefusal);
+        }
+
         var validationError = await ContentPropertyValueOperationHelper.ValidatePropertyValuesAsync(
             dispatcher, existing.ContentType.Key, existing.ContentType.Variations, culture, args.PropertyValues, cancellationToken);
         if (validationError is not null)
@@ -174,12 +188,19 @@ public class UpdateUmbracoContentTool(
 
         var explicitAliases = (args.PropertyValues ?? []).Keys.ToHashSet();
 
+        // A shared property (one that doesn't vary by culture) is sent with no culture, like the backoffice
+        // does; tagging it with the page's culture makes the CMS treat it as a culture-variant write.
+        var sharedAliases = existing.Properties
+            .Where(p => !p.PropertyType.Variations.HasFlag(ContentVariation.Culture))
+            .Select(p => p.Alias)
+            .ToHashSet();
+
         var properties = (args.PropertyValues ?? [])
             .Select(kvp => new PropertyValueModel
             {
                 Alias = kvp.Key,
                 Value = ContentPropertyValueOperationHelper.NormalizeIncomingValue(kvp.Value),
-                Culture = culture,
+                Culture = sharedAliases.Contains(kvp.Key) ? null : culture,
             })
             .ToList();
 

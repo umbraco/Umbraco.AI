@@ -103,3 +103,6 @@ Choices made during the build that this file left open. Dated, with who decided.
 
 ## Log
 
+PR: https://github.com/umbraco/Umbraco.AI/pull/834
+Demo site: https://localhost:$(git wdp-port) (port from `git wdp-port` in this worktree), started with `cd demos/v18/Umbraco.AI.DemoSite && Umbraco__CMS__Content__AllowEditInvariantFromNonDefault=false dotnet run --launch-profile DemoSite`, log /private/tmp/claude-501/-Users-matt-Documents-Work-Umbraco-Umbraco-AI/7a39bc3c-ee90-4df8-b13f-e9a3b4062eb3/scratchpad/demo-831.log. Restart with the same env var after server changes.
+

@@ -36,6 +36,12 @@ public sealed class AIStandardAgentConfig : IAIAgentConfig
     public JsonElement? OutputSchema { get; set; }
 
     /// <summary>
+    /// How much of a user's memory this agent uses. Defaults to <see cref="AIAgentMemoryMode.Off"/>,
+    /// which is also what a config saved without the value reads as.
+    /// </summary>
+    public AIAgentMemoryMode MemoryMode { get; set; } = AIAgentMemoryMode.Off;
+
+    /// <summary>
     /// User group-specific permission overrides.
     /// Dictionary key is UserGroupId (Guid).
     /// </summary>

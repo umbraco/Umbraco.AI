@@ -45,6 +45,11 @@ public sealed class StandardAgentConfigModel : AgentConfigModel
     public JsonElement? OutputSchema { get; set; }
 
     /// <summary>
+    /// How much of a user's memory this agent uses: "off", "work" or "workAndPerson". Defaults to "off".
+    /// </summary>
+    public string MemoryMode { get; set; } = "off";
+
+    /// <summary>
     /// User group-specific permission overrides.
     /// Dictionary key is UserGroupId (Guid).
     /// </summary>

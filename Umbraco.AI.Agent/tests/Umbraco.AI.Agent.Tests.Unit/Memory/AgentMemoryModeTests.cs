@@ -1,4 +1,17 @@
 // MEM-03 — Memory mode per agent (AC1-AC8)
+using Microsoft.Extensions.Logging.Abstractions;
+
+using Moq;
+
+using Shouldly;
+
+using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Web.Api.Management.Agent.Mapping;
+using Umbraco.AI.Agent.Web.Api.Management.Agent.Models;
+using Umbraco.Cms.Core.Mapping;
+using Umbraco.Cms.Core.Scoping;
+using Umbraco.Cms.Core.Strings;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
@@ -17,34 +30,90 @@ public class AgentMemoryModeTests
 
     public class GivenANewAgent
     {
+        private readonly AIStandardAgentConfig _config;
+
         public GivenANewAgent()
         {
-            // new AIStandardAgentConfig().
+            _config = new AIStandardAgentConfig();
         }
 
         // AC1
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void MemoryMode_DefaultsToOff()
         {
-            // When: its MemoryMode is read
-            // Then: config.MemoryMode.ShouldBe(AIAgentMemoryMode.Off);
+            _config.MemoryMode.ShouldBe(AIAgentMemoryMode.Off);
+        }
+
+        // AC1: an agent saved before the setting existed carries no value in its JSON
+        [Fact]
+        public void ConfigSavedWithoutMemoryMode_ReadsAsOff()
+        {
+            var config = (AIStandardAgentConfig?)AIAgentConfigSerializer.Deserialize(
+                AIAgentType.Standard, "{\"instructions\":\"hi\"}");
+
+            config!.MemoryMode.ShouldBe(AIAgentMemoryMode.Off);
         }
     }
 
     public class GivenAnAgentSavedWithWorkOnly
     {
+        private readonly AgentResponseModel _response;
+        private readonly AIAgent _agent;
+
         public GivenAnAgentSavedWithWorkOnly()
         {
-            // Map an update request with StandardAgentConfigModel { MemoryMode = "work" } to the domain
-            // and back to the response model through AgentMapDefinition.
+            var mapper = new UmbracoMapper(
+                new MapDefinitionCollection(() => new IMapDefinition[]
+                {
+                    new AgentMapDefinition(Mock.Of<IShortStringHelper>())
+                }),
+                Mock.Of<ICoreScopeProvider>(),
+                NullLogger<UmbracoMapper>.Instance);
+
+            _agent = mapper.Map<AIAgent>(new CreateAgentRequestModel
+            {
+                Alias = "test-agent",
+                Name = "Test Agent",
+                AgentType = "standard",
+                Config = new StandardAgentConfigModel { MemoryMode = "work" }
+            })!;
+
+            _agent.Id = Guid.NewGuid();
+            _response = mapper.Map<AgentResponseModel>(_agent)!;
         }
 
         // AC2
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void AgentConfig_ReturnsWork()
         {
-            // When: the agent's config is read
-            // Then: ((StandardAgentConfigModel)response.Config).MemoryMode.ShouldBe("work");
+            ((StandardAgentConfigModel)_response.Config!).MemoryMode.ShouldBe("work");
+        }
+
+        // AC2: the stored JSON names the mode in camelCase
+        [Fact]
+        public void StoredConfig_WritesMemoryModeAsWork()
+        {
+            AIAgentConfigSerializer.Serialize(_agent.Config).ShouldContain("\"memoryMode\":\"work\"", Case.Sensitive);
+        }
+
+        // AC2: a config stored with the numeric value still reads as Work
+        [Fact]
+        public void ConfigStoredWithNumericMemoryMode_ReadsAsWork()
+        {
+            var config = (AIStandardAgentConfig?)AIAgentConfigSerializer.Deserialize(
+                AIAgentType.Standard, "{\"memoryMode\":1}");
+
+            config!.MemoryMode.ShouldBe(AIAgentMemoryMode.Work);
+        }
+
+        // AC2: the mode survives the JSON the config is stored as
+        [Fact]
+        public void StoredConfig_ReadsBackAsWork()
+        {
+            var json = AIAgentConfigSerializer.Serialize(_agent.Config);
+            var config = (AIStandardAgentConfig?)AIAgentConfigSerializer.Deserialize(AIAgentType.Standard, json);
+
+            config!.MemoryMode.ShouldBe(AIAgentMemoryMode.Work);
         }
     }
 

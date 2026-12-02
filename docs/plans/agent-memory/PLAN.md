@@ -381,7 +381,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Umbraco.AI.Prompt/Umbraco.AI.Prompt.slnx`.
   depends-on: T31, T39. parallel-group: F
 
-- [ ] **T52** - **wire: unattended marker into Automate.** story: MEM-04 (AC13), MEM-19 (AC14).
+- [x] **T52** - **wire: unattended marker into Automate.** story: MEM-04 (AC13), MEM-19 (AC14).
   `RunAgentAction` in `Umbraco.AI.Automate/src/Umbraco.AI.Automate/Actions/` sets
   `ContextKeys.UnattendedRun` on the run.
   Acceptance: MEM-04 AC13 spec green in `RunAgentActionTests`; on the demo site, an automation

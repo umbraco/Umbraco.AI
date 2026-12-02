@@ -402,6 +402,12 @@ internal sealed class AIPromptService : IAIPromptService, IAIPromptUnrestrictedR
         runtimeContext.SetValue(CoreConstants.ContextKeys.FeatureAlias, prompt.Alias);
         runtimeContext.SetValue(CoreConstants.ContextKeys.FeatureVersion, prompt.Version);
 
+        // Opt this run into the user's personal context only when the prompt allows it.
+        if (prompt.IncludePersonalContext)
+        {
+            runtimeContext.SetValue(CoreConstants.ContextKeys.IncludePersonalContext, true);
+        }
+
         // Set context IDs override in runtime context — full replace (all context resolvers suppress
         // themselves when this core key is set; ProfileContextResolver then surfaces the override set).
         if (options.ContextIdsOverride is not null)

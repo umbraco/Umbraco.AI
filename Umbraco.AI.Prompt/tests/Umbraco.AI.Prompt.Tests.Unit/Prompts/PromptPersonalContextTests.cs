@@ -1,89 +1,334 @@
 // MEM-20 — Builders choose per prompt (AC5-AC7, AC9); MEM-19 — prompts use it (AC6, AC9, AC14 prompt half)
+using Microsoft.Data.Sqlite;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
+
+using Moq;
+
+using Shouldly;
+
+using Umbraco.AI.Core.Chat;
+using Umbraco.AI.Core.Configuration;
+using Umbraco.AI.Core.Contexts;
+using Umbraco.AI.Core.Contexts.KnowledgeSets;
+using Umbraco.AI.Core.Contexts.Resolvers;
+using Umbraco.AI.Core.EntityAdapter;
+using Umbraco.AI.Core.InlineChat;
+using Umbraco.AI.Core.PersonalContext;
+using Umbraco.AI.Core.Profiles;
+using Umbraco.AI.Core.PropertyValueOperations;
+using Umbraco.AI.Core.RuntimeContext;
+using Umbraco.AI.Core.Security;
+using Umbraco.AI.Core.Settings;
+using Umbraco.AI.Core.Tools;
+using Umbraco.AI.Core.Versioning;
+using Umbraco.AI.Prompt.Core.Configuration;
+using Umbraco.AI.Prompt.Core.Context;
+using Umbraco.AI.Prompt.Core.Prompts;
+using Umbraco.AI.Prompt.Persistence;
+using Umbraco.AI.Prompt.Persistence.Prompts;
+using Umbraco.AI.Prompt.Web.Api.Management.Prompt.Mapping;
+using Umbraco.AI.Prompt.Web.Api.Management.Prompt.Models;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Mapping;
+using Umbraco.Cms.Core.Scoping;
+using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Strings;
+using Umbraco.Cms.Core.Web;
+
 using Xunit;
+
+using CoreConstants = Umbraco.AI.Core.Constants;
 
 namespace Umbraco.AI.Prompt.Tests.Unit.Prompts;
 
-// Real entry point: AIPromptService (create, update, run) over the persistence used by
-// AllowedUserGroupIdsPersistenceTests, plus PromptMapDefinition for the API shape. AC6 (upgrade)
-// uses the migration on a SQLite database seeded with a prompt row. AC8 (the toggle) is checked by
-// T40's live acceptance: the Prompt client has no component tests.
-//
-// Pending specs: each body is the intended arrange/act/assert as comments, so this file compiles
-// before the types exist. The builder replaces the comments with code and removes the Skip.
+// Real entry points: PromptMapDefinition (create, update, response), the SQLite migrations, the version
+// adapter, and a real AIPromptService.ExecutePromptAsync reading the flag from the runtime context the chat
+// service sees. AC8 (the toggle) is checked by T40's live acceptance: the Prompt client has no component tests.
+// AC14 (unattended test runs) belongs to T50 and stays pending.
 public class PromptPersonalContextTests
 {
+    private const string PreviousMigration = "20261124190729_UmbracoAIPrompt_AddAllowedUserGroupIds";
+
+    private static UmbracoMapper CreateMapper()
+        => new(
+            new MapDefinitionCollection(() => new IMapDefinition[] { new PromptMapDefinition(Mock.Of<IShortStringHelper>()) }),
+            Mock.Of<ICoreScopeProvider>(),
+            NullLogger<UmbracoMapper>.Instance);
+
+    private static AIPrompt NewPrompt() => new()
+    {
+        Id = Guid.NewGuid(),
+        Alias = "probe",
+        Name = "Probe",
+        Instructions = "Do it"
+    };
+
+    private static IAIVersionableEntityAdapter NewAdapter()
+        => new AIPromptVersionableEntityAdapter(Mock.Of<IAIPromptService>(), Mock.Of<IAIEntityVersionService>());
+
+    // Runs the prompt once and returns the flag the chat service saw in the runtime context (null when absent).
+    private static async Task<bool?> RunAndReadFlagAsync(AIPrompt prompt)
+    {
+        var repository = new InMemoryAIPromptRepository();
+        prompt.OptionCount = 0;
+        await repository.SaveAsync(prompt);
+
+        var scopeProvider = new AIRuntimeContextScopeProvider();
+        bool? seen = null;
+        var chat = new Mock<IAIChatService>();
+        chat.Setup(x => x.GetChatResponseAsync(
+                It.IsAny<Action<AIChatBuilder>>(),
+                It.IsAny<IEnumerable<ChatMessage>>(),
+                It.IsAny<CancellationToken>()))
+            .Callback(() => seen = scopeProvider.Context?.GetValue<bool?>(CoreConstants.ContextKeys.IncludePersonalContext))
+            .ReturnsAsync(new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok")));
+
+        var functionFactory = new Mock<IAIFunctionFactory>();
+        functionFactory.Setup(x => x.Create(It.IsAny<IEnumerable<IAITool>>())).Returns([]);
+
+        var service = new AIPromptService(
+            repository,
+            Mock.Of<IAIEntityVersionService>(),
+            chat.Object,
+            Mock.Of<IAIPromptTemplateService>(),
+            Mock.Of<IServiceScopeFactory>(),
+            new AIToolCollection(() => []),
+            functionFactory.Object,
+            scopeProvider,
+            new AIRuntimeContextContributorCollection(() => []),
+            Mock.Of<IEventAggregator>(),
+            Mock.Of<IAIPromptPropertyValueSchemaResolver>(),
+            new AISimplifiedPropertyValueTransformerCollection(() => []),
+            NullLogger<AIPromptService>.Instance,
+            new AIPermissionService(Mock.Of<IBackOfficeSecurityAccessor>()));
+
+        await service.ExecutePromptAsync(
+            prompt.Id,
+            new AIPromptExecutionRequest { EntityId = Guid.NewGuid(), EntityType = "document", PropertyAlias = "title", ContentTypeAlias = "homePage" },
+            new AIPromptExecutionOptions { ValidateScope = false });
+
+        return seen;
+    }
+
     #region Happy path
 
     public class GivenANewPrompt
     {
+        private readonly AIPrompt _mapped;
+        private readonly AIPrompt _persisted;
+
         public GivenANewPrompt()
         {
-            // Create a prompt without setting IncludePersonalContext.
+            _mapped = CreateMapper().Map<AIPrompt>(new CreatePromptRequestModel
+            {
+                Alias = "new-prompt",
+                Name = "New prompt",
+                Instructions = "Do it"
+            })!;
+
+            _persisted = AIPromptEntityFactory.BuildDomain(AIPromptEntityFactory.BuildEntity(_mapped));
         }
 
-        // MEM-20 AC5
-        [Fact(Skip = "Pending")]
+        // MEM-20 AC5: saved through the create mapping without the field
+        [Fact]
         public void IncludePersonalContext_IsFalse()
         {
-            // When: it's saved and read
-            // Then: prompt.IncludePersonalContext.ShouldBeFalse();
+            _mapped.IncludePersonalContext.ShouldBeFalse();
+        }
+
+        [Fact]
+        public void IncludePersonalContext_IsFalseAfterTheEntityRoundTrip()
+        {
+            _persisted.IncludePersonalContext.ShouldBeFalse();
         }
     }
 
-    public class GivenAPromptSavedBeforeThisRelease
+    public class GivenAPromptSavedBeforeThisRelease : IDisposable
     {
+        private readonly SqliteConnection _connection = new("DataSource=:memory:");
+        private readonly AIPrompt _prompt;
+
         public GivenAPromptSavedBeforeThisRelease()
         {
-            // SQLite database with a prompt row from before UmbracoAIPrompt_AddIncludePersonalContext.
+            _connection.Open();
+            var promptId = Guid.NewGuid();
+            using (var db = CreateContext())
+            {
+                // Stop one migration short of the new column, then add a row the way an older install has it.
+                db.GetService<IMigrator>().Migrate(PreviousMigration);
+                db.Database.ExecuteSqlRaw(
+                    """
+                    INSERT INTO umbracoAIPrompt (Id, Alias, Name, Instructions, IsActive, IncludeEntityContext, OptionCount, DisplayMode, DateCreated, DateModified, Version)
+                    VALUES ({0}, 'legacy', 'Legacy', 'Do it', 1, 1, 1, 0, '2026-01-01 00:00:00', '2026-01-01 00:00:00', 1)
+                    """,
+                    promptId);
+                db.Database.Migrate();
+            }
+
+            using var reload = CreateContext();
+            _prompt = AIPromptEntityFactory.BuildDomain(reload.Prompts.AsNoTracking().Single(e => e.Id == promptId));
         }
 
+        public void Dispose() => _connection.Dispose();
+
         // MEM-20 AC6
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void AfterMigration_IsFalse()
         {
-            // When: the migration runs and the prompt is read
-            // Then: prompt.IncludePersonalContext.ShouldBeFalse();
+            _prompt.IncludePersonalContext.ShouldBeFalse();
+        }
+
+        private UmbracoAIPromptDbContext CreateContext()
+        {
+            var options = new DbContextOptionsBuilder<UmbracoAIPromptDbContext>()
+                .UseSqlite(_connection, x =>
+                {
+                    x.MigrationsAssembly("Umbraco.AI.Prompt.Persistence.Sqlite");
+                    x.MigrationsHistoryTable(AIConnectionStringResolver.MigrationsHistoryTableName);
+                })
+                .Options;
+
+            return new UmbracoAIPromptDbContext(options);
         }
     }
 
     public class GivenAnAdminWhoTurnsItOn
     {
+        private readonly AIPrompt _stored;
+        private readonly PromptResponseModel _response;
+
         public GivenAnAdminWhoTurnsItOn()
         {
-            // Update request with IncludePersonalContext = true.
+            _stored = NewPrompt();
+            var mapper = CreateMapper();
+            mapper.Map(new UpdatePromptRequestModel
+            {
+                Alias = "probe",
+                Name = "Probe",
+                Instructions = "Do it",
+                IncludePersonalContext = true
+            }, _stored);
+            _response = mapper.Map<PromptResponseModel>(_stored)!;
         }
 
         // MEM-20 AC7
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void Get_ReturnsTrue()
         {
-            // When: GET the prompt
-            // Then: response.IncludePersonalContext.ShouldBeTrue();
+            _response.IncludePersonalContext.ShouldBeTrue();
         }
 
         // MEM-20 AC9
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void NewVersion_RecordsTrue()
         {
-            // When: the version history is read
-            // Then: latestVersion snapshot has IncludePersonalContext true
+            var adapter = NewAdapter();
+            var snapshot = System.Text.Json.Nodes.JsonNode.Parse(adapter.CreateSnapshot(_stored))!.AsObject();
+
+            snapshot["includePersonalContext"]!.GetValue<bool>().ShouldBeTrue();
+        }
+
+        [Fact]
+        public void VersionDiff_ReportsTheChange()
+        {
+            NewAdapter().CompareVersions(NewPrompt(), _stored).ShouldContain(c => c.Path == "IncludePersonalContext");
+        }
+
+        [Fact]
+        public void Rollback_RestoresTrueFromTheSnapshot()
+        {
+            var adapter = NewAdapter();
+
+            var restored = (AIPrompt)adapter.RestoreFromSnapshot(adapter.CreateSnapshot(_stored))!;
+
+            restored.IncludePersonalContext.ShouldBeTrue();
+        }
+    }
+
+    public class GivenAnUpdateThatLeavesTheFieldOut
+    {
+        [Fact]
+        public void TheStoredValueIsKept()
+        {
+            var stored = NewPrompt();
+            stored.IncludePersonalContext = true;
+
+            CreateMapper().Map(new UpdatePromptRequestModel { Alias = "probe", Name = "Probe", Instructions = "Do it" }, stored);
+
+            stored.IncludePersonalContext.ShouldBeTrue();
+        }
+    }
+
+    public class GivenASnapshotFromBeforeTheFeature
+    {
+        [Fact]
+        public void Rollback_RestoresFalse()
+        {
+            var adapter = NewAdapter();
+            var snapshot = System.Text.Json.Nodes.JsonNode.Parse(adapter.CreateSnapshot(NewPrompt()))!.AsObject();
+            snapshot.Remove("includePersonalContext").ShouldBeTrue();
+
+            var restored = (AIPrompt)adapter.RestoreFromSnapshot(snapshot.ToJsonString())!;
+
+            restored.IncludePersonalContext.ShouldBeFalse();
         }
     }
 
     public class GivenAPromptWithItOn
     {
-        public GivenAPromptWithItOn()
+        // MEM-19 AC6
+        [Fact]
+        public async Task Run_SetsTheFlag()
         {
-            // Prompt IncludePersonalContext = true; run it.
+            var prompt = NewPrompt();
+            prompt.IncludePersonalContext = true;
+
+            (await RunAndReadFlagAsync(prompt)).ShouldBe(true);
+        }
+    }
+
+    public class GivenTheDefaultRegistration
+    {
+        private readonly List<Type> _order;
+
+        public GivenTheDefaultRegistration()
+        {
+            var builder = new AIContextResolverCollectionBuilder();
+            builder.Append<ProfileContextResolver>()
+                .Append<ContentContextResolver>()
+                .Append<KnowledgeSetContextResolver>()
+                .Append<PersonalContextResolver>()
+                .Append<AdditionalResourcesContextResolver>();
+            UmbracoBuilderExtensions.AddPromptContextResolver(builder);
+
+            var services = new ServiceCollection();
+            services.AddLogging();
+            services.AddSingleton(new Mock<IAIRuntimeContextAccessor>().Object);
+            services.AddSingleton(new Mock<IAIContextService>().Object);
+            services.AddSingleton(new Mock<IAIProfileService>().Object);
+            services.AddSingleton(new Mock<IUmbracoContextFactory>().Object);
+            services.AddSingleton(new Mock<IAIPersonalContextService>().Object);
+            services.AddSingleton(new Mock<IAISettingsService>().Object);
+            services.AddSingleton(new Mock<IAIPromptUnrestrictedReader>().Object);
+            services.AddSingleton(new AIKnowledgeSetCollection(() => []));
+            builder.RegisterWith(services);
+
+            _order = services.BuildServiceProvider().GetRequiredService<AIContextResolverCollection>()
+                .Select(r => r.GetType()).ToList();
         }
 
-        // MEM-19 AC6
-        [Fact(Skip = "Pending")]
-        public void Run_SetsTheFlag()
-        {
-            // When: the prompt runs
-            // Then: runtimeContext.GetValue<bool>(ContextKeys.IncludePersonalContext).ShouldBeTrue();
-        }
+        [Fact]
+        public void PromptContextResolvesBeforePersonalContext()
+            => _order.IndexOf(typeof(PromptContextResolver)).ShouldBeLessThan(_order.IndexOf(typeof(PersonalContextResolver)));
+
+        [Fact]
+        public void PromptContextResolvesBeforeAdditionalResources()
+            => _order.IndexOf(typeof(PromptContextResolver)).ShouldBeLessThan(_order.IndexOf(typeof(AdditionalResourcesContextResolver)));
     }
 
     #endregion
@@ -92,17 +337,11 @@ public class PromptPersonalContextTests
 
     public class GivenAPromptWithItOff
     {
-        public GivenAPromptWithItOff()
-        {
-            // Prompt IncludePersonalContext = false; run it.
-        }
-
         // MEM-19 AC9
-        [Fact(Skip = "Pending")]
-        public void Run_DoesNotSetTheFlag()
+        [Fact]
+        public async Task Run_DoesNotSetTheFlag()
         {
-            // When: the prompt runs
-            // Then: runtimeContext.GetValue<bool?>(ContextKeys.IncludePersonalContext).ShouldNotBe(true);
+            (await RunAndReadFlagAsync(NewPrompt())).ShouldNotBe(true);
         }
     }
 
@@ -113,7 +352,7 @@ public class PromptPersonalContextTests
             // Prompt IncludePersonalContext = true, a user with an Always resource; run through PromptTestFeature.
         }
 
-        // MEM-19 AC14
+        // MEM-19 AC14 (T50 owns this)
         [Fact(Skip = "Pending")]
         public void Run_SetsTheUnattendedRunKey()
         {

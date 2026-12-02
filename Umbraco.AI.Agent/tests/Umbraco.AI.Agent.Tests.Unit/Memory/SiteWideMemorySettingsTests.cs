@@ -1,9 +1,13 @@
 // MEM-02 — Site-wide memory settings (AC1-AC6; AC7, AC8 are screen-only)
+using Shouldly;
+using Umbraco.AI.Agent.Core.Memory;
+using Umbraco.AI.Core.Settings;
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Memory;
 
-// AC1, AC2: the server half (the registered defaults the AI Settings panel reads); the toggle and
+// AC1, AC2: the server half (the registered defaults the AI Settings panel reads); AC3 and AC5 at the
+// effective-memory level are in EffectiveMemoryTests; the toggle and
 // dropdown themselves are checked by T17's live acceptance. AC3-AC6 go through the provider:
 // Real entry point: AIMemoryContextProvider (T11) invoked as AIAgentFactory attaches it, with the real
 // AIMemoryService + AIMemoryTools over an in-memory IAIMemoryRepository fake. "The memory block" is the
@@ -17,25 +21,27 @@ public class SiteWideMemorySettingsTests
 
     public class GivenAFreshInstallWithTheAgentPackage
     {
+        private readonly IReadOnlyList<AISettingDefinition> _definitions;
+
         public GivenAFreshInstallWithTheAgentPackage()
         {
-            // AIMemorySettings registered into AISettingDefinitions(); nothing saved.
+            // The definitions AIMemorySettings registers with AISettingsProviders(); nothing saved, so
+            // a read returns the definition's default.
+            _definitions = new AIMemorySettings().GetDefinitions().ToList();
         }
 
         // AC1
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void MemoryEnabled_DefaultsToTrue()
         {
-            // When: IAISettingsService.GetSettingValueAsync<bool>("Agent.Memory.Enabled")
-            // Then: value.ShouldBeTrue();
+            _definitions.Single(d => d.Key == "Agent.Memory.Enabled").DefaultValue.ShouldBe(true);
         }
 
         // AC2
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void PersonalMemory_DefaultsToAllowed()
         {
-            // When: IAISettingsService.GetSettingValueAsync<AIPersonalMemoryPolicy>("Agent.Memory.PersonalMemory")
-            // Then: value.ShouldBe(AIPersonalMemoryPolicy.Allowed);
+            _definitions.Single(d => d.Key == "Agent.Memory.PersonalMemory").DefaultValue.ShouldBe(AIPersonalMemoryPolicy.Allowed);
         }
     }
 

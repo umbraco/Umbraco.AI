@@ -160,6 +160,11 @@ public static class UmbracoBuilderExtensions
         // add-ons InsertBefore it.
         AddDefaultAIMemorySpaceResolvers(builder.AIMemorySpaceResolvers());
 
+        // Site-wide memory settings and the per-run effective memory.
+        builder.AISettingsProviders().Add<AIMemorySettings>();
+        builder.Services.AddSingleton<IAIMemoryUserPreference, AIMemoryUserPreference>();
+        builder.Services.AddSingleton<IAIEffectiveMemoryResolver, AIEffectiveMemoryResolver>();
+
         // Auto-discover agent workflows via [AIAgentWorkflow] attribute
         builder.AIAgentWorkflows()
             .Add(() => builder.TypeLoader.GetTypesWithAttribute<IAIAgentWorkflow, AIAgentWorkflowAttribute>(cache: true));

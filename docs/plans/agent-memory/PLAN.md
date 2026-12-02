@@ -303,7 +303,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   hides the switch behind the note.
   depends-on: T18, T35
 
-- [ ] **T20** - story: MEM-11 (all). `remember-tool.element.ts` and `forget-tool.element.ts`
+- [x] **T20** - story: MEM-11 (all). `remember-tool.element.ts` and `forget-tool.element.ts`
   plus `uaiAgentToolRenderer` manifests in Agent.UI `chat/tools/memory/`: saved, learned,
   updated/merged, held, not saved, forgot (with Undo calling `POST /{id}/restore`); Move, Undo,
   Keep, Discard calling the memory API; errors in place; reopened notes read the memory's current

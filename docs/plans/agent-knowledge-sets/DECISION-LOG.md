@@ -100,3 +100,23 @@ The obsolete overload becomes `virtual` and throws `NotImplementedException`; th
 keep working (minus knowledge set overrides); our own features override only the new one, so no
 obsolete member is left in our code. The trade-off: a new feature that overrides neither compiles
 and fails at run time with a message naming the overload to implement.
+
+## 02-12-2026: The seed runs at startup, gated by a cutoff the migration records
+
+T14's spike answered "can the services save inside a migration step?" with no. The existing
+`AddAISectionToAdminGroup` step avoids services because they "publish notifications that may fail
+during migration context", and the seed depends on that notification so Umbraco Deploy rewrites the
+artifact. Package migrations can also be set not to run unattended.
+
+- **Mechanism:** `RecordAgentKnowledgeSetSeed` / `RecordPromptKnowledgeSetSeed` (package migration
+  steps) only write a cutoff (UTC) to a key-value entry. A handler on
+  `UmbracoApplicationStartedNotification` (runtime level `Run`, not on a subscriber server) then seeds
+  agents/prompts created at or before the cutoff through the unrestricted save, and writes `done`.
+- **Why a cutoff and not just a flag:** a fresh install also runs the migration plan. With a plain
+  flag, agents created between install and the next restart would be seeded with every set. With the
+  cutoff they are newer than it and left alone.
+- **Failure:** logged, the entry stays pending, and the next start retries. Already-seeded items are
+  skipped because their list is no longer empty.
+- **Tests:** unit tests run the real handler against fakes for the skip/assign/once rules. The
+  end-to-end upgrade (real services, Deploy artifact rewrite) is checked by hand in T15, since it
+  needs a running site.

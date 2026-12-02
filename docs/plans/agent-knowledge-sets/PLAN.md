@@ -126,7 +126,7 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   `npm run build:core` green.
   depends-on: T3, T10. parallel-group: D
 
-- [ ] **T14** - Upgrade seed. Spike first: does `SaveAgentUnrestrictedAsync` /
+- [x] **T14** - Upgrade seed. Spike first: does `SaveAgentUnrestrictedAsync` /
   `SavePromptUnrestrictedAsync` work inside an `AsyncMigrationBase` step (EF scope, notification
   handlers, versioning)? If yes: `SeedAgentKnowledgeSets` in `UmbracoAIAgentMigrationPlan` and
   `SeedPromptKnowledgeSets` in `UmbracoAIPromptMigrationPlan`, fresh state GUIDs. If no: a one-time

@@ -37,3 +37,21 @@ appear, they match contexts exactly (names, override and inherit rules).
   additive and breaks nothing.
 - **Consequence:** one Core resolver reading one key holding the effective list; only one source
   applies per run, so no cross-resolver precedence is needed.
+
+## 02-12-2026: Assigned knowledge stays OnDemand
+
+No option to always inject a set's content into the system prompt.
+
+- **Why:** keeps per-request cost predictable however large a set is. Text that must always be in the
+  prompt belongs in a context, which already supports that.
+
+## 02-12-2026: Pickers use the existing read access
+
+The knowledge set list and detail endpoints already need only `SectionAccessAI`, so agent, prompt
+and test editors can read sets for the picker. No permission change.
+
+## 02-12-2026: The behaviour change is covered in the docs
+
+The UmbracoDocs knowledge set pages for v19 explain that installing a package no longer enables its
+knowledge, how to assign sets, and that existing agents and prompts were seeded on upgrade. Nothing
+else (no runtime warning or backoffice notice).

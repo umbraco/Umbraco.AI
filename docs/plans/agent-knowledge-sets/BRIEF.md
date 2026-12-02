@@ -1,7 +1,8 @@
 # Assignable knowledge sets
 
-> **Status:** Exploration (02-12-2026). Decided: knowledge sets become opt-in (option A below), and
-> attach to agents and prompts only, matching contexts there. Targeting v19.
+> **Status:** Exploration done (02-12-2026). Decided: knowledge sets become opt-in (option A below),
+> attach to agents and prompts only, matching contexts there, and stay OnDemand. Targeting v19.
+> No open questions. Next step: `/feature-design`.
 > Next step: `/feature-design`.
 
 ## The problem
@@ -17,16 +18,14 @@ That gets in the way of specialist agents:
   picks the wrong source.
 - **No focus.** A "Commerce support" agent can't be limited to Commerce knowledge, so its answers can
   drift into other products.
-- **No way to promote.** A specialist often wants its core knowledge *always* in the prompt, not
-  fetched on demand. v1 has no Always path for knowledge sets because there was nowhere to attach one.
 
 Contexts already work the way specialists need: they're attached where they apply and nowhere else.
 Knowledge sets should work the same way.
 
 The original design expected this. The archived knowledge sets design
 (`docs/archive/embeddable-knowledge-sets/03-design-discussion.md`, "Enablement") deferred a control
-layer, said it should mirror Contexts with a `KnowledgeSetIds` collection, and named it as the home
-for the Always path.
+layer and said it should mirror Contexts with a `KnowledgeSetIds` collection. It also named that layer
+as a possible home for an Always path; we decided against that (see Resolved questions).
 
 ## How it works today
 
@@ -148,16 +147,19 @@ To check in design: that services are safe to call from an `AsyncMigrationBase` 
 startup. If not, run the seed from a one-time `UmbracoApplicationStartingNotification` handler gated
 by a key-value flag instead.
 
-## Open questions
+## Resolved questions
 
-1. **Always injection.** Should an assignment carry an injection mode (OnDemand / Always), so a
-   specialist can have its core knowledge in the system prompt? Contexts set the mode per resource,
-   not per assignment, so matching contexts doesn't answer this. Could ship after the opt-in change.
-2. **Picker permissions.** Agent, prompt and test editors need to read the set list. Check that
-   reading sets isn't gated behind `ManageKnowledgeSets`; follow what the context picker does.
-3. **Package author guidance.** Update the knowledge set docs: installing a package no longer enables
-   its knowledge. Authors who want it on by default could ship their own agent with the set assigned.
-4. **v17.** Not ported. This is a v19 behaviour change; v17 and v18 keep global sets.
+1. **Always injection: no.** Assigned knowledge stays OnDemand. The item listing goes in the
+   system prompt and the model fetches content with `get_context_resource`, as today. Specialists
+   that need text always in the prompt use a context for it.
+2. **Picker permissions: pickers can read.** The knowledge set list and detail endpoints already need
+   only `SectionAccessAI`, not `ManageKnowledgeSets`, so agent, prompt and test editors can use the
+   picker with no permission change.
+3. **Package author guidance: docs.** The knowledge set docs in UmbracoDocs (`19/ai-in-umbraco/`)
+   explain that installing a package no longer enables its knowledge, how to assign a set to an agent
+   or prompt, and that existing agents and prompts were seeded on upgrade. Authors who want knowledge
+   on by default can ship their own agent with the set assigned.
+4. **v17/v18: not ported.** This is a v19 behaviour change; v17 and v18 keep global sets.
 
 ## Where the change lands
 

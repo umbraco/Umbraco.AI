@@ -73,3 +73,13 @@ v19, so v21 gives two majors to migrate).
   breaking change again.
 - **Rejected:** one more positional parameter (breaks implementers and callers now, and again next
   time).
+
+## 02-12-2026: Design approved
+
+ARCHITECTURE.md was reviewed and approved as written, including the calls made while drafting it:
+separate `KnowledgeSetIds` and `KnowledgeSetIdsOverride` runtime keys; no
+`AdditionalKnowledgeSetIds`; orchestrated agents and inline agents built without
+`WithKnowledgeSets` get no knowledge; unknown set ids are skipped (debug log) and shown as missing in
+the picker; the seed fills only empty standard agents and prompts with every installed set via the
+unrestricted save; no agent/prompt name in the knowledge listing; test variations inherit when
+unset; a "Knowledge" field after "Contexts" in the agent, prompt and test editors.

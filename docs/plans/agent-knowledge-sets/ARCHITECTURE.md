@@ -1,6 +1,6 @@
 # Assignable knowledge sets: architecture
 
-> **Status:** Design draft (02-12-2026), based on `v19/dev`. Follows [BRIEF.md](BRIEF.md) and
+> **Status:** Design approved (02-12-2026), based on `v19/dev`. Follows [BRIEF.md](BRIEF.md) and
 > [DECISION-LOG.md](DECISION-LOG.md). Task breakdown: [PLAN.md](PLAN.md).
 
 ## Summary

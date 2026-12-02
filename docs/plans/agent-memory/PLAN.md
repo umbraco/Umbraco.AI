@@ -356,7 +356,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   after "Include Entity Context", off for an existing prompt, and survives Save and a reload.
   depends-on: T39
 
-- [ ] **T41** - story: MEM-20 (AC10, AC11). `AIPromptArtifact` and
+- [x] **T41** - story: MEM-20 (AC10, AC11). `AIPromptArtifact` and
   `UmbracoAIPromptServiceConnector` carry `IncludePersonalContext`, with connector tests alongside
   the `IncludeEntityContext` ones.
   Acceptance: MEM-20 AC10, AC11 specs green; `dotnet build

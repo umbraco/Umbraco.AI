@@ -316,7 +316,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Personal context in agents and prompts
 
-- [ ] **T36** - story: MEM-20 (AC1-AC3), MEM-19 (AC7, AC8, AC15-AC17). `IncludePersonalContext`
+- [x] **T36** - story: MEM-20 (AC1-AC3), MEM-19 (AC7, AC8, AC15-AC17). `IncludePersonalContext`
   on `AIStandardAgentConfig` (default true; a missing value reads true), `includePersonalContext`
   on the agent config API model and mapping, and the agent run setting
   `ContextKeys.IncludePersonalContext` from it. `AIInlineAgentBuilder` defaults it to false, with

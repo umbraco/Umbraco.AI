@@ -111,7 +111,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   PersonalContextEnabled = false.
   depends-on: T30, T43
 
-- [ ] **T34** - **wire: personal context API into the Management API.** story: MEM-18 (AC1,
+- [x] **T34** - **wire: personal context API into the Management API.** story: MEM-18 (AC1,
   AC6). Register the controllers; regenerate the core OpenAPI client.
   Acceptance: a real `PUT` then `GET /personal-context` on the demo site round-trips a context
   id and a Text resource; a second user's `GET` is empty.

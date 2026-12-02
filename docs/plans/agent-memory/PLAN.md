@@ -179,7 +179,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-09 AC1, AC2, AC5 specs green.
   depends-on: T4. parallel-group: B
 
-- [ ] **T8** - story: MEM-02 (AC3-AC6), MEM-12 (AC5, AC7-AC9), MEM-03 (AC3, AC5, AC6).
+- [x] **T8** - story: MEM-02 (AC3-AC6), MEM-12 (AC5, AC7-AC9), MEM-03 (AC3, AC5, AC6).
   Effective memory: `AIMemorySettings` registers `Agent.Memory.Enabled` (default true) and
   `Agent.Memory.PersonalMemory` (default `Allowed`) through an `IAISettingsProvider` added with `AISettingsProviders()` (T1); `AIPersonalMemoryPolicy`;
   `AIMemoryUserPreference` stores the personal switch with `IUserDataService` only once flipped.
@@ -189,7 +189,8 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   depends-on: T1, T5. parallel-group: B
 
 - [ ] **T9** - story: MEM-04 (AC12), MEM-05 (AC2-AC10), MEM-06 (AC5-AC9, AC14, AC15), MEM-07
-  (AC8-AC11), MEM-09 (AC3, AC4, AC6), MEM-10 (all), MEM-16 (AC6-AC8), MEM-23 (all).
+  (AC8-AC11), MEM-09 (AC3, AC4, AC6), MEM-10 (all), MEM-16 (AC6-AC8), MEM-23 (all),
+  MEM-02 (AC6), MEM-12 (AC7, from T8; the T8 specs stayed pending).
   `IAIMemoryService`/`AIMemoryService`: list, get (any status within its 7 days), save, update,
   move, keep, forget (soft, `Forgotten`), restore, delete, and bulk delete by space, by user and by
   agent (for T13, T24 and T56, since the repository is internal); caps count active rows only (30
@@ -216,7 +217,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   depends-on: T9, T29
 
 - [ ] **T11** - story: MEM-03 (AC3-AC7), MEM-04 (AC1-AC4, AC7, AC8, AC13, AC14), MEM-08 (AC1-AC5,
-  AC7-AC12), MEM-02 (AC3). `AIMemoryContextProvider` and `AIMemoryPrompt`: resolve the space,
+  AC7-AC12), MEM-02 (AC3-AC5), MEM-12 (AC5, block side; from T8, which covers the resolver half). `AIMemoryContextProvider` and `AIMemoryPrompt`: resolve the space,
   load both layers, append the block as a text resource to `Umbraco.AI.AdditionalResources`,
   freeze the injected list in the `AgentSession` state with its fingerprint (space type and key,
   agent id, effective mode, site switch, policy, personal switch), rebuild it when the
@@ -248,7 +249,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Agent: Management API
 
-- [ ] **T14** - story: MEM-12 (AC1, AC3, AC4, AC14, AC16), MEM-13 (AC1, AC2, AC6), MEM-15 (AC6,
+- [ ] **T14** - story: MEM-12 (AC1, AC3, AC4, AC7, AC8, AC9, AC14, AC16; AC8/AC9 via `IAIEffectiveMemoryResolver.ResolvePersonalSwitchAsync`), MEM-13 (AC1, AC2, AC6), MEM-15 (AC6,
   AC7), MEM-09 (AC3-AC6), MEM-07 (AC8, AC9), MEM-23 (all). Memory controllers, models and mapping
   under `Umbraco.AI.Agent.Web/Api/Management/Memory/`: `GET /mine` (with `siteMemoryEnabled`,
   `personalMemoryPolicy` and each agent's `memoryOff`, open to any signed-in user like

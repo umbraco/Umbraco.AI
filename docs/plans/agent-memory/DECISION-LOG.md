@@ -286,3 +286,4 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** EFCoreAISettingsRepository.SaveAsync now returns all rows so the cache keeps untouched keys; null add-on value reads back as default (feature-build, task T1, agent)
 - **02-12-2026** Panel box is drawn by the settings editor from meta.headline around the panel element, so add-ons supply only the inner element (feature-build, task T2, agent)
 - **02-12-2026** Add-on values are written through setAdditionalValue as a command keyed additional:<key>; read with getAdditionalValue (feature-build, task T2, agent)
+- **02-12-2026** Settings 'additional' keys keep exact casing through the Management API via ExactKeyMutableDictionaryJsonConverter on the response and request models; found by the T3 wiring smoke (feature-build, task 3, agent)

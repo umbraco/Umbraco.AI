@@ -45,7 +45,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-01 AC5, AC6 specs green; `npm run build:core`.
   depends-on: T1
 
-- [ ] **T3** - **wire: settings extension into the AI Settings screen.** story: MEM-01 (AC2,
+- [x] **T3** - **wire: settings extension into the AI Settings screen.** story: MEM-01 (AC2,
   AC6). Register a throwaway test panel and setting on the demo site, change it in the browser
   and save.
   Acceptance: a real `PUT` then `GET` on the demo site round-trips the value; the panel shows

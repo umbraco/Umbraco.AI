@@ -305,14 +305,11 @@ export class UaiAgentClient {
     #handleRunFinished(event: AGUIRunFinishedEvent) {
         // `outcome` is optional in the SDK schema; absent/success both complete the run.
         if (event.outcome?.type === "interrupt") {
-            // The callback shape currently surfaces a single interrupt; batched
-            // interrupts beyond the first are dropped here. TODO: extend the
-            // callback to iterate when batched HITL flows land.
-            const first = event.outcome.interrupts[0];
-            const interrupt = UaiAgentClient.#parseInterrupt(first);
+            const interrupts = event.outcome.interrupts.map((raw) => UaiAgentClient.#parseInterrupt(raw));
             this.#callbacks.onRunFinished?.({
                 outcome: "interrupt",
-                interrupt,
+                interrupt: interrupts[0],
+                interrupts,
             });
         } else {
             this.#callbacks.onRunFinished?.({

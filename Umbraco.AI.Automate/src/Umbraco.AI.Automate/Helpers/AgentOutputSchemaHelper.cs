@@ -5,6 +5,7 @@ using Json.Schema;
 using Json.Schema.Generation;
 
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Automate.Actions;
 
@@ -35,10 +36,15 @@ internal static class AgentOutputSchemaHelper
     internal static async Task<JsonSchema> GetOutputSchemaAsync(
         IAIAgentUnrestrictedReader agentReader,
         Guid agentId,
+        AIAgentTemplateCollection? templates = null,
         CancellationToken cancellationToken = default)
     {
         var agent = await agentReader.GetAgentUnrestrictedAsync(agentId, cancellationToken);
-        JsonElement? outputSchema = agent?.GetStandardConfig()?.OutputSchema;
+
+        // A linked agent runs with its template's output schema when the template has one.
+        JsonElement? outputSchema = templates is null
+            ? agent?.GetStandardConfig()?.OutputSchema
+            : agent?.GetEffectiveStandardConfig(templates)?.OutputSchema;
 
         if (outputSchema is null)
         {

@@ -123,7 +123,9 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper, AIAgentT
         target.ProfileId = source.ProfileId;
         target.SurfaceIds = source.SurfaceIds;
         target.Scope = MapScopeToResponse(source.Scope);
-        target.StarterPrompts = MapStarterPromptsToResponse(source.StarterPrompts);
+        // Chat surfaces (Copilot, Copilot Workspace) read starter prompts from here, so a linked agent with no
+        // prompts of its own shows its template's.
+        target.StarterPrompts = MapStarterPromptsToResponse(source.GetEffectiveStarterPrompts(templateCollection));
         target.TemplateId = source.TemplateId;
         target.TemplateStatus = FormatTemplateStatus(source.GetTemplateStatus(templateCollection));
         target.IsActive = source.IsActive;

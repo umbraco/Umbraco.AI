@@ -1,23 +1,27 @@
 using System.Text.Json;
+
 using Microsoft.Agents.AI;
 using Microsoft.Agents.AI.Workflows;
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Surfaces;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Core.Workflows;
+using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Core.Chat;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Scopes;
-using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.Security;
+
 using AgentConstants = Umbraco.AI.Agent.Core.Constants;
 using CoreConstants = Umbraco.AI.Core.Constants;
-using UmbracoAIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
 using MsAIAgent = Microsoft.Agents.AI.AIAgent;
+using UmbracoAIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
 
 namespace Umbraco.AI.Agent.Core.Chat;
 
@@ -36,6 +40,7 @@ internal sealed class AIAgentFactory : IAIAgentFactory
     private readonly AIAgentWorkflowCollection _workflowCollection;
     private readonly AIAgentSurfaceCollection _surfaceCollection;
     private readonly IBackOfficeSecurityAccessor? _backOfficeSecurityAccessor;
+    private readonly AIAgentTemplateCollection _templateCollection;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AIAgentFactory"/> class.
@@ -50,9 +55,11 @@ internal sealed class AIAgentFactory : IAIAgentFactory
         IAIFunctionFactory functionFactory,
         AIAgentWorkflowCollection workflowCollection,
         AIAgentSurfaceCollection surfaceCollection,
-        IBackOfficeSecurityAccessor? backOfficeSecurityAccessor = null)
+        IBackOfficeSecurityAccessor? backOfficeSecurityAccessor = null,
+        AIAgentTemplateCollection? templateCollection = null)
     {
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
+        _templateCollection = templateCollection ?? new AIAgentTemplateCollection(() => []);
         _runtimeContextScopeProvider = runtimeContextScopeProvider ?? throw new ArgumentNullException(nameof(runtimeContextScopeProvider));
         _contextContributors = contextContributors ?? throw new ArgumentNullException(nameof(contextContributors));
         _profileService = profileService ?? throw new ArgumentNullException(nameof(profileService));
@@ -127,7 +134,7 @@ internal sealed class AIAgentFactory : IAIAgentFactory
         //         For direct callers that supply nothing, fall back to resolving the current
         //         backoffice user's groups rather than ignoring group permissions altogether.
         var allowedToolIds = GetSuppliedAllowedToolIds(additionalProperties)
-            ?? AIAgentToolHelper.GetAllowedToolIds(agent, _toolCollection, GetCurrentUserGroupIds());
+            ?? AIAgentToolHelper.GetAllowedToolIds(agent, _toolCollection, GetCurrentUserGroupIds(), _templateCollection);
 
         // STEP 2: Create runtime context and run contributors
         //         This provides context to the LLM via system messages (section, entity, user)
@@ -220,7 +227,8 @@ internal sealed class AIAgentFactory : IAIAgentFactory
         var profile = await ResolveProfileAsync(agent, cancellationToken);
         var chatClient = await _chatClientFactory.CreateClientAsync(profile, cancellationToken);
 
-        var config = agent.GetStandardConfig();
+        // A linked agent runs with its template's instructions, and its template's output schema when it has one.
+        var config = agent.GetEffectiveStandardConfig(_templateCollection);
 
         // Only the Interactive policy produces ToolApprovalRequestContent; the multi-call
         // disable (which scopes approval to exactly the destructive tool the model chose) is

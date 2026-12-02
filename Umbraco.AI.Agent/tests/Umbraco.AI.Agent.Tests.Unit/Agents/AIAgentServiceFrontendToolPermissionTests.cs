@@ -8,6 +8,8 @@ using Shouldly;
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Chat;
+using Umbraco.AI.Agent.Core.Templates;
+using Umbraco.AI.Agent.Tests.Unit.Templates;
 using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.Core.RuntimeContext;
@@ -84,6 +86,36 @@ public class AIAgentServiceFrontendToolPermissionTests
         offered.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task ToolInTheTemplatesScope_IsOfferedToALinkedAgent()
+    {
+        var agent = Agent(deny: new());
+        agent.TemplateId = FakeAgentTemplate.DefaultId;
+        var templates = new FakeAgentTemplate { ToolScopeIds = ["entity-save"] }.AsCollection();
+
+        var offered = await OfferedFrontendToolsAsync(agent, [RestrictedGroup], templates, Tool("save", "entity-save"));
+
+        offered.ShouldBe(["save"]);
+    }
+
+    [Fact]
+    public async Task ToolInTheTemplatesScope_DeniedForTheUsersGroup_IsNotOffered()
+    {
+        // A site turns off a template tool for a user group without detaching.
+        var agent = Agent(deny: new() { DeniedToolScopeIds = ["entity-publish"] });
+        agent.TemplateId = FakeAgentTemplate.DefaultId;
+        var templates = new FakeAgentTemplate { ToolScopeIds = ["entity-publish", "entity-save"] }.AsCollection();
+
+        var offered = await OfferedFrontendToolsAsync(
+            agent,
+            [RestrictedGroup],
+            templates,
+            Tool("save_and_publish", "entity-publish"),
+            Tool("save", "entity-save"));
+
+        offered.ShouldBe(["save"]);
+    }
+
     private static AIFrontendTool Tool(string name, string scope)
         => new(new AGUITool { Name = name, Description = name }, scope, IsDestructive: false);
 
@@ -110,9 +142,16 @@ public class AIAgentServiceFrontendToolPermissionTests
     /// Runs the agent over AG-UI with the given front-end tools and returns the names of the front-end
     /// tools handed to the agent factory (i.e. offered to the model).
     /// </summary>
+    private static Task<IReadOnlyList<string>> OfferedFrontendToolsAsync(
+        AIAgent agent,
+        IEnumerable<Guid>? userGroupIds,
+        params AIFrontendTool[] frontendTools)
+        => OfferedFrontendToolsAsync(agent, userGroupIds, new AIAgentTemplateCollection(() => []), frontendTools);
+
     private static async Task<IReadOnlyList<string>> OfferedFrontendToolsAsync(
         AIAgent agent,
         IEnumerable<Guid>? userGroupIds,
+        AIAgentTemplateCollection templates,
         params AIFrontendTool[] frontendTools)
     {
         var repository = new Mock<IAIAgentRepository>();
@@ -178,7 +217,9 @@ public class AIAgentServiceFrontendToolPermissionTests
             null!, // IAIContextService
             Mock.Of<IEventAggregator>(),
             new AIPermissionService(securityAccessor.Object),
-            securityAccessor.Object);
+            securityAccessor.Object,
+            null, // ILoggerFactory
+            templates);
 
         var request = new AGUIRunRequest { RunId = "run-1", ThreadId = "thread-1", Messages = [] };
         var options = new AIAgentExecutionOptions { UserGroupIds = userGroupIds?.ToList() };

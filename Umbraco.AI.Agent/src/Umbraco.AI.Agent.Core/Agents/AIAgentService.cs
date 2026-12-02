@@ -471,7 +471,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         // Resolve user groups if not provided
         var resolvedUserGroupIds = userGroupIds ?? await GetCurrentUserGroupIdsAsync(cancellationToken);
 
-        var result = AIAgentToolHelper.GetAllowedToolIds(agent, _toolCollection, resolvedUserGroupIds);
+        var result = AIAgentToolHelper.GetAllowedToolIds(agent, _toolCollection, resolvedUserGroupIds, _templateCollection);
         return result;
     }
 
@@ -485,7 +485,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         // Resolve user groups if not provided
         var resolvedUserGroupIds = userGroupIds ?? await GetCurrentUserGroupIdsAsync(cancellationToken);
 
-        var result = AIAgentToolHelper.IsToolAllowed(agent, toolId, _toolCollection, resolvedUserGroupIds);
+        var result = AIAgentToolHelper.IsToolAllowed(agent, toolId, _toolCollection, resolvedUserGroupIds, _templateCollection);
         return result;
     }
 
@@ -1422,7 +1422,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         var userGroupIds = options.UserGroupIds ?? await GetCurrentUserGroupIdsAsync(cancellationToken);
         var allowedToolIds = await GetAllowedToolIdsAsync(agent, userGroupIds, cancellationToken);
         var allowedToolIdSet = new HashSet<string>(allowedToolIds, StringComparer.OrdinalIgnoreCase);
-        var allowedScopeIds = agent.GetStandardConfig()?.AllowedToolScopeIds;
+        var allowedScopeIds = agent.GetEffectiveStandardConfig(_templateCollection)?.AllowedToolScopeIds;
 
         // Convert and filter frontend tools by permissions
         IList<AITool>? convertedFrontendTools = null;
@@ -1469,7 +1469,8 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
 
         // Knowledge sets are opt-in: only the agent's assigned sets (or the caller's override) reach the
         // KnowledgeSetContextResolver. Orchestrated agents have no standard config and get none.
-        if (agent.GetStandardConfig() is { } standardConfig)
+        // A linked agent's template knowledge sets are included.
+        if (agent.GetEffectiveStandardConfig(_templateCollection) is { } standardConfig)
         {
             additionalProperties[CoreConstants.ContextKeys.KnowledgeSetIds] = standardConfig.KnowledgeSetIds;
         }

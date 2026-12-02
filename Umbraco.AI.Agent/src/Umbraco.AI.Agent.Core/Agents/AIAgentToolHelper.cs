@@ -1,3 +1,4 @@
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Core.Tools;
 
@@ -15,11 +16,16 @@ internal static class AIAgentToolHelper
     /// <param name="agent">The agent.</param>
     /// <param name="toolCollection">The tool collection.</param>
     /// <param name="userGroupIds">Optional user group IDs to apply permission overrides.</param>
+    /// <param name="templates">
+    /// The installed agent templates. When given, a linked agent's template tools and scopes are added to its own
+    /// (see <see cref="AIAgentTemplateExtensions.GetEffectiveStandardConfig"/>) before user group denies apply.
+    /// </param>
     /// <returns>List of allowed tool IDs (deduplicated, case-insensitive).</returns>
     public static IReadOnlyList<string> GetAllowedToolIds(
         AIAgent agent,
         AIToolCollection toolCollection,
-        IEnumerable<Guid>? userGroupIds = null)
+        IEnumerable<Guid>? userGroupIds = null,
+        AIAgentTemplateCollection? templates = null)
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentNullException.ThrowIfNull(toolCollection);
@@ -36,8 +42,10 @@ internal static class AIAgentToolHelper
             allowedTools.Add(toolId);
         }
 
-        // 2. Get standard config; if not a standard agent, return system tools only
-        AIStandardAgentConfig? config = agent.GetStandardConfig();
+        // 2. Get the effective standard config; if not a standard agent, return system tools only
+        AIStandardAgentConfig? config = templates is null
+            ? agent.GetStandardConfig()
+            : agent.GetEffectiveStandardConfig(templates);
         if (config is null)
         {
             return allowedTools.ToList();
@@ -166,12 +174,14 @@ internal static class AIAgentToolHelper
     /// <param name="toolId">The tool ID to check.</param>
     /// <param name="toolCollection">The tool collection.</param>
     /// <param name="userGroupIds">Optional user group IDs to apply permission overrides.</param>
+    /// <param name="templates">The installed agent templates; see <see cref="GetAllowedToolIds"/>.</param>
     /// <returns>True if the tool is allowed, false otherwise.</returns>
     public static bool IsToolAllowed(
         AIAgent agent,
         string toolId,
         AIToolCollection toolCollection,
-        IEnumerable<Guid>? userGroupIds = null)
+        IEnumerable<Guid>? userGroupIds = null,
+        AIAgentTemplateCollection? templates = null)
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentException.ThrowIfNullOrWhiteSpace(toolId);
@@ -184,7 +194,7 @@ internal static class AIAgentToolHelper
         }
 
         // Get all allowed tool IDs (includes user group overrides if provided)
-        var allowedToolIds = GetAllowedToolIds(agent, toolCollection, userGroupIds);
+        var allowedToolIds = GetAllowedToolIds(agent, toolCollection, userGroupIds, templates);
 
         // Check if the tool ID is in the allowed list
         return allowedToolIds.Contains(toolId, StringComparer.OrdinalIgnoreCase);

@@ -9,6 +9,8 @@ using Umbraco.AI.Agent.Core;
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Chat;
+using Umbraco.AI.Agent.Core.Templates;
+using Umbraco.AI.Agent.Tests.Unit.Templates;
 using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Events.Lifecycle;
 using Umbraco.AI.AGUI.Models;
@@ -186,7 +188,8 @@ public class AIAgentServiceExecutionTests
         IEventAggregator eventAggregator,
         IAGUIStreamingService? streamingService = null,
         IAGUIContextConverter? contextConverter = null,
-        IAGUIMessageConverter? messageConverter = null)
+        IAGUIMessageConverter? messageConverter = null,
+        AIAgentTemplateCollection? templates = null)
         => new(
             repository,
             null!, // IAIEntityVersionService
@@ -200,7 +203,9 @@ public class AIAgentServiceExecutionTests
             null!, // IAIContextService
             eventAggregator,
             new AIPermissionService(Mock.Of<IBackOfficeSecurityAccessor>()),
-            null); // IBackOfficeSecurityAccessor
+            null, // IBackOfficeSecurityAccessor
+            null, // ILoggerFactory
+            templates);
 
     [Theory]
     [InlineData(false)]
@@ -250,6 +255,43 @@ public class AIAgentServiceExecutionTests
         {
             captured.ContainsKey(AI.Core.Constants.ContextKeys.KnowledgeSetIdsOverride).ShouldBeFalse();
         }
+    }
+
+    [Fact]
+    public async Task RunAgentAsync_LinkedAgent_PutsTheTemplatesKnowledgeSetsOnTheRun()
+    {
+        // Arrange
+        var agent = CreateAgent(TestAgentId);
+        agent.TemplateId = FakeAgentTemplate.DefaultId;
+        ((AIStandardAgentConfig)agent.Config!).KnowledgeSetIds = ["brand"];
+        var templates = new FakeAgentTemplate { KnowledgeSetIds = ["seo"] }.AsCollection();
+        var repositoryMock = new Mock<IAIAgentRepository>();
+        repositoryMock
+            .Setup(x => x.GetByIdAsync(TestAgentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(agent);
+
+        IReadOnlyDictionary<string, object?>? captured = null;
+        var agentFactoryMock = new Mock<IAIAgentFactory>();
+        agentFactoryMock
+            .Setup(x => x.CreateAgentAsync(
+                agent,
+                It.IsAny<IEnumerable<AIRequestContextItem>?>(),
+                It.IsAny<IEnumerable<AITool>?>(),
+                It.IsAny<IReadOnlyDictionary<string, object?>?>(),
+                It.IsAny<AIApprovalPolicy>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<AIAgent, IEnumerable<AIRequestContextItem>?, IEnumerable<AITool>?, IReadOnlyDictionary<string, object?>?, AIApprovalPolicy, CancellationToken>(
+                (_, _, _, properties, _, _) => captured = properties)
+            .ReturnsAsync(CreateRespondingAgent());
+
+        var service = CreateService(repositoryMock.Object, agentFactoryMock.Object, Mock.Of<IEventAggregator>(), templates: templates);
+
+        // Act
+        await service.RunAgentAsync(TestAgentId, [new ChatMessage(ChatRole.User, "Hello")], new AIAgentExecutionOptions(), CancellationToken.None);
+
+        // Assert
+        captured.ShouldNotBeNull();
+        captured![AI.Core.Constants.ContextKeys.KnowledgeSetIds].ShouldBe(new[] { "seo", "brand" });
     }
 
     [Fact]

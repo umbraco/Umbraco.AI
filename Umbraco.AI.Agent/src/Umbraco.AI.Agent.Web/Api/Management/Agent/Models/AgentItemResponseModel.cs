@@ -48,7 +48,8 @@ public class AgentItemResponseModel
     public AIAgentScopeModel? Scope { get; set; }
 
     /// <summary>
-    /// Starter prompts shown as clickable chips in an empty chat for this agent.
+    /// Starter prompts shown as clickable chips in an empty chat for this agent. For an agent linked to a
+    /// template, these are the template's prompts when the agent has none of its own.
     /// </summary>
     public IEnumerable<AIStarterPromptModel> StarterPrompts { get; set; } = [];
 

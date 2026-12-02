@@ -6,6 +6,7 @@ using Shouldly;
 
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Templates;
+using Umbraco.AI.Agent.Tests.Unit.Templates;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Mapping;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Models;
 using Umbraco.Cms.Core.Mapping;
@@ -30,7 +31,9 @@ public class AgentMapDefinitionTests
         _mapper = new UmbracoMapper(
             new MapDefinitionCollection(() => new IMapDefinition[]
             {
-                new AgentMapDefinition(Mock.Of<IShortStringHelper>(), new AIAgentTemplateCollection(() => []))
+                new AgentMapDefinition(
+                    Mock.Of<IShortStringHelper>(),
+                    new FakeAgentTemplate { StarterPrompts = [new AIStarterPrompt { Prompt = "Template starter" }] }.AsCollection())
             }),
             TestCoreScopeProvider.Create(),
             NullLogger<UmbracoMapper>.Instance);
@@ -111,5 +114,27 @@ public class AgentMapDefinitionTests
 
         itemResponse.ShouldNotBeNull();
         itemResponse!.StarterPrompts.Select(p => p.Prompt).ShouldBe(["First starter", "Second starter"]);
+    }
+
+    [Fact]
+    public void LinkedAgentWithoutOwnStarterPrompts_ListsTheTemplatesForChatSurfaces_ButNotForTheEditor()
+    {
+        // Copilot and Copilot Workspace read the item response; the editor reads the detail response.
+        var agent = new AIAgent
+        {
+            Id = Guid.NewGuid(),
+            Alias = "seo",
+            Name = "SEO",
+            AgentType = AIAgentType.Standard,
+            TemplateId = FakeAgentTemplate.DefaultId,
+            Config = new AIStandardAgentConfig(),
+        };
+
+        var itemResponse = _mapper.Map<AgentItemResponseModel>(agent)!;
+        var detailResponse = _mapper.Map<AgentResponseModel>(agent)!;
+
+        itemResponse.StarterPrompts.Select(p => p.Prompt).ShouldBe(["Template starter"]);
+        detailResponse.StarterPrompts.ShouldBeEmpty();
+        detailResponse.Template!.StarterPrompts.Select(p => p.Prompt).ShouldBe(["Template starter"]);
     }
 }

@@ -1,4 +1,6 @@
 using Microsoft.Extensions.AI;
+
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Core.Chat;
 using Umbraco.AI.Extensions;
@@ -43,10 +45,12 @@ internal sealed class AIStarterPromptSuggester : IAIStarterPromptSuggester
     internal const int MaxStarterLength = 200;
 
     private readonly IAIChatService _chatService;
+    private readonly AIAgentTemplateCollection _templateCollection;
 
-    public AIStarterPromptSuggester(IAIChatService chatService)
+    public AIStarterPromptSuggester(IAIChatService chatService, AIAgentTemplateCollection? templateCollection = null)
     {
         _chatService = chatService;
+        _templateCollection = templateCollection ?? new AIAgentTemplateCollection(() => []);
     }
 
     /// <inheritdoc />
@@ -54,7 +58,8 @@ internal sealed class AIStarterPromptSuggester : IAIStarterPromptSuggester
     {
         ArgumentNullException.ThrowIfNull(agent);
 
-        var instructions = agent.GetStandardConfig()?.Instructions;
+        // A linked agent's suggestions should know its whole role, template instructions included.
+        var instructions = agent.GetEffectiveStandardConfig(_templateCollection)?.Instructions;
 
         var userPrompt = $"""
             Suggest up to {MaxStarters} short starter prompts — example first messages a user could

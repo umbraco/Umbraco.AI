@@ -1,19 +1,27 @@
 using System.Reflection;
+
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Chat;
 using Umbraco.AI.Agent.Core.RuntimeContext;
 using Umbraco.AI.Agent.Core.Surfaces;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Core.Workflows;
+using Umbraco.AI.Agent.Tests.Unit.Templates;
 using Umbraco.AI.Core.Chat;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Scopes;
+
 using Xunit;
+
 using MsAIAgent = Microsoft.Agents.AI.AIAgent;
 using UmbracoAIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
 
@@ -344,11 +352,40 @@ public class AIAgentFactoryApprovalTests
         chatOptions.MaxOutputTokens.ShouldBeNull();
     }
 
+    [Fact]
+    public async Task CreateAgentAsync_LinkedAgent_RunsWithTheTemplatesInstructionsToolsAndOutputSchema()
+    {
+        IAITool[] tools =
+        [
+            new TestTool { Id = "template-tool", Name = "template-tool" },
+            new TestTool { Id = "site-tool", Name = "site-tool" },
+        ];
+        var templates = new FakeAgentTemplate
+        {
+            Instructions = "Template instructions.",
+            ToolIds = ["template-tool"],
+            OutputSchema = System.Text.Json.JsonDocument.Parse("""{"type":"object"}""").RootElement,
+        }.AsCollection();
+
+        var factory = CreateFactory(tools, templates: templates);
+        var agent = CreateAgent(["site-tool"]);
+        agent.TemplateId = FakeAgentTemplate.DefaultId;
+        ((AIStandardAgentConfig)agent.Config!).Instructions = "Site instructions.";
+
+        var result = await factory.CreateAgentAsync(agent);
+
+        var chatOptions = ExtractChatOptions(result)!;
+        chatOptions.Instructions.ShouldBe("Template instructions.\n\nSite instructions.");
+        chatOptions.Tools!.Select(t => t.Name).ShouldBe(["template-tool", "site-tool"], ignoreOrder: true);
+        chatOptions.ResponseFormat.ShouldBeOfType<ChatResponseFormatJson>();
+    }
+
     private static AIAgentFactory CreateFactory(
         IEnumerable<IAITool> tools,
         IAIProfileSettings? profileSettings = null,
         IEnumerable<IAIAgentSurface>? surfaces = null,
-        IEnumerable<IAIRuntimeContextContributor>? contributors = null)
+        IEnumerable<IAIRuntimeContextContributor>? contributors = null,
+        AIAgentTemplateCollection? templates = null)
     {
         var toolCollection = new AIToolCollection(() => tools);
         var scopeCollection = new AIToolScopeCollection(() => []);
@@ -398,7 +435,9 @@ public class AIAgentFactoryApprovalTests
             scopeCollection,
             functionFactoryMock.Object,
             workflowCollection,
-            surfaceCollection);
+            surfaceCollection,
+            backOfficeSecurityAccessor: null,
+            templateCollection: templates);
     }
 
     private static UmbracoAIAgent CreateAgent(IReadOnlyList<string> allowedToolIds)

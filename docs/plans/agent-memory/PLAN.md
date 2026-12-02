@@ -188,7 +188,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: the listed specs green.
   depends-on: T1, T5. parallel-group: B
 
-- [ ] **T9** - story: MEM-04 (AC12), MEM-05 (AC2-AC10), MEM-06 (AC5-AC9, AC14, AC15), MEM-07
+- [x] **T9** - story: MEM-04 (AC12), MEM-05 (AC2-AC10), MEM-06 (AC5-AC9, AC14, AC15), MEM-07
   (AC8-AC11), MEM-09 (AC3, AC4, AC6), MEM-10 (all), MEM-16 (AC6-AC8), MEM-23 (all),
   MEM-02 (AC6), MEM-12 (AC7, from T8; the T8 specs stayed pending).
   `IAIMemoryService`/`AIMemoryService`: list, get (any status within its 7 days), save, update,

@@ -259,7 +259,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: the listed specs green.
   depends-on: T9
 
-- [ ] **T15** - **wire: memory API into the Management API.** story: MEM-12 (AC1). Register the
+- [x] **T15** - **wire: memory API into the Management API.** story: MEM-12 (AC1). Register the
   controllers, regenerate the Agent OpenAPI client (`npm run generate-client`).
   Acceptance: on the demo site, `GET /mine` as a user without the AI section returns **200** with
   the site states, and `DELETE /{id}` on another user's memory returns **404**.

@@ -306,3 +306,4 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Your AI rows stack label above control instead of the mockup's two-column layout; no per-row remove control in mockup but rows have Remove (feature-build, task T35, agent)
 - **02-12-2026** Failed save drops waiting changes and rolls back to the last server-accepted set; 'N resources' pill wording left as existing picker behaviour (feature-build, task T35, agent)
 - **02-12-2026** A settings save without personalContextEnabled keeps the current value; true/false still set it (feature-build, T43 follow-up, user)
+- **02-12-2026** Repository API is GetById/GetBySpace/Add/Update/Delete plus DeleteStale, DeleteBySpace, DeleteBySpaceKey, DeleteByAgent; timestamps and status rules stay with the service (feature-build, task T4, agent)

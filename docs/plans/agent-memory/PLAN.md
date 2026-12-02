@@ -133,7 +133,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Agent: model and data
 
-- [ ] **T4** - story: MEM-04 (AC1), MEM-16 (AC6, AC7). Domain and persistence: `AIMemory`,
+- [x] **T4** - story: MEM-04 (AC1), MEM-16 (AC6, AC7). Domain and persistence: `AIMemory`,
   `AIMemoryStatus` (Active, Held, Replaced, Forgotten), `AIMemoryKind`, `AIMemorySpace`, `AIMemorySpaceTypes`, internal
   `IAIMemoryRepository`, `AIMemoryEntity`, `EFCoreAIMemoryRepository`, `Memories` on
   `UmbracoAIAgentDbContext`, migration `UmbracoAIAgent_AddMemory` for SQL Server and SQLite with

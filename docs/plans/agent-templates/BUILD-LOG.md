@@ -35,3 +35,51 @@ did nothing.
 - The seed file is only compiled inside a generated demo site, so the two new demo classes were
   compiled in a scratch project against `Umbraco.AI.Agent.Core`: succeeded.
 - Not done: the manual demo-site checks. The demo site wasn't run in this session.
+
+## 02-12-2026: Phase 2, create a linked agent
+
+**Changes from the plan**
+
+- `AIAgent.TemplateId` has a `set` accessor, not `init`, because the entity factory and the version
+  adapter assign it after construction.
+- `SaveAgentAsync` refuses a `TemplateId` that differs from the stored one ("An agent's template can't
+  be changed after creation"), rather than silently keeping the stored value. The update API model has
+  no `templateId`, and its map leaves the loaded value alone, so the backoffice never hits this.
+- `SaveAgentUnrestrictedAsync`, which Deploy uses, skips two checks: the template-change check and
+  the "template not installed" check. A Deploy import has to carry the link as exported, including to
+  an environment that doesn't have the template's package yet. It still refuses a template on a
+  non-standard agent.
+- A blank `TemplateId` is stored as `null`.
+- An unknown template on create throws `AIAgentTemplateNotInstalledException`
+  (an `InvalidOperationException`). The create controller returns 400 "Template not installed" for
+  it and 400 "Invalid template" for an orchestrated agent.
+- List items the template already supplies are removed on save: tool IDs, tool scopes and knowledge
+  sets, compared case-insensitively. This happens on every save of a linked agent whose template is
+  installed.
+- `AgentMapDefinition` now takes `AIAgentTemplateCollection`. Both the response and the item response
+  report `templateStatus` (`none`, `linked` or `missing`). Only the detail response carries
+  `template`, which holds the template's locked values, so the editor can show them.
+
+**Migrations.** Generated with `dotnet ef` (EF 11). Each migration only adds a nullable
+`TemplateId` column (`nvarchar(255)` on SQL Server, `TEXT` on SQLite). The model snapshots were
+regenerated, and their diff is larger than the one column. The previous snapshot was written by
+EF 10.0.7, and EF 11 lays the file out differently. The integration tests migrate a real SQLite
+database with them.
+
+**Known gap.** Version rollback still goes through `SaveAgentAsync`. Rolling back to a version
+from before an agent was linked (or detached) would hit the template-change check and fail. Phase 5
+(detach) adds the internal save path that rollback should use.
+
+**Not done**
+
+- Frontend client regeneration (`npm run generate-client`). It needs a running demo site. Phase 6
+  needs it first.
+- Manual checks: the migration on existing SQL Server and SQLite sites, and Swagger.
+
+**Verification**
+
+- `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`: 551 unit and 94 integration tests passed.
+  Of these, 18 are new: 8 service rules (`AIAgentServiceTemplateTests`), 3 version-adapter tests,
+  and 7 API tests (`AgentTemplateApiTests`).
+- `dotnet format --verify-no-changes` on the changed files (generated migrations excluded): clean.
+  Formatting also fixed the blank lines between using groups in the existing files touched here.

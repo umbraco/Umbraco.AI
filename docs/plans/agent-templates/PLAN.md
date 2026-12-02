@@ -40,7 +40,7 @@ and recheck those steps.
 
 - [ ] Phase 0: Worktree
 - [x] Phase 1: Templates defined and listed (manual checks pending)
-- [ ] Phase 2: Create a linked agent (storage, service, API)
+- [x] Phase 2: Create a linked agent (storage, service, API) (client regeneration and manual checks pending)
 - [ ] Phase 3: Linked agents run with template values
 - [ ] Phase 4: Template missing
 - [ ] Phase 5: Detach
@@ -127,6 +127,12 @@ Commit: `feat(agent): Add agent templates defined in code`
 
 ## Phase 2: Create a linked agent (storage, service, API)
 
+> **Built 02-12-2026.** As planned, except: `TemplateId` is `set` rather than `init` (the factory and
+> the version adapter assign it); the service refuses a changed `TemplateId` instead of quietly taking
+> the stored one; `SaveAgentUnrestrictedAsync` (Deploy) skips the template-change and not-installed
+> checks; an `AIAgentTemplateNotInstalledException` gives the API a 400. The client isn't regenerated
+> yet. See [BUILD-LOG.md](BUILD-LOG.md).
+
 ```diff
  Umbraco.AI.Agent/src/
  ├── Umbraco.AI.Agent.Core/Agents/
@@ -160,15 +166,15 @@ Commit: `feat(agent): Create agents linked to a template`
 
 #### Automated Verification
 
-- [ ] `dotnet build Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
-- [ ] Unit tests (service):
-    - [ ] create with an unknown template is refused
-    - [ ] create of an orchestrated agent from a template is refused
-    - [ ] update can't change or clear `TemplateId`
-    - [ ] duplicates of template list items are removed on save
-- [ ] Integration test: an agent with `TemplateId` saves and loads on SQLite
-- [ ] Version history compares `TemplateId` changes
-- [ ] `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
+- [x] `dotnet build Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
+- [x] Unit tests (service):
+    - [x] create with an unknown template is refused
+    - [x] create of an orchestrated agent from a template is refused
+    - [x] update can't change or clear `TemplateId`
+    - [x] duplicates of template list items are removed on save
+- [x] Integration test: an agent with `TemplateId` saves and loads on SQLite
+- [x] Version history compares `TemplateId` changes
+- [x] `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
 
 #### Manual Verification
 

@@ -61,7 +61,7 @@ public class GetUmbracoContentChildrenToolTests
         SetUpRoots(draftKey);
 
         // Act
-        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(), CancellationToken.None);
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(Guid.Empty), CancellationToken.None);
 
         // Assert
         var childrenResult = result.ShouldBeOfType<GetUmbracoContentChildrenResult>();
@@ -133,7 +133,7 @@ public class GetUmbracoContentChildrenToolTests
         _readAuthorizerMock.Setup(x => x.CanSeeContentInTreeAsync(hiddenKey, "-1,1200")).ReturnsAsync(false);
 
         // Act
-        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(), CancellationToken.None);
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(Guid.Empty), CancellationToken.None);
 
         // Assert
         var childrenResult = result.ShouldBeOfType<GetUmbracoContentChildrenResult>();
@@ -208,7 +208,7 @@ public class GetUmbracoContentChildrenToolTests
         SetUpRoots(key);
 
         // Act
-        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(), CancellationToken.None);
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(Guid.Empty), CancellationToken.None);
 
         // Assert
         var item = result.ShouldBeOfType<GetUmbracoContentChildrenResult>().Children.ShouldHaveSingleItem();
@@ -225,7 +225,7 @@ public class GetUmbracoContentChildrenToolTests
         SetUpRoots(key);
 
         // Act
-        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(), CancellationToken.None);
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(Guid.Empty), CancellationToken.None);
 
         // Assert
         result.ShouldBeOfType<GetUmbracoContentChildrenResult>().Children.ShouldHaveSingleItem()
@@ -245,7 +245,7 @@ public class GetUmbracoContentChildrenToolTests
         SetUpRoots(publishedKey, draftKey);
 
         // Act
-        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(), CancellationToken.None);
+        var result = await _tool.ExecuteAsync(new GetUmbracoContentChildrenArgs(Guid.Empty), CancellationToken.None);
 
         // Assert
         var items = result.ShouldBeOfType<GetUmbracoContentChildrenResult>().Children;

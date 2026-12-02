@@ -89,6 +89,16 @@ export default {
         systemSettings: "System Settings",
         noSettingsAvailable: "This capability has no additional settings to configure.",
     },
+    uaiPersonalContext: {
+        yourAiHeadline: "Your AI",
+        contextsLabel: "Contexts",
+        contextsDescription: "AI Contexts your agents and prompts can use.",
+        resourcesLabel: "Resources",
+        resourcesDescription: "Your own notes and files. Always: read every time. On-Demand: looked up when needed.",
+        disabledNote: "Your admin has turned off personal context",
+        loadFailed: "Your AI settings could not be loaded",
+        saveFailed: "Your change could not be saved. The list was put back.",
+    },
     uaiSettings: {
         personalContextLabel: "Personal Context",
         personalContextDescription:

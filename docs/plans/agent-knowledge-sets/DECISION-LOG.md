@@ -58,3 +58,17 @@ and test editors can read sets for the picker. No permission change.
 The UmbracoDocs knowledge set pages for v19 explain that installing a package no longer enables its
 knowledge, how to assign sets, and that existing agents and prompts were seeded on upgrade. Nothing
 else (no runtime warning or backoffice notice).
+
+## 02-12-2026: Test run overrides move into an `AITestRunOverrides` record
+
+The Tests feature passes overrides as positional parameters through public interfaces
+(`IAITestFeature`, `IAITestRunner`, `IAITestService`), so adding knowledge sets would break them.
+New overloads take one `AITestRunOverrides` record (init-only, nullable properties); the old
+signatures proxy to them and are obsoleted ("Will be removed in v20.").
+
+- **Why:** the next override (there will be one) becomes a new property, not another round of
+  overloads and obsoletions.
+- **Init-only, not positional:** adding a constructor parameter to a positional record would be a
+  breaking change again.
+- **Rejected:** one more positional parameter (breaks implementers and callers now, and again next
+  time).

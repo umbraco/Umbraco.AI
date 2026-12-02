@@ -181,17 +181,43 @@ The override travels through public, positional signatures:
 - `IAITestRunner.ExecuteTestAsync(...)`, `IAITestService.RunTestAsync / RunTestBatchAsync / RunTestsByTagsAsync(...)`
   — optional parameters, so adding one is binary-breaking.
 
-Per "Public API Backwards Compatibility", don't change these in place. Proposed:
+Per "Public API Backwards Compatibility", don't change these in place. **Decided (02-12-2026):**
+an overrides record, so future overrides never need another signature change.
 
-1. Add an `AITestRunOverrides` record (`ProfileId`, `ContextIds`, `GuardrailIds`, `KnowledgeSetIds`)
-   so the next override doesn't repeat this.
-2. Add new overloads taking `AITestRunOverrides`. The old ones proxy to them and are marked
-   `[Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in vX.")]`,
-   with X per the rule at the time of the build (highest stable + 2).
-3. `IAITestFeature`: add the new `ExecuteAsync` as a default interface method that forwards to the
-   old one (dropping knowledge sets), so existing third-party features still compile and run.
-   `AITestFeatureBase` overrides it; `AgentTestFeature` and `PromptTestFeature` implement the new one
-   and pass `KnowledgeSetIdsOverride` into the execution options.
+1. Add `AITestRunOverrides` in `Umbraco.AI.Core/Tests`:
+
+   ```csharp
+   public sealed record AITestRunOverrides
+   {
+       public Guid? ProfileId { get; init; }
+       public IReadOnlyList<Guid>? ContextIds { get; init; }
+       public IReadOnlyList<Guid>? GuardrailIds { get; init; }
+       public IReadOnlyList<string>? KnowledgeSetIds { get; init; }
+
+       public static AITestRunOverrides None { get; } = new();
+   }
+   ```
+
+   **Init-only properties, not a positional record.** Adding a property later is then
+   non-breaking; adding a constructor parameter to a positional record would break callers again.
+   Every property is nullable: `null` = no override, a list (including empty) = replace, matching
+   the existing `*Override` semantics.
+2. Add new overloads taking `AITestRunOverrides` on `IAITestRunner.ExecuteTestAsync` and
+   `IAITestService.RunTestAsync` / `RunTestBatchAsync` / `RunTestsByTagsAsync`. The old ones build a
+   record from their parameters and proxy to the new ones, marked
+   `[Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v20.")]`
+   (18 is the highest stable release; v19 is still pre-release, so it doesn't count. Re-check the
+   rule at build time).
+3. `IAITestFeature`: add `ExecuteAsync(AITest test, int runNumber, AITestRunOverrides overrides, CancellationToken)`
+   as a default interface method that forwards to the old one (dropping knowledge sets), so existing
+   third-party features still compile and run. Obsolete the old one the same way.
+   `AITestFeatureBase` makes the new one virtual and its old abstract one proxy-compatible;
+   `AgentTestFeature` and `PromptTestFeature` implement the new one and pass every override,
+   including `KnowledgeSetIdsOverride`, into the execution options.
+4. Internals (`AITestRunner.ExecuteRunsAsync`, per-variation resolution) pass the record instead of
+   separate parameters.
+5. The Management API request models keep their flat `*Override` properties (adding
+   `KnowledgeSetIdsOverride`); controllers build the record.
 
 ## Backoffice
 
@@ -279,6 +305,5 @@ UmbracoDocs: the v19 knowledge set pages (`19/ai-in-umbraco/`), as a separate do
 
 ## Decisions to confirm in planning
 
-1. `AITestRunOverrides` record vs. one more positional parameter. Recommend the record.
-2. Seed via migration step vs. startup handler, after checking services inside a migration scope.
-3. Whether to pass the agent/prompt name into the resolver for source attribution.
+1. Seed via migration step vs. startup handler, after checking services inside a migration scope.
+2. Whether to pass the agent/prompt name into the resolver for source attribution.

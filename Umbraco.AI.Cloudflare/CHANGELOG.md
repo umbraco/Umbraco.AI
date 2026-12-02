@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Cloudflare will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.0.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Cloudflare@17.0.0...Umbraco.AI.Cloudflare@17.0.1) (2026-12-02)
+
+### fix
+
+* **cloudflare:** Require ImageSharp 3.2.0 or later (#796) ([2472583](https://github.com/umbraco/Umbraco.AI/commit/2472583e036de3ce95a2e8913200349cf2ce5045)), closes [#796](https://github.com/umbraco/Umbraco.AI/issues/796)
+
 ## [17.0.0](https://github.com/umbraco/Umbraco.AI/releases/tag/Umbraco.AI.Cloudflare@17.0.0) (2026-11-03)
 
 ### feat

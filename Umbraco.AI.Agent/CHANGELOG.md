@@ -5,6 +5,16 @@ All notable changes to Umbraco.AI.Agent will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.5.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@17.4.4...Umbraco.AI.Agent@17.5.0) (2026-12-02)
+
+### feat
+
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#804) ([1eefe3d](https://github.com/umbraco/Umbraco.AI/commit/1eefe3dcbf2ab4a63a9fbab97b1437ba0107cb09)), closes [#804](https://github.com/umbraco/Umbraco.AI/issues/804) [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+
+### fix
+
+* **agent,agent-ui,copilot-workspace:** Keep denied tool results and parallel approvals intact (#819) ([b18dde5](https://github.com/umbraco/Umbraco.AI/commit/b18dde55a6267796ad9c335ed6f3edb3dddf0e06)), closes [#819](https://github.com/umbraco/Umbraco.AI/issues/819) [#818](https://github.com/umbraco/Umbraco.AI/issues/818)
+
 ## [17.4.4](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@17.4.3...Umbraco.AI.Agent@17.4.4) (2026-11-17)
 
 ### fix

@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Agent.UI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.4.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.UI@18.4.0...Umbraco.AI.Agent.UI@18.4.1) (2026-12-02)
+
+### fix
+
+* **agent,agent-ui,copilot-workspace:** Keep denied tool results and parallel approvals intact (#818) ([6021341](https://github.com/umbraco/Umbraco.AI/commit/602134143ccddb8c1a9d3976444b01f46a1a5f90)), closes [#818](https://github.com/umbraco/Umbraco.AI/issues/818)
+
 ## [18.4.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.UI@18.3.1...Umbraco.AI.Agent.UI@18.4.0) (2026-11-17)
 
 ### feat

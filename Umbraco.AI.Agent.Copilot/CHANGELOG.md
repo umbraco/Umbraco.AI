@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Agent.Copilot will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.2.3](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot@18.2.2...Umbraco.AI.Agent.Copilot@18.2.3) (2026-12-02)
+
+### fix
+
+* **core,copilot:** Refuse AI writes to a language a page doesn't have (#827) ([dd5d3cd](https://github.com/umbraco/Umbraco.AI/commit/dd5d3cd38e267025dda92c5ca14e807c435ad3f6)), closes [#827](https://github.com/umbraco/Umbraco.AI/issues/827)
+
 ## [18.2.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot@18.2.1...Umbraco.AI.Agent.Copilot@18.2.2) (2026-11-17)
 
 ### fix

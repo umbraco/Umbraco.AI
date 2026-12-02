@@ -96,7 +96,10 @@ Where knowledge sets *do* appear, they match contexts exactly: same names (`Cont
 | Copilot Workspace project / conversation | No | User-owned layers added on top of the agent; editors would override the admin's choice of specialist |
 | Deploy dependencies | No | Sets are code, not artifacts. The ids still travel in the agent/prompt artifact JSON |
 
-Any of the "No" rows can be added later without breaking anything, if a real need shows up.
+Any of the "No" rows can be added later without breaking anything, if a real need shows up. One
+catch for content: the knowledge set read endpoints need `SectionAccessAI`, and content editors
+often don't have the AI section. A content property editor would need read access widened (follow
+what the `Uai.ContextPicker` property editor does for contexts).
 
 ### How resolution changes
 
@@ -154,7 +157,8 @@ by a key-value flag instead.
    that need text always in the prompt use a context for it.
 2. **Picker permissions: pickers can read.** The knowledge set list and detail endpoints already need
    only `SectionAccessAI`, not `ManageKnowledgeSets`, so agent, prompt and test editors can use the
-   picker with no permission change.
+   picker with no permission change. This only holds because every picker in scope lives in the AI section; a
+   content picker would need wider read access (see the table above).
 3. **Package author guidance: docs.** The knowledge set docs in UmbracoDocs (`19/ai-in-umbraco/`)
    explain that installing a package no longer enables its knowledge, how to assign a set to an agent
    or prompt, and that existing agents and prompts were seeded on upgrade. Authors who want knowledge

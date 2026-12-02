@@ -50,6 +50,9 @@ No option to always inject a set's content into the system prompt.
 The knowledge set list and detail endpoints already need only `SectionAccessAI`, so agent, prompt
 and test editors can read sets for the picker. No permission change.
 
+- **Revisit when** a content-level picker is added: content editors often lack the AI section, so
+  read access to knowledge sets would need widening for that property editor.
+
 ## 02-12-2026: The behaviour change is covered in the docs
 
 The UmbracoDocs knowledge set pages for v19 explain that installing a package no longer enables its

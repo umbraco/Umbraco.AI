@@ -29,4 +29,10 @@ public enum AIPersonalContextOperationStatus
     /// A resource ID appears twice in the save, or already belongs to another user.
     /// </summary>
     DuplicateResourceId,
+
+    /// <summary>
+    /// A resource ID is already used by a resource in a site AI Context. Resolution lets the later
+    /// resource win on a shared ID, so a personal resource must never reuse one.
+    /// </summary>
+    ResourceIdUsedByContext,
 }

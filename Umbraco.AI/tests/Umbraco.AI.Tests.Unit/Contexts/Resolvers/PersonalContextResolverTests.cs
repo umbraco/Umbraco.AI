@@ -1,5 +1,12 @@
 // MEM-19 — Agents and prompts use my personal context (AC1-AC5, AC10-AC14)
-using Xunit;
+using Umbraco.AI.Core;
+using Umbraco.AI.Core.Contexts;
+using Umbraco.AI.Core.Contexts.Resolvers;
+using Umbraco.AI.Core.Contexts.ResourceTypes;
+using Umbraco.AI.Core.PersonalContext;
+using Umbraco.AI.Core.Profiles;
+using Umbraco.AI.Core.RuntimeContext;
+using Umbraco.AI.Tests.Common.Builders;
 
 namespace Umbraco.AI.Tests.Unit.Contexts.Resolvers;
 
@@ -9,81 +16,176 @@ namespace Umbraco.AI.Tests.Unit.Contexts.Resolvers;
 // user. "The system prompt" is the formatted Always block; "the lookup tool" is the OnDemand tool list.
 // AC6-AC9 are in the Agent and Prompt test projects (they set the flag).
 //
-// Pending specs: each body is the intended arrange/act/assert as comments, so this file compiles
-// before the types exist. The builder replaces the comments with code and removes the Skip.
+// AC12 and AC13 (the site switch) stay pending until the switch is built.
 public class PersonalContextResolverTests
 {
+    private static AIContextResource Text(string name, string content, AIContextResourceInjectionMode mode)
+        => new AIContextResourceBuilder().WithName(name).AsText(content).WithInjectionMode(mode).Build();
+
+    // Wires the real resolution service, processor and resolver chain around fake services.
+    private sealed class Harness
+    {
+        private readonly Mock<IAIContextService> _contextService = new();
+        private readonly Mock<IAIProfileService> _profileService = new();
+        private readonly Mock<IAIPersonalContextService> _personalContextService = new();
+        private readonly AIRuntimeContext _runtimeContext = new([]);
+        private readonly Mock<IAIRuntimeContextAccessor> _accessor = new();
+
+        public Harness(bool includePersonalContext = true)
+        {
+            if (includePersonalContext)
+            {
+                _runtimeContext.SetValue(Constants.ContextKeys.IncludePersonalContext, true);
+            }
+
+            _accessor.Setup(x => x.Context).Returns(_runtimeContext);
+        }
+
+        public Harness WithUnattendedRun()
+        {
+            _runtimeContext.SetValue(Constants.ContextKeys.UnattendedRun, true);
+            return this;
+        }
+
+        public Harness WithContext(AIContext context)
+        {
+            _contextService.Setup(x => x.GetContextAsync(context.Id, It.IsAny<CancellationToken>())).ReturnsAsync(context);
+            return this;
+        }
+
+        public Harness WithProfileContext(Guid contextId)
+        {
+            var profile = new AIProfileBuilder()
+                .WithSettings(new AIChatProfileSettings { ContextIds = [contextId] })
+                .Build();
+            _runtimeContext.SetValue(Constants.ContextKeys.ProfileId, profile.Id);
+            _profileService.Setup(x => x.GetProfileAsync(profile.Id, It.IsAny<CancellationToken>())).ReturnsAsync(profile);
+            return this;
+        }
+
+        public Harness WithPersonalContext(IEnumerable<Guid>? contextIds = null, params AIContextResource[] resources)
+        {
+            _personalContextService.Setup(x => x.GetPersonalContextAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new AIPersonalContext
+                {
+                    UserKey = Guid.NewGuid(),
+                    ContextIds = (contextIds ?? []).ToList(),
+                    Resources = resources.ToList()
+                });
+            return this;
+        }
+
+        // No WithPersonalContext call means the service returns null: no signed-in user.
+        public PersonalContextResolver Resolver()
+            => new(_accessor.Object, _contextService.Object, _personalContextService.Object);
+
+        public async Task<AIResolvedContext> ResolveAsync()
+        {
+            IAIContextResolver[] chain =
+            [
+                new ProfileContextResolver(_accessor.Object, _contextService.Object, _profileService.Object),
+                Resolver()
+            ];
+            return await new AIContextResolutionService(new AIContextResolverCollection(() => chain)).ResolveContextAsync();
+        }
+
+        public async Task<string> FormatAsync()
+            => await new AIContextProcessor(new AIContextResourceTypeCollection(() => []))
+                .ProcessContextForLlmAsync(await ResolveAsync());
+    }
+
     #region Happy path
 
     public class GivenAnAlwaysResourceAndTheFlagSet
     {
-        public GivenAnAlwaysResourceAndTheFlagSet()
-        {
-            // Anna has Text resource "How I write product pages", Always.
-        }
+        private readonly Harness _harness = new Harness().WithPersonalContext(null,
+            Text("How I write product pages", "Short and punchy.", AIContextResourceInjectionMode.Always));
 
         // AC1
-        [Fact(Skip = "Pending")]
-        public void SystemPrompt_ContainsTheResource()
+        [Fact]
+        public async Task SystemPrompt_ContainsTheResource()
         {
-            // When: context is resolved and formatted
-            // Then: systemPrompt.ShouldContain("How I write product pages");
+            var systemPrompt = await _harness.FormatAsync();
+
+            systemPrompt.ShouldContain("How I write product pages");
         }
     }
 
     public class GivenAnOnDemandResourceAndTheFlagSet
     {
-        public GivenAnOnDemandResourceAndTheFlagSet()
-        {
-            // Anna has Text resource "Spring catalogue 2027", OnDemand.
-        }
+        private readonly Harness _harness = new Harness().WithPersonalContext(null,
+            Text("Spring catalogue 2027", "Lots of new lines.", AIContextResourceInjectionMode.OnDemand));
 
         // AC2
-        [Fact(Skip = "Pending")]
-        public void LookupTool_ListsTheResource()
+        [Fact]
+        public async Task LookupTool_ListsTheResource()
         {
-            // When: context is resolved
-            // Then: onDemandResources.ShouldContain(r => r.Name == "Spring catalogue 2027");
+            var resolved = await _harness.ResolveAsync();
+
+            resolved.OnDemandResources.ShouldContain(r => r.Name == "Spring catalogue 2027");
         }
 
         // AC3
-        [Fact(Skip = "Pending")]
-        public void SystemPrompt_DoesNotContainTheResource()
+        [Fact]
+        public async Task SystemPrompt_DoesNotContainTheResource()
         {
-            // When: context is resolved and formatted
-            // Then: systemPrompt.ShouldNotContain("Spring catalogue 2027");
+            var resolved = await _harness.ResolveAsync();
+
+            // The Always block (injected resources) must not carry it; it is only listed for lookup.
+            resolved.InjectedResources.ShouldNotContain(r => r.Name == "Spring catalogue 2027");
+        }
+
+        [Fact]
+        public async Task FormattedPrompt_DoesNotContainTheResourcesContent()
+        {
+            var systemPrompt = await _harness.FormatAsync();
+
+            // The name is listed for lookup; the content stays out until it is asked for.
+            systemPrompt.ShouldNotContain("Lots of new lines.");
         }
     }
 
     public class GivenAPickedContextAndTheFlagSet
     {
+        private readonly Harness _harness;
+
         public GivenAPickedContextAndTheFlagSet()
         {
-            // Anna picked "Nordhem brand voice", which has an Always resource "Tone rules".
+            var context = new AIContextBuilder().WithName("Nordhem brand voice")
+                .AddResource(new AIContextResourceBuilder().WithName("Tone rules").AsText("Be warm.").AsAlwaysInjected())
+                .Build();
+            _harness = new Harness().WithContext(context).WithPersonalContext([context.Id]);
         }
 
         // AC4
-        [Fact(Skip = "Pending")]
-        public void SystemPrompt_ContainsTheContextsResource()
+        [Fact]
+        public async Task SystemPrompt_ContainsTheContextsResource()
         {
-            // When: context is resolved and formatted
-            // Then: systemPrompt.ShouldContain("Tone rules");
+            var systemPrompt = await _harness.FormatAsync();
+
+            systemPrompt.ShouldContain("Tone rules");
         }
     }
 
     public class GivenTheSameContextFromTheProfileAndTheUser
     {
+        private readonly Harness _harness;
+
         public GivenTheSameContextFromTheProfileAndTheUser()
         {
-            // The profile has context "Nordhem brand voice"; Anna picked it too.
+            var context = new AIContextBuilder().WithName("Nordhem brand voice")
+                .AddResource(new AIContextResourceBuilder().WithName("Tone rules").AsText("Be warm.").AsAlwaysInjected())
+                .Build();
+            _harness = new Harness().WithContext(context).WithProfileContext(context.Id).WithPersonalContext([context.Id]);
         }
 
         // AC5
-        [Fact(Skip = "Pending")]
-        public void ContextsResources_AppearOnce()
+        [Fact]
+        public async Task ContextsResources_AppearOnce()
         {
-            // When: context is resolved
-            // Then: resolved.Resources.Count(r => r.Name == "Tone rules").ShouldBe(1);
+            var resolved = await _harness.ResolveAsync();
+
+            resolved.AllResources.Count(r => r.Name == "Tone rules").ShouldBe(1);
         }
     }
 
@@ -93,50 +195,47 @@ public class PersonalContextResolverTests
 
     public class GivenNoBackofficeUser
     {
-        public GivenNoBackofficeUser()
-        {
-            // Flag set; no signed-in backoffice user (an Automate run).
-        }
+        // Flag set; the personal context service returns null (an Automate run).
+        private readonly Harness _harness = new();
 
         // AC10
-        [Fact(Skip = "Pending")]
-        public void Resolver_ReturnsNothing()
+        [Fact]
+        public async Task Resolver_ReturnsNothing()
         {
-            // When: PersonalContextResolver.ResolveAsync()
-            // Then: result.Resources.ShouldBeEmpty();
+            var result = await _harness.Resolver().ResolveAsync();
+
+            result.Resources.ShouldBeEmpty();
         }
     }
 
     public class GivenASignedInUserButNoFlag
     {
-        public GivenASignedInUserButNoFlag()
-        {
-            // Anna has an Always resource; ContextKeys.IncludePersonalContext not set.
-        }
+        private readonly Harness _harness = new Harness(includePersonalContext: false).WithPersonalContext(null,
+            Text("How I write product pages", "Short and punchy.", AIContextResourceInjectionMode.Always));
 
         // AC11
-        [Fact(Skip = "Pending")]
-        public void Resolver_ReturnsNothing()
+        [Fact]
+        public async Task Resolver_ReturnsNothing()
         {
-            // When: PersonalContextResolver.ResolveAsync()
-            // Then: result.Resources.ShouldBeEmpty();
+            var result = await _harness.Resolver().ResolveAsync();
+
+            result.Resources.ShouldBeEmpty();
         }
     }
 
     public class GivenAnUnattendedRunWithTheFlagSet
     {
-        public GivenAnUnattendedRunWithTheFlagSet()
-        {
-            // Anna has an Always resource; ContextKeys.IncludePersonalContext = true and
-            // ContextKeys.UnattendedRun set (an Automate action or a test run).
-        }
+        // Flag set and UnattendedRun set (an Automate action or a test run).
+        private readonly Harness _harness = new Harness().WithUnattendedRun().WithPersonalContext(null,
+            Text("How I write product pages", "Short and punchy.", AIContextResourceInjectionMode.Always));
 
         // AC14
-        [Fact(Skip = "Pending")]
-        public void SystemPrompt_DoesNotContainTheResource()
+        [Fact]
+        public async Task SystemPrompt_DoesNotContainTheResource()
         {
-            // When: context is resolved and formatted
-            // Then: systemPrompt.ShouldNotContain("How I write product pages");
+            var systemPrompt = await _harness.FormatAsync();
+
+            systemPrompt.ShouldNotContain("How I write product pages");
         }
     }
 

@@ -179,6 +179,37 @@ public class AIPersonalContextServiceTests
     }
 
     [Fact]
+    public async Task Save_WithAResourceIdUsedByASiteContextResource_IsRefused()
+    {
+        var siteResource = new AIContextResourceBuilder().WithName("Tone rules").AsText("Be warm.").Build();
+        _contextService.Setup(c => c.GetContextsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new AIContextBuilder().AddResource(siteResource).Build()]);
+        var mine = TextResource("Tone rules, my way");
+        mine.Id = siteResource.Id;
+
+        var result = await _service.SavePersonalContextAsync([], [mine]);
+
+        result.Status.ShouldBe(AIPersonalContextOperationStatus.ResourceIdUsedByContext);
+    }
+
+    [Fact]
+    public async Task Save_WithAResourceIdUsedByASiteContextResource_KeepsWhatWasSaved()
+    {
+        var kept = TextResource("Kept");
+        await _service.SavePersonalContextAsync([], [kept]);
+        var siteResource = new AIContextResourceBuilder().WithName("Tone rules").AsText("Be warm.").Build();
+        _contextService.Setup(c => c.GetContextsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync([new AIContextBuilder().AddResource(siteResource).Build()]);
+        var mine = TextResource("Tone rules, my way");
+        mine.Id = siteResource.Id;
+
+        await _service.SavePersonalContextAsync([], [mine]);
+        var loaded = await _service.GetPersonalContextAsync();
+
+        loaded!.Resources.Single().Name.ShouldBe("Kept");
+    }
+
+    [Fact]
     public async Task Save_WithAResourceIdOwnedByAnotherUser_IsRefused()
     {
         var shared = TextResource("Sophie's");

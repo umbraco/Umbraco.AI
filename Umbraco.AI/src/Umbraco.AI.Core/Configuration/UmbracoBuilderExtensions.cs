@@ -284,7 +284,7 @@ public static partial class UmbracoBuilderExtensions
         services.AddSingleton<IAIPersonalContextService, AIPersonalContextService>();
 
         // Context resolution - pluggable resolver system
-        // Order: Profile -> Content -> KnowledgeSet -> AdditionalResources. Later resolvers override
+        // Order: Profile -> Content -> KnowledgeSet -> Personal -> AdditionalResources. Later resolvers override
         // earlier ones. Content can override profile-level context; knowledge-set GUIDs are namespaced
         // so they never collide with user contexts (order only controls their prompt sequence, not
         // override); caller-owned ad-hoc resources take precedence and stay last (a no-op unless the
@@ -293,6 +293,7 @@ public static partial class UmbracoBuilderExtensions
             .Append<ProfileContextResolver>()
             .Append<ContentContextResolver>()
             .Append<KnowledgeSetContextResolver>()
+            .Append<PersonalContextResolver>()
             .Append<AdditionalResourcesContextResolver>();
         services.AddSingleton<IAIContextResolutionService, AIContextResolutionService>();
 

@@ -81,6 +81,21 @@ internal sealed class AIPersonalContextService : IAIPersonalContextService
             return Fail(userKey.Value, AIPersonalContextOperationStatus.DuplicateResourceId);
         }
 
+        // The resolution chain lets a later resource replace an earlier one with the same ID, so a
+        // personal resource carrying a site context resource's ID would silently override it.
+        if (suppliedIds.Length > 0)
+        {
+            var contextResourceIds = (await _contextService.GetContextsAsync(cancellationToken))
+                .SelectMany(c => c.Resources)
+                .Select(r => r.Id)
+                .ToHashSet();
+
+            if (suppliedIds.Any(contextResourceIds.Contains))
+            {
+                return Fail(userKey.Value, AIPersonalContextOperationStatus.ResourceIdUsedByContext);
+            }
+        }
+
         for (var i = 0; i < resourceList.Count; i++)
         {
             AIContextResource resource = resourceList[i];

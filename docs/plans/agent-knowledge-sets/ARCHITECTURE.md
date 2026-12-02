@@ -1,7 +1,7 @@
 # Assignable knowledge sets: architecture
 
 > **Status:** Design draft (02-12-2026), based on `v19/dev`. Follows [BRIEF.md](BRIEF.md) and
-> [DECISION-LOG.md](DECISION-LOG.md). Next step: `/feature-plan`.
+> [DECISION-LOG.md](DECISION-LOG.md). Task breakdown: [PLAN.md](PLAN.md).
 
 ## Summary
 
@@ -304,5 +304,5 @@ UmbracoDocs: the v19 knowledge set pages (`19/ai-in-umbraco/`), as a separate do
 
 ## Decisions to confirm in planning
 
-1. Seed via migration step vs. startup handler, after checking services inside a migration scope.
-2. Whether to pass the agent/prompt name into the resolver for source attribution.
+1. Seed via migration step vs. startup handler: settled by a spike in [PLAN.md](PLAN.md) T14.
+2. Source attribution: no. Knowledge sources keep `EntityName = null` (decided in planning).

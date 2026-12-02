@@ -609,16 +609,34 @@ public class RunAgentActionTests
     }
 
     // MEM-04 AC13
-    // Pending spec: the body is the intended arrange/act/assert as comments, so this file compiles
-    // before ContextKeys.UnattendedRun exists. The builder replaces the comments with code and removes the Skip.
-    [Fact(Skip = "Pending")]
-    public Task ExecuteAsync_SetsTheUnattendedRunKey()
+    [Fact]
+    public async Task ExecuteAsync_SetsTheUnattendedRunKey()
     {
-        // Arrange: an agent with memory on, run under the workspace service account
-        // When: ExecuteAsync runs the Run AI Agent action
-        // Then: the runtime context passed to the agent has ContextKeys.UnattendedRun == true
-        //       (captured like ExecuteAsync_PopulatesAuditMetadataKeysOnExecutionOptions)
-        return Task.CompletedTask;
+        // Arrange
+        SetupAgent(TestAgentId, new AIAgent { Alias = "test-agent", Name = "Test Agent" });
+
+        AIAgentExecutionOptions? capturedOptions = null;
+        _agentServiceMock
+            .Setup(s => s.RunAgentAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<IEnumerable<ChatMessage>>(),
+                It.IsAny<AIAgentExecutionOptions?>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<Guid, IEnumerable<ChatMessage>, AIAgentExecutionOptions?, CancellationToken>(
+                (_, _, opts, _) => capturedOptions = opts)
+            .ReturnsAsync(new AgentResponse(new ChatMessage(ChatRole.Assistant, "ok")));
+
+        var action = CreateAction();
+        var context = CreateContext(new RunAgentSettings { AgentId = TestAgentId, Message = "Hi" });
+
+        // Act
+        var result = await action.ExecuteAsync(context, CancellationToken.None);
+
+        // Assert
+        result.Status.ShouldBe(ActionResultStatus.Success);
+        capturedOptions.ShouldNotBeNull();
+        capturedOptions!.AdditionalProperties.ShouldNotBeNull();
+        capturedOptions.AdditionalProperties![CoreConstants.ContextKeys.UnattendedRun].ShouldBe(true);
     }
 
     private RunAgentAction CreateAction()

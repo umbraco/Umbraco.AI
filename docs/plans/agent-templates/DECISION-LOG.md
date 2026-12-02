@@ -43,3 +43,6 @@
   detach re-links the agent. Accepted as the only way to re-link.
 - 02-12-2026: A missing template makes the agent unavailable to run and hides it from surfaces and
   selection, but the editor still shows it with a warning and the Detach action.
+- 02-12-2026: The first sample template ships in the demo site seed data
+  (`scripts/templates/UmbracoAISeedData.cs`), not in a package. The seed doesn't create an agent
+  from it, so the create-from-template flow gets tested.

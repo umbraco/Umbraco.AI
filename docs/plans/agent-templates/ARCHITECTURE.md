@@ -221,7 +221,13 @@ warning in v1.
 | `Umbraco.AI.Agent.Deploy`            | `TemplateId` on the artifact                                                   |
 | `Umbraco.AI.Agent.Copilot.Workspace` | Leave out agents whose template is missing                                     |
 
-## Open questions
+## Sample template
 
-1. **Sample template:** ship one in the demo site seed data to test end to end, or a real one in a
-   package? The demo site is the cheaper first step.
+A sample template ships in the demo site, not in a package. The class goes into
+`scripts/templates/UmbracoAISeedData.cs`, which both install scripts already copy into the demo
+site, so no script changes are needed. It's discovered by its attribute like any package template.
+
+- **Content:** a small "SEO Reviewer" with instructions, one built-in tool scope (content read),
+  two starter prompts and, once the prerequisite lands, a small demo knowledge set.
+- **The seed doesn't create an agent from it.** The create-from-template flow is the thing to test.
+- **Existing demo sites** get it by copying the updated seed file over, or by regenerating the site.

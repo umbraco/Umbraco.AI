@@ -1,6 +1,6 @@
 # Let the AI find unpublished pages
 
-Branch `v18/topic/find-unpublished-pages`, cut from `v18/dev`. Source: tracker issue #832.
+Branch `v17/topic/find-unpublished-pages`, cut from `v17/dev`. Port of #833 (`v18/topic/find-unpublished-pages`). Source: tracker issue #832.
 
 ## Problem
 
@@ -97,7 +97,7 @@ Choices made during the build that this file left open. Dated, with who decided.
 
 PR: https://github.com/umbraco/Umbraco.AI/pull/833
 
-Demo site: demos/v18/Umbraco.AI.DemoSite, started at the end for the smoke test (port via `git wdp-port`).
+Demo site: demos/v17/Umbraco.AI.DemoSite. The v17 port was not smoke-tested live; the log below is from the v18 source build.
 
 - Task 1: `6f4fd3d1d`. 2538 unit tests pass; draft at root and draft child listed, start-node user can't see outside; review PASS (round 2, chunked entity loads)
 - Task 2: `bf8b9f879`. 2544 unit tests pass; draft at root and draft child found, trashed and outside-start-node hits dropped; fail-first on trash exclusion; review PASS

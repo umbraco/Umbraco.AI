@@ -123,7 +123,8 @@ Choices made during the build that this file left open. Dated, with who decided.
 - 01-12-2026: Content item Default flag is null when the caller doesn't know the default language (published-content paths); Get, Create and Update tools fill it from ILanguageService (change-build, task 3, agent)
 - 01-12-2026: Adapter lists only saved variants: in-memory variants with no state are left out so an unsaved language isn't reported as existing (change-build, task 3, agent)
 - 01-12-2026: Copilot refuses a culture the document has no saved version in even for an invariant property, since staging targets the document variant; new documents and unknown state fail open (change-build, task 4, agent)
-- 01-12-2026: Copilot keeps its own copy of the "which cultures does this page have" read instead of a new public Core export, so Copilot needs no newer Core (change-build, whole-change review, agent)
+- 01-12-2026: Copilot keeps its own copy of the "which cultures does this page have" read instead of a new public Core export, so Copilot needs no newer Core (change-build, whole-change review, agent). Replaced 02-12-2026, see below.
+- 02-12-2026: Share the read from Core instead: `readDocumentCultures` and its types are public Core exports, Copilot imports them, and Copilot's floor goes to Core 18.8.3 (npm peer `^18.8.3`, Agent.UI `[18.4.1, …)` override in Copilot) (PR #827 review, user)
 - 01-12-2026: The language access check for the resolved culture lives in one place, `ContentCultureResolver`, which every content write calls (change-build, whole-change review, agent)
 
 ## Follow-ups
@@ -131,7 +132,6 @@ Choices made during the build that this file left open. Dated, with who decided.
 - A shared (non-language) property on a multi-language item is still dropped silently when the user can't edit the default language and `AllowEditInvariantFromNonDefault` is off; the tool still says Success.
 - Copilot's editor tools still stage values into a language the user can't edit; the backoffice drops them on save, but the tool says it worked.
 - `search_umbraco` doesn't find unpublished root pages, so the agent needed the page key during the live check.
-- Copilot keeps a copy of Core's internal "which cultures does this page have" read; keep the two in sync.
 
 ## Log
 
@@ -143,3 +143,4 @@ Demo site: https://127.0.0.1:44306 (admin@example.com / password1234). Start: `c
 - Task 4: `941f654fc`. Build 0 errors (core, copilot); 53 copilot + 331 core vitest pass (new tool-base and existing-cultures tests); prettier clean on changed files; reviewer FAIL round 1 (new documents refused, vitest alias, public helper, message wording), fixed with tests, round 2 PASS on code (only the Decisions line placement open, moved by hand). Live smoke deferred to the final task.
 - Review fixes: `48790a3f3`. Whole-change review FAIL (Copilot imported a new Core export; access check in two places), fixed, re-review PASS.
 - Task 5: live smoke on the demo site, UI only. Copilot on the Swedish-only page with English open: the model read the cultures and wrote to sv-SE; told to use en-US, `add_item` returned `variant-not-created` naming sv-SE (s1b). Entity Context answered "sv-SE only" (s2). `update_umbraco_content` en-US without Name refused with the cultures (s3); with Culture + Name created en-US "Swedish page B", sv-SE name kept (s4). English-only user: sv-SE update refused "You do not have access to edit the language(s): sv-SE.", en-US update saved (s6). Copilot runs used the site's default chat profile (OpenAI); Workspace runs used Anthropic.
+- Shared helper: Copilot's copy removed; `readDocumentCultures` exported from Core; Copilot floor raised to Core 18.8.3. `npm run test:core` 331, `npm run test:copilot` 53 pass; review PASS.

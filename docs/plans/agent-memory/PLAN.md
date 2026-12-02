@@ -292,7 +292,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   the server error under the field with the dialog still open.
   depends-on: T15, T17 (same `lang/en.ts`)
 
-- [ ] **T19** - story: MEM-12 (all), MEM-18 (AC8). The personal switch as a
+- [x] **T19** - story: MEM-12 (all), MEM-18 (AC8). The personal switch as a
   `uaiUserProfileProperty` in core's "Your AI" box (hidden with a note under `NotAllowed`), and
   the memory table as the Agent package's own profile app below it, grouped by "About you" and
   each agent, "paused" and "memory is off for this agent" on group headers, the site-off note,

@@ -351,3 +351,6 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Memory list omits row checkboxes and Keep/Discard on held rows; MEM-14 adds Keep/Discard (feature-build, task 18, agent)
 - **02-12-2026** Memory repository holds update and delete only; reads left to MEM-12/MEM-14 (feature-build, task 18, agent)
 - **02-12-2026** uai-memory-list registers via the internal-components chain; memory/exports.ts exports it type-only to avoid double registration (feature-build, task 18, agent)
+- **02-12-2026** Site-off flag in agent editor stays on GET /mine: GET /settings needs the AI section and core's settings repository is not in its public exports (feature-build, task 19, agent)
+- **02-12-2026** Personal switch is disabled when the site memory switch is off; groups with no memories omitted; no select-all column; site-off note sits above the table (feature-build, task 19, agent)
+- **02-12-2026** Known minor: quick toggles with a failed first save can roll back over a newer choice (no save queue yet), and GET /mine fires twice on modal open (feature-build, task 19, agent)

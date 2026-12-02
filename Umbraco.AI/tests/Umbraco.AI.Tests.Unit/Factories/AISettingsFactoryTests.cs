@@ -40,4 +40,36 @@ public class AISettingsFactoryTests
 
         settings.DisclosureNoticeMode.ShouldBe(AIDisclosureNoticeMode.Always);
     }
+
+    private static readonly Dictionary<string, AISettingDefinition> Flag = new()
+    {
+        ["Test.Flag"] = new AISettingDefinition("Test.Flag", typeof(bool), true),
+    };
+
+    [Fact]
+    public void BuildDomain_LeavesOutRowsNoDefinitionRegisters()
+    {
+        var entities = new[]
+        {
+            new AISettingsEntity { Id = Guid.NewGuid(), Key = "Test.Flag", Value = "False" },
+            new AISettingsEntity { Id = Guid.NewGuid(), Key = "Old.Addon.Flag", Value = "True" },
+        };
+
+        var settings = AISettingsFactory.BuildDomain(entities, Flag);
+
+        settings.AdditionalValues.ShouldBe(new Dictionary<string, object?> { ["Test.Flag"] = false });
+    }
+
+    [Fact]
+    public void BuildEntities_DoesNotWriteKeysNoDefinitionRegisters()
+    {
+        var settings = new AISettings();
+        settings.AdditionalValues["Test.Flag"] = false;
+        settings.AdditionalValues["Old.Addon.Flag"] = true;
+
+        var keys = AISettingsFactory.BuildEntities(settings, [], userId: null, Flag).Select(e => e.Key).ToList();
+
+        keys.ShouldContain("Test.Flag");
+        keys.ShouldNotContain("Old.Addon.Flag");
+    }
 }

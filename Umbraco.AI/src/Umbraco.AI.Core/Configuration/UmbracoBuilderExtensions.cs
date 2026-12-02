@@ -215,6 +215,7 @@ public static partial class UmbracoBuilderExtensions
         builder.AddNotificationAsyncHandler<AIProfileDeletingNotification, AIProfileDeletingNotificationHandler>();
 
         // Settings
+        builder.AISettingsProviders();
         services.AddSingleton<IAISettingsRepository, InMemoryAISettingsRepository>();
         services.AddSingleton<IAISettingsService, AISettingsService>();
 

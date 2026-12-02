@@ -47,4 +47,10 @@ public class SettingsResponseModel
     /// </summary>
     [Required]
     public string DisclosureNoticeMode { get; set; } = "Always";
+
+    /// <summary>
+    /// Values of add-on settings, keyed by their registered setting key.
+    /// </summary>
+    [Required]
+    public IDictionary<string, object?> Additional { get; set; } = new Dictionary<string, object?>();
 }

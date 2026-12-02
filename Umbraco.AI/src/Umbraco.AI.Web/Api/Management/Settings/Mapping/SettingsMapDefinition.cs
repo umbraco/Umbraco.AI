@@ -30,6 +30,7 @@ public class SettingsMapDefinition : IMapDefinition
         target.DefaultDecisionProfileId = source.DefaultDecisionProfileId;
         target.DefaultExtractionProfileId = source.DefaultExtractionProfileId;
         target.DisclosureNoticeMode = source.DisclosureNoticeMode.ToString();
+        target.Additional = new Dictionary<string, object?>(source.AdditionalValues);
     }
 
     // Umbraco.Code.MapAll -DateCreated -CreatedByUserId -DateModified -ModifiedByUserId
@@ -43,6 +44,7 @@ public class SettingsMapDefinition : IMapDefinition
         target.DefaultDecisionProfileId = source.DefaultDecisionProfileId;
         target.DefaultExtractionProfileId = source.DefaultExtractionProfileId;
         target.DisclosureNoticeMode = ParseDisclosureNoticeMode(source.DisclosureNoticeMode);
+        target.AdditionalValues = new Dictionary<string, object?>(source.Additional ?? new Dictionary<string, object?>());
     }
 
     /// <summary>

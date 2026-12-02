@@ -45,4 +45,10 @@ public class UpdateSettingsRequestModel
     /// Missing or unrecognised values fall back to Always.
     /// </summary>
     public string? DisclosureNoticeMode { get; set; }
+
+    /// <summary>
+    /// Values of add-on settings, keyed by their registered setting key. Keys left out are not changed;
+    /// an unregistered key or a value of the wrong type is rejected.
+    /// </summary>
+    public IDictionary<string, object?>? Additional { get; set; }
 }

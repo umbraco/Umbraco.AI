@@ -18,7 +18,9 @@ internal static class AISettingsFactory
     /// <summary>
     /// Builds a domain model from a collection of setting entities.
     /// </summary>
-    public static AISettings BuildDomain(IEnumerable<AISettingsEntity> entities)
+    public static AISettings BuildDomain(
+        IEnumerable<AISettingsEntity> entities,
+        IReadOnlyDictionary<string, AISettingDefinition>? definitions = null)
     {
         var settings = new AISettings();
         
@@ -34,6 +36,16 @@ internal static class AISettingsFactory
             }
         }
         
+        // Add-on values: registered keys only, so a row left by an uninstalled add-on never surfaces.
+        foreach (var definition in definitions?.Values ?? Enumerable.Empty<AISettingDefinition>())
+        {
+            if (entityDict.TryGetValue(definition.Key, out var addOnEntity)
+                && ConvertFromString(addOnEntity.Value, definition.Type) is { } addOnValue)
+            {
+                settings.AdditionalValues[definition.Key] = addOnValue;
+            }
+        }
+
         var minEntity = entityDict.Values.MinBy(e => e.DateCreated);
         var maxEntity = entityDict.Values.MaxBy(e => e.DateModified);
 
@@ -51,7 +63,8 @@ internal static class AISettingsFactory
     public static IEnumerable<AISettingsEntity> BuildEntities(
         AISettings settings,
         IEnumerable<AISettingsEntity> existingEntities,
-        Guid? userId)
+        Guid? userId,
+        IReadOnlyDictionary<string, AISettingDefinition>? definitions = null)
     {
         var existing = existingEntities.ToDictionary(e => e.Key, e => e);
         var now = DateTime.UtcNow;
@@ -61,6 +74,15 @@ internal static class AISettingsFactory
             var key = prop.GetCustomAttribute<AISettingAttribute>()?.Key ?? prop.Name;
             var value = ConvertToString(prop.GetValue(settings));
             yield return CreateOrUpdateEntity(key, value, existing, now, userId);
+        }
+
+        // Add-on values: only registered keys present in the model; other rows are left alone.
+        foreach (var (key, addOnValue) in settings.AdditionalValues)
+        {
+            if (definitions?.ContainsKey(key) == true)
+            {
+                yield return CreateOrUpdateEntity(key, ConvertToString(addOnValue), existing, now, userId);
+            }
         }
     }
 

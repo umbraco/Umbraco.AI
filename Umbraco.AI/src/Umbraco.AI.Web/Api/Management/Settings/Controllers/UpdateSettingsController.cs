@@ -96,8 +96,15 @@ public class UpdateSettingsController : SettingsControllerBase
             }
         }
 
-        var saved = await _settingsService.SaveSettingsAsync(settings, cancellationToken);
-        return Ok(_umbracoMapper.Map<SettingsResponseModel>(saved));
+        try
+        {
+            var saved = await _settingsService.SaveSettingsAsync(settings, cancellationToken);
+            return Ok(_umbracoMapper.Map<SettingsResponseModel>(saved));
+        }
+        catch (AISettingsValidationException ex)
+        {
+            return InvalidSettings(ex.Message);
+        }
     }
 
     /// <summary>

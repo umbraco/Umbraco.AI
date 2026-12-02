@@ -97,4 +97,62 @@ internal sealed class EFCoreAIPersonalContextRepository : IAIPersonalContextRepo
         scope.Complete();
         return saved;
     }
+
+    /// <inheritdoc />
+    public async Task DeleteByUserKeyAsync(Guid userKey, CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIDbContext> scope = _scopeProvider.CreateScope();
+
+        await scope.ExecuteWithContextAsync<object?>(async db =>
+        {
+            // Resources go with the set through the cascade.
+            AIPersonalContextEntity? existing = await db.PersonalContexts
+                .FirstOrDefaultAsync(p => p.UserKey == userKey, cancellationToken);
+
+            if (existing is not null)
+            {
+                db.PersonalContexts.Remove(existing);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            return null;
+        });
+
+        scope.Complete();
+    }
+
+    /// <inheritdoc />
+    public async Task RemoveContextIdAsync(Guid contextId, CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIDbContext> scope = _scopeProvider.CreateScope();
+
+        await scope.ExecuteWithContextAsync<object?>(async db =>
+        {
+            // The ids are a JSON array in one column, so the database narrows the rows with a text match
+            // (case-insensitive on some providers) and the exact match happens here.
+            string needle = contextId.ToString();
+            List<AIPersonalContextEntity> candidates = await db.PersonalContexts
+                .Where(p => p.ContextIds.Contains(needle))
+                .ToListAsync(cancellationToken);
+
+            foreach (AIPersonalContextEntity entity in candidates)
+            {
+                List<Guid> ids = _factory.ReadContextIds(entity.ContextIds);
+                if (ids.RemoveAll(id => id == contextId) > 0)
+                {
+                    entity.ContextIds = _factory.WriteContextIds(ids);
+                    entity.DateModified = DateTime.UtcNow;
+                }
+            }
+
+            if (candidates.Count > 0)
+            {
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
+            return null;
+        });
+
+        scope.Complete();
+    }
 }

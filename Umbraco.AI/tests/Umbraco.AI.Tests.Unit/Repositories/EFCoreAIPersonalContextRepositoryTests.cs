@@ -113,4 +113,48 @@ public class EFCoreAIPersonalContextRepositoryTests : IClassFixture<EFCoreTestFi
 
         loaded!.Resources.Select(r => r.Name).ShouldBe(["Anna"]);
     }
+
+    [Fact]
+    public async Task DeleteByUserKeyAsync_RemovesTheSetAndItsResources_AndLeavesOthers()
+    {
+        var anna = NewSet(Guid.NewGuid(), Resource("Anna's"));
+        var sophie = NewSet(Guid.NewGuid(), Resource("Sophie's"));
+        var repository = CreateRepository();
+        await repository.SaveAsync(anna);
+        await repository.SaveAsync(sophie);
+
+        await repository.DeleteByUserKeyAsync(anna.UserKey);
+
+        (await repository.GetByUserKeyAsync(anna.UserKey)).ShouldBeNull();
+        using var db = _fixture.CreateContext();
+        db.PersonalContextResources.Count(r => r.UserKey == anna.UserKey).ShouldBe(0);
+        (await repository.GetByUserKeyAsync(sophie.UserKey))!.Resources.Count.ShouldBe(1);
+    }
+
+    [Fact]
+    public async Task DeleteByUserKeyAsync_WhenNoSet_DoesNothing()
+    {
+        await Should.NotThrowAsync(() => CreateRepository().DeleteByUserKeyAsync(Guid.NewGuid()));
+    }
+
+    [Fact]
+    public async Task RemoveContextIdAsync_DropsTheIdFromEverySet_KeepingOthersInOrder()
+    {
+        var shared = Guid.NewGuid();
+        var a = Guid.NewGuid();
+        var b = Guid.NewGuid();
+        var annaKey = Guid.NewGuid();
+        var sophieKey = Guid.NewGuid();
+        var bobKey = Guid.NewGuid();
+        var repository = CreateRepository();
+        await repository.SaveAsync(new AIPersonalContext { UserKey = annaKey, ContextIds = [a, shared, b] });
+        await repository.SaveAsync(new AIPersonalContext { UserKey = sophieKey, ContextIds = [shared] });
+        await repository.SaveAsync(new AIPersonalContext { UserKey = bobKey, ContextIds = [b, a] });
+
+        await repository.RemoveContextIdAsync(shared);
+
+        (await repository.GetByUserKeyAsync(annaKey))!.ContextIds.ShouldBe([a, b]);
+        (await repository.GetByUserKeyAsync(sophieKey))!.ContextIds.ShouldBeEmpty();
+        (await repository.GetByUserKeyAsync(bobKey))!.ContextIds.ShouldBe([b, a]);
+    }
 }

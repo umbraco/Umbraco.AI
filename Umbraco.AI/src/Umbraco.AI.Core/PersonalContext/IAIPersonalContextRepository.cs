@@ -19,4 +19,14 @@ internal interface IAIPersonalContextRepository
     /// Replaces a user's whole set, creating it when it doesn't exist.
     /// </summary>
     Task<AIPersonalContext> SaveAsync(AIPersonalContext personalContext, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes a user's whole set, resources included. Does nothing when they have none.
+    /// </summary>
+    Task DeleteByUserKeyAsync(Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes a context id from every user's picked list. Other users' sets are otherwise untouched.
+    /// </summary>
+    Task RemoveContextIdAsync(Guid contextId, CancellationToken cancellationToken = default);
 }

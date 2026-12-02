@@ -29,4 +29,18 @@ public interface IAIPersonalContextService
         IEnumerable<Guid> contextIds,
         IEnumerable<AIContextResource> resources,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes a user's whole personal context. Does nothing when they have none.
+    /// </summary>
+    /// <param name="userKey">The key of the user whose personal context is deleted.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task DeletePersonalContextAsync(Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Removes an AI Context from every user's picked list.
+    /// </summary>
+    /// <param name="contextId">The id of the AI Context to drop.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    Task RemoveContextFromPersonalContextsAsync(Guid contextId, CancellationToken cancellationToken = default);
 }

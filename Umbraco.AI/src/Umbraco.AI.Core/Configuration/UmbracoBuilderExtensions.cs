@@ -282,6 +282,8 @@ public static partial class UmbracoBuilderExtensions
         services.AddSingleton<IAIContextAccessor, AIContextAccessor>();
         services.AddSingleton<IAIPersonalContextRepository, InMemoryAIPersonalContextRepository>();
         services.AddSingleton<IAIPersonalContextService, AIPersonalContextService>();
+        builder.AddNotificationAsyncHandler<UserDeletedNotification, UserDeletedPersonalContextHandler>();
+        builder.AddNotificationAsyncHandler<AIContextDeletedNotification, ContextDeletedPersonalContextHandler>();
 
         // Context resolution - pluggable resolver system
         // Order: Profile -> Content -> KnowledgeSet -> Personal -> AdditionalResources. Later resolvers override

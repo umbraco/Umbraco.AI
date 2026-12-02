@@ -95,6 +95,16 @@ internal sealed class AIPersonalContextFactory
         return _serializer.Serialize(resource.Settings, schema) ?? string.Empty;
     }
 
+    /// <summary>
+    /// Reads the stored context id list.
+    /// </summary>
+    public List<Guid> ReadContextIds(string? json) => DeserializeContextIds(json).ToList();
+
+    /// <summary>
+    /// Writes a context id list in the stored form.
+    /// </summary>
+    public string WriteContextIds(IEnumerable<Guid> ids) => JsonSerializer.Serialize(ids);
+
     private static IList<Guid> DeserializeContextIds(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))

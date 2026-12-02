@@ -119,6 +119,14 @@ internal sealed class AIPersonalContextService : IAIPersonalContextService
         return Attempt.SucceedWithStatus(AIPersonalContextOperationStatus.Success, saved);
     }
 
+    /// <inheritdoc />
+    public Task DeletePersonalContextAsync(Guid userKey, CancellationToken cancellationToken = default)
+        => _repository.DeleteByUserKeyAsync(userKey, cancellationToken);
+
+    /// <inheritdoc />
+    public Task RemoveContextFromPersonalContextsAsync(Guid contextId, CancellationToken cancellationToken = default)
+        => _repository.RemoveContextIdAsync(contextId, cancellationToken);
+
     private static Attempt<AIPersonalContext, AIPersonalContextOperationStatus> Fail(
         Guid userKey,
         AIPersonalContextOperationStatus status)

@@ -18,12 +18,16 @@ import { resolveAndPrepareValue } from "../value-preparers/resolver.js";
 import { resolveEditorSchemaAlias } from "../resolve-editor-schema-alias.js";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { pickValueForVariant, type ActiveVariantInfo } from "./variant-selection.js";
+import { getPropertyWriteRefusal, type PropertyWriteGuardLike } from "./property-write-guard.js";
 
 /**
  * Property structure from content type.
  */
 interface PropertyStructure {
+    unique?: string;
     alias: string;
+    variesByCulture?: boolean;
+    variesBySegment?: boolean;
     name: string;
     description?: string | null;
     dataType: { unique: string };
@@ -74,7 +78,11 @@ interface BlockWorkspaceContextLike {
               }>
             | undefined;
         getData(): { contentTypeKey?: string; key?: string } | undefined;
+        /** The variant this content element is edited in (invariant for an invariant block). */
+        getVariantId?(): { culture: string | null; segment: string | null } | undefined;
         setPropertyValue?<T>(alias: string, value: T, variantId?: UmbVariantId): Promise<void>;
+        // Decides which properties are writable in which variant (makes a field read-only in the editor).
+        propertyWriteGuard?: PropertyWriteGuardLike;
         structure: {
             ownerContentType?: Observable<{ alias?: string; icon?: string } | undefined>;
             contentTypeAliases?: Observable<string[]>;
@@ -162,7 +170,6 @@ export class UaiBlockAdapter implements UaiEntityAdapterApi {
         return ctx?.IS_BLOCK_WORKSPACE_CONTEXT === true;
     }
 
-
     /**
      * Get the current display name for the block.
      */
@@ -185,7 +192,9 @@ export class UaiBlockAdapter implements UaiEntityAdapterApi {
     getNameObservable(workspaceContext: unknown): Observable<string | undefined> | undefined {
         const ctx = workspaceContext as BlockWorkspaceContextLike;
         return blockEntryLabel$(ctx).pipe(
-            switchMap((entryLabel) => (entryLabel ? of(entryLabel) : (ctx.name?.pipe(map(stripBlockNamePrefix)) ?? of(undefined)))),
+            switchMap((entryLabel) =>
+                entryLabel ? of(entryLabel) : (ctx.name?.pipe(map(stripBlockNamePrefix)) ?? of(undefined)),
+            ),
             map((label) => label || ctx.getName() || "Block"),
         );
     }
@@ -203,9 +212,7 @@ export class UaiBlockAdapter implements UaiEntityAdapterApi {
     getIconObservable(workspaceContext: unknown): Observable<string | undefined> | undefined {
         const ctx = workspaceContext as BlockWorkspaceContextLike;
         if (ctx.content?.structure?.ownerContentType) {
-            return ctx.content.structure.ownerContentType.pipe(
-                map((ct: { icon?: string } | undefined) => ct?.icon),
-            );
+            return ctx.content.structure.ownerContentType.pipe(map((ct: { icon?: string } | undefined) => ct?.icon));
         }
         return undefined;
     }
@@ -333,6 +340,19 @@ export class UaiBlockAdapter implements UaiEntityAdapterApi {
             };
         }
 
+        // Ask the content element's write guard, so a field the editor shows as read-only is refused
+        // instead of staged. The element manager's getVariantId() is the block's own dataset variant
+        // (invariant for an invariant block), which is what the guard rules are keyed on.
+        const dataset = ctx.content.getVariantId?.();
+        const datasetVariantId = new UmbVariantId(
+            dataset ? dataset.culture : (change.culture ?? null),
+            dataset ? dataset.segment : (change.segment ?? null),
+        );
+        const refusal = getPropertyWriteRefusal(ctx.content.propertyWriteGuard, property, datasetVariantId);
+        if (refusal) {
+            return { success: false, error: refusal };
+        }
+
         // Build variant ID from culture/segment
         const variantId = new UmbVariantId(change.culture ?? null, change.segment ?? null);
 
@@ -343,7 +363,10 @@ export class UaiBlockAdapter implements UaiEntityAdapterApi {
         // Prepare value for the target editor type. Resolve the editor alias (falling back to the
         // data type when the field is empty and has no existing value entry) so preparers still run.
         const editorAlias = await resolveEditorSchemaAlias(
-            ctx as unknown as UmbControllerHost, existingValue?.editorAlias, property?.dataType?.unique);
+            ctx as unknown as UmbControllerHost,
+            existingValue?.editorAlias,
+            property?.dataType?.unique,
+        );
         const valueToSet = await resolveAndPrepareValue(change.value, editorAlias, existingValue?.value);
 
         try {

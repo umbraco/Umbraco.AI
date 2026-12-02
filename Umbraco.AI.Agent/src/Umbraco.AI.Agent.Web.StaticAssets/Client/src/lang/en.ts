@@ -41,6 +41,9 @@ export default {
         memoryWork: "Work only: learns about projects and chats, never about the person",
         memoryWorkAndPerson: "Work and person: also remembers each user's preferences",
         memorySiteOff: "Memory is turned off for all agents in AI Settings",
+        // Personal context
+        includePersonalContext: "Include Personal Context",
+        includePersonalContextDescription: "Adds each user's own AI Contexts and resources from their profile",
         suggestStartersFailed: "Couldn't suggest starter prompts. Try again, or add them manually.",
     },
     uaiAgentMemorySettings: {

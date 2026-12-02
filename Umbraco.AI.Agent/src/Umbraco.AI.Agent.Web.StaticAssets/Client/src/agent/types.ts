@@ -54,6 +54,7 @@ export interface UaiStandardAgentConfig {
     allowedToolScopeIds: string[];
     outputSchema: Record<string, unknown> | null;
     memoryMode: UaiAgentMemoryMode;
+    includePersonalContext: boolean;
     userGroupPermissions: UaiUserGroupPermissionsMap;
 }
 

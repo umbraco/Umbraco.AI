@@ -46,6 +46,7 @@ function mapConfigFromResponse(
         allowedToolScopeIds?: string[];
         outputSchema?: Record<string, unknown>;
         memoryMode?: string;
+        includePersonalContext?: boolean | null;
         userGroupPermissions?: Record<string, unknown>;
     } | null;
     return {
@@ -56,6 +57,8 @@ function mapConfigFromResponse(
         allowedToolScopeIds: standard?.allowedToolScopeIds ?? [],
         outputSchema: (standard?.outputSchema as Record<string, unknown>) ?? null,
         memoryMode: mapMemoryMode(standard?.memoryMode),
+        // A missing value reads as on, matching the server.
+        includePersonalContext: standard?.includePersonalContext ?? true,
         userGroupPermissions: (standard?.userGroupPermissions as UaiStandardAgentConfig["userGroupPermissions"]) ?? {},
     } satisfies UaiStandardAgentConfig;
 }
@@ -77,6 +80,8 @@ function mapConfigToRequest(config: UaiAgentConfig): StandardAgentConfigModel | 
         allowedToolScopeIds: config.allowedToolScopeIds,
         outputSchema: config.outputSchema,
         memoryMode: config.memoryMode,
+        includePersonalContext: config.includePersonalContext,
+
         userGroupPermissions: config.userGroupPermissions,
     } as StandardAgentConfigModel;
 }

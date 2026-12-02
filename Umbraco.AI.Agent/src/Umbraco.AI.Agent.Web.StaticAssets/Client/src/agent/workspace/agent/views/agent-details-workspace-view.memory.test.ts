@@ -59,6 +59,7 @@ function agent(memoryMode: UaiAgentMemoryMode): UaiAgentDetailModel {
             allowedToolScopeIds: [],
             outputSchema: null,
             memoryMode,
+            includePersonalContext: true,
             userGroupPermissions: {},
         },
         guardrailIds: [],
@@ -98,6 +99,10 @@ async function renderView(model: UaiAgentDetailModel, siteMemoryEnabled = true) 
 type MemorySelect = HTMLElement & { options: { value: string; name: string; selected?: boolean }[]; value: string };
 const memorySelect = (el: HTMLElement) =>
     el.shadowRoot!.querySelector(`uui-select[label="Memory"]`) as MemorySelect | null;
+const personalContextToggle = (el: HTMLElement) =>
+    el.shadowRoot!.querySelector(`uui-toggle[label="Include Personal Context"]`) as
+        | (HTMLElement & { checked: boolean })
+        | null;
 const siteOffTag = (el: HTMLElement) => el.shadowRoot!.querySelector(".memory-site-off");
 
 describe("Feature: the agent's Memory setting", () => {
@@ -151,6 +156,41 @@ describe("Feature: the agent's Memory setting", () => {
         it("shows no note", async () => {
             const { el } = await renderView(agent("work"), true);
             expect(siteOffTag(el)).toBeNull();
+        });
+    });
+});
+
+// MEM-20 (AC4): the Include Personal Context toggle in "Agent Behavior"
+describe("Feature: the agent's Include Personal Context setting", () => {
+    beforeEach(() => getSiteMemoryEnabled.mockReset());
+    afterEach(() => {
+        document.body.innerHTML = "";
+    });
+
+    describe("Scenario: a new agent", () => {
+        it("shows the toggle switched on", async () => {
+            const { el } = await renderView(agent("off"));
+            expect(personalContextToggle(el)!.checked).toBe(true);
+        });
+
+        it("shows the toggle after the Memory dropdown", async () => {
+            const { el } = await renderView(agent("off"));
+            const layouts = [...el.shadowRoot!.querySelectorAll("umb-property-layout")];
+            const memory = layouts.findIndex((l) => l.querySelector(`uui-select[label="Memory"]`));
+            const toggle = layouts.findIndex((l) => l.querySelector("uui-toggle[label='Include Personal Context']"));
+            expect(toggle).toBe(memory + 1);
+        });
+    });
+
+    describe("Scenario: an admin switches it off", () => {
+        it("puts includePersonalContext false in the agent's config", async () => {
+            const { el, handleCommand } = await renderView(agent("off"));
+            const toggle = personalContextToggle(el)!;
+            toggle.checked = false;
+            toggle.dispatchEvent(new Event("change"));
+            const receiver = agent("off");
+            handleCommand.mock.calls[0][0].execute(receiver);
+            expect((receiver.config as UaiStandardAgentConfig).includePersonalContext).toBe(false);
         });
     });
 });

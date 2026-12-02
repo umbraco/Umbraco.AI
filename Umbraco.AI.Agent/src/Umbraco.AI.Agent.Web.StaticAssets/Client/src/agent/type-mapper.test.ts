@@ -50,4 +50,34 @@ describe("Feature: agent memory mode mapping", () => {
             expect((request.config as { memoryMode: string }).memoryMode).toBe("work");
         });
     });
+
+    describe("Scenario: includePersonalContext round trips", () => {
+        const withFlag = (value: boolean | undefined) =>
+            ({
+                ...response("off"),
+                config: { $type: "standard", memoryMode: "off", includePersonalContext: value },
+            }) as unknown as AgentResponseModel;
+
+        it("reads a missing value as on", () => {
+            const model = UaiAgentTypeMapper.toDetailModel(withFlag(undefined));
+            expect((model.config as UaiStandardAgentConfig).includePersonalContext).toBe(true);
+        });
+
+        it("reads false into the model", () => {
+            const model = UaiAgentTypeMapper.toDetailModel(withFlag(false));
+            expect((model.config as UaiStandardAgentConfig).includePersonalContext).toBe(false);
+        });
+
+        it("sends false in the update request", () => {
+            const model = UaiAgentTypeMapper.toDetailModel(withFlag(false));
+            const request = UaiAgentTypeMapper.toUpdateRequest(model);
+            expect((request.config as { includePersonalContext: boolean }).includePersonalContext).toBe(false);
+        });
+
+        it("sends false in the create request", () => {
+            const model = UaiAgentTypeMapper.toDetailModel(withFlag(false));
+            const request = UaiAgentTypeMapper.toCreateRequest(model);
+            expect((request.config as { includePersonalContext: boolean }).includePersonalContext).toBe(false);
+        });
+    });
 });

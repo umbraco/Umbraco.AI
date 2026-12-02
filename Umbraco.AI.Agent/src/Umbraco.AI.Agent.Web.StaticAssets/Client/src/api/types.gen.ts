@@ -263,6 +263,7 @@ export type StandardAgentConfigModel = {
     allowedToolScopeIds?: null | Array<string>;
     outputSchema?: null | JsonElement;
     memoryMode: string;
+    includePersonalContext: boolean;
     userGroupPermissions?: null | {
         [key: string]: AiAgentUserGroupPermissionsModel;
     };

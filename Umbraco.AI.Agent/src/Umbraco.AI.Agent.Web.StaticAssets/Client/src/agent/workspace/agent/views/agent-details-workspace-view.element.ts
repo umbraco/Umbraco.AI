@@ -135,6 +135,19 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
         );
     }
 
+    #onIncludePersonalContextChange(event: Event) {
+        event.stopPropagation();
+        const toggle = event.target as HTMLElement & { checked?: boolean };
+        if (!this._model || !isStandardConfig(this._model.config)) return;
+        const config: UaiStandardAgentConfig = {
+            ...this._model.config,
+            includePersonalContext: toggle.checked ?? true,
+        };
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiAgentDetailModel>({ config }, "config.includePersonalContext"),
+        );
+    }
+
     #onOutputFormatChange(event: UmbChangeEvent) {
         event.stopPropagation();
         const select = event.target as HTMLElement & { value: string };
@@ -312,6 +325,23 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
         `;
     }
 
+    #renderIncludePersonalContextProperty(config: UaiStandardAgentConfig) {
+        return html`
+            <umb-property-layout
+                label=${this.localize.term("uaiAgent_includePersonalContext")}
+                description=${this.localize.term("uaiAgent_includePersonalContextDescription")}
+            >
+                <div slot="editor">
+                    <uui-toggle
+                        label=${this.localize.term("uaiAgent_includePersonalContext")}
+                        .checked=${config.includePersonalContext}
+                        @change=${this.#onIncludePersonalContextChange}
+                    ></uui-toggle>
+                </div>
+            </umb-property-layout>
+        `;
+    }
+
     #renderStandardSection() {
         const config = this.#standardConfig;
         if (!config) return nothing;
@@ -345,6 +375,7 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                 </umb-property-layout>
 
                 ${this.#renderStarterPromptsProperty()} ${this.#renderMemoryProperty(config)}
+                ${this.#renderIncludePersonalContextProperty(config)}
             </uui-box>
 
             <uui-box headline="Output">

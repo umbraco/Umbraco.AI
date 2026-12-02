@@ -34,6 +34,7 @@ function mapConfigFromResponse(
     const standard = config as {
         $type?: string;
         contextIds?: string[];
+        knowledgeSetIds?: string[];
         instructions?: string;
         allowedToolIds?: string[];
         allowedToolScopeIds?: string[];
@@ -43,6 +44,7 @@ function mapConfigFromResponse(
     return {
         $type: "standard",
         contextIds: standard?.contextIds ?? [],
+        knowledgeSetIds: standard?.knowledgeSetIds ?? [],
         instructions: standard?.instructions ?? null,
         allowedToolIds: standard?.allowedToolIds ?? [],
         allowedToolScopeIds: standard?.allowedToolScopeIds ?? [],
@@ -63,6 +65,7 @@ function mapConfigToRequest(config: UaiAgentConfig): StandardAgentConfigModel | 
     return {
         $type: "standard",
         contextIds: config.contextIds,
+        knowledgeSetIds: config.knowledgeSetIds,
         instructions: config.instructions,
         allowedToolIds: config.allowedToolIds,
         allowedToolScopeIds: config.allowedToolScopeIds,

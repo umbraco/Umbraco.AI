@@ -86,6 +86,13 @@ export class UaiTestVariationConfigEditorModalElement extends UmbModalBaseElemen
         this._variation = { ...this._variation, contextIds: contextIds?.length ? contextIds : null };
     }
 
+    #onKnowledgeSetIdsChange(e: Event) {
+        e.stopPropagation();
+        const picker = e.target as HTMLElement & { value?: string[] };
+        const knowledgeSetIds = picker.value ?? null;
+        this._variation = { ...this._variation, knowledgeSetIds: knowledgeSetIds?.length ? knowledgeSetIds : null };
+    }
+
     #onRunCountChange(e: Event) {
         const input = e.target as HTMLInputElement;
         const value = input.value.trim();
@@ -182,6 +189,15 @@ export class UaiTestVariationConfigEditorModalElement extends UmbModalBaseElemen
                                     .value=${this._variation.contextIds?.length ? this._variation.contextIds : undefined}
                                     @change=${this.#onContextIdsChange}
                                 ></uai-context-picker>
+                            </div>
+                        </umb-property-layout>
+
+                        <umb-property-layout label="Knowledge" description="Override the knowledge sets for this variation">
+                            <div slot="editor">
+                                <uai-knowledge-set-picker
+                                    .value=${this._variation.knowledgeSetIds?.length ? this._variation.knowledgeSetIds : undefined}
+                                    @change=${this.#onKnowledgeSetIdsChange}
+                                ></uai-knowledge-set-picker>
                             </div>
                         </umb-property-layout>
 

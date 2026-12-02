@@ -30,6 +30,7 @@ export class UaiPromptDetailServerDataSource implements UmbDetailDataSource<UaiP
             instructions: "",
             profileId: null,
             contextIds: [],
+            knowledgeSetIds: [],
             tags: [],
             displayMode: "PropertyAction",
             allowedUserGroupIds: [],

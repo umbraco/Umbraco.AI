@@ -126,7 +126,12 @@ export default {
     uaiKnowledgeSet: {
         label: "Knowledge Sets",
         description:
-            "Background knowledge shipped by installed packages that the AI can draw on. Installed sets are automatically available to every request — there is nothing to configure here.",
+            "Background knowledge shipped by installed packages that the AI can draw on. A set is only used by the agents and prompts it is assigned to.",
+        selectKnowledgeSet: "Select knowledge sets",
+        addKnowledgeSet: "Add knowledge set",
+        noKnowledgeSetsAvailable: "No knowledge sets are installed. Packages add them.",
+        missingKnowledgeSet: (id: string) => `Missing knowledge set (${id})`,
+        missingKnowledgeSetDetail: "Not installed. It is skipped until a package provides it again.",
         emptyList: "No knowledge sets are currently installed.",
         itemCount: (count: number) => (count === 1 ? "1 item" : `${count} items`),
         surfacedOnDemand:

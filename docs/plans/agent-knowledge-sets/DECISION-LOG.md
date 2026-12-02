@@ -120,3 +120,12 @@ artifact. Package migrations can also be set not to run unattended.
 - **Tests:** unit tests run the real handler against fakes for the skip/assign/once rules. The
   end-to-end upgrade (real services, Deploy artifact rewrite) is checked by hand in T15, since it
   needs a running site.
+
+## 02-12-2026: Generated API types edited by hand until the clients are regenerated
+
+The demo site (needed for `npm run generate-client`) couldn't run in the build environment, so the
+new fields were added to the three `api/types.gen.ts` files by hand, in the generator's style and
+in C# declaration order. Regenerating on a machine with the demo site should change nothing; if it
+does, the generated version wins.
+
+- **Revisit:** before merge, run `npm run generate-client` and commit whatever it produces.

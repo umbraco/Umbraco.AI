@@ -44,7 +44,7 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   pass; add tests that old overloads proxy and the default interface method forwards.
   depends-on: none. parallel-group: A
 
-- [ ] **T3** - Core picker. `uai-knowledge-set-picker` in
+- [x] **T3** - Core picker. `uai-knowledge-set-picker` in
   `knowledge-set/components/knowledge-set-picker/`, mirroring `uai-context-picker`
   (`UmbFormControlMixin`, `value: string[]`, `UmbChangeEvent`, `UAI_ITEM_PICKER_MODAL`, items from the
   knowledge-set SDK/repository, name + icon + description, missing ids shown as "Missing knowledge
@@ -97,7 +97,7 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   including `KnowledgeSetIdsOverride`. Tests: an override on the record reaches the options.
   depends-on: T2, T5, T7. parallel-group: C
 
-- [ ] **T10** - Management API. Agent: `AgentConfigModel.KnowledgeSetIds` + `AgentMapDefinition`
+- [x] **T10** - Management API. Agent: `AgentConfigModel.KnowledgeSetIds` + `AgentMapDefinition`
   both ways (null → `[]`). Prompt: request/response models + `PromptMapDefinition`. Tests: test
   request/response models get `KnowledgeSetIds` (test and variation) and the three run request
   models get `KnowledgeSetIdsOverride`; controllers build `AITestRunOverrides`. Mapping tests.
@@ -111,7 +111,7 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   connector test for the same plus "artifact without the field imports as `[]`".
   depends-on: T4, T5. parallel-group: C
 
-- [ ] **T12** - Agent and prompt editors. "Knowledge" property after "Contexts" on
+- [x] **T12** - Agent and prompt editors. "Knowledge" property after "Contexts" on
   `agent-details-workspace-view.element.ts` (standard agents, `config.knowledgeSetIds`, same
   partial-update command as `#onContextIdsChange`) and `prompt-details-workspace-view.element.ts`
   (`knowledgeSetIds`). Add the field to `types.ts`, `type-mapper.ts` and the detail data source
@@ -119,7 +119,7 @@ task ends with the touched product's `dotnet build` and tests green, and `dotnet
   `npm run build:prompt` green.
   depends-on: T3, T10. parallel-group: D
 
-- [ ] **T13** - Test editors. Knowledge picker next to each context picker on
+- [x] **T13** - Test editors. Knowledge picker next to each context picker on
   `test-details-workspace-view.element.ts` and `test-variation-config-editor-modal.element.ts`, with
   the same inherit wording for variations; test-run requests send `knowledgeSetIdsOverride` where
   `contextIdsOverride` is sent (`test-execution.repository.ts`). Types/mappers updated. Acceptance:

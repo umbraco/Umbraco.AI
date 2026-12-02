@@ -65,6 +65,14 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
         );
     }
 
+    #onKnowledgeSetIdsChange(event: UmbChangeEvent) {
+        event.stopPropagation();
+        const picker = event.target as HTMLElement & { value: string[] | undefined };
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiPromptDetailModel>({ knowledgeSetIds: picker.value ?? [] }, "knowledgeSetIds"),
+        );
+    }
+
     #onIncludeEntityContextChange(event: Event) {
         event.stopPropagation();
         const checked = (event.target as HTMLInputElement).checked;
@@ -191,6 +199,17 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                         .value=${this._model.contextIds}
                         @change=${this.#onContextIdsChange}
                     ></uai-context-picker>
+                </umb-property-layout>
+
+                <umb-property-layout
+                    label="Knowledge"
+                    description="Knowledge sets this prompt can look up when executing"
+                >
+                    <uai-knowledge-set-picker
+                        slot="editor"
+                        .value=${this._model.knowledgeSetIds}
+                        @change=${this.#onKnowledgeSetIdsChange}
+                    ></uai-knowledge-set-picker>
                 </umb-property-layout>
 
                 <umb-property-layout

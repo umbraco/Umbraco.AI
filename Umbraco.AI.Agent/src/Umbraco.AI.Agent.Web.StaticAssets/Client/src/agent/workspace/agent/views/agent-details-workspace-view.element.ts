@@ -101,6 +101,19 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
         );
     }
 
+    #onKnowledgeSetIdsChange(event: UmbChangeEvent) {
+        event.stopPropagation();
+        const picker = event.target as HTMLElement & { value: string[] | undefined };
+        if (!this._model || !isStandardConfig(this._model.config)) return;
+        const config: UaiStandardAgentConfig = {
+            ...this._model.config,
+            knowledgeSetIds: picker.value ?? [],
+        };
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiAgentDetailModel>({ config }, "config.knowledgeSetIds"),
+        );
+    }
+
     #onOutputFormatChange(event: UmbChangeEvent) {
         event.stopPropagation();
         const select = event.target as HTMLElement & { value: string };
@@ -267,6 +280,17 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                         .value=${config.contextIds}
                         @change=${this.#onContextIdsChange}
                     ></uai-context-picker>
+                </umb-property-layout>
+
+                <umb-property-layout
+                    label="Knowledge"
+                    description="Knowledge sets this agent can look up when answering"
+                >
+                    <uai-knowledge-set-picker
+                        slot="editor"
+                        .value=${config.knowledgeSetIds}
+                        @change=${this.#onKnowledgeSetIdsChange}
+                    ></uai-knowledge-set-picker>
                 </umb-property-layout>
 
                 <umb-property-layout label="Instructions" description="Instructions that define how this agent behaves" mandatory>

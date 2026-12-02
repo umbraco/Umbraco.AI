@@ -94,6 +94,14 @@ export class UmbracoAITestDetailsWorkspaceViewElement extends UmbFormControlMixi
         );
     }
 
+    #onKnowledgeSetIdsChange(event: Event) {
+        event.stopPropagation();
+        const picker = event.target as HTMLElement & { value?: string[] };
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiTestDetailModel>({ knowledgeSetIds: picker.value ?? [] }, "knowledgeSetIds"),
+        );
+    }
+
     #onRunCountChange(event: Event) {
         const target = event.target as HTMLInputElement;
         const runCount = parseInt(target.value) || 1;
@@ -150,6 +158,15 @@ export class UmbracoAITestDetailsWorkspaceViewElement extends UmbFormControlMixi
                             .value=${this._model.contextIds.length > 0 ? this._model.contextIds : undefined}
                             @change=${this.#onContextIdsChange}
                         ></uai-context-picker>
+                    </div>
+                </umb-property-layout>
+
+                <umb-property-layout label="Knowledge" description="Override the target's knowledge sets for this test run (optional - leave empty to use the target's own knowledge sets)">
+                    <div slot="editor">
+                        <uai-knowledge-set-picker
+                            .value=${this._model.knowledgeSetIds.length > 0 ? this._model.knowledgeSetIds : undefined}
+                            @change=${this.#onKnowledgeSetIdsChange}
+                        ></uai-knowledge-set-picker>
                     </div>
                 </umb-property-layout>
 

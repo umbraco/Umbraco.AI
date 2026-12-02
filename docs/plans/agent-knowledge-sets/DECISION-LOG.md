@@ -64,7 +64,8 @@ else (no runtime warning or backoffice notice).
 The Tests feature passes overrides as positional parameters through public interfaces
 (`IAITestFeature`, `IAITestRunner`, `IAITestService`), so adding knowledge sets would break them.
 New overloads take one `AITestRunOverrides` record (init-only, nullable properties); the old
-signatures proxy to them and are obsoleted ("Will be removed in v20.").
+signatures proxy to them and are obsoleted ("Will be removed in v21.": the obsoletion first ships in
+v19, so v21 gives two majors to migrate).
 
 - **Why:** the next override (there will be one) becomes a new property, not another round of
   overloads and obsoletions.

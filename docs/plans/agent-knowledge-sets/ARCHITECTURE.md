@@ -205,9 +205,8 @@ an overrides record, so future overrides never need another signature change.
 2. Add new overloads taking `AITestRunOverrides` on `IAITestRunner.ExecuteTestAsync` and
    `IAITestService.RunTestAsync` / `RunTestBatchAsync` / `RunTestsByTagsAsync`. The old ones build a
    record from their parameters and proxy to the new ones, marked
-   `[Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v20.")]`
-   (18 is the highest stable release; v19 is still pre-release, so it doesn't count. Re-check the
-   rule at build time).
+   `[Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v21.")]`
+   (the obsoletion first ships in v19, so v21 is two majors after it; it exists on no earlier line).
 3. `IAITestFeature`: add `ExecuteAsync(AITest test, int runNumber, AITestRunOverrides overrides, CancellationToken)`
    as a default interface method that forwards to the old one (dropping knowledge sets), so existing
    third-party features still compile and run. Obsolete the old one the same way.

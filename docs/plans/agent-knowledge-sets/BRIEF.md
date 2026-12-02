@@ -2,7 +2,7 @@
 
 > **Status:** Exploration done (02-12-2026). Decided: knowledge sets become opt-in (option A below),
 > attach to agents and prompts only, matching contexts there, and stay OnDemand. Targeting v19.
-> No open questions. Next step: `/feature-design`.
+> No open questions. Design: [ARCHITECTURE.md](ARCHITECTURE.md).
 > Next step: `/feature-design`.
 
 ## The problem
@@ -176,5 +176,6 @@ by a key-value flag instead.
 | Prompt | `AIPrompt.cs` + entity column (EF migration), `AIPromptExecutionOptions.cs`, `AIPromptService.cs` (set the key), `PromptTestFeature.cs`, API model/mapping, prompt editor, seed step |
 | Tests | resolver (key absent / filtered), agent and prompt services (override vs entity list, inline With/Set), seed step |
 
-No changes to profiles, content, Copilot Workspace or Deploy beyond confirming the new agent config
-field round-trips.
+No changes to profiles, content or Copilot Workspace. Deploy: agent config round-trips as JSON, but
+the prompt artifact needs a `KnowledgeSetIds` property. Tests and test runs need a Core EF
+migration. See [ARCHITECTURE.md](ARCHITECTURE.md) for the full design.

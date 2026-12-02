@@ -289,3 +289,6 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Settings 'additional' keys keep exact casing through the Management API via ExactKeyMutableDictionaryJsonConverter on the response and request models; found by the T3 wiring smoke (feature-build, task 3, agent)
 - **02-12-2026** AC11 tested in a new NUnit project Umbraco.AI.Tests.Integration.Cms because UmbracoIntegrationTest is NUnit only; adds Umbraco.Cms.Tests.Integration, NUnit, NUnit3TestAdapter (dev-only) and a project-scoped Test.Sdk override (feature-build, task T49, agent)
 - **02-12-2026** Fixed 14 xUnit integration tests already red at HEAD by registering AISettingsProviderCollection and DistributedCache in their DI setups (feature-build, task T49, agent)
+- **02-12-2026** Can't list a context means GetContextsByIdsAsync returns it (the picker lists all contexts, no per-user filter today). (feature-build, task T30, agent)
+- **02-12-2026** No resource-settings validation hook exists on IAIContextResourceType, so only unknown resource types are refused. (feature-build, task T30, agent)
+- **02-12-2026** Added DuplicateResourceId refusal for repeated or other-user resource ids to avoid a DB key error. (feature-build, task T30, agent)

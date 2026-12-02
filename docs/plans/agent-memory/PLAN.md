@@ -63,7 +63,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Core: personal context
 
-- [ ] **T30** - story: MEM-18 (AC1, AC3-AC6, AC9, AC10). Domain and persistence in
+- [x] **T30** - story: MEM-18 (AC1, AC3-AC6, AC9, AC10). Domain and persistence in
   `Umbraco.AI/src`: `AIPersonalContext` (UserKey, ContextIds, Resources as `AIContextResource`),
   `IAIPersonalContextService` / `AIPersonalContextService` (get and save the signed-in user's
   set; refuse context ids the user can't list and unknown resource types), internal

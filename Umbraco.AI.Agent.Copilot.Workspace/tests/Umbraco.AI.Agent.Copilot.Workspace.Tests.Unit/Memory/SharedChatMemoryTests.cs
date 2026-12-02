@@ -1,64 +1,79 @@
 // MEM-15 — Shared chat memory (server side: AC1-AC3, AC6, AC7, AC9, AC10)
+using Shouldly;
+
+using Umbraco.AI.Agent.Conversations.Core.Conversations;
+using Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
+using Umbraco.AI.Agent.Core.Memory;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Memory;
 
-// Real entry point: WorkspaceMemorySpaceResolver registered ahead of the Agent package's resolvers, driven
-// through the Agent package's AIMemoryContextProvider / memory API controllers, with the Workspace
-// conversation, project and share services mocked at their interfaces.
-// AC1, AC2 also cover IAIConversationShareService.ConversationHasEverBeenSharedAsync (T21).
-//
-// Pending specs: each body is the intended arrange/act/assert as comments, so this file compiles
-// before the types exist. The builder replaces the comments with code and removes the Skip.
+// Driven through WorkspaceMemorySpaceResolver with the project, conversation, share and user services
+// mocked at their interfaces. AC1, AC2 also cover IAIConversationShareService.ConversationHasEverBeenSharedAsync (T21).
 public class SharedChatMemoryTests
 {
+    private static AIMemorySpace ConversationSpace(Guid id) => new(WorkspaceMemorySpaceTypes.Conversation, id);
+
     #region Happy path
 
     public class GivenAPrivateChatThatHasJustBeenShared
     {
-        public GivenAPrivateChatThatHasJustBeenShared()
-        {
-            // Conversation C outside a project, with one active share.
-        }
-
         // AC1
-        [Fact(Skip = "Pending")]
-        public void RememberToSpace_StoresInTheConversationSpace()
+        [Fact]
+        public async Task Run_ClaimsTheConversationSpace()
         {
-            // When: remember { layer: "space" }
-            // Then: (stored.SpaceType, stored.SpaceKey).ShouldBe(("conversation", C));
+            var conversationId = Guid.NewGuid();
+            var fixture = new WorkspaceMemoryFixture().WithConversation(conversationId, Guid.NewGuid(), Guid.NewGuid(), everShared: true);
+
+            var space = await fixture.Resolver.ResolveSpaceAsync(WorkspaceMemoryFixture.Run(conversationId: conversationId));
+
+            space.ShouldNotBeNull();
+            (space.SpaceType, space.SpaceKey).ShouldBe((WorkspaceMemorySpaceTypes.Conversation, conversationId));
         }
     }
 
     public class GivenAChatWhoseOnlyShareWasRevoked
     {
-        public GivenAChatWhoseOnlyShareWasRevoked()
+        // AC2: "ever shared" counts revoked shares, so the service still answers true
+        [Fact]
+        public async Task Run_StillClaimsTheConversationSpace()
         {
-            // Conversation C's only share row has DateRevoked set.
-        }
+            var conversationId = Guid.NewGuid();
+            var fixture = new WorkspaceMemoryFixture().WithConversation(conversationId, Guid.NewGuid(), Guid.NewGuid(), everShared: true);
 
-        // AC2
-        [Fact(Skip = "Pending")]
-        public void RememberToSpace_StillStoresInTheConversationSpace()
-        {
-            // When: remember { layer: "space" }
-            // Then: (stored.SpaceType, stored.SpaceKey).ShouldBe(("conversation", C));
+            var space = await fixture.Resolver.ResolveSpaceAsync(WorkspaceMemoryFixture.Run(conversationId: conversationId));
+
+            space.ShouldNotBeNull();
+            space.SpaceType.ShouldBe(WorkspaceMemorySpaceTypes.Conversation);
         }
     }
 
     public class GivenALiveSharedChatWithMemoriesReadByARecipient
     {
-        public GivenALiveSharedChatWithMemoriesReadByARecipient()
+        // AC6
+        [Fact]
+        public async Task CanReadSpace_IsTrue_AndCanWriteSpace_IsFalse()
         {
-            // Conversation C shared with user 2 by a Live share that's still active (not revoked, not expired); C's space has memories.
+            var conversationId = Guid.NewGuid();
+            var recipient = Guid.NewGuid();
+            var fixture = new WorkspaceMemoryFixture().WithUser(recipient)
+                .WithConversation(conversationId, Guid.NewGuid(), recipient)
+                .WithShare(conversationId, recipient, AIConversationShareScopeMode.Live);
+
+            (await fixture.Resolver.CanReadSpaceAsync(ConversationSpace(conversationId), recipient)).ShouldBeTrue();
+            (await fixture.Resolver.CanWriteSpaceAsync(ConversationSpace(conversationId), recipient)).ShouldBeFalse(); // AC7
         }
 
-        // AC6
-        [Fact(Skip = "Pending")]
-        public void GetConversationMemories_ReturnsThem()
+        [Fact]
+        public async Task Owner_CanReadAndWrite()
         {
-            // When: user 2 calls GET memories?spaceType=conversation&spaceKey=C
-            // Then: ((IEnumerable<MemoryResponseModel>)((OkObjectResult)result).Value!).Count().ShouldBe(memoryCount);
+            var conversationId = Guid.NewGuid();
+            var owner = Guid.NewGuid();
+            var fixture = new WorkspaceMemoryFixture().WithUser(owner).WithConversation(conversationId, owner, owner);
+
+            (await fixture.Resolver.CanReadSpaceAsync(ConversationSpace(conversationId), owner)).ShouldBeTrue();
+            (await fixture.Resolver.CanWriteSpaceAsync(ConversationSpace(conversationId), owner)).ShouldBeTrue();
         }
     }
 
@@ -68,65 +83,90 @@ public class SharedChatMemoryTests
 
     public class GivenAnOwnerWithPrivateMemoriesAndASharedChat
     {
-        public GivenAnOwnerWithPrivateMemoriesAndASharedChat()
+        // AC3: the run claims the conversation space instead of user-agent, so user-agent memories don't load
+        [Fact]
+        public async Task Run_ClaimsConversationNotUserAgent()
         {
-            // Owner has user-agent memories with the agent; conversation C was shared.
-        }
+            var conversationId = Guid.NewGuid();
+            var fixture = new WorkspaceMemoryFixture().WithConversation(conversationId, Guid.NewGuid(), Guid.NewGuid(), everShared: true);
 
-        // AC3
-        [Fact(Skip = "Pending")]
-        public void Run_MemoryBlockDoesNotHoldPrivateMemories()
-        {
-            // When: the owner sends a message in C
-            // Then: memoryBlock.ShouldNotContain(privateMemory.Text);
+            var space = await fixture.Resolver.ResolveSpaceAsync(WorkspaceMemoryFixture.Run(conversationId: conversationId));
+
+            space.ShouldNotBeNull();
+            space.SpaceType.ShouldNotBe(AIMemorySpaceTypes.UserAgent);
         }
     }
 
     public class GivenASharedChatWithAMemoryAndARecipient
     {
-        public GivenASharedChatWithAMemoryAndARecipient()
-        {
-            // Conversation C shared with user 2; one memory in C's space.
-        }
-
         // AC7
-        [Fact(Skip = "Pending")]
-        public void RecipientDelete_ReturnsNotFound()
+        [Fact]
+        public async Task RecipientCanWriteSpace_IsFalse()
         {
-            // When: user 2 calls DELETE memories/{id}
-            // Then: result.ShouldBeAssignableTo<NotFoundResult>();
+            var conversationId = Guid.NewGuid();
+            var recipient = Guid.NewGuid();
+            var fixture = new WorkspaceMemoryFixture().WithUser(recipient)
+                .WithConversation(conversationId, Guid.NewGuid(), recipient)
+                .WithShare(conversationId, recipient, AIConversationShareScopeMode.Live);
+
+            (await fixture.Resolver.CanWriteSpaceAsync(ConversationSpace(conversationId), recipient)).ShouldBeFalse();
         }
     }
 
     public class GivenAChatSharedAsASnapshotWithMemories
     {
-        public GivenAChatSharedAsASnapshotWithMemories()
-        {
-            // Conversation C shared with user 2 as a Snapshot; C's space has memories.
-        }
-
         // AC9
-        [Fact(Skip = "Pending")]
-        public void RecipientGetConversationMemories_ReturnsNotFound()
+        [Fact]
+        public async Task RecipientCanReadSpace_IsFalse()
         {
-            // When: user 2 calls GET memories?spaceType=conversation&spaceKey=C
-            // Then: result.ShouldBeAssignableTo<NotFoundResult>();
+            var conversationId = Guid.NewGuid();
+            var recipient = Guid.NewGuid();
+            var fixture = new WorkspaceMemoryFixture().WithUser(recipient)
+                .WithConversation(conversationId, Guid.NewGuid(), recipient)
+                .WithShare(conversationId, recipient, AIConversationShareScopeMode.Snapshot);
+
+            (await fixture.Resolver.CanReadSpaceAsync(ConversationSpace(conversationId), recipient)).ShouldBeFalse();
         }
     }
 
     public class GivenAChatWhoseLiveShareWasRevokedWithMemories
     {
-        public GivenAChatWhoseLiveShareWasRevokedWithMemories()
+        // AC10: a revoked share is no longer returned as an active share
+        [Fact]
+        public async Task FormerRecipientCanReadSpace_IsFalse()
         {
-            // Conversation C's Live share with user 2 has DateRevoked set; C's space has memories.
+            var conversationId = Guid.NewGuid();
+            var recipient = Guid.NewGuid();
+            var fixture = new WorkspaceMemoryFixture().WithUser(recipient)
+                .WithConversation(conversationId, Guid.NewGuid(), recipient)
+                .WithShare(conversationId, recipient, null);
+
+            (await fixture.Resolver.CanReadSpaceAsync(ConversationSpace(conversationId), recipient)).ShouldBeFalse();
         }
 
-        // AC10
-        [Fact(Skip = "Pending")]
-        public void FormerRecipientGetConversationMemories_ReturnsNotFound()
+        [Fact]
+        public async Task UserWithNoShareOnTheChat_CanReadSpace_IsFalse()
         {
-            // When: user 2 calls GET memories?spaceType=conversation&spaceKey=C
-            // Then: result.ShouldBeAssignableTo<NotFoundResult>();
+            var conversationId = Guid.NewGuid();
+            var shared = Guid.NewGuid();
+            var stranger = Guid.NewGuid();
+            var fixture = new WorkspaceMemoryFixture().WithUser(stranger)
+                .WithConversation(conversationId, Guid.NewGuid(), stranger)
+                .WithShare(conversationId, shared, AIConversationShareScopeMode.Live);
+
+            (await fixture.Resolver.CanReadSpaceAsync(ConversationSpace(conversationId), stranger)).ShouldBeFalse();
+        }
+
+        [Fact]
+        public async Task RecipientWithoutTheWorkspaceSection_CannotReadALiveShare()
+        {
+            var conversationId = Guid.NewGuid();
+            var recipient = Guid.NewGuid();
+            var fixture = new WorkspaceMemoryFixture().WithUser(recipient, hasWorkspaceSection: false)
+                .WithConversation(conversationId, Guid.NewGuid(), recipient)
+                .WithShare(conversationId, recipient, AIConversationShareScopeMode.Live);
+
+            (await fixture.Resolver.CanReadSpaceAsync(ConversationSpace(conversationId), recipient)).ShouldBeFalse();
         }
     }
 

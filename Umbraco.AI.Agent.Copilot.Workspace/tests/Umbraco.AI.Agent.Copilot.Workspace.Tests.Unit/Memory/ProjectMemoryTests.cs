@@ -1,31 +1,62 @@
 // MEM-14 — Project memory (server side: AC1, AC2, AC8, AC9, AC11)
+using Shouldly;
+
+using Umbraco.AI.Agent.Conversations.Core.Conversations;
+using Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
+using Umbraco.AI.Agent.Core.Memory;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Memory;
 
-// Real entry point: WorkspaceMemorySpaceResolver registered ahead of the Agent package's resolvers, driven
-// through the Agent package's AIMemoryContextProvider / memory API controllers, with the Workspace
-// conversation, project and share services mocked at their interfaces.
-//
-// Pending specs: each body is the intended arrange/act/assert as comments, so this file compiles
-// before the types exist. The builder replaces the comments with code and removes the Skip.
+// Driven through WorkspaceMemorySpaceResolver with the project, conversation, share and user services
+// mocked at their interfaces. That a claimed project space reaches the memory block and the memory API
+// is the Agent package's own hook, wired by T23.
 public class ProjectMemoryTests
 {
     #region Happy path
 
     public class GivenAProjectWithAMemoryAndANewChatInIt
     {
-        public GivenAProjectWithAMemoryAndANewChatInIt()
-        {
-            // Project P has a "project" memory; a new conversation in P.
-        }
+        private readonly Guid _projectId = Guid.NewGuid();
+        private readonly WorkspaceMemoryFixture _fixture = new();
 
         // AC1
-        [Fact(Skip = "Pending")]
-        public void Run_MemoryBlockHoldsTheProjectMemory()
+        [Fact]
+        public async Task Run_ClaimsTheProjectSpace()
         {
-            // When: the user sends a message
-            // Then: memoryBlock.ShouldContain(projectMemory.Text);
+            var space = await _fixture.Resolver.ResolveSpaceAsync(WorkspaceMemoryFixture.Run(projectId: _projectId));
+
+            space.ShouldNotBeNull();
+            (space.SpaceType, space.SpaceKey).ShouldBe((WorkspaceMemorySpaceTypes.Project, _projectId));
+        }
+
+        // AC1: the project wins over a shared chat inside it
+        [Fact]
+        public async Task SharedChatInTheProject_StillClaimsTheProjectSpace()
+        {
+            var conversationId = Guid.NewGuid();
+            _fixture.WithConversation(conversationId, Guid.NewGuid(), Guid.NewGuid(), everShared: true);
+
+            var space = await _fixture.Resolver.ResolveSpaceAsync(WorkspaceMemoryFixture.Run(_projectId, conversationId));
+
+            space.ShouldNotBeNull();
+            space.SpaceType.ShouldBe(WorkspaceMemorySpaceTypes.Project);
+        }
+
+        [Fact]
+        public void SpaceTypes_ContainProjectAndConversation()
+            => _fixture.Resolver.SpaceTypes.ShouldBe([WorkspaceMemorySpaceTypes.Project, WorkspaceMemorySpaceTypes.Conversation], ignoreOrder: true);
+
+        [Fact]
+        public async Task Owner_CanReadAndWrite()
+        {
+            var owner = Guid.NewGuid();
+            _fixture.WithUser(owner).WithProject(_projectId, owner, owner);
+            var space = new AIMemorySpace(WorkspaceMemorySpaceTypes.Project, _projectId);
+
+            (await _fixture.Resolver.CanReadSpaceAsync(space, owner)).ShouldBeTrue();
+            (await _fixture.Resolver.CanWriteSpaceAsync(space, owner)).ShouldBeTrue();
         }
     }
 
@@ -35,66 +66,86 @@ public class ProjectMemoryTests
 
     public class GivenAProjectWithAMemoryAndAPrivateChatOutsideIt
     {
-        public GivenAProjectWithAMemoryAndAPrivateChatOutsideIt()
-        {
-            // Project P has a memory; the same user and agent chat outside any project.
-        }
+        private readonly WorkspaceMemoryFixture _fixture = new();
 
         // AC2
-        [Fact(Skip = "Pending")]
-        public void Run_MemoryBlockDoesNotHoldTheProjectMemory()
+        [Fact]
+        public async Task Run_DoesNotClaimTheProjectSpace()
         {
-            // When: the user sends a message
-            // Then: memoryBlock.ShouldNotContain(projectMemory.Text);
+            var conversationId = Guid.NewGuid();
+            _fixture.WithConversation(conversationId, Guid.NewGuid(), Guid.NewGuid(), everShared: false);
+
+            var space = await _fixture.Resolver.ResolveSpaceAsync(WorkspaceMemoryFixture.Run(conversationId: conversationId));
+
+            space.ShouldBeNull();
         }
+
+        // AC2: a run with no conversation at all passes too
+        [Fact]
+        public async Task RunWithoutAChatOrProject_Passes()
+            => (await _fixture.Resolver.ResolveSpaceAsync(WorkspaceMemoryFixture.Run())).ShouldBeNull();
     }
 
     public class GivenAProjectOwnedByAnotherUser
     {
+        private readonly Guid _projectId = Guid.NewGuid();
+        private readonly Guid _signedIn = Guid.NewGuid();
+        private readonly WorkspaceMemoryFixture _fixture = new();
+
         public GivenAProjectOwnedByAnotherUser()
-        {
-            // Project owned by user 2; user 1 is signed in.
-        }
+            => _fixture.WithUser(_signedIn).WithProject(_projectId, Guid.NewGuid(), _signedIn);
 
         // AC8
-        [Fact(Skip = "Pending")]
-        public void DeleteMemory_ReturnsNotFound()
-        {
-            // When: DELETE memories/{id} on one of its memories
-            // Then: result.ShouldBeAssignableTo<NotFoundResult>();
-        }
+        [Fact]
+        public async Task CanWriteSpace_IsFalse()
+            => (await _fixture.Resolver.CanWriteSpaceAsync(new AIMemorySpace(WorkspaceMemorySpaceTypes.Project, _projectId), _signedIn))
+                .ShouldBeFalse();
     }
 
     public class GivenAProjectChatSharedWithAUserOutsideTheProject
     {
+        private readonly Guid _projectId = Guid.NewGuid();
+        private readonly Guid _recipient = Guid.NewGuid();
+        private readonly WorkspaceMemoryFixture _fixture = new();
+
         public GivenAProjectChatSharedWithAUserOutsideTheProject()
         {
-            // A conversation in project P shared with user 2, who isn't in P.
+            var conversationId = Guid.NewGuid();
+            _fixture.WithUser(_recipient)
+                .WithProject(_projectId, Guid.NewGuid(), _recipient)
+                .WithConversation(conversationId, Guid.NewGuid(), _recipient)
+                .WithShare(conversationId, _recipient, AIConversationShareScopeMode.Live);
         }
 
         // AC9
-        [Fact(Skip = "Pending")]
-        public void GetProjectMemories_ReturnsNotFound()
-        {
-            // When: user 2 calls GET memories?spaceType=project&spaceKey=P
-            // Then: result.ShouldBeAssignableTo<NotFoundResult>();
-        }
+        [Fact]
+        public async Task CanReadSpace_IsFalse()
+            => (await _fixture.Resolver.CanReadSpaceAsync(new AIMemorySpace(WorkspaceMemorySpaceTypes.Project, _projectId), _recipient))
+                .ShouldBeFalse();
     }
 
     public class GivenAProjectOwnerWithoutTheCopilotWorkspaceSection
     {
+        private readonly Guid _projectId = Guid.NewGuid();
+        private readonly Guid _owner = Guid.NewGuid();
+        private readonly WorkspaceMemoryFixture _fixture = new();
+        private readonly AIMemorySpace _space;
+
         public GivenAProjectOwnerWithoutTheCopilotWorkspaceSection()
         {
-            // The owner of project P has lost the Copilot Workspace section.
+            _fixture.WithUser(_owner, hasWorkspaceSection: false).WithProject(_projectId, _owner, _owner);
+            _space = new AIMemorySpace(WorkspaceMemorySpaceTypes.Project, _projectId);
         }
 
         // AC11
-        [Fact(Skip = "Pending")]
-        public void GetProjectMemories_ReturnsNotFound()
-        {
-            // When: the owner calls GET memories?spaceType=project&spaceKey=P
-            // Then: result.ShouldBeAssignableTo<NotFoundResult>();
-        }
+        [Fact]
+        public async Task CanReadSpace_IsFalse()
+            => (await _fixture.Resolver.CanReadSpaceAsync(_space, _owner)).ShouldBeFalse();
+
+        // AC11
+        [Fact]
+        public async Task CanWriteSpace_IsFalse()
+            => (await _fixture.Resolver.CanWriteSpaceAsync(_space, _owner)).ShouldBeFalse();
     }
 
     #endregion

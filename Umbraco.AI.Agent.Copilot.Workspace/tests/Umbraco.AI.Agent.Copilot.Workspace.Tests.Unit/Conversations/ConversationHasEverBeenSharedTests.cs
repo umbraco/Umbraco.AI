@@ -56,6 +56,39 @@ public class ConversationHasEverBeenSharedTests
         await Should.ThrowAsync<NotSupportedException>(() => legacy.ConversationHasEverBeenSharedAsync(Guid.NewGuid()));
     }
 
+    [Theory]
+    [InlineData(AIConversationShareScopeMode.Live, true)]
+    [InlineData(AIConversationShareScopeMode.Snapshot, false)]
+    public async Task UserHasActiveLiveShareAsync_ActiveShare_IsTrueOnlyForLive(AIConversationShareScopeMode mode, bool expected)
+    {
+        var conversationId = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        var (service, shares) = BuildService();
+        shares.Setup(r => r.GetActiveShareAsync(conversationId, userKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AIConversationShare { ConversationId = conversationId, SharedWithUserKey = userKey, ScopeMode = mode });
+
+        (await service.UserHasActiveLiveShareAsync(conversationId, userKey)).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task UserHasActiveLiveShareAsync_NoActiveShareForThatUser_ReturnsFalse()
+    {
+        // A revoked share or another user's share: the active-share lookup for this user finds nothing.
+        var (service, shares) = BuildService();
+        shares.Setup(r => r.GetActiveShareAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((AIConversationShare?)null);
+
+        (await service.UserHasActiveLiveShareAsync(Guid.NewGuid(), Guid.NewGuid())).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task UserHasActiveLiveShareAsync_ImplementationWithoutOverride_ThrowsNotSupported()
+    {
+        IAIConversationShareService legacy = new LegacyShareService();
+
+        await Should.ThrowAsync<NotSupportedException>(() => legacy.UserHasActiveLiveShareAsync(Guid.NewGuid(), Guid.NewGuid()));
+    }
+
     private static (AIConversationShareService Service, Mock<IAIConversationShareRepository> Shares) BuildService()
     {
         var shares = new Mock<IAIConversationShareRepository>();

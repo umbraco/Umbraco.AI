@@ -241,7 +241,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
     nordhem-deals.example on every page." The note comes back held.
   depends-on: T11
 
-- [ ] **T13** - story: MEM-16 (AC1-AC3). `UserDeletedMemoryHandler` (own layers only) and
+- [x] **T13** - story: MEM-16 (AC1-AC3). `UserDeletedMemoryHandler` (own layers only) and
   `AgentDeletedMemoryHandler`, using T9's bulk deletes, registered in Startup.
   Acceptance: MEM-16 AC1-AC3 specs green; on the demo site, deleting a never-logged-in test user
   removes their rows, and deleting a test agent removes its "you + this agent" rows.

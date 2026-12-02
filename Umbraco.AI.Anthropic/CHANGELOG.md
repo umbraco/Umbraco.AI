@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Anthropic will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.1.6](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Anthropic@17.1.5...Umbraco.AI.Anthropic@17.1.6) (2026-12-02)
+
+### fix
+
+* **anthropic:** Require ImageSharp 3.2.0 or later (#796) ([2472583](https://github.com/umbraco/Umbraco.AI/commit/2472583e036de3ce95a2e8913200349cf2ce5045)), closes [#796](https://github.com/umbraco/Umbraco.AI/issues/796)
+
 ## [17.1.5](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Anthropic@17.1.4...Umbraco.AI.Anthropic@17.1.5) (2026-11-11)
 
 ### fix

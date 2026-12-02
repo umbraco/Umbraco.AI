@@ -5,6 +5,21 @@ All notable changes to Umbraco.AI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.9.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@17.8.2...Umbraco.AI@17.9.0) (2026-12-02)
+
+### feat
+
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#804) ([1eefe3d](https://github.com/umbraco/Umbraco.AI/commit/1eefe3dcbf2ab4a63a9fbab97b1437ba0107cb09)), closes [#804](https://github.com/umbraco/Umbraco.AI/issues/804) [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+* **core,search:** Let the AI find unpublished pages (#838) ([263da43](https://github.com/umbraco/Umbraco.AI/commit/263da43fa485fccecf67745e5335f08be84d739c)), closes [#838](https://github.com/umbraco/Umbraco.AI/issues/838) [#832](https://github.com/umbraco/Umbraco.AI/issues/832) [#833](https://github.com/umbraco/Umbraco.AI/issues/833) [#821](https://github.com/umbraco/Umbraco.AI/issues/821)
+
+### fix
+
+* **core,copilot:** Refuse AI writes to a language a page doesn't have (#828) ([655a8e6](https://github.com/umbraco/Umbraco.AI/commit/655a8e6cd28070ce11d32b8439506aab8af3790b)), closes [#828](https://github.com/umbraco/Umbraco.AI/issues/828) [#827](https://github.com/umbraco/Umbraco.AI/issues/827) [#804](https://github.com/umbraco/Umbraco.AI/issues/804)
+* **core,search:** Read culture-variant content in the requested culture (#822) ([ba32eba](https://github.com/umbraco/Umbraco.AI/commit/ba32eba4bdaf882f1b8e09d35d5e49d88ba9993f)), closes [#822](https://github.com/umbraco/Umbraco.AI/issues/822) [#821](https://github.com/umbraco/Umbraco.AI/issues/821)
+* **core:** Check language access when publishing all languages (#836) ([de68b8a](https://github.com/umbraco/Umbraco.AI/commit/de68b8ac48805312c8cca3f959e2dd7593479d56)), closes [#836](https://github.com/umbraco/Umbraco.AI/issues/836) [#835](https://github.com/umbraco/Umbraco.AI/issues/835)
+* **core:** Refuse AI writes to shared fields a user can't edit (#840) ([634d176](https://github.com/umbraco/Umbraco.AI/commit/634d176f52286c90c5a8e015afe66d9fe1fae18b)), closes [#840](https://github.com/umbraco/Umbraco.AI/issues/840) [#834](https://github.com/umbraco/Umbraco.AI/issues/834)
+* **core:** Return every picked context when the AI Context Picker allows multiple (#816) ([f190810](https://github.com/umbraco/Umbraco.AI/commit/f190810759bab2c8db4fc8cf20ae22fc1ecaa368)), closes [#816](https://github.com/umbraco/Umbraco.AI/issues/816) [#815](https://github.com/umbraco/Umbraco.AI/issues/815) [#802](https://github.com/umbraco/Umbraco.AI/issues/802)
+
 ## [17.8.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@17.8.1...Umbraco.AI@17.8.2) (2026-11-23)
 
 ### fix

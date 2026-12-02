@@ -363,7 +363,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Umbraco.AI.Prompt.Deploy/Umbraco.AI.Prompt.Deploy.slnx`.
   depends-on: T39
 
-- [ ] **T42** - **wire: personal context into prompt runs.** story: MEM-19 (AC6, AC9). On the
+- [x] **T42** - **wire: personal context into prompt runs.** story: MEM-19 (AC6, AC9). On the
   demo site, run a prompt with the toggle on, then off, for a user with an Always resource.
   Acceptance: the logged system prompt holds the resource only while the toggle is on.
   depends-on: T35, T40

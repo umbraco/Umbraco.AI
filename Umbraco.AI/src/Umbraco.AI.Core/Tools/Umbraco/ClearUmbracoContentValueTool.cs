@@ -1,9 +1,11 @@
 using System.ComponentModel;
 
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 
 using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.Tools.Scopes;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.PropertyEditors;
 using Umbraco.Cms.Core.Serialization;
@@ -39,7 +41,8 @@ public class ClearUmbracoContentValueTool(
     PropertyEditorCollection propertyEditors,
     IJsonSerializer jsonSerializer,
     ITemplateService templateService,
-    ILanguageService languageService)
+    ILanguageService languageService,
+    IOptionsMonitor<ContentSettings> contentSettings)
     : AIToolBase<ClearUmbracoContentValueArgs>
 {
     private readonly ContentEditorValueReader _valueReader = new(propertyEditors, jsonSerializer);
@@ -62,7 +65,8 @@ public class ClearUmbracoContentValueTool(
             propertyEditors,
             jsonSerializer,
             templateService,
-            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>(),
+            StaticServiceProvider.Instance.GetRequiredService<IOptionsMonitor<ContentSettings>>())
     {
     }
 
@@ -120,6 +124,7 @@ public class ClearUmbracoContentValueTool(
             _valueReader,
             templateService,
             languageService,
+            contentSettings,
             args.Key,
             args.Path,
             AIPropertyOperation.ClearValue,

@@ -276,11 +276,14 @@ public class AgentPersonalContextTests
     public class GivenAnAgentTestRunWithIncludePersonalContextOn
     {
         // AC14
-        [Fact(Skip = "Pending")]
-        public void TestRun_SystemPromptDoesNotHoldTheResource()
+        // The personal context resolver returns nothing when UnattendedRun is set (PersonalContextResolverTests);
+        // the test feature sets it on the run, so the resource never reaches the system prompt
+        [Fact]
+        public async Task TestRun_IsMarkedUnattended()
         {
-            // When: the user runs an agent test
-            // Then: systemPrompt.ShouldNotContain(resource.Content);
+            var run = await Agents.AgentTestUnattendedRunTests.AgentTestRun.ExecuteAsync();
+
+            run.Options!.AdditionalProperties![CoreConstants.ContextKeys.UnattendedRun].ShouldBe(true);
         }
     }
 

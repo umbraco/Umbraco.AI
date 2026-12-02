@@ -86,7 +86,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-19 AC1-AC5, AC10, AC11, AC14 resolver specs green.
   depends-on: T30
 
-- [ ] **T32** - story: MEM-21 (all). `UserDeletedPersonalContextHandler` and
+- [x] **T32** - story: MEM-21 (all). `UserDeletedPersonalContextHandler` and
   `ContextDeletedPersonalContextHandler`, plus a spec in `Umbraco.AI.Deploy`'s tests that a
   context export carries no personal resources.
   Acceptance: MEM-21 specs green; on the demo site, deleting a never-logged-in test user with a

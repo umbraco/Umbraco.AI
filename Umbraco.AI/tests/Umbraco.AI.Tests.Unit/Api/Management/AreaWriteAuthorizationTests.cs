@@ -51,6 +51,7 @@ public class AreaWriteAuthorizationTests
         ["ExtractController"] = "Runs an AI call for the caller (a POST because it takes a body); SPEC leaves it open to every backoffice user.",
         ["AskDecisionController"] = "Runs an AI call for the caller (a POST because it takes a body); SPEC leaves it open to every backoffice user.",
         ["InvokePropertyValueOperationController"] = "Runs an AI call for the caller (a POST because it takes a body); SPEC leaves it open to every backoffice user.",
+        ["UpdatePersonalContextController"] = "Writes only the signed-in user's own personal context, so every backoffice user may; no AI right applies.",
         ["EntityVersionHistoryController"] = "Rollback is the only write; its right depends on the entity type, so the action checks it itself.",
     };
 

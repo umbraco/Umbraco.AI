@@ -282,6 +282,22 @@ public class Constants
             }
 
             /// <summary>
+            /// Defines constants for Personal Context features.
+            /// </summary>
+            public static class PersonalContext
+            {
+                /// <summary>
+                /// The route segment for Personal Context features.
+                /// </summary>
+                public const string RouteSegment = "personal-context";
+
+                /// <summary>
+                /// The Swagger group name for Personal Context features.
+                /// </summary>
+                public const string GroupName = "Personal Context";
+            }
+
+            /// <summary>
             /// Defines constants for Settings features.
             /// </summary>
             public static class Settings

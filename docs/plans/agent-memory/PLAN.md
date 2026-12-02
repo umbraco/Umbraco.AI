@@ -275,7 +275,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Settings" shows.
   depends-on: T2, T5, T15
 
-- [ ] **T17** - story: MEM-02 (AC1, AC2, AC7). `memory-settings-panel.element.ts` as a
+- [x] **T17** - story: MEM-02 (AC1, AC2, AC7). `memory-settings-panel.element.ts` as a
   `uaiSettingsPanel`: "Agent Memory" toggle and "Personal Memory" dropdown, disabled while the
   toggle is off. Matches `mockups/settings-memory-panel.png`.
   Acceptance: specs green; on the demo site the box shows after the built-in boxes, the dropdown

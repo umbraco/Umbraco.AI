@@ -344,3 +344,7 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Left disabled smoke user zz-smoke-t15@example.com on the demo site, Umbraco refuses to delete users with login history (feature-build, task T15, agent)
 - **02-12-2026** Site-off flag read via the Agent package's GET /mine (siteMemoryEnabled) once per standard-agent editor open; failure counts as on. Costly (lists memories per agent); a lighter core export or endpoint would be better, revisit with T19 (feature-build, task T16, agent)
 - **02-12-2026** memory data source returns a bare boolean, not {data,error}; align when T18 adds the memory repository (feature-build, task T16, agent)
+- **02-12-2026** A user moving their own memory into a shared space goes through without the Decision personal-in-shared check, the same as their own edits; the move is a deliberate share (feature-build, task T14, user)
+- **02-12-2026** Settings keys Agent.Memory.Enabled and Agent.Memory.PersonalMemory; dropdown writes PascalCase enum names and reads case-insensitively (feature-build, task 17, agent)
+- **02-12-2026** Box headline 'Agent Memory' is a plain string in the manifest because core renders meta.headline untranslated (feature-build, task 17, agent)
+- **02-12-2026** Left cosmetic gaps vs mockup (about 4px gap between boxes, no row divider, extra top padding) because core's settings-editor owns the box wrapper; Opt-in option reads 'Opt-in - Off until each user turns it on' (feature-build, task 17, agent)

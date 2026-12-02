@@ -309,3 +309,6 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Repository API is GetById/GetBySpace/Add/Update/Delete plus DeleteStale, DeleteBySpace, DeleteBySpaceKey, DeleteByAgent; timestamps and status rules stay with the service (feature-build, task T4, agent)
 - **02-12-2026** Enum named AIAgentMemoryMode; API model uses string with manual mapping like AgentType; unknown request value maps to Off (feature-build, task T5, agent)
 - **02-12-2026** AIAgentConfigSerializer gains JsonStringEnumConverter(CamelCase) so config JSON stores memoryMode by name; Deploy connector has its own options so exports carry a number (feature-build, task T5, agent)
+- **02-12-2026** AIMemorySaveCheckContext carries UserText beyond the plan's inputs so the echo rule can ignore text the user typed (feature-build, task T6, agent)
+- **02-12-2026** AIMemoryRulesCheck registered by default via AddDefaultAIMemorySaveChecks; T29 appends the Decision check there (feature-build, task T6, agent)
+- **02-12-2026** Secret patterns and instruction start-word list chosen by builder within STORIES guess 2 shapes (feature-build, task T6, agent)

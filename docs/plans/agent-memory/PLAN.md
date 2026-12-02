@@ -148,7 +148,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-03 AC1, AC2 specs green.
   depends-on: none. parallel-group: A
 
-- [ ] **T6** - story: MEM-04 (AC9, AC10), MEM-06 (AC1-AC4), MEM-17 (AC1, AC2). The check hook
+- [x] **T6** - story: MEM-04 (AC9, AC10), MEM-06 (AC1-AC4), MEM-17 (AC1, AC2). The check hook
   and the rules: public `IAIMemorySaveCheck`, `AIMemorySaveCheckCollection` +
   `OrderedCollectionBuilderBase` builder + `AIMemorySaveChecks()` (mirror `AIAgentSelectors()`,
   in its own `UmbracoBuilderExtensions.MemorySaveChecks.cs` partial so T7 doesn't share the file)

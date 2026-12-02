@@ -296,7 +296,7 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Personal resource ids may not match any site AI Context resource id; save refuses with ResourceIdUsedByContext, because later resolvers override by id. Reverse gap (context saved later with a personal id) accepted, near-zero chance (feature-build, task 31, agent)
 - **02-12-2026** Handlers go through two new IAIPersonalContextService methods (DeletePersonalContextAsync, RemoveContextFromPersonalContextsAsync) on the unreleased interface, not the repository (feature-build, task T32, agent)
 - **02-12-2026** Gap from T31 (context saved later with an id a personal resource already uses) not closed here: it needs a context-saving cancel handler plus a cross-user resource id lookup, not clean-up; left open for a later task (feature-build, task T32, agent)
-- **02-12-2026** Missing personalContextEnabled in a settings PUT resets it to true (a client that omits it switches the feature back on) (feature-build, task T43, agent)
+- **02-12-2026** Missing personalContextEnabled in a settings PUT resets it to true (a client that omits it switches the feature back on) (feature-build, task T43, agent) (superseded 02-12-2026: see the T43 follow-up entry below)
 - **02-12-2026** AISettingsFactory keeps the default for an unreadable non-nullable setting row so a corrupt PersonalContextEnabled row stays on (feature-build, task T43, agent)
 - **02-12-2026** MEM-18 AC15 left pending and moved into T33 acceptance, since it needs the controller (feature-build, task T43, agent)
 - **02-12-2026** Personal context endpoints use the base BackOfficeAccess policy only, so editors without AI section access can use them (feature-build, task 33, agent)
@@ -305,3 +305,4 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Site-off note has no mockup; rendered as muted paragraph in the same box with the memory row still visible (feature-build, task T35, agent)
 - **02-12-2026** Your AI rows stack label above control instead of the mockup's two-column layout; no per-row remove control in mockup but rows have Remove (feature-build, task T35, agent)
 - **02-12-2026** Failed save drops waiting changes and rolls back to the last server-accepted set; 'N resources' pill wording left as existing picker behaviour (feature-build, task T35, agent)
+- **02-12-2026** A settings save without personalContextEnabled keeps the current value; true/false still set it (feature-build, T43 follow-up, user)

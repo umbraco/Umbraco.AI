@@ -1,5 +1,7 @@
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Surfaces;
+using Umbraco.AI.Agent.Core.Templates;
+using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Models;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Strings;
@@ -9,7 +11,7 @@ namespace Umbraco.AI.Agent.Web.Api.Management.Agent.Mapping;
 /// <summary>
 /// UmbracoMapper definitions for agent models.
 /// </summary>
-internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDefinition
+internal class AgentMapDefinition(IShortStringHelper shortStringHelper, AIAgentTemplateCollection templateCollection) : IMapDefinition
 {
     /// <inheritdoc />
     public void DefineMaps(IUmbracoMapper mapper)
@@ -60,10 +62,12 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
         target.Scope = MapScopeFromRequest(source.Scope);
         target.StarterPrompts = MapStarterPromptsFromRequest(source.StarterPrompts);
         target.Config = MapConfigFromRequest(source.Config);
+        target.TemplateId = string.IsNullOrWhiteSpace(source.TemplateId) ? null : source.TemplateId;
         target.IsActive = true;
     }
 
-    // Umbraco.Code.MapAll -Id -AgentType -DateCreated -DateModified -Version -CreatedByUserId -ModifiedByUserId
+    // TemplateId is set on create and changed only by detaching, so an update leaves it as stored.
+    // Umbraco.Code.MapAll -Id -AgentType -TemplateId -DateCreated -DateModified -Version -CreatedByUserId -ModifiedByUserId
     private static void MapFromUpdateRequest(UpdateAgentRequestModel source, AIAgent target, MapperContext context)
     {
         target.Alias = source.Alias;
@@ -85,7 +89,7 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
     }
 
     // Umbraco.Code.MapAll -CreatedByUserId -ModifiedByUserId
-    private static void MapToResponse(AIAgent source, AgentResponseModel target, MapperContext context)
+    private void MapToResponse(AIAgent source, AgentResponseModel target, MapperContext context)
     {
         target.Id = source.Id;
         target.Alias = source.Alias;
@@ -99,6 +103,9 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
         target.Scope = MapScopeToResponse(source.Scope);
         target.StarterPrompts = MapStarterPromptsToResponse(source.StarterPrompts);
         target.Config = MapConfigToResponse(source);
+        target.TemplateId = source.TemplateId;
+        target.TemplateStatus = FormatTemplateStatus(source.GetTemplateStatus(templateCollection));
+        target.Template = MapTemplateValues(source.GetTemplate(templateCollection));
         target.IsActive = source.IsActive;
         target.DateCreated = source.DateCreated;
         target.DateModified = source.DateModified;
@@ -106,7 +113,7 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
     }
 
     // Umbraco.Code.MapAll -Config -Version -CreatedByUserId -ModifiedByUserId -AllowedUserGroupIds
-    private static void MapToItemResponse(AIAgent source, AgentItemResponseModel target, MapperContext context)
+    private void MapToItemResponse(AIAgent source, AgentItemResponseModel target, MapperContext context)
     {
         target.Id = source.Id;
         target.Alias = source.Alias;
@@ -117,6 +124,8 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
         target.SurfaceIds = source.SurfaceIds;
         target.Scope = MapScopeToResponse(source.Scope);
         target.StarterPrompts = MapStarterPromptsToResponse(source.StarterPrompts);
+        target.TemplateId = source.TemplateId;
+        target.TemplateStatus = FormatTemplateStatus(source.GetTemplateStatus(templateCollection));
         target.IsActive = source.IsActive;
         target.DateCreated = source.DateCreated;
         target.DateModified = source.DateModified;
@@ -146,6 +155,35 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
             AIAgentType.Orchestrated => "orchestrated",
             _ => throw new ArgumentOutOfRangeException(nameof(agentType), agentType, null)
         };
+
+    #endregion
+
+    #region Template helpers
+
+    private static string FormatTemplateStatus(AIAgentTemplateStatus status)
+        => status switch
+        {
+            AIAgentTemplateStatus.Linked => "linked",
+            AIAgentTemplateStatus.Missing => "missing",
+            _ => "none",
+        };
+
+    private static AgentTemplateValuesModel? MapTemplateValues(IAIAgentTemplate? template)
+        => template is null
+            ? null
+            : new AgentTemplateValuesModel
+            {
+                Id = template.Id,
+                Name = template.Name,
+                Description = template.Description,
+                Icon = template.Icon,
+                Instructions = template.Instructions,
+                ToolIds = template.ToolIds.ToList(),
+                ToolScopeIds = template.ToolScopeIds.ToList(),
+                KnowledgeSetIds = template.KnowledgeSetIds.ToList(),
+                StarterPrompts = MapStarterPromptsToResponse(template.StarterPrompts),
+                OutputSchema = template.OutputSchema,
+            };
 
     #endregion
 

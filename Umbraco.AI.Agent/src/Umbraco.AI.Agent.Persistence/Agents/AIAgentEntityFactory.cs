@@ -1,4 +1,5 @@
 using System.Text.Json;
+
 using Umbraco.AI.Agent.Core.Agents;
 
 namespace Umbraco.AI.Agent.Persistence.Agents;
@@ -28,6 +29,7 @@ internal static class AIAgentEntityFactory
             Description = entity.Description,
             AgentType = agentType,
             Config = AIAgentConfigSerializer.Deserialize(agentType, entity.Config),
+            TemplateId = entity.TemplateId,
             ProfileId = entity.ProfileId,
             GuardrailIds = DeserializeGuidList(entity.GuardrailIds),
             SurfaceIds = DeserializeSurfaceIds(entity.SurfaceIds),
@@ -56,6 +58,7 @@ internal static class AIAgentEntityFactory
             Description = aiAgent.Description,
             AgentType = (int)aiAgent.AgentType,
             Config = AIAgentConfigSerializer.Serialize(aiAgent.Config),
+            TemplateId = aiAgent.TemplateId,
             ProfileId = aiAgent.ProfileId,
             GuardrailIds = SerializeGuidList(aiAgent.GuardrailIds),
             SurfaceIds = SerializeSurfaceIds(aiAgent.SurfaceIds),
@@ -81,6 +84,8 @@ internal static class AIAgentEntityFactory
         entity.Description = aiAgent.Description;
         // AgentType is intentionally not updated (immutable after creation)
         entity.Config = AIAgentConfigSerializer.Serialize(aiAgent.Config);
+        // The service guards changes; detach, rollback and Deploy import change it through here.
+        entity.TemplateId = aiAgent.TemplateId;
         entity.ProfileId = aiAgent.ProfileId;
         entity.GuardrailIds = SerializeGuidList(aiAgent.GuardrailIds);
         entity.SurfaceIds = SerializeSurfaceIds(aiAgent.SurfaceIds);

@@ -1,12 +1,17 @@
 using Microsoft.Extensions.Logging.Abstractions;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Mapping;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Models;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Strings;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Api;
@@ -25,7 +30,7 @@ public class AgentMapDefinitionTests
         _mapper = new UmbracoMapper(
             new MapDefinitionCollection(() => new IMapDefinition[]
             {
-                new AgentMapDefinition(Mock.Of<IShortStringHelper>())
+                new AgentMapDefinition(Mock.Of<IShortStringHelper>(), new AIAgentTemplateCollection(() => []))
             }),
             TestCoreScopeProvider.Create(),
             NullLogger<UmbracoMapper>.Instance);

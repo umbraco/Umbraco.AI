@@ -81,6 +81,23 @@ public sealed class AIAgent : IAIVersionableEntity
     public IAIAgentConfig? Config { get; set; }
 
     /// <summary>
+    /// The ID of the <see cref="Templates.IAIAgentTemplate"/> this agent was created from and is still
+    /// linked to, or null for an agent that isn't linked to a template.
+    /// </summary>
+    /// <remarks>
+    /// <para>
+    /// While linked, <see cref="Config"/> and <see cref="StarterPrompts"/> hold only the site's own
+    /// values. The template's values are combined with them when the agent runs, so an upgrade to the
+    /// package that ships the template reaches the agent.
+    /// </para>
+    /// <para>
+    /// Set when the agent is created. <see cref="IAIAgentService.SaveAgentAsync"/> refuses to change it
+    /// afterwards. Only standard agents can be linked.
+    /// </para>
+    /// </remarks>
+    public string? TemplateId { get; set; }
+
+    /// <summary>
     /// Profile to use for AI model configuration.
     /// When null, the default chat profile from Settings will be used.
     /// </summary>

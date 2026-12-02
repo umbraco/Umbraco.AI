@@ -68,6 +68,26 @@ public class AgentResponseModel
     public AgentConfigModel? Config { get; set; }
 
     /// <summary>
+    /// The ID of the agent template the agent is linked to, or null when it isn't linked to one.
+    /// </summary>
+    public string? TemplateId { get; set; }
+
+    /// <summary>
+    /// Whether the agent is linked to a template: <c>none</c>, <c>linked</c>, or <c>missing</c> when the
+    /// template isn't installed (the agent can't run until it is, or until the agent is detached).
+    /// </summary>
+    public string TemplateStatus { get; set; } = "none";
+
+    /// <summary>
+    /// The linked template's own values, shown locked in the editor. Null when the agent isn't linked
+    /// or its template isn't installed.
+    /// </summary>
+    /// <remarks>
+    /// <see cref="Config"/> and <see cref="StarterPrompts"/> hold only the site's own values.
+    /// </remarks>
+    public AgentTemplateValuesModel? Template { get; set; }
+
+    /// <summary>
     /// Whether the agent is active.
     /// </summary>
     public bool IsActive { get; set; }

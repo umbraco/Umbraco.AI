@@ -1,8 +1,11 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Models;
 using Umbraco.AI.Agent.Web.Authorization;
 using Umbraco.AI.Core.Security;
@@ -62,9 +65,29 @@ public class CreateAgentController : AgentControllerBase
         {
             return Forbidden(ex.Message);
         }
+        catch (AIAgentTemplateNotInstalledException ex)
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Type = "Error",
+                Title = "Template not installed",
+                Detail = ex.Message,
+                Status = StatusCodes.Status400BadRequest,
+            });
+        }
         catch (InvalidOperationException ex) when (ex.Message.Contains("already exists"))
         {
             return AliasAlreadyExists(model.Alias);
+        }
+        catch (InvalidOperationException ex) when (ex.Message.Contains("linked to a template"))
+        {
+            return BadRequest(new ProblemDetails
+            {
+                Type = "Error",
+                Title = "Invalid template",
+                Detail = ex.Message,
+                Status = StatusCodes.Status400BadRequest,
+            });
         }
     }
 }

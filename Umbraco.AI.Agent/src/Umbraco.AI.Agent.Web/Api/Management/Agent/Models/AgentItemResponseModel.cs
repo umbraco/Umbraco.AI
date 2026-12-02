@@ -53,6 +53,17 @@ public class AgentItemResponseModel
     public IEnumerable<AIStarterPromptModel> StarterPrompts { get; set; } = [];
 
     /// <summary>
+    /// The ID of the agent template the agent is linked to, or null when it isn't linked to one.
+    /// </summary>
+    public string? TemplateId { get; set; }
+
+    /// <summary>
+    /// Whether the agent is linked to a template: <c>none</c>, <c>linked</c>, or <c>missing</c> when the
+    /// template isn't installed (the agent can't run until it is, or until the agent is detached).
+    /// </summary>
+    public string TemplateStatus { get; set; } = "none";
+
+    /// <summary>
     /// Whether the agent is active.
     /// </summary>
     public bool IsActive { get; set; }

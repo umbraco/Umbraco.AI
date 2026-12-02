@@ -376,7 +376,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-04 AC14 and the agent half of MEM-19 AC14 specs green.
   depends-on: T11, T31
 
-- [ ] **T51** - story: MEM-19 (AC14). `PromptTestFeature` sets `ContextKeys.UnattendedRun`.
+- [x] **T51** - story: MEM-19 (AC14). `PromptTestFeature` sets `ContextKeys.UnattendedRun`.
   Acceptance: the prompt half of MEM-19 AC14 spec green; `dotnet build
   Umbraco.AI.Prompt/Umbraco.AI.Prompt.slnx`.
   depends-on: T31, T39. parallel-group: F

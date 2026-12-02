@@ -366,3 +366,4 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Prompt toggle label/description use new uaiPrompt_ localization keys though the rest of the prompt view is hard-coded English (feature-build, task 40, agent)
 - **02-12-2026** Older-artifact spec relies on bool default; JSON-level case checked only in scratch smoke (feature-build, task T41, agent)
 - **02-12-2026** Marker set via existing AIAgentExecutionOptions.AdditionalProperties plus the preview scope; no new public API, marker not added to audit LogKeys (feature-build, task T50, agent)
+- **02-12-2026** PromptTestFeature marks the run unattended through a new internal AIPromptExecutionOptions.Unattended flag, because prompt options have no additional-properties channel; no public API added (feature-build, task 51, agent)

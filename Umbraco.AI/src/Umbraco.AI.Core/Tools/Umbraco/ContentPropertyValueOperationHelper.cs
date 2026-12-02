@@ -206,6 +206,16 @@ internal static class ContentPropertyValueOperationHelper
 
             if (reader.TryReadValue(savedRequest, out var savedValue) && !HasContent(savedValue))
             {
+                // Nothing changed: the CMS kept the previous value (e.g. a read-only or rejected property),
+                // so the editor isn't at fault and there is nothing to restore.
+                if (JsonNode.DeepEquals(savedRequest.RootValue, rootValue))
+                {
+                    return ContentPropertyValueOperationOutcome.Fail(
+                        $"The value for '{path[^1].Alias}' was not saved because Umbraco kept the previous value. " +
+                        "The property may be read-only for this user, or Umbraco rejected the change. " +
+                        "If the value's shape might be wrong, call get_property_value_schema to check it.");
+                }
+
                 properties[0].Value = rootValue is null ? null : NormalizeIncomingValue(rootValue.Deserialize<JsonElement>());
                 var restoreAttempt = await contentEditingService.UpdateAsync(contentKey, updateModel, authResult.UserKey!.Value);
 

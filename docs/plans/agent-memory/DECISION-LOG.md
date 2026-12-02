@@ -314,3 +314,6 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Secret patterns and instruction start-word list chosen by builder within STORIES guess 2 shapes (feature-build, task T6, agent)
 - **02-12-2026** Shared space means any space type other than user or user-agent, same rule as AIMemoryRulesCheck (feature-build, task T29, agent)
 - **02-12-2026** Decision option keys safe/order/copied/secret/personal-detail, alias memory-save-check; safe, unknown answer and personal detail for a user space give no opinion (feature-build, task T29, agent)
+- **02-12-2026** AC1 and AC5 specced at resolver level; load/save and API 404 left as pending specs for T9/T10/T14 (feature-build, task T7, agent)
+- **02-12-2026** Fallback is last only via InsertBefore; a plain Append lands after it, documented on the interface (feature-build, task T7, agent)
+- **02-12-2026** User resolver claims only runs that have a user; no user means no memory space (feature-build, task T7, agent)

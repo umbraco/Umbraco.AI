@@ -170,7 +170,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-17 AC3-AC13 specs green. The live check runs in T12, once memory is in runs.
   depends-on: T6
 
-- [ ] **T7** - story: MEM-09 (AC1, AC2, AC5). The space hook: public `IAIMemorySpaceResolver`
+- [x] **T7** - story: MEM-09 (AC1, AC2, AC5). The space hook: public `IAIMemorySpaceResolver`
   (the space types it owns; claim a run; can read; can write), `AIMemorySpaceResolverCollection` +
   `OrderedCollectionBuilderBase` builder + `AIMemorySpaceResolvers()` (mirror
   `AIAgentSelectors()`, in its own `UmbracoBuilderExtensions.MemorySpaces.cs` partial), built-in

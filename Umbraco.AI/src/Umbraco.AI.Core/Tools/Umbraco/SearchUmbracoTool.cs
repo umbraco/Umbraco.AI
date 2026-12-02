@@ -36,7 +36,14 @@ public record SearchUmbracoArgs(
     string[]? Tags = null,
 
     [property: Description("Maximum number of results to return (default 10, max 50)")]
-    int? MaxResults = 10);
+    int? MaxResults = 10)
+{
+    /// <summary>
+    /// Optional culture code (e.g. 'da-DK'). Names and URLs are returned in it. Omit to use the current culture; a page with no name in that culture shows its default-language name.
+    /// </summary>
+    [Description("Optional culture code (e.g. 'da-DK') to return names and URLs in. Omit to use the current culture. A page with no name in that culture shows its default-language name.")]
+    public string? Culture { get; init; }
+}
 
 /// <summary>
 /// Tool that searches Umbraco content and media using the CMS search indexes.
@@ -58,6 +65,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly IUmbracoReadAuthorizer _readAuthorizer;
     private readonly IEntityService _entityService;
+    private readonly IVariationContextAccessor _variationContextAccessor;
 
     /// <summary>
     /// Initializes a new instance of <see cref="SearchUmbracoTool"/>.
@@ -67,7 +75,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
     /// <param name="umbracoContextFactory">The Umbraco context factory.</param>
     /// <param name="backOfficeSecurityAccessor">The backoffice security accessor for user context.</param>
     /// <param name="readAuthorizer">Limits results to what the acting user can access.</param>
-    [Obsolete("Use the constructor that accepts an IEntityService. Will be removed in v20.")]
+    [Obsolete("Use the constructor that accepts an IEntityService and an IVariationContextAccessor. Will be removed in v20.")]
     public SearchUmbracoTool(
         ISearcherResolver searcherResolver,
         ILanguageService languageService,
@@ -80,7 +88,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
             umbracoContextFactory,
             backOfficeSecurityAccessor,
             readAuthorizer,
-            StaticServiceProvider.Instance.GetRequiredService<IEntityService>())
+            StaticServiceProvider.Instance.GetRequiredService<IEntityService>(),
+            StaticServiceProvider.Instance.GetRequiredService<IVariationContextAccessor>())
     {
     }
 
@@ -93,6 +102,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
     /// <param name="backOfficeSecurityAccessor">The backoffice security accessor for user context.</param>
     /// <param name="readAuthorizer">Limits results to what the acting user can access.</param>
     /// <param name="entityService">Reads lightweight document entities, drafts included.</param>
+    /// <param name="variationContextAccessor">Supplies the current culture when none is requested.</param>
     [ActivatorUtilitiesConstructor]
     public SearchUmbracoTool(
         ISearcherResolver searcherResolver,
@@ -100,7 +110,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
         IUmbracoContextFactory umbracoContextFactory,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         IUmbracoReadAuthorizer readAuthorizer,
-        IEntityService entityService)
+        IEntityService entityService,
+        IVariationContextAccessor variationContextAccessor)
     {
         _searcherResolver = searcherResolver;
         _languageService = languageService;
@@ -108,6 +119,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _readAuthorizer = readAuthorizer;
         _entityService = entityService;
+        _variationContextAccessor = variationContextAccessor;
     }
 
     /// <inheritdoc />
@@ -118,7 +130,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
         "Items in the recycle bin are not searched. " +
         "Short keyword queries work best: every word of the query must match, and if that finds too little, " +
         "the words are searched individually. Avoid long sentences. " +
-        "Returns matching items with metadata including name, type, whether it is published, URL (only when published), and thumbnail for media. " +
+        "Returns matching items with metadata including name (in the requested Culture, default: the current culture), type, whether it is published, URL (only when published), and thumbnail for media. " +
         "Use type parameter to filter results: 'content' for content only, 'media' for media only, or 'all' for both. " +
         "Use tags parameter to filter by exact tag values (results must have at least one matching tag). " +
         "**IMPORTANT** Use the ID or Key from results to reference content or media items in other tools.";
@@ -174,7 +186,12 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
             }
 
             var take = Math.Min(maxResults * CandidateMultiplier, MaxCandidates);
-            var enrichedResults = await SearchAndEnrichAsync(plan, args.Query, take, maxResults);
+            var enrichedResults = await SearchAndEnrichAsync(
+                plan,
+                args.Query,
+                take,
+                maxResults,
+                ContentCultureNames.ResolveCulture(args.Culture, _variationContextAccessor));
 
             return new SearchUmbracoResult(
                 true,
@@ -260,7 +277,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
         SearchPlan plan,
         string query,
         int take,
-        int maxResults)
+        int maxResults,
+        string? culture)
     {
         // Ensure UmbracoContext exists — not automatically created for backoffice API requests, and
         // never created at all when this tool is invoked from Umbraco.Automate's background dispatcher.
@@ -289,13 +307,13 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
 
         // One query for the names of every ancestor of the content results, so the breadcrumbs cost no
         // lookup per result.
-        var ancestorNames = LoadAncestorNames(results.Where(r => r.Content is not null).Select(r => r.Content!));
+        var ancestorNames = LoadAncestorNames(results.Where(r => r.Content is not null).Select(r => r.Content!), culture);
 
         // The search abstractions return documents in rank order without a score, so the score is
         // synthesized from the final order (highest first).
         return results
             .Select((hit, index) => hit.Content is not null
-                ? CreateContentResultItem(hit.Content, results.Count - index, ancestorNames, umbracoContext)
+                ? CreateContentResultItem(hit.Content, results.Count - index, ancestorNames, umbracoContext, culture)
                 : CreateMediaResultItem(hit.Media!, results.Count - index))
             .ToList();
     }
@@ -411,7 +429,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
         }
     }
 
-    private Dictionary<int, string> LoadAncestorNames(IEnumerable<IDocumentEntitySlim> entities)
+    private Dictionary<int, string> LoadAncestorNames(IEnumerable<IDocumentEntitySlim> entities, string? culture)
     {
         var ids = entities
             .SelectMany(e => ParsePathIds(e.Path))
@@ -421,8 +439,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
         return ids.Length == 0
             ? []
             : _entityService.GetAll(UmbracoObjectTypes.Document, ids)
-                .Where(e => e.Name is not null)
-                .ToDictionary(e => e.Id, e => e.Name!);
+                .OfType<IDocumentEntitySlim>()
+                .ToDictionary(e => e.Id, e => ContentCultureNames.GetName(e, culture));
     }
 
     private static IEnumerable<int> ParsePathIds(string path)
@@ -434,7 +452,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
         IDocumentEntitySlim content,
         float score,
         IReadOnlyDictionary<int, string> ancestorNames,
-        IUmbracoContext umbracoContext)
+        IUmbracoContext umbracoContext,
+        string? culture)
     {
         // Breadcrumb from the entity's id path (root to the item), using the names loaded in one query.
         var breadcrumb = string.Join(
@@ -444,11 +463,11 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
                 .Select(id => ancestorNames[id]));
 
         // Only published pages have a URL.
-        var url = content.Published ? umbracoContext.Content?.GetById(content.Key)?.Url() : null;
+        var url = ContentCultureNames.GetUrl(content, culture, umbracoContext.Content);
 
         return new UmbracoSearchResultItem(
             content.Key,
-            content.Name ?? string.Empty,
+            ContentCultureNames.GetName(content, culture),
             "content",
             content.ContentTypeAlias,
             url,
@@ -462,8 +481,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
                 { "ContentTypeAlias", content.ContentTypeAlias }
             })
         {
-            IsPublished = content.Published,
-            HasUnpublishedChanges = content.Published && content.Edited,
+            IsPublished = ContentCultureNames.IsPublished(content, culture),
+            HasUnpublishedChanges = ContentCultureNames.HasUnpublishedChanges(content, culture),
         };
     }
 

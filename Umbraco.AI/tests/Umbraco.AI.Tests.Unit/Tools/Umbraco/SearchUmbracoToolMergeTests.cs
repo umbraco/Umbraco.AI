@@ -317,7 +317,8 @@ public class SearchUmbracoToolMergeTests : IDisposable
             UmbracoContextFactory.Object,
             _securityAccessor.Object,
             authorizer ?? TestReadAuthorizers.AllowAll().Object,
-            _entityService.Object);
+            _entityService.Object,
+            new CultureVariantContentTestSupport.FakeVariationContextAccessor());
 
         var result = await tool.ExecuteAsync(new SearchUmbracoArgs(query, contentType, null, maxResults), CancellationToken.None);
         var searchResult = result.ShouldBeOfType<SearchUmbracoResult>();

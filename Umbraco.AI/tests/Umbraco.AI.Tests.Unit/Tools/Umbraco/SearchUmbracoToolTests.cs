@@ -7,6 +7,7 @@ using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Entities;
+using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Search;
@@ -32,6 +33,7 @@ public class SearchUmbracoToolTests
     private readonly Mock<IUmbracoReadAuthorizer> _readAuthorizerMock = TestReadAuthorizers.AllowAll();
     private readonly Mock<IEntityService> _entityServiceMock = new();
     private readonly Mock<IPublishedContentCache> _contentCacheMock = new();
+    private readonly CultureVariantContentTestSupport.FakeVariationContextAccessor _variationContextAccessor = new();
     private readonly IAITool _tool;
 
     public SearchUmbracoToolTests()
@@ -69,7 +71,8 @@ public class SearchUmbracoToolTests
             _umbracoContextFactoryMock.Object,
             _backOfficeSecurityAccessorMock.Object,
             _readAuthorizerMock.Object,
-            _entityServiceMock.Object);
+            _entityServiceMock.Object,
+            _variationContextAccessor);
     }
 
     [Fact]
@@ -318,6 +321,62 @@ public class SearchUmbracoToolTests
         item.Id.ShouldBe(childKey);
         item.Path.ShouldBe("Blog > Draft post");
         item.Metadata["Level"].ShouldBe(2);
+    }
+
+    private static readonly Dictionary<string, string> PostNames = new() { ["en-US"] = "Draft post", ["da-DK"] = "Kladde indlaeg" };
+    private static readonly Dictionary<string, string> BlogNames = new() { ["en-US"] = "Blog", ["da-DK"] = "Blogg" };
+
+    private void SetUpVariantDraftHit()
+    {
+        var postKey = Guid.NewGuid();
+        SetHits(postKey);
+        SetUpEntities(
+            TestDocumentEntities.Create(Guid.NewGuid(), "Blog", "-1,1100", published: false, id: 1100, cultureNames: BlogNames),
+            TestDocumentEntities.Create(postKey, "Draft post", "-1,1100,1101", published: false, id: 1101, cultureNames: PostNames));
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithCulture_ReturnsNameAndBreadcrumbInThatCulture()
+    {
+        // Arrange
+        SetUpVariantDraftHit();
+
+        // Act
+        var result = await _tool.ExecuteAsync(new SearchUmbracoArgs("post") { Culture = "da-DK" }, CancellationToken.None);
+
+        // Assert
+        var item = result.ShouldBeOfType<SearchUmbracoResult>().Results.ShouldHaveSingleItem();
+        item.Name.ShouldBe("Kladde indlaeg");
+        item.Path.ShouldBe("Blogg > Kladde indlaeg");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithoutCulture_FollowsTheAmbientCulture()
+    {
+        // Arrange
+        SetUpVariantDraftHit();
+        _variationContextAccessor.VariationContext = new VariationContext("da-DK");
+
+        // Act
+        var result = await _tool.ExecuteAsync(new SearchUmbracoArgs("post"), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<SearchUmbracoResult>().Results.ShouldHaveSingleItem().Name.ShouldBe("Kladde indlaeg");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithACultureThePageLacks_FallsBackToTheDefaultName()
+    {
+        // Arrange
+        SetUpVariantDraftHit();
+
+        // Act
+        var result = await _tool.ExecuteAsync(new SearchUmbracoArgs("post") { Culture = "sv-SE" }, CancellationToken.None);
+
+        // Assert
+        var item = result.ShouldBeOfType<SearchUmbracoResult>().Results.ShouldHaveSingleItem();
+        item.Name.ShouldBe("Draft post");
+        item.Path.ShouldBe("Blog > Draft post");
     }
 
     [Fact]

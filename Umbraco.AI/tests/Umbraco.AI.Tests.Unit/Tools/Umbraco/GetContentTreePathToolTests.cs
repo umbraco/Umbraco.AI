@@ -7,6 +7,7 @@ using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Entities;
+using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Services.Navigation;
@@ -20,6 +21,7 @@ public class GetContentTreePathToolTests
     private readonly Mock<IUmbracoContextFactory> _umbracoContextFactoryMock;
     private readonly Mock<IEntityService> _entityServiceMock = new();
     private readonly Mock<IDocumentNavigationQueryService> _navigationMock = new();
+    private readonly CultureVariantContentTestSupport.FakeVariationContextAccessor _variationContextAccessor = new();
     private readonly IAITool _tool;
 
     public GetContentTreePathToolTests()
@@ -29,7 +31,8 @@ public class GetContentTreePathToolTests
             _umbracoContextFactoryMock.Object,
             _readAuthorizerMock.Object,
             _entityServiceMock.Object,
-            _navigationMock.Object);
+            _navigationMock.Object,
+            _variationContextAccessor);
 
         // The published cache holds nothing: every page in these tests is a draft or has no URL to resolve.
         var contentCacheMock = new Mock<IPublishedContentCache>();
@@ -105,6 +108,64 @@ public class GetContentTreePathToolTests
         pathResult.Current.IsPublished.ShouldBeFalse();
         pathResult.Current.Url.ShouldBeNull();
         pathResult.Ancestors!.ShouldAllBe(a => !a.IsPublished && a.Url == null);
+    }
+
+    private static readonly Dictionary<string, string> ItemNames = new() { ["en-US"] = "Draft post", ["da-DK"] = "Kladde indlaeg" };
+    private static readonly Dictionary<string, string> SectionNames = new() { ["en-US"] = "Blog", ["da-DK"] = "Blogg" };
+
+    private Guid SetUpVariantDraftItem()
+    {
+        var sectionKey = Guid.NewGuid();
+        var itemKey = Guid.NewGuid();
+        var section = TestDocumentEntities.Create(sectionKey, "Blog", "-1,1100", published: false, cultureNames: SectionNames);
+        var item = TestDocumentEntities.Create(itemKey, "Draft post", "-1,1100,1101", published: false, cultureNames: ItemNames);
+        _entityServiceMock.Register(item, section);
+        SetUpAncestors(itemKey, sectionKey);
+        return itemKey;
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithCulture_ReturnsNamesInThatCulture()
+    {
+        // Arrange
+        var itemKey = SetUpVariantDraftItem();
+
+        // Act
+        var result = await _tool.ExecuteAsync(new GetContentTreePathArgs(itemKey) { Culture = "da-DK" }, CancellationToken.None);
+
+        // Assert
+        var pathResult = result.ShouldBeOfType<GetContentTreePathResult>();
+        pathResult.Current!.Name.ShouldBe("Kladde indlaeg");
+        pathResult.Ancestors!.Select(a => a.Name).ShouldBe(["Blogg"]);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithoutCulture_FollowsTheAmbientCulture()
+    {
+        // Arrange
+        var itemKey = SetUpVariantDraftItem();
+        _variationContextAccessor.VariationContext = new VariationContext("da-DK");
+
+        // Act
+        var result = await _tool.ExecuteAsync(new GetContentTreePathArgs(itemKey), CancellationToken.None);
+
+        // Assert
+        result.ShouldBeOfType<GetContentTreePathResult>().Current!.Name.ShouldBe("Kladde indlaeg");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_WithACultureThePageLacks_FallsBackToTheDefaultName()
+    {
+        // Arrange
+        var itemKey = SetUpVariantDraftItem();
+
+        // Act
+        var result = await _tool.ExecuteAsync(new GetContentTreePathArgs(itemKey) { Culture = "sv-SE" }, CancellationToken.None);
+
+        // Assert
+        var pathResult = result.ShouldBeOfType<GetContentTreePathResult>();
+        pathResult.Current!.Name.ShouldBe("Draft post");
+        pathResult.Ancestors!.Select(a => a.Name).ShouldBe(["Blog"]);
     }
 
     [Fact]

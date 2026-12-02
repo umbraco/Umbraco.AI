@@ -14,8 +14,8 @@ a package has to rebuild the same agent from the docs, and it drifts as the pack
 **Success looks like:** a developer installs a NuGet package, opens the Agents section and picks
 "Install from template". They choose the SEO Specialist and set a profile and user groups. The
 result is an ordinary agent that already has its instructions, tool scopes, starter prompts and its
-own knowledge, and only that knowledge. When the package is upgraded, the site can take the new
-version of the agent without losing its own edits, or is clearly told they differ.
+own knowledge, and only that knowledge. The site can add to the agent, and a package upgrade
+reaches the agent automatically without losing those additions.
 
 ## What we have to build on
 
@@ -60,8 +60,8 @@ public class SeoSpecialistTemplate : AIAgentTemplateBase
 ```
 
 Installing creates a normal `AIAgent` with an ID derived from the template ID. The user supplies
-the parts a package can't know, which are the profile and user groups. The agent records
-`TemplateId` and `TemplateVersion`, so the backoffice can say when a template has changed.
+the parts a package can't know, which are the profile and user groups. The agent records its
+`TemplateId` and stays linked to the template (see [Linked agents](#linked-agents)).
 
 - **Pros:** fits existing patterns. Tools, knowledge and instructions ship together in one versioned
   package. Admins can still customise the agent. The result is a normal agent, so permissions,
@@ -95,20 +95,66 @@ The package registers a complete agent definition. It shows in the backoffice as
 
 ## Recommendation
 
-**Approach 1, with linked knowledge and an optional "managed" mode borrowed from Approach 3.**
+**Approach 1: templates in code, with installed agents linked to their template.**
 
 1. **Templates in code.** They match how Umbraco.AI handles every other plugin, and keep tools,
-   knowledge and instructions in one versioned package. Installing creates an ordinary agent, so
-   nothing downstream changes.
-2. **Link knowledge, don't copy it.** The agent references the template's knowledge set IDs. A
-   package upgrade updates the knowledge with no merge and without touching user edits.
-3. **"Managed" is an install mode, not a second system.** The agent keeps its template link. While
-   "sync with template" is on, instructions, tools and knowledge come from the template, so
-   upgrades apply automatically. Editing any of those detaches the agent, and it becomes an
-   ordinary agent with a "based on template X" note. That covers both customers who want it to
-   just work and those who want to customise it, without a mixed read path.
+   knowledge and instructions in one versioned package. Installing creates an ordinary agent row,
+   so listing, selection, permissions and Deploy need no second read path.
+2. **Linked, additions only.** While linked, the template's values are locked and the site can
+   only add to them. Package upgrades reach the agent automatically. This gives Approach 3's
+   "always current" promise without taking customisation away.
+3. **Detach is the way out, and it's permanent.** It turns the agent into an ordinary agent that
+   the site fully owns.
 4. **Approach 2 later, if wanted.** A data pack can become an export format built on templates
    if there's demand for a marketplace or non-developer authoring. It doesn't need its own model.
+
+## Linked agents
+
+An agent installed from a template stores **only `TemplateId`**, plus the site's own additions in
+the agent's existing fields. There's no stored template version, baseline or snapshot.
+
+**When the agent runs**, its effective settings are the template's values plus the site's
+additions, worked out on each run. A package upgrade changes the template, so every linked agent
+picks up the change on its next run, the same as any other code change in a package. No upgrade
+job, no diffs, no merge UI.
+
+| Field                                                     | While linked                                                                                                      |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| Instructions                                              | Template text is fixed; the site can append its own. When the agent runs: template text, a blank line, site text. |
+| Tool IDs, tool scopes, knowledge sets, contexts, surfaces | Template items are locked; the site can add more and remove its own.                                              |
+| Starter prompts                                           | **The one field the site can replace.** If the site sets any, they replace the template's set (limit stays 4).    |
+| Output schema                                             | Fully locked; adding to a schema doesn't make sense.                                                              |
+| Profile, user groups, guardrails, scope, active           | Site-owned, edited as on any agent.                                                                               |
+
+The site can't remove a template's tool while linked, but can still turn it off per user group
+(`AIAgentUserGroupPermissions`) without detaching.
+
+**Editor**
+
+- **Pickers:** template items show with a lock icon and no remove button. Site-added items behave
+  as normal. The pickers are our own components, so this is a read-only flag on each item.
+- **Instructions:** one bordered box. The template text sits at the top as a muted, read-only
+  block, with a normal editable text area below it. Not a single text area with a locked
+  region: cursor, selection, paste and undo all fight against that.
+- **Linked badge:** the editor shows which template the agent is linked to, with a Detach action.
+
+**Detach**
+
+- Behind a confirm dialog that says it can't be undone. The effective values (template plus
+  additions) are copied into the agent's own fields and `TemplateId` is cleared. The agent is then
+  an ordinary agent.
+- The pre-detach state is kept in the agent's version history. There is no re-link.
+
+**Template missing** (package removed, or a Deploy target without the package)
+
+- The agent keeps its `TemplateId` and becomes **unavailable**, with a clear status: "Template
+  `umbraco-seo-specialist` isn't installed".
+- Detach is still allowed, with a warning that only the site's additions will be kept and that
+  reinstalling the package first keeps the template's values. An admin can always rescue the
+  agent.
+- **No template cache.** Storing a snapshot for this case was rejected: most of it (tool scopes,
+  knowledge sets) would point at things the same package removed, and it would need a migration
+  and a background writer kept out of version history.
 
 ### How specialist knowledge is layered
 
@@ -125,18 +171,21 @@ The package registers a complete agent definition. It shows in the backoffice as
 - Read-only, code-only agents with no database row (Approach 3 as its own system).
 - Settings asked for at install time (brand name, target locale). The template should be built so
   these can be added later.
-- Automatically merging template changes into an agent the user has detached.
+- Template changes for detached agents: no diffs, baselines or "template updated" notices.
+- Re-linking a detached agent.
+- Removing or editing template items while linked (other than replacing starter prompts).
 - Per-agent knowledge scoping itself, which is designed separately (see Prerequisite).
+- **Guardrails shipped by templates:** a follow-up feature. Database guardrails already move
+  between environments with Deploy (`AIGuardrailArtifact`), but a template can't point at a
+  database guardrail ID. The likely shape is guardrails defined in code (`IAIGuardrailDefinition`,
+  discovered like knowledge sets) with a new resolver next to `ProfileGuardrailResolver`.
 
 ## Open questions
 
-1. **Template changes on an edited agent:** show a field-by-field diff to accept or reject, or just
-   a "detached, template has changed" badge?
-2. **Several agents in one template:** can a template install an orchestrated agent plus the
+1. **Several agents in one template:** can a template install an orchestrated agent plus the
    sub-agents it uses, as one unit?
-3. **Settings at install time:** do templates need any in v1, or can they wait?
-4. **Uninstalling a package:** what happens to agents installed from a template that is no longer
-   present? Probably keep them, marked as orphaned, with their knowledge references flagged.
-5. **Deploy:** should the template link (`TemplateId`/`TemplateVersion`) and the sync flag travel
-   with the agent between environments? This needs the template package installed on the target.
-6. **Guardrails:** can a template recommend guardrails, given that guardrail IDs are site data?
+2. **Settings at install time:** do templates need any in v1, or can they wait?
+3. **Deploy:** `TemplateId` should travel with the agent. Should Deploy also warn when the target
+   environment doesn't have the template installed, or is the "unavailable" status enough?
+4. **Installing twice:** can a site install the same template more than once (e.g. one per
+   language)? If so, the agent ID can't be derived from the template ID alone.

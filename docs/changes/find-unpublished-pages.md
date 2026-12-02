@@ -89,9 +89,18 @@ Choices made during the build that this file left open. Dated, with who decided.
 - 02-12-2026: Tree order from IDocumentNavigationQueryService, entities from IEntityService loaded in groups of 2000; a start-node user's root list is filtered by the read authorizer, as the backoffice tree does (change-build, task 1, agent)
 - 02-12-2026: Search result names come from the entity (default-language name), not the published item in the ambient culture; media still resolves from the published cache (change-build, task 2, agent)
 
+- 02-12-2026: `ParentKey` stays a required `Guid`; the empty GUID lists root pages. A
+  `= default` made it optional but broke the tool schema live (every agent with tools failed);
+  `Guid?` would change public types. A new test builds every core tool's schema. (change-build,
+  smoke fix, agent)
+- 02-12-2026: Names in all three tools now come from the entity (default-language name), not the
+  published item in the current culture. (change-build, whole review, agent)
+
 ## Follow-ups
 
 - Semantic search can't find draft pages: its index only holds published content. Drafted as an issue.
+- Tool results show the default-language name on multilingual sites; could use the entity's culture names. Drafted as an issue.
+- Children tool loads every child before paging; a very large folder costs several queries per call. Left as is (the old code also checked access per child).
 
 ## Log
 
@@ -102,3 +111,6 @@ Demo site: demos/v18/Umbraco.AI.DemoSite, started at the end for the smoke test 
 - Task 1: `6f4fd3d1d`. 2538 unit tests pass; draft at root and draft child listed, start-node user can't see outside; review PASS (round 2, chunked entity loads)
 - Task 2: `bf8b9f879`. 2544 unit tests pass; draft at root and draft child found, trashed and outside-start-node hits dropped; fail-first on trash exclusion; review PASS
 - Task 3: `09cc0d250`. Search unit tests 52 pass; description-only change, reviewed inline
+- Smoke fix: `9c9772370`. Live run 1 found every agent with tools failing (Guid default broke the schema); fixed, schema test added.
+- Live check (02-12-2026, Anthropic, demo site): draft at root found by search (not published, no URL), root listing shows it, draft child tree path correct, trashed draft drops out of search, Blog-start-node user sees only Blog pages and the Home ancestor. Screens in find-unpublished-pages-screens/.
+- Whole-branch review: PASS. Ports: v17 #838 (clean), v19 #839 (adapted: CMS 19 search API).

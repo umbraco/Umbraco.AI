@@ -48,12 +48,12 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
     /// Maximum number of starter prompts an agent can carry. Also the chip window, so a single
     /// selected agent fits on one page.
     /// </summary>
-    private const int MaxStarterPrompts = 4;
+    internal const int MaxStarterPrompts = 4;
 
     /// <summary>
     /// Maximum length, in characters, of a single starter prompt.
     /// </summary>
-    private const int MaxStarterPromptLength = 200;
+    internal const int MaxStarterPromptLength = 200;
 
     private readonly IAIAgentRepository _repository;
     private readonly IAIEntityVersionService _versionService;

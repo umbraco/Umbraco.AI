@@ -2,6 +2,9 @@
 //
 // Drop this file into an Umbraco site project that has Umbraco.AI packages installed.
 // It seeds demo data (connection, profiles, context, prompts, agents, guardrails, tests) on first startup.
+// It also defines a demo agent template and knowledge set, which need no seeding: they're discovered
+// from this assembly like any package's. No agent is created from the template, so the
+// create-from-template flow can be tested by hand.
 //
 // Prerequisites:
 // - Umbraco.AI, Umbraco.AI.OpenAI, Umbraco.AI.Prompt, Umbraco.AI.Agent packages installed
@@ -19,6 +22,8 @@ using Umbraco.AI.Core.Settings;
 using Umbraco.AI.Core.Tests;
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Templates;
+using Umbraco.AI.Core.Contexts.KnowledgeSets;
 using Umbraco.AI.OpenAI;
 using Umbraco.AI.Prompt.Core.Prompts;
 using Umbraco.Cms.Core;
@@ -615,4 +620,59 @@ public class UmbracoAISeedDataHandler(
 
     private static JsonElement ToJsonElement(object value)
         => JsonSerializer.SerializeToElement(value, JsonOptions);
+}
+
+/// <summary>
+/// Demo knowledge set for the SEO Reviewer template: a short SEO checklist the agent reads on demand.
+/// </summary>
+[AIKnowledgeSet("demo-seo-guidelines", "Demo SEO guidelines", Description = "A short on-page SEO checklist.", Icon = "icon-search")]
+public class DemoSeoGuidelinesKnowledgeSet : AIKnowledgeSetBase
+{
+    public override Task<IReadOnlyList<AIKnowledgeSetItem>> GetItemsAsync(CancellationToken cancellationToken = default)
+        => Task.FromResult<IReadOnlyList<AIKnowledgeSetItem>>(
+        [
+            AIKnowledgeSetItem.FromContent(
+                "titles-and-descriptions",
+                "Titles and meta descriptions",
+                """
+                - Page titles: 50-60 characters, primary keyword near the start, unique per page.
+                - Meta descriptions: 120-155 characters, a clear benefit and a call to action.
+                - Never leave either empty or duplicated across pages.
+                """,
+                "Length and content rules for page titles and meta descriptions."),
+            AIKnowledgeSetItem.FromContent(
+                "headings-and-content",
+                "Headings and content",
+                """
+                - Exactly one H1, matching the page's topic.
+                - Headings in order (H2, then H3), never skipped for styling.
+                - Every image has meaningful alt text; decorative images have empty alt text.
+                - Link text says where the link goes; never "click here".
+                """,
+                "Rules for heading structure, alt text and link text."),
+        ]);
+}
+
+/// <summary>
+/// Demo agent template. Create an agent from it in the backoffice (Agents, Create, From template).
+/// </summary>
+[AIAgentTemplate("demo-seo-reviewer", "SEO Reviewer", Description = "Reviews a page's on-page SEO and suggests fixes.", Icon = "icon-search")]
+public class DemoSeoReviewerAgentTemplate : AIAgentTemplateBase
+{
+    public override string Instructions =>
+        """
+        You are an SEO reviewer for an Umbraco website. When asked to review a page, read its content
+        and check it against the SEO guidelines in your knowledge set. List each problem with the field
+        it's in and a concrete fix, most important first. Don't change content yourself.
+        """;
+
+    public override IReadOnlyList<string> ToolScopeIds => [ContentReadScope.ScopeId];
+
+    public override IReadOnlyList<string> KnowledgeSetIds => ["demo-seo-guidelines"];
+
+    public override IReadOnlyList<AIStarterPrompt> StarterPrompts =>
+    [
+        new AIStarterPrompt { Prompt = "Review the SEO of the current page" },
+        new AIStarterPrompt { Prompt = "Suggest a better title and meta description" },
+    ];
 }

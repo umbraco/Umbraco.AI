@@ -398,7 +398,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   that a revoked share still counts.
   depends-on: none. parallel-group: A
 
-- [ ] **T22** - story: MEM-14 (AC1, AC2, AC8, AC9, AC11), MEM-15 (AC1-AC3, AC6, AC7, AC9,
+- [x] **T22** - story: MEM-14 (AC1, AC2, AC8, AC9, AC11), MEM-15 (AC1-AC3, AC6, AC7, AC9,
   AC10). `WorkspaceMemorySpaceResolver` (project, then ever-shared chat; the Copilot Workspace
   section first, then owner writes, recipients with an active Live share read, Snapshot and
   revoked shares read nothing, recipients outside a project never list it) and

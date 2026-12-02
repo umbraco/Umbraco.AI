@@ -333,7 +333,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   the Memory dropdown, on for a new agent, and survives Save and a reload.
   depends-on: T16, T36
 
-- [ ] **T38** - **wire: personal context into agent runs.** story: MEM-19 (AC1, AC8). On the
+- [x] **T38** - **wire: personal context into agent runs.** story: MEM-19 (AC1, AC8). On the
   demo site, give a user an Always resource and chat in the Copilot sidebar.
   Acceptance: the logged system prompt holds the resource; after turning the agent's toggle
   off, the next run's doesn't.

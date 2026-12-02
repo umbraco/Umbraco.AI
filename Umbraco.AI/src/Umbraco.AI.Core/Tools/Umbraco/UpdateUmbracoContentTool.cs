@@ -180,12 +180,19 @@ public class UpdateUmbracoContentTool(
             return new UpdateUmbracoContentResult(false, null, invariantDenial);
         }
 
+        // A shared property (one that doesn't vary by culture) is sent with no culture, like the backoffice
+        // does; tagging it with the page's culture makes the CMS treat it as a culture-variant write.
+        var sharedAliases = existing.Properties
+            .Where(p => !p.PropertyType.VariesByCulture())
+            .Select(p => p.Alias)
+            .ToHashSet();
+
         var properties = (args.PropertyValues ?? [])
             .Select(kvp => new PropertyValueModel
             {
                 Alias = kvp.Key,
                 Value = ContentPropertyValueOperationHelper.NormalizeIncomingValue(kvp.Value),
-                Culture = culture,
+                Culture = sharedAliases.Contains(kvp.Key) ? null : culture,
             })
             .ToList();
 

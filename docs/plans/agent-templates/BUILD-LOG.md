@@ -83,3 +83,47 @@ from before an agent was linked (or detached) would hit the template-change chec
   and 7 API tests (`AgentTemplateApiTests`).
 - `dotnet format --verify-no-changes` on the changed files (generated migrations excluded): clean.
   Formatting also fixed the blank lines between using groups in the existing files touched here.
+
+## 02-12-2026: Phase 3, linked agents run with template values
+
+**Combining.** `GetEffectiveStandardConfig` and `GetEffectiveStarterPrompts` are in
+`AIAgentTemplateExtensions`, next to `GetTemplate` and `GetTemplateStatus`. The effective config is
+always a new object. Instructions are joined with one blank line: trailing whitespace is trimmed
+from the template's text and leading whitespace from the site's. A side that's empty or whitespace
+is left out. Lists are the template's items, then the site's, with duplicates removed
+case-insensitively. An agent that isn't linked, or whose template is missing, gets its own values
+back. Phase 4 makes a missing template unavailable.
+
+**Call sites switched**
+
+- `AIAgentFactory`: instructions, output schema, and backend tools when the caller didn't pass an
+  allowed set.
+- `AIAgentToolHelper.GetAllowedToolIds` / `IsToolAllowed`: these take an optional template
+  collection. User group allows and denies still apply after the union, so a group deny removes a
+  template tool.
+- `AIAgentService`:
+  - `GetAllowedToolIdsAsync` and `IsToolAllowedAsync`
+  - the default scopes used to grant frontend tools
+  - `ContextKeys.KnowledgeSetIds` on a run
+- `AIStarterPromptSuggester`: suggests from the combined instructions.
+- `AgentMapDefinition`: the item response (`GET /agents`) returns the effective starter prompts,
+  because Copilot and Copilot Workspace read their chips from it. The detail response still
+  returns the site's own prompts plus `template.starterPrompts`, for the editor.
+- Not in the plan: `AgentTestFeature`, which shows the system message in test transcripts.
+  `AgentTestFeature` is public, so it gets a new constructor that takes the template collection.
+  The old constructor is `[Obsolete]` ("Will be removed in v20.") and resolves the collection
+  through `StaticServiceProvider`. The new one is marked `[ActivatorUtilitiesConstructor]`.
+- Not in the plan: Automate's `AgentOutputSchemaHelper`. The Run Agent action's bindable outputs
+  now include a linked agent's template output schema. `RunAgentAction`'s public constructors are
+  unchanged. Only its internal constructor gained an optional parameter.
+
+The internal classes (factory, suggester, service) take the template collection as an optional
+last constructor parameter, so existing tests and third-party subclasses still compile.
+
+**Verification**
+
+- `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`: 573 unit and 94 integration tests
+  passed. 22 are new: the combining rules, each call site, and the group deny on a template tool.
+- `dotnet test Umbraco.AI.Automate/Umbraco.AI.Automate.slnx`: 305 tests passed, 1 of them new.
+- `dotnet format --verify-no-changes` on the changed files in both products: clean.
+- Not done: the manual checks against an Anthropic connection on the demo site.

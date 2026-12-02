@@ -41,7 +41,7 @@ and recheck those steps.
 - [ ] Phase 0: Worktree
 - [x] Phase 1: Templates defined and listed (manual checks pending)
 - [x] Phase 2: Create a linked agent (storage, service, API) (client regeneration and manual checks pending)
-- [ ] Phase 3: Linked agents run with template values
+- [x] Phase 3: Linked agents run with template values (manual checks pending)
 - [ ] Phase 4: Template missing
 - [ ] Phase 5: Detach
 - [ ] Phase 6: Backoffice: create from template
@@ -186,6 +186,11 @@ Commit: `feat(agent): Create agents linked to a template`
 
 ## Phase 3: Linked agents run with template values
 
+> **Built 02-12-2026.** As planned, plus two call sites the plan didn't list: the agent test feature
+> (`AgentTestFeature`, which shows the system message in test transcripts) and Automate's
+> `AgentOutputSchemaHelper` (output schema binding for the Run Agent action). See
+> [BUILD-LOG.md](BUILD-LOG.md).
+
 The `GetEffective…` extensions and the call sites that switch to them (ARCHITECTURE §3).
 
 ```diff
@@ -213,15 +218,15 @@ Commit: `feat(agent): Run linked agents with their template's values`
 
 #### Automated Verification
 
-- [ ] Unit tests for each combining rule:
-    - [ ] instructions: template only, site only, both
-    - [ ] list union with de-duplication, template items first
-    - [ ] starter prompts: site prompts replace the template's
-    - [ ] output schema: the template's wins when set
-    - [ ] unlinked agents unchanged
-- [ ] One test per call site with a linked agent, checking that the template's value reaches the result
-- [ ] Per-user-group tool deny still removes a template tool
-- [ ] `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
+- [x] Unit tests for each combining rule:
+    - [x] instructions: template only, site only, both
+    - [x] list union with de-duplication, template items first
+    - [x] starter prompts: site prompts replace the template's
+    - [x] output schema: the template's wins when set
+    - [x] unlinked agents unchanged
+- [x] One test per call site with a linked agent, checking that the template's value reaches the result
+- [x] Per-user-group tool deny still removes a template tool
+- [x] `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
 
 #### Manual Verification (Anthropic connection)
 

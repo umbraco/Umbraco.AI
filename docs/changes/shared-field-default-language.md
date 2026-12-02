@@ -80,7 +80,7 @@ gives the model a clear reason instead of a quiet no-op.
 ## Tasks
 
 - [x] Backend guard: add `SharedPropertyEditGuard`, use it in `ContentPropertyValueOperationHelper.ExecuteAsync` (all five tools) and `UpdateUmbracoContentTool`; send shared properties from `update_umbraco_content` with no culture. Unit tests with the setting on and off, user with and without default-language access, shared and culture-variant properties, invariant page.
-- [ ] Empty-value check: when the saved value is the same as before the save, don't blame the property editor; say Umbraco kept the previous value. Keep the "could not read it" message when the value changed to empty. Unit tests for both.
+- [x] Empty-value check: when the saved value is the same as before the save, don't blame the property editor; say Umbraco kept the previous value. Keep the "could not read it" message when the value changed to empty. Unit tests for both.
 - [ ] Copilot adapters: `document.adapter.ts` and `block.adapter.ts` check the workspace's `propertyWriteGuard` before `setPropertyValue` and refuse with "Shared properties can only be edited in the default language". Vitest tests for permitted and refused. Screen: Content > a culture-variant page opened in a non-default language > Copilot.
 
 ## Out of scope
@@ -101,6 +101,7 @@ Choices made during the build that this file left open. Dated, with who decided.
 - 02-12-2026: Guard returns no refusal when the default language ISO code is empty (change-build, task 1, agent)
 - 02-12-2026: A property alias not found on the content is treated as not shared; the CMS reports it as before (change-build, task 1, agent)
 - 02-12-2026: In update_umbraco_content an unknown alias keeps the page culture (change-build, task 1, agent)
+- 02-12-2026: Unchanged-value branch returns Fail without a restore call; DeepEquals null/null counts as unchanged (change-build, task 2, agent)
 
 ## Follow-ups
 
@@ -110,3 +111,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/834
 Demo site: https://localhost:$(git wdp-port) (port from `git wdp-port` in this worktree), started with `cd demos/v18/Umbraco.AI.DemoSite && Umbraco__CMS__Content__AllowEditInvariantFromNonDefault=false dotnet run --launch-profile DemoSite`, log /private/tmp/claude-501/-Users-matt-Documents-Work-Umbraco-Umbraco-AI/7a39bc3c-ee90-4df8-b13f-e9a3b4062eb3/scratchpad/demo-831.log. Restart with the same env var after server changes.
 
 - Task 1: `0eda4f4d1`. Full dotnet build clean; dotnet test Umbraco.AI.slnx: 2535 unit + 42 integration pass; new tests fail without the guard/null-culture change; dotnet format clean on changed files; pre-review checks clean; review round 1 FAIL (format only), round 2 fixes verified by format check + tests; demo site restarted with AllowEditInvariantFromNonDefault=false and answers 200 (no live refusal call made)
+- Task 2: `7f1a62437`. dotnet build Umbraco.AI.slnx clean; dotnet test: 2536 unit + 42 integration pass; new test fails without the change; dotnet format clean on changed files; review PASS; demo site restarted with AllowEditInvariantFromNonDefault=false and answers 200 (no live call of the new message, caller does full live check)

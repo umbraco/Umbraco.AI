@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Deploy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.5.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Deploy@17.4.0...Umbraco.AI.Deploy@17.5.0) (2026-12-02)
+
+### feat
+
+* **deploy:** Map user groups by alias when importing agent and prompt user group limits (#804) ([1eefe3d](https://github.com/umbraco/Umbraco.AI/commit/1eefe3dcbf2ab4a63a9fbab97b1437ba0107cb09)), closes [#804](https://github.com/umbraco/Umbraco.AI/issues/804)
+
 ## [17.4.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Deploy@17.3.1...Umbraco.AI.Deploy@17.4.0) (2026-11-03)
 
 ### feat

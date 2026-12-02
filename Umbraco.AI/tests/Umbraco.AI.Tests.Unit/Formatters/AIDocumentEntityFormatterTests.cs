@@ -61,6 +61,65 @@ public class CmsEntityFormatHelperTests
     }
 
     [Fact]
+    public void FormatCmsEntity_WithCultures_PrintsEditingCultureAndTheItemsCultures()
+    {
+        // Arrange: a Swedish-only page opened on its Swedish version.
+        var entity = EntityWithCultures("""{ "cultures": [ { "culture": "sv-SE", "name": "Hem" } ], "activeCulture": "sv-SE" }""");
+
+        // Act
+        var result = CmsEntityFormatHelper.FormatCmsEntity(entity);
+
+        // Assert
+        result.ShouldContain("Editing culture: sv-SE");
+        result.ShouldContain("Cultures on this item: sv-SE");
+        result.ShouldNotContain("not created yet");
+    }
+
+    [Fact]
+    public void FormatCmsEntity_WhenEditingCultureIsNotOneOfTheItemsCultures_FlagsItAsNotCreated()
+    {
+        // Arrange: English is picked in the editor but the page only exists in Swedish.
+        var entity = EntityWithCultures("""{ "cultures": [ { "culture": "sv-SE", "name": "Hem" } ], "activeCulture": "en-US" }""");
+
+        // Act
+        var result = CmsEntityFormatHelper.FormatCmsEntity(entity);
+
+        // Assert
+        result.ShouldContain("Editing culture: en-US (not created yet");
+        result.ShouldContain("Cultures on this item: sv-SE");
+        result.ShouldContain("is not one of the item's cultures");
+    }
+
+    [Fact]
+    public void FormatCmsEntity_WithoutCultures_OmitsTheCultureLines()
+    {
+        // Arrange
+        var entity = EntityWithCultures(null);
+
+        // Act
+        var result = CmsEntityFormatHelper.FormatCmsEntity(entity);
+
+        // Assert
+        result.ShouldNotContain("Editing culture");
+        result.ShouldNotContain("Cultures on this item");
+    }
+
+    private static AISerializedEntity EntityWithCultures(string? culturesJson)
+    {
+        var extra = culturesJson is null ? string.Empty : "," + culturesJson.Trim().TrimStart('{').TrimEnd('}');
+        var data = JsonDocument.Parse(
+            "{ \"contentType\": \"blogPost\", \"properties\": [ { \"alias\": \"title\", \"label\": \"Title\", \"editorAlias\": \"Umbraco.TextBox\", \"value\": \"Hej\" } ]" + extra + " }").RootElement;
+
+        return new AISerializedEntity
+        {
+            EntityType = "document",
+            Unique = "doc-789",
+            Name = "Hem",
+            Data = data,
+        };
+    }
+
+    [Fact]
     public void FormatCmsEntity_WithoutContentType_OmitsContentTypeLine()
     {
         // Arrange

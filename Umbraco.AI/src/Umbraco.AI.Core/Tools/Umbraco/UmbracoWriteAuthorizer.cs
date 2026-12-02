@@ -78,7 +78,7 @@ public sealed class UmbracoWriteAuthorizer(
             var culturesDenied = await contentPermissionAuthorizer.IsDeniedForCultures(user, cultureSet);
             if (culturesDenied)
             {
-                return UmbracoWriteAuthorizationResult.Denied("You do not have access to one or more of the requested cultures.");
+                return UmbracoWriteAuthorizationResult.Denied($"You do not have access to edit the language(s): {string.Join(", ", cultureSet)}.");
             }
         }
 

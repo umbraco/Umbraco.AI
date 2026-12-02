@@ -7,6 +7,7 @@ export interface UaiWorkspaceVariantLike {
     state?: string | null;
 }
 
+/** Which cultures a document has, as read from its workspace variants. */
 export interface UaiDocumentCultureInfo {
     /** True when the document varies by culture (any variant carries a culture). */
     variesByCulture: boolean;

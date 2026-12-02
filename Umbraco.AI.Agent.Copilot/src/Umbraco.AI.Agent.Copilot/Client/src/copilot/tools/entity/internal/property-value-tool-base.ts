@@ -1,6 +1,6 @@
 import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import type { UaiAgentToolApi } from "@umbraco-ai/agent-ui";
-import { readDocumentCultures } from "./document-cultures.js";
+import { readDocumentCultures } from "@umbraco-ai/core";
 import { UAI_ENTITY_ADAPTER_CONTEXT } from "../../../contexts/entity-adapter.context-token.js";
 import {
     invokePropertyValueOperation,

@@ -93,7 +93,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   personal context removes its rows, and deleting a context drops it from that user's list.
   depends-on: T30
 
-- [ ] **T43** - story: MEM-18 (AC15, AC16), MEM-19 (AC12, AC13). The site kill switch:
+- [x] **T43** - story: MEM-18 (AC15, AC16), MEM-19 (AC12, AC13). The site kill switch:
   `PersonalContextEnabled` on `AISettings` (default true, a built-in setting row), on the
   settings request and response models, and read by `PersonalContextResolver` (off returns
   nothing). Backoffice: a "Personal Context" box after "Transparency" in

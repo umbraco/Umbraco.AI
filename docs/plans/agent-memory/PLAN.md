@@ -557,7 +557,7 @@ in as their own PR through `umbraco-docs-pr`, kept as a draft until the release 
 docs clone first: the page list below was read from a copy dated 16-09-2026. Paths are relative
 to `18/ai-in-umbraco/`.
 
-- [ ] **T46** - story: MEM-02, MEM-11, MEM-12, MEM-13, MEM-14, MEM-15, MEM-18, MEM-20 (docs).
+- [x] **T46** - story: MEM-02, MEM-11, MEM-12, MEM-13, MEM-14, MEM-15, MEM-18, MEM-20 (docs).
   Screenshots on the v18 demo site with Anthropic, following the `docs-screenshots` skill: 1440x900,
   Chromium, light theme, realistic Nordhem data (no "test" names), saved to `.gitbook/assets/`.
   New:

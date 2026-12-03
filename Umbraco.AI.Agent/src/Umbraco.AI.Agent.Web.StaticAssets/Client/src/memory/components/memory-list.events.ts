@@ -1,0 +1,9 @@
+/** Fired after a memory was edited. `detail` is the saved memory. */
+export const UAI_MEMORY_UPDATED_EVENT = "uai-memory-updated";
+/**
+ * Fired when Keep on a held row failed. `detail` is `{ memory, error }`; the row stays held. Cancelable: the
+ * list shows a general toast unless the owner calls `preventDefault()` and tells the user itself.
+ */
+export const UAI_MEMORY_KEEP_FAILED_EVENT = "uai-memory-keep-failed";
+/** Fired after a memory was deleted. `detail` is its id. */
+export const UAI_MEMORY_DELETED_EVENT = "uai-memory-deleted";

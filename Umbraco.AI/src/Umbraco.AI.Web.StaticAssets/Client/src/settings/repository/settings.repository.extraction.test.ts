@@ -22,6 +22,8 @@ const stored: UaiSettingsModel = {
     defaultExtractionProfileId: "44444444-4444-4444-4444-444444444444",
     classifierChatProfileId: null,
     disclosureNoticeMode: "Always",
+    personalContextEnabled: true,
+    additional: {},
 };
 
 describe("Feature: saving settings with a default Extraction profile", () => {

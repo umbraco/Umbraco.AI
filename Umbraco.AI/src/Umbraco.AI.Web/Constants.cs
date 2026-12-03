@@ -298,6 +298,22 @@ public class Constants
             }
 
             /// <summary>
+            /// Defines constants for User Data features.
+            /// </summary>
+            public static class UserData
+            {
+                /// <summary>
+                /// The route segment for User Data features.
+                /// </summary>
+                public const string RouteSegment = "users";
+
+                /// <summary>
+                /// The Swagger group name for User Data features.
+                /// </summary>
+                public const string GroupName = "User Data";
+            }
+
+            /// <summary>
             /// Defines constants for Settings features.
             /// </summary>
             public static class Settings

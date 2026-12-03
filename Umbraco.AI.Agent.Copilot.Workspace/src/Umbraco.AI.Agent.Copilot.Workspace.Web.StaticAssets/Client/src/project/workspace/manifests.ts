@@ -1,10 +1,10 @@
 import { UmbSubmitWorkspaceAction, UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
-import { UAI_PROJECT_WORKSPACE_ALIAS } from "../../constants.js";
+import { UAI_PROJECT_MEMORY_VIEW_ALIAS, UAI_PROJECT_WORKSPACE_ALIAS } from "../../constants.js";
 
 const workspaceCondition = { alias: UMB_WORKSPACE_CONDITION_ALIAS, match: UAI_PROJECT_WORKSPACE_ALIAS };
 
 /**
- * Project workspace extensions: the Details/Info tab views and the Save action. The workspace context
+ * Project workspace extensions: the Details/Memory/Info tab views and the Save action. The workspace context
  * itself is provided by the editor element (the section shell routes to it), so there is no routable
  * `workspace` manifest — these are resolved by `<umb-workspace-editor alias="…">` and the workspace
  * condition against the provided context. (Project entity actions live in ../entity-actions/manifests.)
@@ -17,6 +17,19 @@ export const projectWorkspaceManifests: UmbExtensionManifest[] = [
         js: () => import("./views/project-details-workspace-view.element.js"),
         weight: 200,
         meta: { label: "#uaiCopilotWorkspace_projectDetailsHeadline", pathname: "details", icon: "icon-settings" },
+        conditions: [workspaceCondition],
+    },
+    {
+        type: "workspaceView",
+        alias: UAI_PROJECT_MEMORY_VIEW_ALIAS,
+        name: "Project Memory Workspace View",
+        js: () => import("./views/project-memory-workspace-view.element.js"),
+        weight: 150,
+        meta: {
+            label: "#uaiCopilotWorkspace_projectMemoryHeadline",
+            pathname: "memory",
+            icon: "icon-lightbulb-active",
+        },
         conditions: [workspaceCondition],
     },
     {

@@ -30,6 +30,8 @@ public class SettingsMapDefinition : IMapDefinition
         target.DefaultDecisionProfileId = source.DefaultDecisionProfileId;
         target.DefaultExtractionProfileId = source.DefaultExtractionProfileId;
         target.DisclosureNoticeMode = source.DisclosureNoticeMode.ToString();
+        target.PersonalContextEnabled = source.PersonalContextEnabled;
+        target.Additional = new Dictionary<string, object?>(source.AdditionalValues);
     }
 
     // Umbraco.Code.MapAll -DateCreated -CreatedByUserId -DateModified -ModifiedByUserId
@@ -43,6 +45,10 @@ public class SettingsMapDefinition : IMapDefinition
         target.DefaultDecisionProfileId = source.DefaultDecisionProfileId;
         target.DefaultExtractionProfileId = source.DefaultExtractionProfileId;
         target.DisclosureNoticeMode = ParseDisclosureNoticeMode(source.DisclosureNoticeMode);
+        // A missing value means "keep the saved one", which only UpdateSettingsController can resolve
+        // (it knows the current settings). This neutral placeholder is always overwritten there.
+        target.PersonalContextEnabled = source.PersonalContextEnabled ?? true;
+        target.AdditionalValues = new Dictionary<string, object?>(source.Additional ?? new Dictionary<string, object?>());
     }
 
     /// <summary>

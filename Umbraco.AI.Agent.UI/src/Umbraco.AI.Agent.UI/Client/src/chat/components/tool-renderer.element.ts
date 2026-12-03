@@ -26,6 +26,9 @@ export class UaiToolRendererElement extends UmbLitElement {
     @property({ type: Object })
     toolCall!: UaiToolCallInfo;
 
+    @property({ type: Boolean })
+    readonly = false;
+
     @state()
     private _status: UaiAgentToolStatus = "pending";
 
@@ -47,6 +50,10 @@ export class UaiToolRendererElement extends UmbLitElement {
 
     override updated(changedProperties: Map<string, unknown>) {
         super.updated(changedProperties);
+
+        if (changedProperties.has("readonly") && this.#toolElement) {
+            this.#updateElementProps();
+        }
 
         if (changedProperties.has("toolCall") && this.toolCall) {
             this.#updateStatus();
@@ -116,6 +123,7 @@ export class UaiToolRendererElement extends UmbLitElement {
         this.#toolElement.args = args;
         this.#toolElement.status = this._status;
         this.#toolElement.result = this._result;
+        this.#toolElement.readonly = this.readonly;
     }
 
     get manifest(): ManifestUaiAgentToolRenderer | null {

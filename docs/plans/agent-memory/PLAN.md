@@ -546,7 +546,7 @@ as a draft PR into that line's `vN/dev`. The three migrations keep their ids on 
   apply on a fresh v17 demo site; a v17 Copilot sidebar chat saves and recalls a memory.
   depends-on: T28. parallel-group: G
 
-- [ ] **T59** - story: all (R41). Port to `v19/dev`, the same way.
+- [x] **T59** - story: all (R41). Port to `v19/dev`, the same way.
   Acceptance: as T58, on v19.
   depends-on: T28. parallel-group: G
 

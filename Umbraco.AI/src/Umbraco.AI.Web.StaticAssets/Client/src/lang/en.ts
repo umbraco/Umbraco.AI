@@ -34,6 +34,7 @@ export default {
         testManageDescription: "Create, edit, delete and run tests",
     },
     uaiGeneral: {
+        locked: "Locked",
         select: "Select",
         close: "Close",
         remove: "Remove",

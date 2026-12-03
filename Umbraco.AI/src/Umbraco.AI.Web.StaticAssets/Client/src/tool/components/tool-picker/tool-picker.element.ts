@@ -17,10 +17,12 @@ interface UaiToolItemModel {
     description: string;
     scopeId: string;
     isDestructive: boolean;
+    locked?: boolean;
 }
 
 /**
- * Tool picker component that allows selecting one or more AI tools.
+ * Tool picker component that allows selecting one or more AI tools. Tools in `lockedValues` are shown
+ * locked: they can't be removed and aren't part of `value`.
  *
  * @fires change - Fires when the selection changes (UmbChangeEvent).
  *
@@ -53,6 +55,19 @@ export class UaiToolPickerElement extends UmbFormControlMixin<string[] | undefin
     public frontendTools?: UaiFrontendToolData[];
 
     /**
+     * Tool IDs that are always included and can't be removed here, such as those an agent gets from its
+     * template. They're shown first, with a lock, and aren't part of `value`.
+     */
+    @property({ type: Array, attribute: false })
+    public lockedValues?: string[];
+
+    /**
+     * Tooltip for the lock on locked tools, e.g. to say where they come from. Defaults to "Locked".
+     */
+    @property({ type: String })
+    public lockedHint?: string;
+
+    /**
      * The selected tool ID(s).
      */
     override set value(val: string[] | undefined) {
@@ -77,8 +92,8 @@ export class UaiToolPickerElement extends UmbFormControlMixin<string[] | undefin
     override updated(changedProperties: Map<PropertyKey, unknown>) {
         super.updated(changedProperties);
 
-        // Reload items when frontendTools changes and we have a selection
-        if (changedProperties.has("frontendTools") && this._selection.length > 0) {
+        // Reload items when the frontend tools or the locked tools change
+        if (changedProperties.has("lockedValues") || (changedProperties.has("frontendTools") && this.#hasItems)) {
             this.#loadItems();
         }
     }
@@ -96,17 +111,23 @@ export class UaiToolPickerElement extends UmbFormControlMixin<string[] | undefin
         }
 
         this._selection = newSelection;
-
-        if (newSelection.length === 0) {
-            this._items = [];
-            return;
-        }
-
         this.#loadItems();
     }
 
+    get #locked(): string[] {
+        return this.lockedValues ?? [];
+    }
+
+    get #hasItems(): boolean {
+        return this._selection.length > 0 || this.#locked.length > 0;
+    }
+
+    #isLocked(id: string): boolean {
+        return this.#locked.some((x) => x.toLowerCase() === id.toLowerCase());
+    }
+
     async #loadItems() {
-        if (this._selection.length === 0) {
+        if (!this.#hasItems) {
             this._items = [];
             return;
         }
@@ -128,16 +149,22 @@ export class UaiToolPickerElement extends UmbFormControlMixin<string[] | undefin
                 })),
             ];
 
-            // Preserve selection order
-            this._items = this._selection
-                .map((id) => {
+            // Locked tools first, then the selection in order. A selected tool that's also locked shows once.
+            const ids = [
+                ...this.#locked.map((id) => ({ id, locked: true })),
+                ...this._selection.filter((id) => !this.#isLocked(id)).map((id) => ({ id, locked: false })),
+            ];
+            this._items = ids
+                .map(({ id, locked }): UaiToolItemModel | undefined => {
                     const tool = allTools.find((t) => t.id.toLowerCase() === id.toLowerCase());
                     if (!tool) return undefined;
 
                     const camelCaseId = toCamelCase(tool.id);
                     const localizedName = this.localize.termOrDefault(`uaiTool_${camelCaseId}Label`, tool.name);
-                    const localizedDescription =
-                        this.localize.termOrDefault(`uaiTool_${camelCaseId}Description`, tool.description);
+                    const localizedDescription = this.localize.termOrDefault(
+                        `uaiTool_${camelCaseId}Description`,
+                        tool.description,
+                    );
 
                     return {
                         id: tool.id,
@@ -145,6 +172,7 @@ export class UaiToolPickerElement extends UmbFormControlMixin<string[] | undefin
                         description: localizedDescription,
                         scopeId: tool.scopeId,
                         isDestructive: tool.isDestructive,
+                        locked,
                     };
                 })
                 .filter((item): item is UaiToolItemModel => item !== undefined);
@@ -193,14 +221,17 @@ export class UaiToolPickerElement extends UmbFormControlMixin<string[] | undefin
             })),
         ];
 
-        // Filter out already selected items
+        // Filter out already selected and locked items
         return allTools
             .filter((tool) => !this._selection.some((id) => id.toLowerCase() === tool.id.toLowerCase()))
+            .filter((tool) => !this.#isLocked(tool.id))
             .map((tool) => {
                 const camelCaseId = toCamelCase(tool.id);
                 const localizedName = this.localize.termOrDefault(`uaiTool_${camelCaseId}Label`, tool.name);
-                const localizedDescription =
-                    this.localize.termOrDefault(`uaiTool_${camelCaseId}Description`, tool.description);
+                const localizedDescription = this.localize.termOrDefault(
+                    `uaiTool_${camelCaseId}Description`,
+                    tool.description,
+                );
 
                 return {
                     value: tool.id,
@@ -212,10 +243,11 @@ export class UaiToolPickerElement extends UmbFormControlMixin<string[] | undefin
     }
 
     #addSelections(items: UaiPickableItemModel[]) {
-        // Filter out already selected items
+        // Filter out already selected and locked items
         const newValues = items
             .map((item) => item.value)
-            .filter((value) => !this._selection.some((id) => id.toLowerCase() === value.toLowerCase()));
+            .filter((value) => !this._selection.some((id) => id.toLowerCase() === value.toLowerCase()))
+            .filter((value) => !this.#isLocked(value));
 
         if (newValues.length === 0) return;
 
@@ -258,22 +290,35 @@ export class UaiToolPickerElement extends UmbFormControlMixin<string[] | undefin
             <uui-ref-node name=${item.name} detail=${item.description} readonly>
                 <umb-icon slot="icon" name=${item.isDestructive ? "icon-alert" : "icon-wand"}></umb-icon>
                 <uui-tag slot="tag" look="secondary">${item.scopeId}</uui-tag>
-                ${!this.readonly
-                    ? html`
-                          <uui-action-bar slot="actions">
-                              <uui-button
-                                  label="Remove"
-                                  @click=${(e: Event) => {
-                                      e.stopPropagation();
-                                      this.#onRemove(item.id);
-                                  }}
-                              >
-                                  <uui-icon name="icon-trash"></uui-icon>
-                              </uui-button>
-                          </uui-action-bar>
-                      `
-                    : nothing}
+                ${item.locked
+                    ? this.#renderLock()
+                    : !this.readonly
+                      ? html`
+                            <uui-action-bar slot="actions">
+                                <uui-button
+                                    label="Remove"
+                                    @click=${(e: Event) => {
+                                        e.stopPropagation();
+                                        this.#onRemove(item.id);
+                                    }}
+                                >
+                                    <uui-icon name="icon-trash"></uui-icon>
+                                </uui-button>
+                            </uui-action-bar>
+                        `
+                      : nothing}
             </uui-ref-node>
+        `;
+    }
+
+    #renderLock() {
+        const hint = this.lockedHint ?? this.localize.term("uaiGeneral_locked");
+        return html`
+            <uui-action-bar slot="actions">
+                <uui-button disabled compact label=${hint} title=${hint}>
+                    <uui-icon name="icon-lock"></uui-icon>
+                </uui-button>
+            </uui-action-bar>
         `;
     }
 

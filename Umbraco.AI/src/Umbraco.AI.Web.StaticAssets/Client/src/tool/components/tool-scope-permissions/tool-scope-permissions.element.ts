@@ -1,4 +1,4 @@
-import { css, customElement, html, property, repeat, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, property, repeat, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { UmbFormControlMixin } from "@umbraco-cms/backoffice/validation";
@@ -42,14 +42,32 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
     hideEmptyScopes = false;
 
     /**
-     * The selected tool scope IDs.
+     * Scope IDs that are always on and can't be turned off here, such as those an agent gets from its
+     * template. They show as on, with a lock, and aren't part of `value`.
+     */
+    @property({ type: Array, attribute: false })
+    public lockedValues?: string[];
+
+    /**
+     * Tooltip for the lock on locked scopes, e.g. to say where they come from. Defaults to "Locked".
+     */
+    @property({ type: String })
+    public lockedHint?: string;
+
+    /**
+     * The selected tool scope IDs, not counting locked ones.
      */
     override set value(val: string[] | undefined) {
         this._selection = val ? [...val] : [];
         this.requestUpdate();
     }
     override get value(): string[] | undefined {
-        return this._selection.length > 0 ? this._selection : undefined;
+        const selection = this._selection.filter((id) => !this.#isLocked(id));
+        return selection.length > 0 ? selection : undefined;
+    }
+
+    #isLocked(scopeId: string): boolean {
+        return (this.lockedValues ?? []).some((id) => id.toLowerCase() === scopeId.toLowerCase());
     }
 
     @state()
@@ -71,7 +89,7 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
 
     override updated(changedProperties: Map<string, unknown>): void {
         super.updated(changedProperties);
-        if (changedProperties.has('hideEmptyScopes')) {
+        if (changedProperties.has("hideEmptyScopes")) {
             this.#loadScopes(); // Re-filter with new setting
         }
     }
@@ -102,7 +120,7 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
 
             // Filter empty scopes if hideEmptyScopes is true
             if (this.hideEmptyScopes) {
-                scopes = scopes.filter(scope => (this._toolCounts[scope.id] ?? 0) > 0);
+                scopes = scopes.filter((scope) => (this._toolCounts[scope.id] ?? 0) > 0);
             }
 
             // Group by domain
@@ -127,7 +145,7 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
     }
 
     #toggleScope(scopeId: string) {
-        if (this.readonly) return;
+        if (this.readonly || this.#isLocked(scopeId)) return;
 
         const wasSelected = this.#isSelected(scopeId);
         let changed = false;
@@ -149,6 +167,7 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
     }
 
     #onToggle(scopeId: string, event: Event) {
+        if (this.#isLocked(scopeId)) return;
         const target = event.target as HTMLInputElement;
         const isChecked = target.checked;
         const wasSelected = this.#isSelected(scopeId);
@@ -170,6 +189,12 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
         }
     }
 
+    #allUnlockedScopeIds(): string[] {
+        return this._groups
+            .flatMap((group) => group.scopes.map((scope) => scope.id))
+            .filter((id) => !this.#isLocked(id));
+    }
+
     #getTotalScopeCount(): number {
         return this._groups.reduce((total, group) => total + group.scopes.length, 0);
     }
@@ -182,10 +207,10 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
         }
 
         // Count only selected scopes that are actually visible (not filtered out)
-        const visibleScopeIds = new Set(
-            this._groups.flatMap((group) => group.scopes.map((scope) => scope.id))
-        );
-        const visibleSelectedCount = this._selection.filter(id => visibleScopeIds.has(id)).length;
+        const visibleScopeIds = new Set(this._groups.flatMap((group) => group.scopes.map((scope) => scope.id)));
+        const visibleSelectedCount = [...visibleScopeIds].filter(
+            (id) => this.#isSelected(id) || this.#isLocked(id),
+        ).length;
 
         if (visibleSelectedCount === 0) {
             return { checked: false, indeterminate: false };
@@ -204,7 +229,7 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
 
         if (isChecking) {
             // Select all scopes
-            this._selection = this._groups.flatMap((group) => group.scopes.map((scope) => scope.id));
+            this._selection = this.#allUnlockedScopeIds();
         } else {
             // Deselect all scopes
             this._selection = [];
@@ -221,7 +246,7 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
 
         if (shouldCheck) {
             // Select all scopes
-            this._selection = this._groups.flatMap((group) => group.scopes.map((scope) => scope.id));
+            this._selection = this.#allUnlockedScopeIds();
         } else {
             // Deselect all scopes
             this._selection = [];
@@ -292,8 +317,14 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
         `;
     }
 
+    #renderLock() {
+        const hint = this.lockedHint ?? this.localize.term("uaiGeneral_locked");
+        return html`<uui-icon class="lock" name="icon-lock" title=${hint} aria-label=${hint}></uui-icon>`;
+    }
+
     #renderScope(scope: UaiToolScopeItemModel) {
-        const isChecked = this.#isSelected(scope.id);
+        const isLocked = this.#isLocked(scope.id);
+        const isChecked = isLocked || this.#isSelected(scope.id);
         const scopeId = `scope-${scope.id}`;
         const toolCount = this._toolCounts[scope.id] ?? 0;
         const toolCountLabel = this.localize.term("uaiGeneral_toolCount", toolCount);
@@ -303,15 +334,13 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
                 <uui-toggle
                     id=${scopeId}
                     ?checked=${isChecked}
-                    ?disabled=${this.readonly}
+                    ?disabled=${this.readonly || isLocked}
                     @change=${(e: Event) => this.#onToggle(scope.id, e)}
                     label=${scope.name}
                 >
                 </uui-toggle>
                 <label for=${scopeId} class="scope-label" @click=${() => this.#toggleScope(scope.id)}>
-                    <div class="scope-name">
-                        ${scope.name}
-                    </div>
+                    <div class="scope-name">${scope.name} ${isLocked ? this.#renderLock() : nothing}</div>
                     <div class="scope-description">${scope.description}</div>
                 </label>
                 <uui-tag look="secondary" style="margin-right: var(--uui-size-space-2)">${toolCountLabel}</uui-tag>
@@ -395,6 +424,11 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
                 flex: 1;
                 flex-direction: column;
                 cursor: pointer;
+            }
+
+            .lock {
+                color: var(--uui-color-text-alt);
+                vertical-align: text-top;
             }
 
             .scope-name {

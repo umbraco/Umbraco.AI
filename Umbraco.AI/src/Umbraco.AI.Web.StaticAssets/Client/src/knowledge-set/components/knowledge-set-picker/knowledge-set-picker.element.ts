@@ -18,11 +18,13 @@ const defaultIcon = UAI_KNOWLEDGE_SET_ICON;
 interface UaiKnowledgeSetSelection {
     id: string;
     set?: UaiKnowledgeSetItemModel;
+    locked?: boolean;
 }
 
 /**
  * Picks installed knowledge sets by id. Mirrors `uai-context-picker`, except that ids which no longer
  * resolve (the package providing the set was removed) stay listed as "missing" so they can be removed.
+ * Sets in `lockedValues` are shown first, locked: they can't be removed and aren't part of `value`.
  */
 @customElement(elementName)
 export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
@@ -42,6 +44,19 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
      */
     @property({ type: String })
     public readonlyHint?: string;
+
+    /**
+     * Knowledge set ids that are always included and can't be removed here, such as those an agent gets
+     * from its template. They're shown first, with a lock, and aren't part of `value`.
+     */
+    @property({ type: Array, attribute: false })
+    public lockedValues?: string[];
+
+    /**
+     * Tooltip for the lock on locked sets, e.g. to say where they come from. Defaults to "Locked".
+     */
+    @property({ type: String })
+    public lockedHint?: string;
 
     /**
      * The selected knowledge set ids, in order.
@@ -68,9 +83,24 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
         if (!changed) return;
 
         this._selection = [...next];
-        if (next.length > 0 && !this._installed) {
+        this.#ensureInstalledLoaded();
+    }
+
+    override updated(changedProperties: Map<PropertyKey, unknown>) {
+        super.updated(changedProperties);
+        if (changedProperties.has("lockedValues")) {
+            this.#ensureInstalledLoaded();
+        }
+    }
+
+    #ensureInstalledLoaded() {
+        if (!this._installed && (this._selection.length > 0 || (this.lockedValues?.length ?? 0) > 0)) {
             this.#loadInstalled();
         }
+    }
+
+    #isLocked(id: string): boolean {
+        return (this.lockedValues ?? []).some((x) => x.toLowerCase() === id.toLowerCase());
     }
 
     async #loadInstalled(): Promise<UaiKnowledgeSetItemModel[]> {
@@ -86,10 +116,11 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
     }
 
     get #selections(): UaiKnowledgeSetSelection[] {
-        return this._selection.map((id) => ({
-            id,
-            set: this._installed?.find((s) => s.unique.toLowerCase() === id.toLowerCase()),
-        }));
+        const find = (id: string) => this._installed?.find((s) => s.unique.toLowerCase() === id.toLowerCase());
+        return [
+            ...(this.lockedValues ?? []).map((id) => ({ id, set: find(id), locked: true })),
+            ...this._selection.filter((id) => !this.#isLocked(id)).map((id) => ({ id, set: find(id) })),
+        ];
     }
 
     async #openPicker() {
@@ -117,7 +148,7 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
 
     async #fetchAvailable(): Promise<UaiPickableItemModel[]> {
         const installed = await this.#loadInstalled();
-        const selected = new Set(this._selection.map((id) => id.toLowerCase()));
+        const selected = new Set([...this._selection, ...(this.lockedValues ?? [])].map((id) => id.toLowerCase()));
 
         return installed
             .filter((set) => !selected.has(set.unique.toLowerCase()))
@@ -130,7 +161,7 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
     }
 
     #add(ids: string[]) {
-        const selected = new Set(this._selection.map((id) => id.toLowerCase()));
+        const selected = new Set([...this._selection, ...(this.lockedValues ?? [])].map((id) => id.toLowerCase()));
         const added = ids.filter((id) => !selected.has(id.toLowerCase()));
         if (added.length === 0) return;
 
@@ -149,12 +180,13 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
 
     #renderItems() {
         if (this._loading) return html`<uui-loader-bar></uui-loader-bar>`;
-        if (this._selection.length === 0) return nothing;
+        const selections = this.#selections;
+        if (selections.length === 0) return nothing;
 
         return html`
             <uui-ref-list>
                 ${repeat(
-                    this.#selections,
+                    selections,
                     (selection) => selection.id,
                     (selection) => this.#renderItem(selection),
                 )}
@@ -162,7 +194,7 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
         `;
     }
 
-    #renderItem({ id, set }: UaiKnowledgeSetSelection) {
+    #renderItem({ id, set, locked }: UaiKnowledgeSetSelection) {
         const name = set?.name ?? this.localize.term("uaiKnowledgeSet_missingKnowledgeSet", id);
         const detail = set ? (set.description ?? id) : this.localize.term("uaiKnowledgeSet_missingKnowledgeSetDetail");
 
@@ -176,7 +208,7 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
                             >${this.localize.term("uaiKnowledgeSet_itemCount", s.itemCount)}</uui-tag
                         >`,
                 )}
-                ${this.readonly ? this.#renderReadonlyHint() : this.#renderRemove(id)}
+                ${locked ? this.#renderLock() : this.readonly ? this.#renderReadonlyHint() : this.#renderRemove(id)}
             </uui-ref-node>
         `;
     }
@@ -192,6 +224,17 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
                     }}
                 >
                     <uui-icon name="icon-trash"></uui-icon>
+                </uui-button>
+            </uui-action-bar>
+        `;
+    }
+
+    #renderLock() {
+        const hint = this.lockedHint ?? this.localize.term("uaiGeneral_locked");
+        return html`
+            <uui-action-bar slot="actions">
+                <uui-button disabled compact label=${hint} title=${hint}>
+                    <uui-icon name="icon-lock"></uui-icon>
                 </uui-button>
             </uui-action-bar>
         `;

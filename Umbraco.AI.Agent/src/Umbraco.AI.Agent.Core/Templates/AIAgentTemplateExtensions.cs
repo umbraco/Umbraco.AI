@@ -88,6 +88,10 @@ public static class AIAgentTemplateExtensions
     /// Gets the starter prompts a chat surface shows for an agent: the site's own prompts if it has any,
     /// otherwise its template's.
     /// </summary>
+    /// <remarks>
+    /// A template's prompts are held to the same limits as an agent's own: prompts that are too long are left
+    /// out, and only the first ones up to the limit are used. The template validator warns about both.
+    /// </remarks>
     /// <param name="agent">The agent.</param>
     /// <param name="templates">The installed templates.</param>
     /// <returns>The effective starter prompts.</returns>
@@ -101,7 +105,15 @@ public static class AIAgentTemplateExtensions
             return agent.StarterPrompts;
         }
 
-        return agent.GetTemplate(templates)?.StarterPrompts ?? agent.StarterPrompts;
+        if (agent.GetTemplate(templates) is not { } template)
+        {
+            return agent.StarterPrompts;
+        }
+
+        return template.StarterPrompts
+            .Where(p => p.Prompt.Length <= AIAgentService.MaxStarterPromptLength)
+            .Take(AIAgentService.MaxStarterPrompts)
+            .ToList();
     }
 
     private static string? CombineInstructions(string? templateInstructions, string? siteInstructions)

@@ -13,7 +13,8 @@ public class AIAgentVersionableEntityAdapterTests
 {
     private readonly IAIVersionableEntityAdapter _adapter = new AIAgentVersionableEntityAdapter(
         Mock.Of<IAIAgentService>(),
-        Mock.Of<IAIEntityVersionService>());
+        Mock.Of<IAIEntityVersionService>(),
+        Mock.Of<IAIAgentVersionRestorer>());
 
     [Fact]
     public void SnapshotRoundTrip_PreservesGuardrailIdsAndScope()

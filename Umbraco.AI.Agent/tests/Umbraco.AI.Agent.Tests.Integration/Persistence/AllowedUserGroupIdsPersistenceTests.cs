@@ -2,13 +2,17 @@ using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Infrastructure;
 using Microsoft.EntityFrameworkCore.Migrations;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Persistence;
 using Umbraco.AI.Agent.Persistence.Agents;
 using Umbraco.AI.Core.Configuration;
 using Umbraco.AI.Core.Versioning;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Integration.Persistence;
@@ -174,7 +178,8 @@ public class AllowedUserGroupIdsPersistenceTests : IDisposable
     }
 
     private static IAIVersionableEntityAdapter NewAdapter() =>
-        new AIAgentVersionableEntityAdapter(Mock.Of<IAIAgentService>(), Mock.Of<IAIEntityVersionService>());
+        new AIAgentVersionableEntityAdapter(
+            Mock.Of<IAIAgentService>(), Mock.Of<IAIEntityVersionService>(), Mock.Of<IAIAgentVersionRestorer>());
 
     private static AIAgent NewAgent() => new()
     {

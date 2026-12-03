@@ -283,6 +283,15 @@ Copilot Workspace changes go in a separate `feat(copilot-workspace): …` commit
 
 ## Phase 5: Detach
 
+> **Built 03-12-2026.** As planned, except:
+> - `DetachAgentFromTemplateAsync` returns `Task<AIAgent?>`, null when there's no such agent (the
+>   design said `Task<AIAgent>`), like the other by-ID methods;
+> - the internal save path is `IAIAgentVersionRestorer`, which rollback uses;
+> - a template's starter prompts are held to the agent limits (first 4, none over 200 characters)
+>   wherever they're used, so detaching from a template with more can't fail.
+>
+> The client isn't regenerated yet: that needs the demo site (Phase 6). See [BUILD-LOG.md](BUILD-LOG.md).
+
 ```diff
  Umbraco.AI.Agent/src/
  ├── Umbraco.AI.Agent.Core/Agents/IAIAgentService.cs   ~ + DetachAgentFromTemplateAsync (default impl throws NotSupportedException)
@@ -305,13 +314,13 @@ Commit: `feat(agent): Detach agents from their template`
 
 #### Automated Verification
 
-- [ ] Unit tests:
-    - [ ] detach copies the combined values for instructions, lists, starter prompts and output schema
-    - [ ] detach with the template missing keeps only the site's values
-    - [ ] Saving/Saved notifications fire
-    - [ ] a new version is created
-    - [ ] rolling back past a detach restores `TemplateId`
-- [ ] `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
+- [x] Unit tests:
+    - [x] detach copies the combined values for instructions, lists, starter prompts and output schema
+    - [x] detach with the template missing keeps only the site's values
+    - [x] Saving/Saved notifications fire
+    - [x] a new version is created
+    - [x] rolling back past a detach restores `TemplateId`
+- [x] `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`
 
 #### Manual Verification
 

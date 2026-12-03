@@ -8,6 +8,7 @@ using Shouldly;
 
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Templates;
+using Umbraco.AI.Agent.Tests.Unit.Templates;
 using Umbraco.AI.Core.Security;
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Versioning;
@@ -290,17 +291,56 @@ public class AIAgentServiceTemplateTests
     [Fact]
     public async Task DetachAgentFromTemplateAsync_SavesLikeAnEdit_WithNotificationsAndANewVersion()
     {
+        // Each read returns a fresh copy, as the EF repository does, so the version is the stored row.
         var agent = LinkedAgent();
-        StoreExisting(agent);
+        _repository
+            .Setup(r => r.GetByIdAsync(agent.Id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => LinkedAgent(agent.Id));
 
         await _service.DetachAgentFromTemplateAsync(agent.Id);
 
         _events.Verify(e => e.PublishAsync(It.IsAny<AIAgentSavingNotification>(), It.IsAny<CancellationToken>()), Times.Once);
         _events.Verify(e => e.PublishAsync(It.IsAny<AIAgentSavedNotification>(), It.IsAny<CancellationToken>()), Times.Once);
         _versions.Verify(
-            v => v.SaveVersionAsync(It.Is<AIAgent>(a => a.Id == agent.Id), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            v => v.SaveVersionAsync(
+                It.Is<AIAgent>(a => a.Id == agent.Id && a.TemplateId == TemplateId),
+                It.IsAny<Guid?>(),
+                It.IsAny<string?>(),
+                It.IsAny<CancellationToken>()),
             Times.Once);
         _repository.Verify(r => r.SaveAsync(It.Is<AIAgent>(a => a.TemplateId == null), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DetachAgentFromTemplateAsync_TemplateWithMorePromptsThanTheLimit_KeepsTheFirstOnes()
+    {
+        var templates = new FakeAgentTemplate
+        {
+            Id = TemplateId,
+            StarterPrompts = [.. Enumerable.Range(1, 5).Select(i => new AIStarterPrompt { Prompt = $"Starter {i}" })],
+        }.AsCollection();
+        var service = new AIAgentService(
+            _repository.Object,
+            _versions.Object,
+            null!, // IAIAgentFactory
+            null!, // IAGUIStreamingService
+            null!, // IAGUIContextConverter
+            null!, // IAGUIMessageConverter
+            new AIToolCollection(() => []),
+            null!, // IAIProfileService
+            null!, // IAIGuardrailService
+            null!, // IAIContextService
+            _events.Object,
+            new AIPermissionService(Mock.Of<IBackOfficeSecurityAccessor>()),
+            null, // IBackOfficeSecurityAccessor
+            null, // ILoggerFactory
+            templates);
+        var agent = LinkedAgent();
+        StoreExisting(agent);
+
+        var detached = (await service.DetachAgentFromTemplateAsync(agent.Id)).ShouldNotBeNull();
+
+        detached.StarterPrompts.Select(p => p.Prompt).ShouldBe(["Starter 1", "Starter 2", "Starter 3", "Starter 4"]);
     }
 
     [Fact]

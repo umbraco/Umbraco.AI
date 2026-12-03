@@ -78,7 +78,7 @@ internal sealed class AIAgentTemplateValidator : IAIAgentTemplateValidator
         if (template.StarterPrompts.Any(p => p.Prompt.Length > AIAgentService.MaxStarterPromptLength))
         {
             warnings.Add(
-                $"A starter prompt is longer than {AIAgentService.MaxStarterPromptLength} characters.");
+                $"A starter prompt is longer than {AIAgentService.MaxStarterPromptLength} characters, so it isn't used.");
         }
 
         return warnings;

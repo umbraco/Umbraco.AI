@@ -211,3 +211,46 @@ entries above.
 
 The re-review of `94df2a4b` passed: both findings are fixed and the round found nothing new.
 The Agent, Copilot Workspace and Automate builds, tests and format checks all passed.
+
+## Phase 5: Detach (03-12-2026)
+
+`POST /agents/{idOrAlias}/detach` (Manage policy, the same as update) calls
+`IAIAgentService.DetachAgentFromTemplateAsync`. The interface's default implementation throws
+`NotSupportedException`.
+
+- **What it writes:** the agent's effective values (`GetEffectiveStandardConfig` and
+  `GetEffectiveStarterPrompts`) become its own, and `TemplateId` is cleared. When the template is
+  missing, those are the site's own values.
+- **How it saves:** through `SaveAgentCoreAsync`, so the Saving and Saved notifications fire and the
+  linked state is kept as a version. Only the rule against changing the link is skipped.
+- **Rollback:** it saves through a new internal `IAIAgentVersionRestorer`, which `AIAgentService`
+  implements. Rolling back past a detach restores the link. `SaveAgentAsync`, which the update
+  endpoint uses, still refuses to change it.
+- **Return type:** `Task<AIAgent?>`, null for an unknown agent. ARCHITECTURE §5 said
+  `Task<AIAgent>`; this matches the other by-ID methods. **(agent decision, needs sign-off)**
+- **Not linked:** the controller checks the link first and returns 400 for an agent that isn't
+  linked, without matching exception text.
+
+**Review (umbraco-devkit `reviewer`):** FAIL, with 1 Important finding, now fixed. Detach copied
+every template starter prompt, so a template with more than 4 prompts, or one over 200 characters,
+made detach fail with a 500. Phase 1 allows such a template, and its validator warns that "only the
+first 4 are used", but nothing trimmed the list. `GetEffectiveStarterPrompts` now leaves out
+over-long template prompts and keeps the first 4, so the chat surfaces and detach match the
+validator's warning.
+
+The review's suggestions, also taken:
+- the version restorer is a required constructor parameter of the rollback adapter, with no
+  fallback;
+- the return-type change is logged above;
+- the unit test now checks that the version saved is the linked state.
+
+**Verification**
+
+- `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`: 594 unit and 109 integration tests passed.
+  - Unit: combined values, the site's own starter prompts, a missing template, notifications and
+    version, not linked, unknown, 5 template prompts, prompt limits, rollback.
+  - API: detach, 400 not linked, 404 unknown, and rollback past a detach.
+- Copilot Workspace (225 unit with 3 skipped as before, 7 integration) and Automate (305): passed.
+- `dotnet format --verify-no-changes` on the changed files: clean. The devkit pre-review checks:
+  clean.
+- Not done: client regeneration (Phase 6, needs the demo site) and the manual Swagger checks.

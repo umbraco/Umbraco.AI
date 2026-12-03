@@ -222,7 +222,8 @@ public class AgentUserGroupListRuleTests
             .Setup(x => x.GetVersionSnapshotAsync<AIAgent>(id, 1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(CreateAgent(id, []));
         GivenUser(Editors);
-        var adapter = new AIAgentVersionableEntityAdapter(CreateService(), _versionServiceMock.Object);
+        var service = CreateService();
+        var adapter = new AIAgentVersionableEntityAdapter(service, _versionServiceMock.Object, service);
 
         // When  they roll it back to the first version
         var rollback = () => adapter.RollbackAsync(id, 1);

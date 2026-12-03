@@ -136,6 +136,19 @@ public class AIAgentTemplateEffectiveValuesTests
     }
 
     [Fact]
+    public void StarterPrompts_FromTheTemplate_AreHeldToTheAgentLimits()
+    {
+        var tooLong = new string('x', 201);
+        var templates = new FakeAgentTemplate
+        {
+            StarterPrompts = [.. new[] { "One", tooLong, "Two", "Three", "Four", "Five" }.Select(p => new AIStarterPrompt { Prompt = p })],
+        }.AsCollection();
+        var agent = LinkedAgent(new AIStandardAgentConfig());
+
+        agent.GetEffectiveStarterPrompts(templates).Select(p => p.Prompt).ShouldBe(["One", "Two", "Three", "Four"]);
+    }
+
+    [Fact]
     public void StarterPrompts_OfAnAgentThatIsNotLinked_AreItsOwn()
     {
         var templates = new FakeAgentTemplate { StarterPrompts = [new() { Prompt = "Template starter" }] }.AsCollection();

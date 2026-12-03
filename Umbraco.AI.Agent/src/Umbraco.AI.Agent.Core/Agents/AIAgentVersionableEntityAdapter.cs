@@ -14,7 +14,7 @@ internal sealed class AIAgentVersionableEntityAdapter : AIVersionableEntityAdapt
 {
     private readonly IAIAgentService _agentService;
     private readonly IAIEntityVersionService _versionService;
-    private readonly IAIAgentVersionRestorer? _versionRestorer;
+    private readonly IAIAgentVersionRestorer _versionRestorer;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AIAgentVersionableEntityAdapter"/> class.
@@ -22,13 +22,12 @@ internal sealed class AIAgentVersionableEntityAdapter : AIVersionableEntityAdapt
     /// <param name="agentService">The agent service for save operations.</param>
     /// <param name="versionService">The entity version service for retrieving snapshots.</param>
     /// <param name="versionRestorer">
-    /// Saves a rollback, so it can restore a template link. Without it, rollback saves through
-    /// <paramref name="agentService"/>, which refuses a version with a different template link.
+    /// Saves a rollback. Unlike <see cref="IAIAgentService.SaveAgentAsync"/>, it can restore a template link.
     /// </param>
     public AIAgentVersionableEntityAdapter(
         IAIAgentService agentService,
         IAIEntityVersionService versionService,
-        IAIAgentVersionRestorer? versionRestorer = null)
+        IAIAgentVersionRestorer versionRestorer)
     {
         _agentService = agentService;
         _versionService = versionService;
@@ -273,14 +272,7 @@ internal sealed class AIAgentVersionableEntityAdapter : AIVersionableEntityAdapt
             ?? throw new InvalidOperationException($"Agent version {version} not found for agent {entityId}");
 
         // Save the snapshot as the current version (this will create a new version)
-        if (_versionRestorer is not null)
-        {
-            await _versionRestorer.RestoreAgentVersionAsync(snapshot, cancellationToken);
-        }
-        else
-        {
-            await _agentService.SaveAgentAsync(snapshot, cancellationToken);
-        }
+        await _versionRestorer.RestoreAgentVersionAsync(snapshot, cancellationToken);
     }
 
     /// <inheritdoc />

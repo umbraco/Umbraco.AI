@@ -453,7 +453,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-24 AC1, AC7-AC10 specs green; `dotnet build Umbraco.AI/Umbraco.AI.slnx`.
   depends-on: T32
 
-- [ ] **T54** - **wire: erase endpoint into the Management API.** story: MEM-24 (AC1, AC8).
+- [x] **T54** - **wire: erase endpoint into the Management API.** story: MEM-24 (AC1, AC8).
   Register the service, notification handler and controller; regenerate the core OpenAPI client.
   Acceptance: on the demo site, `DELETE /users/<test user>/ai-data` as the admin returns **204**
   and empties their personal context; as an editor without the Users section it returns **403**.

@@ -28,15 +28,14 @@ const tool = (id: string) => ({
     isDestructive: false,
 });
 
-async function renderPicker(value: string[], lockedValues: string[]) {
+/** Renders the picker and waits until the tools have loaded and the expected rows show. */
+async function renderPicker(value: string[], lockedValues: string[], expectedRows: number) {
     getTools.mockResolvedValue({ data: [tool("search-content"), tool("get-content"), tool("web-fetch")] });
     const el = document.createElement("uai-tool-picker") as UaiToolPickerElement;
     el.lockedValues = lockedValues;
     el.value = value;
     document.body.appendChild(el);
-    await el.updateComplete;
-    await new Promise((r) => setTimeout(r));
-    await el.updateComplete;
+    await vi.waitFor(() => expect(nodes(el)).toHaveLength(expectedRows));
     return el;
 }
 
@@ -50,7 +49,7 @@ describe("Feature: locked tools in the tool picker", () => {
     });
 
     it("shows locked tools first, with a lock and no remove button", async () => {
-        const el = await renderPicker(["web-fetch"], ["search-content"]);
+        const el = await renderPicker(["web-fetch"], ["search-content"], 2);
 
         const items = nodes(el);
         expect(items.map((n) => n.getAttribute("name"))).toEqual(["search-content", "web-fetch"]);
@@ -61,12 +60,12 @@ describe("Feature: locked tools in the tool picker", () => {
     });
 
     it("keeps locked tools out of the value", async () => {
-        const el = await renderPicker(["web-fetch"], ["search-content"]);
+        const el = await renderPicker(["web-fetch"], ["search-content"], 2);
         expect(el.value).toEqual(["web-fetch"]);
     });
 
     it("shows a tool that's both selected and locked once, as locked", async () => {
-        const el = await renderPicker(["search-content"], ["search-content"]);
+        const el = await renderPicker(["search-content"], ["search-content"], 1);
 
         const items = nodes(el);
         expect(items).toHaveLength(1);
@@ -74,20 +73,19 @@ describe("Feature: locked tools in the tool picker", () => {
     });
 
     it("shows locked tools when nothing is selected", async () => {
-        const el = await renderPicker([], ["get-content"]);
+        const el = await renderPicker([], ["get-content"], 1);
 
         expect(nodes(el).map((n) => n.getAttribute("name"))).toEqual(["get-content"]);
         expect(el.value).toBeUndefined();
     });
 
     it("removing a selected tool leaves the locked ones", async () => {
-        const el = await renderPicker(["web-fetch"], ["search-content"]);
+        const el = await renderPicker(["web-fetch"], ["search-content"], 2);
         const changed = vi.fn();
         el.addEventListener("change", changed);
 
         (removeButton(nodes(el)[1]) as HTMLElement).click();
-        await new Promise((r) => setTimeout(r));
-        await el.updateComplete;
+        await vi.waitFor(() => expect(nodes(el)).toHaveLength(1));
 
         expect(changed).toHaveBeenCalled();
         expect(el.value).toBeUndefined();

@@ -44,5 +44,11 @@ public interface IAITestRunner
         AITest test,
         AITestRunOverrides overrides,
         Guid? batchId = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+#pragma warning disable CS0618 // Forwarding to the obsolete overload keeps existing implementations working.
+        return ExecuteTestAsync(test, overrides.ProfileId, overrides.ContextIds, overrides.GuardrailIds, batchId, cancellationToken);
+#pragma warning restore CS0618
+    }
 }

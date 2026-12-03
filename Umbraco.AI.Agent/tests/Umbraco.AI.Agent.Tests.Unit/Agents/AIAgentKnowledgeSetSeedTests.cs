@@ -29,6 +29,7 @@ public class AIAgentKnowledgeSetSeedTests
     private readonly Mock<IAIAgentUnrestrictedWriter> _writer = new();
     private RuntimeLevel _level = RuntimeLevel.Run;
     private ServerRole _role = ServerRole.Single;
+    private bool _failReads;
     private string[] _installedSets = ["engage", "commerce"];
 
     public AIAgentKnowledgeSetSeedTests()
@@ -130,12 +131,27 @@ public class AIAgentKnowledgeSetSeedTests
     }
 
     [Fact]
-    public async Task Start_WhenASaveFails_KeepsTheSeedPendingForTheNextStart()
+    public async Task Start_WhenOneSaveFails_SeedsTheRestAndFinishes()
     {
         PendingSeed();
-        Standard(created: Cutoff.AddDays(-1));
-        _writer.Setup(x => x.SaveAgentUnrestrictedAsync(It.IsAny<AIAgent>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("db down"));
+        var failing = Standard(created: Cutoff.AddDays(-2));
+        var ok = Standard(created: Cutoff.AddDays(-1));
+        _writer.Setup(x => x.SaveAgentUnrestrictedAsync(failing, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("invalid"));
+
+        await Should.NotThrowAsync(StartAsync);
+
+        _saved.ShouldHaveSingleItem().ShouldBe(ok);
+
+        // Not retried: a retry would also refill items an admin has emptied on purpose since.
+        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.StateKey].ShouldBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
+    }
+
+    [Fact]
+    public async Task Start_WhenReadingFails_KeepsTheSeedPendingForTheNextStart()
+    {
+        PendingSeed();
+        _failReads = true;
 
         await Should.NotThrowAsync(StartAsync);
 
@@ -178,7 +194,7 @@ public class AIAgentKnowledgeSetSeedTests
         var roles = Mock.Of<IServerRoleAccessor>(x => x.CurrentServerRole == _role);
         var reader = new Mock<IAIAgentUnrestrictedReader>();
         reader.Setup(x => x.GetAgentsUnrestrictedAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => _agents.ToList());
+            .ReturnsAsync(() => _failReads ? throw new InvalidOperationException("db down") : _agents.ToList());
         var sets = new AIKnowledgeSetCollection(() => _installedSets
             .Select(id => Mock.Of<IAIKnowledgeSet>(s => s.Id == id && s.Name == id))
             .ToList());

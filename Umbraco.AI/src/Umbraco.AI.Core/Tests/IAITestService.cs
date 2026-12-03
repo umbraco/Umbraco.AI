@@ -161,7 +161,13 @@ public interface IAITestService
         Guid testId,
         AITestRunOverrides overrides,
         Guid? batchId = null,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+#pragma warning disable CS0618 // Forwarding to the obsolete overload keeps existing implementations working.
+        return RunTestAsync(testId, overrides.ProfileId, overrides.ContextIds, overrides.GuardrailIds, batchId, cancellationToken);
+#pragma warning restore CS0618
+    }
 
     /// <summary>
     /// Executes multiple tests in batch and returns execution results for each.
@@ -174,7 +180,13 @@ public interface IAITestService
     Task<IDictionary<Guid, AITestExecutionResult>> RunTestBatchAsync(
         IEnumerable<Guid> testIds,
         AITestRunOverrides overrides,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+#pragma warning disable CS0618 // Forwarding to the obsolete overload keeps existing implementations working.
+        return RunTestBatchAsync(testIds, overrides.ProfileId, overrides.ContextIds, overrides.GuardrailIds, cancellationToken);
+#pragma warning restore CS0618
+    }
 
     /// <summary>
     /// Executes all tests with the specified tags and returns execution results for each.
@@ -187,5 +199,11 @@ public interface IAITestService
     Task<IDictionary<Guid, AITestExecutionResult>> RunTestsByTagsAsync(
         IEnumerable<string> tags,
         AITestRunOverrides overrides,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+#pragma warning disable CS0618 // Forwarding to the obsolete overload keeps existing implementations working.
+        return RunTestsByTagsAsync(tags, overrides.ProfileId, overrides.ContextIds, overrides.GuardrailIds, cancellationToken);
+#pragma warning restore CS0618
+    }
 }

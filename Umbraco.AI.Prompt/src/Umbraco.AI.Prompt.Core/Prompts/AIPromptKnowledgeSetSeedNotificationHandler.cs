@@ -98,6 +98,9 @@ internal sealed class AIPromptKnowledgeSetSeedNotificationHandler
             }
 
             await SeedAsync(cutoff, cancellationToken);
+
+            // Done after one pass even if some prompts failed: a retry would pick them out by an empty
+            // list, and so also refill any prompt an admin has emptied on purpose since.
             _keyValueService.SetValue(StateKey, Done);
         }
         catch (Exception ex)
@@ -129,8 +132,17 @@ internal sealed class AIPromptKnowledgeSetSeedNotificationHandler
             }
 
             prompt.KnowledgeSetIds = setIds;
-            await _writer.SavePromptUnrestrictedAsync(prompt, cancellationToken);
-            seeded.Add(prompt.Id);
+            try
+            {
+                await _writer.SavePromptUnrestrictedAsync(prompt, cancellationToken);
+                seeded.Add(prompt.Id);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // One prompt that can't be saved must not block the rest. It is logged, not retried
+                // (see HandleAsync), so it can be assigned by hand.
+                _logger.LogWarning(ex, "Failed to assign knowledge sets to prompt {PromptId}; assign them by hand", prompt.Id);
+            }
         }
 
         _logger.LogInformation(

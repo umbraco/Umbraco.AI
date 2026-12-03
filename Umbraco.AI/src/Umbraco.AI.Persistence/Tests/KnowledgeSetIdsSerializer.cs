@@ -17,7 +17,20 @@ internal static class KnowledgeSetIdsSerializer
     /// Deserializes the IDs; <c>null</c> or empty reads as an empty list.
     /// </summary>
     public static IReadOnlyList<string> Deserialize(string? json)
-        => string.IsNullOrEmpty(json)
-            ? Array.Empty<string>()
-            : JsonSerializer.Deserialize<List<string>>(json) ?? (IReadOnlyList<string>)Array.Empty<string>();
+    {
+        if (string.IsNullOrEmpty(json))
+        {
+            return Array.Empty<string>();
+        }
+
+        try
+        {
+            return JsonSerializer.Deserialize<List<string>>(json) ?? (IReadOnlyList<string>)Array.Empty<string>();
+        }
+        catch (JsonException)
+        {
+            // A malformed value must not stop the test (or run) from loading.
+            return Array.Empty<string>();
+        }
+    }
 }

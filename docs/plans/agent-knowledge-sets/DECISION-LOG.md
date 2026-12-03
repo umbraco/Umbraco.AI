@@ -115,8 +115,9 @@ artifact. Package migrations can also be set not to run unattended.
 - **Why a cutoff and not just a flag:** a fresh install also runs the migration plan. With a plain
   flag, agents created between install and the next restart would be seeded with every set. With the
   cutoff they are newer than it and left alone.
-- **Failure:** logged, the entry stays pending, and the next start retries. Already-seeded items are
-  skipped because their list is no longer empty.
+- **Failure:** if the pass can't run at all (e.g. reading the items fails), it's logged and the next
+  start retries. If only some items fail to save, the rest are still seeded, each failure is logged
+  with its id, and the seed is marked done (see the 03-12-2026 review entry).
 - **Tests:** unit tests run the real handler against fakes for the skip/assign/once rules. The
   end-to-end upgrade (real services, Deploy artifact rewrite) is checked by hand in T15, since it
   needs a running site.
@@ -146,3 +147,28 @@ The user chose hiding over a better empty state.
   seen and removed.
 - **Public API:** `uaiHasInstalledKnowledgeSets` and `UAI_KNOWLEDGE_SETS_INSTALLED_CONDITION_ALIAS`
   are exported from `@umbraco-ai/core`, since the Agent and Prompt editors need them.
+
+## 03-12-2026: Whole-feature review fixes (agent)
+
+The devkit `reviewer` (whole-feature mode) failed the branch on three points, now fixed:
+
+- **New interface overloads broke implementers.** `IAITestRunner.ExecuteTestAsync` and the three
+  `IAITestService` run methods taking `AITestRunOverrides` now have default bodies that forward to
+  the obsolete overloads, as `IAITestFeature.ExecuteAsync` already did.
+- **`AITestFeatureBase`'s obsolete `ExecuteAsync` threw on our own features.** It now proxies to the
+  new overload. The new overload forwards to the obsolete one only when a subclass overrides it
+  (checked by reflection), and otherwise throws `NotImplementedException`. This replaces the
+  02-12-2026 entry above. A subclass of `AgentTestFeature`/`PromptTestFeature` that overrode only the
+  old overload is still bypassed; that's accepted as unlikely.
+- **A failed seed refilled items an admin had emptied.** One failing save no longer leaves the seed
+  pending: the other items are seeded and the seed is marked done. Retrying would pick items out by
+  an empty list again, which can't tell "never seeded" from "emptied on purpose".
+
+Also from the interrupted `/code-review` run: a malformed `KnowledgeSetIds` value on a test or run
+reads as empty instead of throwing, and an agent created straight from `IAIAgentFactory` (e.g. inside
+a workflow) gets its own assigned knowledge sets when the caller passes none.
+
+Left for a human (the review's "Needs sign-off"): saving an agent or prompt without
+`knowledgeSetIds` clears the list (it matches contexts, as decided, but `AllowedUserGroupIds` uses
+"missing keeps"); the obsolete messages say v21 while CLAUDE.md's rule gives v20; and both
+ModelSnapshots were regenerated with EF 11 tooling.

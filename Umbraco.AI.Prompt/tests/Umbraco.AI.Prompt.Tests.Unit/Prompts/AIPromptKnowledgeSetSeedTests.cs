@@ -29,6 +29,7 @@ public class AIPromptKnowledgeSetSeedTests
     private readonly Mock<IAIPromptUnrestrictedWriter> _writer = new();
     private RuntimeLevel _level = RuntimeLevel.Run;
     private ServerRole _role = ServerRole.Single;
+    private bool _failReads;
     private string[] _installedSets = ["engage", "commerce"];
 
     public AIPromptKnowledgeSetSeedTests()
@@ -122,12 +123,27 @@ public class AIPromptKnowledgeSetSeedTests
     }
 
     [Fact]
-    public async Task Start_WhenASaveFails_KeepsTheSeedPendingForTheNextStart()
+    public async Task Start_WhenOneSaveFails_SeedsTheRestAndFinishes()
     {
         PendingSeed();
-        Existing(created: Cutoff.AddDays(-1));
-        _writer.Setup(x => x.SavePromptUnrestrictedAsync(It.IsAny<AIPrompt>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new InvalidOperationException("db down"));
+        var failing = Existing(created: Cutoff.AddDays(-2));
+        var ok = Existing(created: Cutoff.AddDays(-1));
+        _writer.Setup(x => x.SavePromptUnrestrictedAsync(failing, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException("invalid"));
+
+        await Should.NotThrowAsync(StartAsync);
+
+        _saved.ShouldHaveSingleItem().ShouldBe(ok);
+
+        // Not retried: a retry would also refill items an admin has emptied on purpose since.
+        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.StateKey].ShouldBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
+    }
+
+    [Fact]
+    public async Task Start_WhenReadingFails_KeepsTheSeedPendingForTheNextStart()
+    {
+        PendingSeed();
+        _failReads = true;
 
         await Should.NotThrowAsync(StartAsync);
 
@@ -170,7 +186,7 @@ public class AIPromptKnowledgeSetSeedTests
         var roles = Mock.Of<IServerRoleAccessor>(x => x.CurrentServerRole == _role);
         var reader = new Mock<IAIPromptUnrestrictedReader>();
         reader.Setup(x => x.GetPromptsUnrestrictedAsync(It.IsAny<CancellationToken>()))
-            .ReturnsAsync(() => _prompts.ToList());
+            .ReturnsAsync(() => _failReads ? throw new InvalidOperationException("db down") : _prompts.ToList());
         var sets = new AIKnowledgeSetCollection(() => _installedSets
             .Select(id => Mock.Of<IAIKnowledgeSet>(s => s.Id == id && s.Name == id))
             .ToList());

@@ -98,6 +98,9 @@ internal sealed class AIAgentKnowledgeSetSeedNotificationHandler
             }
 
             await SeedAsync(cutoff, cancellationToken);
+
+            // Done after one pass even if some agents failed: a retry would pick them out by an empty
+            // list, and so also refill any agent an admin has emptied on purpose since.
             _keyValueService.SetValue(StateKey, Done);
         }
         catch (Exception ex)
@@ -131,8 +134,17 @@ internal sealed class AIAgentKnowledgeSetSeedNotificationHandler
             }
 
             config.KnowledgeSetIds = setIds;
-            await _writer.SaveAgentUnrestrictedAsync(agent, cancellationToken);
-            seeded.Add(agent.Id);
+            try
+            {
+                await _writer.SaveAgentUnrestrictedAsync(agent, cancellationToken);
+                seeded.Add(agent.Id);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                // One agent that can't be saved must not block the rest. It is logged, not retried
+                // (see HandleAsync), so it can be assigned by hand.
+                _logger.LogWarning(ex, "Failed to assign knowledge sets to agent {AgentId}; assign them by hand", agent.Id);
+            }
         }
 
         _logger.LogInformation(

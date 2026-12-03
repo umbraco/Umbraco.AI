@@ -42,7 +42,7 @@ and recheck those steps.
 - [x] Phase 1: Templates defined and listed (manual checks pending)
 - [x] Phase 2: Create a linked agent (storage, service, API) (client regeneration and manual checks pending)
 - [x] Phase 3: Linked agents run with template values (manual checks pending)
-- [ ] Phase 4: Template missing
+- [x] Phase 4: Template missing (manual checks pending)
 - [ ] Phase 5: Detach
 - [ ] Phase 6: Backoffice: create from template
 - [ ] Phase 7: Backoffice: editing a linked agent
@@ -238,6 +238,15 @@ Commit: `feat(agent): Run linked agents with their template's values`
 
 ## Phase 4: Template missing
 
+> **Built 03-12-2026.** As planned, except:
+> - the refusal is a 409 Conflict;
+> - the check sits in the shared surface rule (`AIAgentScopeValidator.IsAgentAvailableOnSurface`), so
+>   selection, explicitly named agents and Copilot Workspace all get it from one place;
+> - the agent list filtered to active agents (`GET /agents?isActive=true`, which Copilot and the agent
+>   picker read) also leaves these agents out, in the database query.
+>
+> See [BUILD-LOG.md](BUILD-LOG.md).
+
 ```diff
  Umbraco.AI.Agent/src/Umbraco.AI.Agent.Core/
 +├── Templates/AIAgentTemplateNotInstalledException.cs
@@ -256,12 +265,12 @@ Copilot Workspace changes go in a separate `feat(copilot-workspace): …` commit
 
 #### Automated Verification
 
-- [ ] Unit tests:
-    - [ ] running a Missing agent throws the new exception
-    - [ ] surface listing leaves it out
-    - [ ] selection leaves it out
-    - [ ] Copilot Workspace availability leaves it out
-- [ ] `dotnet test` for `Umbraco.AI.Agent.slnx` and `Umbraco.AI.Agent.Copilot.Workspace.slnx`
+- [x] Unit tests:
+    - [x] running a Missing agent throws the new exception
+    - [x] surface listing leaves it out
+    - [x] selection leaves it out
+    - [x] Copilot Workspace availability leaves it out
+- [x] `dotnet test` for `Umbraco.AI.Agent.slnx` and `Umbraco.AI.Agent.Copilot.Workspace.slnx`
 
 #### Manual Verification
 

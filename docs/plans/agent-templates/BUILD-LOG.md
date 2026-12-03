@@ -127,3 +127,62 @@ last constructor parameter, so existing tests and third-party subclasses still c
 - `dotnet test Umbraco.AI.Automate/Umbraco.AI.Automate.slnx`: 305 tests passed, 1 of them new.
 - `dotnet format --verify-no-changes` on the changed files in both products: clean.
 - Not done: the manual checks against an Anthropic connection on the demo site.
+
+## 03-12-2026: Phase 4, template missing
+
+**Obsoletions target v21.** On the v19 line, a member obsoleted here is removed in v21. The
+`AgentTestFeature` constructor from Phase 3 was changed from v20 to v21 in its own commit. The new
+obsoletion below also says v21.
+
+**Where the check lives**
+
+- `AIAgentService`:
+  - `GetAgentForUseAsync` and `GetAgentForUseByAliasAsync` throw
+    `AIAgentTemplateNotInstalledException`, next to the user-group check. The run controllers call
+    these before a stream starts, so they can answer with a status code.
+  - `ResolveActiveAgentAsync` throws the same exception after the `IsActive` check. This covers
+    callers that run by ID without asking first, such as Automate.
+- `AIAgentScopeValidator.IsAgentAvailableOnSurface` returns false. This is the shared "can this agent
+  run here" rule, so auto-selection, explicitly named AG-UI agents and Copilot Workspace (both
+  stream and save-time checks) all get it from here.
+  - The validator is public and had only a parameterless constructor. It now takes
+    `AIAgentTemplateCollection` (marked `[ActivatorUtilitiesConstructor]`).
+  - The parameterless constructor is `[Obsolete]` ("Will be removed in v21."). It skips the template
+    check, because without the collection it can't tell a missing template from an installed one.
+- `GetAgentsBySurfaceAsync`, and `GetAgentsPagedAsync` with `isActive: true`, pass the installed
+  template IDs to the repository. The repository leaves agents linked to any other template out, in
+  the same SQL query.
+  - This is a new optional parameter on the internal `IAIAgentRepository`, implemented for EF Core
+    and in memory.
+  - It's applied in the query rather than afterwards so that paging and totals stay right.
+  - Copilot's agent list and the agent picker read `GET /agents?isActive=true`, so they no longer
+    show these agents. The editor's collection doesn't filter on `isActive`, so it still lists them
+    with `templateStatus: missing`.
+- When an agent is linked, the service now stores the template's own spelling of its ID. The
+  template collection matches IDs case-insensitively, but the database `IN` follows the collation.
+  SQLite compares case-sensitively.
+
+**Responses.** Run, stream, AG-UI and suggest-starters return **409 Conflict** with the problem
+"Agent template not installed" (`AIAgentTemplateNotInstalledProblem`). There's no 500, and no SSE
+stream is started first.
+- `GET …/suggest-starters/availability` returns `false`, so the editor doesn't offer suggestions.
+  Returning a problem here would show an error in the editor.
+- Copilot Workspace catches the exception and falls back to auto-selection, the same as for an
+  inactive or opted-out agent. Its spec says an unavailable named agent never stops a conversation.
+
+**Verification**
+
+- `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`: 584 unit and 105 integration tests passed.
+  New tests:
+  - service: for-use and run refusals, installed IDs passed to both list queries
+  - validator
+  - selection
+  - API: 409 on all four endpoints by ID and alias, availability `false`, active list and total,
+    canonical template ID on create
+  - repository filter on SQLite
+- `dotnet test Umbraco.AI.Agent.Copilot.Workspace/Umbraco.AI.Agent.Copilot.Workspace.slnx`:
+  225 unit tests passed (3 skipped, which were already skipped before this change) and 7
+  integration tests passed. One new test covers the missing-template fallback.
+- `dotnet test Umbraco.AI.Automate/Umbraco.AI.Automate.slnx`: 305 tests passed.
+- `dotnet format --verify-no-changes` on the changed files: clean.
+- Not done: the manual checks on the demo site.

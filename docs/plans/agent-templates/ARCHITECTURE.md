@@ -144,6 +144,12 @@ the result.
   leave such agents out, so Copilot never offers one.
 - The management API still returns the agent, with `templateStatus: "missing"`, so the editor can
   show why it's unavailable and offer detach.
+- The run, stream, AG-UI and suggest-starters endpoints answer **409 Conflict** ("Agent template not
+  installed"). The answer comes before an SSE stream starts. Copilot Workspace instead falls back to
+  auto-selection, as it does for any other unavailable named agent.
+- `GET /agents?isActive=true` leaves these agents out in the database query (as an `IN` over the
+  installed template IDs), so its paging and totals stay right. The unfiltered list still includes
+  them.
 
 ## 5. Service changes (`IAIAgentService` / `AIAgentService`)
 

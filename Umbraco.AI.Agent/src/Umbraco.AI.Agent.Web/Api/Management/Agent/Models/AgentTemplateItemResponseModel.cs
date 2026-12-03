@@ -26,6 +26,11 @@ public class AgentTemplateItemResponseModel
     public string? Icon { get; set; }
 
     /// <summary>
+    /// The surfaces an agent created from the template starts on. The site can change them.
+    /// </summary>
+    public IReadOnlyList<string> DefaultSurfaceIds { get; set; } = [];
+
+    /// <summary>
     /// Problems found with the template, such as references to tools that aren't installed. A template
     /// with warnings can still be used.
     /// </summary>

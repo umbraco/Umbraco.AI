@@ -43,6 +43,7 @@ public class AllAgentTemplateController : AgentControllerBase
             Name = t.Name,
             Description = t.Description,
             Icon = t.Icon,
+            DefaultSurfaceIds = t.DefaultSurfaceIds,
             Warnings = _templateValidator.GetWarnings(t),
         });
 

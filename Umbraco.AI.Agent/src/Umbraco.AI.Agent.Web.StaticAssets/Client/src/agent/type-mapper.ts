@@ -1,6 +1,7 @@
 import type {
     AgentResponseModel,
     AgentItemResponseModel,
+    AgentTemplateItemResponseModel,
     CreateAgentRequestModel,
     UpdateAgentRequestModel,
     StandardAgentConfigModel,
@@ -15,6 +16,8 @@ import type {
     UaiStandardAgentConfig,
     UaiOrchestratedAgentConfig,
     UaiStarterPrompt,
+    UaiAgentTemplateStatus,
+    UaiAgentTemplateItem,
 } from "./types.js";
 
 function mapConfigFromResponse(
@@ -95,6 +98,8 @@ export const UaiAgentTypeMapper = {
             config: mapConfigFromResponse(agentType, response.config),
             guardrailIds: response.guardrailIds ?? [],
             starterPrompts: mapStarterPromptsFromResponse(response.starterPrompts),
+            templateId: response.templateId ?? null,
+            templateStatus: (response.templateStatus ?? "none") as UaiAgentTemplateStatus,
             isActive: response.isActive,
             dateCreated: response.dateCreated,
             dateModified: response.dateModified,
@@ -121,6 +126,17 @@ export const UaiAgentTypeMapper = {
         };
     },
 
+    toTemplateItem(response: AgentTemplateItemResponseModel): UaiAgentTemplateItem {
+        return {
+            id: response.id,
+            name: response.name,
+            description: response.description ?? null,
+            icon: response.icon ?? null,
+            defaultSurfaceIds: response.defaultSurfaceIds ?? [],
+            warnings: response.warnings ?? [],
+        };
+    },
+
     toCreateRequest(model: UaiAgentDetailModel): CreateAgentRequestModel {
         return {
             alias: model.alias,
@@ -134,6 +150,7 @@ export const UaiAgentTypeMapper = {
             config: mapConfigToRequest(model.config),
             guardrailIds: model.guardrailIds,
             starterPrompts: model.starterPrompts,
+            templateId: model.templateId,
         };
     },
 

@@ -1,15 +1,18 @@
-import { css, html, customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
-import { tryExecute } from "@umbraco-cms/backoffice/resources";
-import { UAI_CREATE_AGENT_WORKSPACE_PATH_PATTERN } from "../../workspace/agent/paths.js";
-import { AgentsService } from "../../../api/sdk.gen.js";
-import type { UaiAgentType } from "../../types.js";
+import {
+    getAgentCreateOptions,
+    navigateToCreateAgent,
+    openAgentCreateOptions,
+} from "../../entity-actions/agent-create-options.js";
+import type { UaiAgentTemplateItem, UaiAgentType } from "../../types.js";
 
 /**
  * Collection action button for creating a new agent.
- * Shows a dropdown to select agent type (Standard / Orchestrated) when workflows are available.
- * Falls back to a simple create button for Standard agents when no workflows are registered.
+ * Shows a dropdown when workflows or templates are available: Standard, Orchestrated (with workflows) and
+ * From template (with templates, which opens the template list). Falls back to a simple create button for
+ * Standard agents when neither is registered.
  */
 @customElement("uai-agent-create-collection-action")
 export class UaiAgentCreateCollectionActionElement extends UmbLitElement {
@@ -19,16 +22,28 @@ export class UaiAgentCreateCollectionActionElement extends UmbLitElement {
     @state()
     private _hasWorkflows = false;
 
+    @state()
+    private _templates: UaiAgentTemplateItem[] = [];
+
     override async connectedCallback() {
         super.connectedCallback();
-        const { data } = await tryExecute(this, AgentsService.getAgentWorkflows());
-        this._hasWorkflows = Array.isArray(data) && data.length > 0;
+        const { hasWorkflows, templates } = await getAgentCreateOptions(this);
+        this._hasWorkflows = hasWorkflows;
+        this._templates = templates;
     }
 
     #navigate(agentType: UaiAgentType) {
-        const path = UAI_CREATE_AGENT_WORKSPACE_PATH_PATTERN.generateAbsolute({ agentType });
-        history.pushState(null, "", path);
+        navigateToCreateAgent(agentType);
         this._popoverOpen = false;
+    }
+
+    async #openTemplates() {
+        this._popoverOpen = false;
+        await openAgentCreateOptions(this, {
+            headline: "Create Agent from Template",
+            showAgentTypes: false,
+            templates: this._templates,
+        });
     }
 
     #onTogglePopover() {
@@ -36,14 +51,9 @@ export class UaiAgentCreateCollectionActionElement extends UmbLitElement {
     }
 
     render() {
-        if (!this._hasWorkflows) {
+        if (!this._hasWorkflows && this._templates.length === 0) {
             return html`
-                <uui-button
-                    color="default"
-                    look="outline"
-                    label="Create"
-                    @click=${() => this.#navigate("standard")}
-                >
+                <uui-button color="default" look="outline" label="Create" @click=${() => this.#navigate("standard")}>
                     Create
                 </uui-button>
             `;
@@ -65,9 +75,16 @@ export class UaiAgentCreateCollectionActionElement extends UmbLitElement {
                     <uui-menu-item label="Standard Agent" @click=${() => this.#navigate("standard")}>
                         <uui-icon slot="icon" name="icon-bot"></uui-icon>
                     </uui-menu-item>
-                    <uui-menu-item label="Orchestrated Agent" @click=${() => this.#navigate("orchestrated")}>
-                        <uui-icon slot="icon" name="icon-mindmap"></uui-icon>
-                    </uui-menu-item>
+                    ${this._hasWorkflows
+                        ? html`<uui-menu-item label="Orchestrated Agent" @click=${() => this.#navigate("orchestrated")}>
+                              <uui-icon slot="icon" name="icon-mindmap"></uui-icon>
+                          </uui-menu-item>`
+                        : nothing}
+                    ${this._templates.length > 0
+                        ? html`<uui-menu-item label="From template..." @click=${this.#openTemplates}>
+                              <uui-icon slot="icon" name="icon-document-dashed-line"></uui-icon>
+                          </uui-menu-item>`
+                        : nothing}
                 </umb-popover-layout>
             </uui-popover-container>
         `;

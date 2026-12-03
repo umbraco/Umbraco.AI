@@ -9,6 +9,7 @@ import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { UmbBasicState, UmbObjectState } from "@umbraco-cms/backoffice/observable-api";
 import { UmbEntityContext } from "@umbraco-cms/backoffice/entity";
 import { UmbValidationContext } from "@umbraco-cms/backoffice/validation";
+import { tryExecute } from "@umbraco-cms/backoffice/resources";
 import type { UaiCommand } from "@umbraco-ai/core";
 import { UaiCommandStore, UAI_EMPTY_GUID, UaiEntityDeletedRedirectController } from "@umbraco-ai/core";
 import { UaiAgentDetailRepository } from "../../repository/detail/agent-detail.repository.js";
@@ -16,6 +17,8 @@ import { UAI_AGENT_WORKSPACE_ALIAS, UAI_AGENT_ENTITY_TYPE } from "../../constant
 import type { UaiAgentDetailModel, UaiAgentType } from "../../types.js";
 import { UaiAgentWorkspaceEditorElement } from "./agent-workspace-editor.element.js";
 import { UAI_AGENT_ROOT_WORKSPACE_PATH } from "../agent-root/paths.js";
+import { AgentsService } from "../../../api/sdk.gen.js";
+import { generateAgentAlias } from "./agent-alias.js";
 
 /**
  * Workspace context for editing Agent entities (both standard and orchestrated).
@@ -62,6 +65,18 @@ export class UaiAgentWorkspaceContext
 
         this.routes.setRoutes([
             {
+                path: "create/template/:templateId",
+                component: UaiAgentWorkspaceEditorElement,
+                setup: async (_component, info) => {
+                    await this.scaffoldFromTemplate(decodeURIComponent(info.match.params.templateId));
+                    new UmbWorkspaceIsNewRedirectController(
+                        this,
+                        this,
+                        this.getHostElement().shadowRoot!.querySelector("umb-router-slot")!,
+                    );
+                },
+            },
+            {
                 path: "create/:agentType",
                 component: UaiAgentWorkspaceEditorElement,
                 setup: async (_component, info) => {
@@ -100,6 +115,37 @@ export class UaiAgentWorkspaceContext
         this.resetState();
 
         const { data } = await this.#repository.createScaffold({ agentType });
+        if (data) {
+            this.#unique.setValue(UAI_EMPTY_GUID);
+            this.#model.setValue(data);
+            this.setIsNew(true);
+        }
+    }
+
+    /**
+     * Creates a scaffold for a new standard agent linked to a template. The name, description, alias and
+     * surfaces start from the template; the template's own values are added when the agent runs.
+     * @param templateId - The ID of the installed template.
+     */
+    async scaffoldFromTemplate(templateId: string) {
+        this.resetState();
+
+        const { data: templates } = await tryExecute(this, AgentsService.getAgentTemplates());
+        const template = templates?.find((t) => t.id === templateId);
+        if (!template) {
+            // The template isn't installed (any more): start a plain agent instead.
+            await this.scaffold("standard");
+            return;
+        }
+
+        const { data } = await this.#repository.createScaffold({
+            agentType: "standard",
+            templateId: template.id,
+            name: template.name,
+            alias: generateAgentAlias(template.name),
+            description: template.description ?? null,
+            surfaceIds: [...template.defaultSurfaceIds],
+        });
         if (data) {
             this.#unique.setValue(UAI_EMPTY_GUID);
             this.#model.setValue(data);

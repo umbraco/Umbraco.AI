@@ -1,6 +1,6 @@
-import { html, customElement, css } from "@umbraco-cms/backoffice/external/lit";
+import { html, customElement, css, nothing, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
-import type { UaiAgentType } from "../../types.js";
+import type { UaiAgentTemplateItem, UaiAgentType } from "../../types.js";
 import type {
     UaiAgentCreateOptionsModalData,
     UaiAgentCreateOptionsModalValue,
@@ -11,36 +11,89 @@ export class UaiAgentCreateOptionsModalElement extends UmbModalBaseElement<
     UaiAgentCreateOptionsModalData,
     UaiAgentCreateOptionsModalValue
 > {
-    #onSelect(agentType: UaiAgentType) {
-        this.value = { agentType };
+    #onSelect(value: UaiAgentCreateOptionsModalValue) {
+        this.value = value;
         this.modalContext?.submit();
+    }
+
+    #renderAgentType(agentType: UaiAgentType, name: string, detail: string, icon: string) {
+        return html`
+            <uui-ref-node
+                name=${name}
+                detail=${detail}
+                select-only
+                selectable
+                @selected=${() => this.#onSelect({ agentType })}
+                @open=${() => this.#onSelect({ agentType })}
+            >
+                <umb-icon slot="icon" name=${icon}></umb-icon>
+            </uui-ref-node>
+        `;
+    }
+
+    #renderAgentTypes() {
+        if (this.data?.showAgentTypes === false) return nothing;
+
+        return html`
+            <uui-ref-list>
+                ${this.#renderAgentType(
+                    "standard",
+                    "Standard Agent",
+                    "An agent with instructions, context, and tool permissions",
+                    "icon-bot",
+                )}
+                ${this.data?.hasWorkflows
+                    ? this.#renderAgentType(
+                          "orchestrated",
+                          "Orchestrated Agent",
+                          "A workflow that composes multiple agents into a graph",
+                          "icon-mindmap",
+                      )
+                    : nothing}
+            </uui-ref-list>
+        `;
+    }
+
+    #renderTemplate(template: UaiAgentTemplateItem) {
+        return html`
+            <uui-ref-node
+                name=${template.name}
+                detail=${template.description ?? ""}
+                select-only
+                selectable
+                @selected=${() => this.#onSelect({ templateId: template.id })}
+                @open=${() => this.#onSelect({ templateId: template.id })}
+            >
+                <umb-icon slot="icon" name=${template.icon ?? "icon-bot"}></umb-icon>
+                ${template.warnings.length > 0
+                    ? html`<uui-tag slot="tag" color="warning" look="secondary" title=${template.warnings.join("\n")}>
+                          ${template.warnings.length === 1 ? "1 warning" : `${template.warnings.length} warnings`}
+                      </uui-tag>`
+                    : nothing}
+            </uui-ref-node>
+        `;
+    }
+
+    #renderTemplates() {
+        const templates = this.data?.templates ?? [];
+        if (templates.length === 0) return nothing;
+
+        return html`
+            ${this.data?.showAgentTypes === false ? nothing : html`<h5>From a template</h5>`}
+            <uui-ref-list>
+                ${repeat(
+                    templates,
+                    (template) => template.id,
+                    (template) => this.#renderTemplate(template),
+                )}
+            </uui-ref-list>
+        `;
     }
 
     override render() {
         return html`
-            <uui-dialog-layout headline=${this.data?.headline ?? "Select Agent Type"}>
-                <uui-ref-list>
-                    <uui-ref-node
-                        name="Standard Agent"
-                        detail="An agent with instructions, context, and tool permissions"
-                        select-only
-                        selectable
-                        @selected=${() => this.#onSelect("standard")}
-                        @open=${() => this.#onSelect("standard")}
-                    >
-                        <umb-icon slot="icon" name="icon-bot"></umb-icon>
-                    </uui-ref-node>
-                    <uui-ref-node
-                        name="Orchestrated Agent"
-                        detail="A workflow that composes multiple agents into a graph"
-                        select-only
-                        selectable
-                        @selected=${() => this.#onSelect("orchestrated")}
-                        @open=${() => this.#onSelect("orchestrated")}
-                    >
-                        <umb-icon slot="icon" name="icon-mindmap"></umb-icon>
-                    </uui-ref-node>
-                </uui-ref-list>
+            <uui-dialog-layout headline=${this.data?.headline ?? "Create Agent"}>
+                ${this.#renderAgentTypes()} ${this.#renderTemplates()}
                 <uui-button slot="actions" label="Cancel" @click=${() => this.modalContext?.reject()}>
                     Cancel
                 </uui-button>
@@ -53,6 +106,10 @@ export class UaiAgentCreateOptionsModalElement extends UmbModalBaseElement<
             uui-ref-list {
                 display: block;
                 min-width: 300px;
+            }
+
+            h5 {
+                margin: var(--uui-size-space-5) 0 var(--uui-size-space-2);
             }
         `,
     ];

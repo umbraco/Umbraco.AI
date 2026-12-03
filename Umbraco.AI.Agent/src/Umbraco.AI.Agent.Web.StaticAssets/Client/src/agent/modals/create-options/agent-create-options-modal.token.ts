@@ -1,13 +1,20 @@
 import { UmbModalToken } from "@umbraco-cms/backoffice/modal";
-import type { UaiAgentType } from "../../types.js";
+import type { UaiAgentTemplateItem, UaiAgentType } from "../../types.js";
 
 export interface UaiAgentCreateOptionsModalData {
     headline?: string;
+    /** Whether to offer the agent types. Off when only templates are offered. Defaults to true. */
+    showAgentTypes?: boolean;
+    /** Whether workflows are installed, so orchestrated agents can be created. */
+    hasWorkflows?: boolean;
+    /** The installed templates to offer. */
+    templates?: UaiAgentTemplateItem[];
 }
 
-export interface UaiAgentCreateOptionsModalValue {
-    agentType: UaiAgentType;
-}
+/**
+ * The choice made: an agent type to create a blank agent of, or a template to create a linked agent from.
+ */
+export type UaiAgentCreateOptionsModalValue = { agentType: UaiAgentType } | { templateId: string };
 
 export const UAI_AGENT_CREATE_OPTIONS_MODAL = new UmbModalToken<
     UaiAgentCreateOptionsModalData,

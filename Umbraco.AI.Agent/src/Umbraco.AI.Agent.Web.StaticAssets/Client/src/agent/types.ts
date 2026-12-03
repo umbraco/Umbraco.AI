@@ -88,6 +88,28 @@ export interface UaiWorkflowItem {
     settingsSchema: unknown | null;
 }
 
+// ── Template types ──────────────────────────────────────────────────────
+
+/**
+ * Whether an agent is linked to a template: `none` (not linked), `linked` (template installed) or
+ * `missing` (template not installed, so the agent can't run).
+ */
+export type UaiAgentTemplateStatus = "none" | "linked" | "missing";
+
+/**
+ * An installed agent template that agents can be created from.
+ */
+export interface UaiAgentTemplateItem {
+    id: string;
+    name: string;
+    description: string | null;
+    icon: string | null;
+    /** The surfaces an agent created from the template starts on. */
+    defaultSurfaceIds: string[];
+    /** Problems found with the template, such as tools that aren't installed. It can still be used. */
+    warnings: string[];
+}
+
 // ── Detail and item models ──────────────────────────────────────────────
 
 /**
@@ -108,6 +130,9 @@ export interface UaiAgentDetailModel extends UmbEntityModel {
     config: UaiAgentConfig;
     guardrailIds: string[];
     starterPrompts: UaiStarterPrompt[];
+    /** The template the agent is linked to. Set on create only. */
+    templateId: string | null;
+    templateStatus: UaiAgentTemplateStatus;
     isActive: boolean;
     dateCreated: string | null;
     dateModified: string | null;

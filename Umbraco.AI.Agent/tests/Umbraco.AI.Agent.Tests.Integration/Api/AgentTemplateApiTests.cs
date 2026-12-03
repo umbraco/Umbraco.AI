@@ -37,6 +37,18 @@ public class AgentTemplateApiTests : IAsyncLifetime
     public async Task DisposeAsync() => await _host.DisposeAsync();
 
     [Fact]
+    public async Task GetTemplates_ListsTheInstalledTemplatesWithTheirDefaultSurfacesAndWarnings()
+    {
+        var templates = (await ReadJsonAsync(await _admin.GetAsync($"{Agents}/templates"))).AsArray();
+
+        var template = templates.ShouldHaveSingleItem()!;
+        template["id"]!.GetValue<string>().ShouldBe(TestTemplate.TemplateId);
+        template["name"]!.GetValue<string>().ShouldBe("Test Template");
+        template["defaultSurfaceIds"]!.AsArray().Select(n => n!.GetValue<string>()).ShouldBe(["copilot"]);
+        template["warnings"]!.AsArray().Select(n => n!.GetValue<string>()).ShouldBe(["Tool 'missing-tool' isn't installed."]);
+    }
+
+    [Fact]
     public async Task CreateAgent_FromTemplate_IsLinkedAndReturnsTheTemplateValues()
     {
         // Given an installed template

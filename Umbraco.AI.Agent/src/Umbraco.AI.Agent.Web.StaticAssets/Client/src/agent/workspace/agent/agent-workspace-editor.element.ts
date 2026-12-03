@@ -8,6 +8,7 @@ import { UAI_AGENT_WORKSPACE_CONTEXT } from "./agent-workspace.context-token.js"
 import { UAI_AGENT_WORKSPACE_ALIAS } from "../../constants.js";
 import type { UaiAgentDetailModel } from "../../types.js";
 import { UAI_AGENT_ROOT_WORKSPACE_PATH } from "../agent-root/paths.js";
+import { generateAgentAlias } from "./agent-alias.js";
 import { tryExecute } from "@umbraco-cms/backoffice/resources";
 import { AgentsService } from "../../../api/index.js";
 
@@ -32,6 +33,9 @@ export class UaiAgentWorkspaceEditorElement extends UmbFormControlMixin(UmbLitEl
 
     private _aliasCheckTimeout?: number;
 
+    // A new agent can start with an alias (from a template), which is checked once.
+    #scaffoldAliasChecked = false;
+
     constructor() {
         super();
 
@@ -41,9 +45,12 @@ export class UaiAgentWorkspaceEditorElement extends UmbFormControlMixin(UmbLitEl
 
             this.observe(context.model, (model) => {
                 this._model = model;
+                this.#checkScaffoldAlias();
             });
             this.observe(context.isNew, (isNew) => {
                 this._isNew = isNew;
+                this.#scaffoldAliasChecked = false;
+                this.#checkScaffoldAlias();
                 if (isNew) {
                     requestAnimationFrame(() => {
                         (this.shadowRoot?.querySelector("#name") as HTMLElement)?.focus();
@@ -58,6 +65,12 @@ export class UaiAgentWorkspaceEditorElement extends UmbFormControlMixin(UmbLitEl
         // Register form control elements to enable HTML5 validation
         const nameInput = this.shadowRoot?.querySelector<UUIInputElement>("#name");
         if (nameInput) this.addFormControlElement(nameInput as any);
+    }
+
+    #checkScaffoldAlias() {
+        if (!this._isNew || this.#scaffoldAliasChecked || !this._model?.alias) return;
+        this.#scaffoldAliasChecked = true;
+        this.#checkAliasUniqueness(this._model.alias);
     }
 
     async #checkAliasUniqueness(alias: string): Promise<void> {
@@ -89,15 +102,15 @@ export class UaiAgentWorkspaceEditorElement extends UmbFormControlMixin(UmbLitEl
             // The alias input doesn't seem to support validation styling
             // so we'll record the error against the name input since it's the most relevant field
             // and has the same error (required) when empty
-            const nameInput = this.shadowRoot?.querySelector<UUIInputElement>('#name');
+            const nameInput = this.shadowRoot?.querySelector<UUIInputElement>("#name");
 
             // Add/remove validation message on the workspace validation context
             if (this._aliasExists) {
                 // Set custom validity to trigger :invalid state for visual styling
-                nameInput?.setCustomValidity(this.localize.term('uaiValidation_aliasExists'));
+                nameInput?.setCustomValidity(this.localize.term("uaiValidation_aliasExists"));
             } else {
                 // Clear custom validity
-                nameInput?.setCustomValidity('');
+                nameInput?.setCustomValidity("");
             }
 
             // Trigger validation re-check to update UI
@@ -114,7 +127,7 @@ export class UaiAgentWorkspaceEditorElement extends UmbFormControlMixin(UmbLitEl
 
         // If alias is locked and creating new, generate alias from name
         if (this._aliasLocked && this._isNew) {
-            const alias = this.#generateAlias(name);
+            const alias = generateAgentAlias(name);
             this.#workspaceContext?.handleCommand(
                 new UaiPartialUpdateCommand<UaiAgentDetailModel>({ name, alias }, "name-alias"),
             );
@@ -137,9 +150,7 @@ export class UaiAgentWorkspaceEditorElement extends UmbFormControlMixin(UmbLitEl
         const target = event.composedPath()[0] as UUIInputElement;
         const alias = target.value.toString();
 
-        this.#workspaceContext?.handleCommand(
-            new UaiPartialUpdateCommand<UaiAgentDetailModel>({ alias }, "alias"),
-        );
+        this.#workspaceContext?.handleCommand(new UaiPartialUpdateCommand<UaiAgentDetailModel>({ alias }, "alias"));
 
         // Reset uniqueness flag when user changes value
         this._aliasExists = false;
@@ -155,13 +166,6 @@ export class UaiAgentWorkspaceEditorElement extends UmbFormControlMixin(UmbLitEl
 
     #onToggleAliasLock() {
         this._aliasLocked = !this._aliasLocked;
-    }
-
-    #generateAlias(name: string): string {
-        return name
-            .toLowerCase()
-            .replace(/[^a-z0-9]+/g, "-")
-            .replace(/^-|-$/g, "");
     }
 
     #onActiveChange(e: CustomEvent<{ value: boolean }>) {

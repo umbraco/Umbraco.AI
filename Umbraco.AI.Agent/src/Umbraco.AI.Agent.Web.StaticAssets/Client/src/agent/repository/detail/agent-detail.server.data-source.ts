@@ -53,6 +53,8 @@ export class UaiAgentDetailServerDataSource implements UmbDetailDataSource<UaiAg
                       },
             guardrailIds: [],
             starterPrompts: [],
+            templateId: null,
+            templateStatus: "none",
             isActive: true,
             dateCreated: null,
             dateModified: null,

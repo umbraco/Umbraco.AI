@@ -200,6 +200,7 @@ internal sealed class AgentApiTestHost : IAsyncDisposable
         var controllerTypes = new[]
         {
             typeof(AllAgentController),
+            typeof(AllAgentTemplateController),
             typeof(ByIdOrAliasAgentController),
             typeof(CreateAgentController),
             typeof(UpdateAgentController),
@@ -261,6 +262,8 @@ internal sealed class AgentApiTestHost : IAsyncDisposable
         services.AddSingleton(Mock.Of<Umbraco.AI.Core.RuntimeContext.IAIRuntimeContextScopeProvider>());
         services.AddSingleton(new Umbraco.AI.Core.RuntimeContext.AIRuntimeContextContributorCollection(() => []));
         services.AddSingleton<AIAgentScopeValidator>();
+        services.AddSingleton(Mock.Of<IAIAgentTemplateValidator>(
+            v => v.GetWarnings(It.IsAny<IAIAgentTemplate>()) == new[] { "Tool 'missing-tool' isn't installed." }));
         services.AddSingleton(new Umbraco.AI.Agent.Core.Surfaces.AIAgentSurfaceCollection(() => []));
         services.AddSingleton(new AIAgentTemplateCollection(() => [new TestAgentTemplate()]));
 
@@ -308,7 +311,7 @@ internal sealed class AgentApiTestHost : IAsyncDisposable
         public IReadOnlyList<string> KnowledgeSetIds => ["test-knowledge"];
         public IReadOnlyList<AIStarterPrompt> StarterPrompts => [new AIStarterPrompt { Prompt = "Template starter" }];
         public System.Text.Json.JsonElement? OutputSchema => null;
-        public IReadOnlyList<string> DefaultSurfaceIds => [];
+        public IReadOnlyList<string> DefaultSurfaceIds => ["copilot"];
     }
 
     private sealed class ControllerTypesPart(Type[] types) : ApplicationPart, IApplicationPartTypeProvider

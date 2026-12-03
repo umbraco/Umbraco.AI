@@ -13,6 +13,11 @@ export const UAI_CREATE_AGENT_WORKSPACE_PATH_PATTERN = new UmbPathPattern<{ agen
     UAI_AGENT_WORKSPACE_PATH,
 );
 
+export const UAI_CREATE_AGENT_FROM_TEMPLATE_WORKSPACE_PATH_PATTERN = new UmbPathPattern<{ templateId: string }>(
+    "create/template/:templateId",
+    UAI_AGENT_WORKSPACE_PATH,
+);
+
 export const UAI_EDIT_AGENT_WORKSPACE_PATH_PATTERN = new UmbPathPattern<{ unique: string }>(
     "edit/:unique",
     UAI_AGENT_WORKSPACE_PATH,

@@ -399,3 +399,6 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **03-12-2026** Connector filters add-on values via AISettingsProviderCollection definitions and TryConvert, since SaveSettingsAsync rejects the whole save on a bad key; unknown or wrong-typed keys are skipped with a warning (feature-build, task 44, agent)
 - **03-12-2026** Settings connector ctor gained provider collection and logger params; old 3-arg ctor kept as Obsolete 'Will be removed in v20.' via StaticServiceProvider (feature-build, task 44, agent)
 - **03-12-2026** Agent.Deploy now exports memoryMode as the camelCase name (was a number, reversing T5's note) and reads names or numbers; unknown values import as Off (feature-build, task 45, agent)
+- **03-12-2026** T27 floors assume the next minors (Core 18.10.0, Agent/Prompt 18.6.0, Agent.Deploy 18.3.0 line, Agent.UI 18.5.0) because branch version.json files are stale vs v18/dev (feature-build, task 27, agent)
+- **03-12-2026** T27 raised the Agent.UI floor to 18.5.0 (NuGet root + @umbraco-ai/agent-ui ^18.5.0) for Workspace/Copilot, which need the remember/forget notes from T20; not in the plan list (feature-build, task 27, agent)
+- **03-12-2026** T27 also raised Umbraco.AI.Search's Core/Startup override to 18.10.0 to stay level with the root Core floor, per its comment (feature-build, task 27, agent)

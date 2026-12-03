@@ -509,7 +509,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Shipping
 
-- [ ] **T27** - story: MEM-01 (all). Cross-product floors, NuGet and npm:
+- [x] **T27** - story: MEM-01 (all). Cross-product floors, NuGet and npm:
   - Agent and Prompt: `Umbraco.AI.Core` floor to the core version with the settings extension,
     personal context, `UnattendedRun` and the erase notification.
   - Workspace: `Umbraco.AI.Agent` floor to the version with the space hook.

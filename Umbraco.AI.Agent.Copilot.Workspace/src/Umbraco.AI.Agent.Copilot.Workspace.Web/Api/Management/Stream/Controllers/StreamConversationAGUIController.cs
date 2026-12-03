@@ -13,6 +13,7 @@ using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Agents.Selection;
 using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Surfaces;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.AGUI.Streaming;
 using Umbraco.AI.Core.Contexts.Resolvers;
@@ -260,7 +261,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
 
     /// <summary>
     /// Resolves the conversation's explicitly stored agent (by id or alias), when it names one that can
-    /// still run in Workspace: usable by the current user, active, opted in to the <c>copilot-workspace</c> surface, and allowed by its
+    /// still run in Workspace: usable by the current user, active, not missing its template, opted in to the <c>copilot-workspace</c> surface, and allowed by its
     /// scope rules. Returns null for an unset/"auto" conversation, or a named agent that is missing or
     /// unavailable - every such case falls back to auto-selection (SPEC "Copilot Workspace" 1-2).
     /// </summary>
@@ -271,7 +272,16 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             return null;
         }
 
-        var agent = await CopilotWorkspaceAgentAvailability.FindAgentForUseAsync(_agentService, idOrAlias!, cancellationToken);
+        AIAgent? agent;
+        try
+        {
+            agent = await CopilotWorkspaceAgentAvailability.FindAgentForUseAsync(_agentService, idOrAlias!, cancellationToken);
+        }
+        catch (AIAgentTemplateNotInstalledException)
+        {
+            // An agent whose template isn't installed can't run: treat it like any other unavailable agent.
+            return null;
+        }
 
         return agent is not null && CopilotWorkspaceAgentAvailability.IsAvailable(agent, _scopeValidator, _surfaces)
             ? agent

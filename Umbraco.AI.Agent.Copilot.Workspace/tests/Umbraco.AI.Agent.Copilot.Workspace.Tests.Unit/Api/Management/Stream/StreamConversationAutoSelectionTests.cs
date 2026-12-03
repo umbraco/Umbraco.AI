@@ -23,6 +23,7 @@ using Umbraco.AI.Agent.Core.Agents.Selection;
 using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Agent.Core.Surfaces;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.Core.RuntimeContext;
@@ -242,6 +243,38 @@ public class StreamConversationAutoSelectionTests
         public void RunsTheSelectedAgentInstead() => _harness.StreamedAgentId.ShouldBe(AgentA.Id);
     }
 
+    public class GivenANamedAgentWhoseTemplateIsNotInstalled
+    {
+        private static readonly UmbracoAIAgent Orphan = CreateOrphan();
+
+        private readonly Harness _harness;
+        private readonly IResult _result;
+
+        public GivenANamedAgentWhoseTemplateIsNotInstalled()
+        {
+            // The agent can't run until its template is installed again, so it's treated like any other
+            // unavailable agent: the run falls back to auto-selection rather than failing.
+            _harness = new Harness(
+                agentIdOrAlias: Orphan.Id.ToString(),
+                selection: new AIAgentSelectionResult(AgentA, AIAgentSelectorIds.Llm, null),
+                agentMissingItsTemplate: Orphan);
+            _result = _harness.StreamAsync().GetAwaiter().GetResult();
+        }
+
+        [Fact]
+        public void IsNotRefused() => _result.ShouldNotBeOfType<ProblemHttpResult>();
+
+        [Fact]
+        public void RunsTheSelectedAgentInstead() => _harness.StreamedAgentId.ShouldBe(AgentA.Id);
+
+        private static UmbracoAIAgent CreateOrphan()
+        {
+            var agent = CreateAgent("ffffffff-0000-0000-0000-000000000006", "agent-f");
+            agent.TemplateId = "removed-template";
+            return agent;
+        }
+    }
+
     public class GivenAClientThatSendsItsOwnThreadId
     {
         private readonly Harness _harness;
@@ -366,7 +399,8 @@ public class StreamConversationAutoSelectionTests
             UmbracoAIAgent? explicitAgent = null,
             Guid? lastAssistantAgentId = null,
             string? lastUserMessageText = null,
-            UmbracoAIAgent? limitedAgent = null)
+            UmbracoAIAgent? limitedAgent = null,
+            UmbracoAIAgent? agentMissingItsTemplate = null)
         {
             var conversationService = new Mock<IAIConversationService>();
             conversationService
@@ -395,6 +429,13 @@ public class StreamConversationAutoSelectionTests
                 AgentService
                     .Setup(x => x.GetAgentForUseAsync(limitedAgent.Id, It.IsAny<CancellationToken>()))
                     .ThrowsAsync(new AIAgentNotAvailableException(limitedAgent.Id));
+            }
+
+            if (agentMissingItsTemplate is not null)
+            {
+                AgentService
+                    .Setup(x => x.GetAgentForUseAsync(agentMissingItsTemplate.Id, It.IsAny<CancellationToken>()))
+                    .ThrowsAsync(new AIAgentTemplateNotInstalledException(agentMissingItsTemplate.TemplateId!));
             }
 
             AgentService
@@ -443,7 +484,7 @@ public class StreamConversationAutoSelectionTests
                 messageConverter.Object,
                 toolConverter.Object,
                 historyProvider,
-                new AIAgentScopeValidator(),
+                new AIAgentScopeValidator(new Umbraco.AI.Agent.Core.Templates.AIAgentTemplateCollection(() => [])),
                 new AIAgentSurfaceCollection(() => [new CopilotWorkspaceAgentSurface()]));
         }
 

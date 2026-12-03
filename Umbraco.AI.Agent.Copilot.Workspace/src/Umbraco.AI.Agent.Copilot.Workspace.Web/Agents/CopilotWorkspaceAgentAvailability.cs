@@ -37,6 +37,7 @@ internal static class CopilotWorkspaceAgentAvailability
     /// Looks up a named agent by id (GUID) or alias so it can be run. Returns null when it does not exist.
     /// </summary>
     /// <exception cref="AIAgentNotAvailableException">The agent exists but is limited to user groups the current user is not in.</exception>
+    /// <exception cref="Umbraco.AI.Agent.Core.Templates.AIAgentTemplateNotInstalledException">The agent's template isn't installed.</exception>
     public static async Task<AIAgent?> FindAgentForUseAsync(
         IAIAgentService agentService,
         string agentIdOrAlias,
@@ -46,7 +47,7 @@ internal static class CopilotWorkspaceAgentAvailability
             : await agentService.GetAgentForUseByAliasAsync(agentIdOrAlias, cancellationToken);
 
     /// <summary>
-    /// Whether the agent can run on the Copilot Workspace surface: active, opted in via
+    /// Whether the agent can run on the Copilot Workspace surface: active, not missing its template, opted in via
     /// <see cref="AIAgent.SurfaceIds"/>, and allowed by its scope rules. Delegates to the shared
     /// Agent.Core rule so the Workspace can't drift from the other surfaces.
     /// </summary>

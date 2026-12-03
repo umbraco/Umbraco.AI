@@ -22,6 +22,8 @@ export interface UaiPromptDetailModel extends UmbEntityModel {
     scope: UaiPromptScope | null;
     isActive: boolean;
     includeEntityContext: boolean;
+    /** Adds the running user's own contexts and resources. Prompts default off. */
+    includePersonalContext: boolean;
     optionCount: number;
     guardrailIds: string[];
     dateCreated: string | null;

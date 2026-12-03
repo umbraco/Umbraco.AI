@@ -38,6 +38,7 @@ internal static class AIPromptEntityFactory
             Tags = tags,
             IsActive = entity.IsActive,
             IncludeEntityContext = entity.IncludeEntityContext,
+            IncludePersonalContext = entity.IncludePersonalContext,
             OptionCount = entity.OptionCount,
             DisplayMode = (AIPromptDisplayMode)entity.DisplayMode,
             Scope = scope,
@@ -68,6 +69,7 @@ internal static class AIPromptEntityFactory
             Tags = SerializeTags(aiPrompt.Tags),
             IsActive = aiPrompt.IsActive,
             IncludeEntityContext = aiPrompt.IncludeEntityContext,
+            IncludePersonalContext = aiPrompt.IncludePersonalContext,
             OptionCount = aiPrompt.OptionCount,
             DisplayMode = (int)aiPrompt.DisplayMode,
             Scope = SerializeScope(aiPrompt.Scope),
@@ -95,6 +97,7 @@ internal static class AIPromptEntityFactory
         entity.Tags = SerializeTags(aiPrompt.Tags);
         entity.IsActive = aiPrompt.IsActive;
         entity.IncludeEntityContext = aiPrompt.IncludeEntityContext;
+        entity.IncludePersonalContext = aiPrompt.IncludePersonalContext;
         entity.OptionCount = aiPrompt.OptionCount;
         entity.DisplayMode = (int)aiPrompt.DisplayMode;
         entity.Scope = SerializeScope(aiPrompt.Scope);

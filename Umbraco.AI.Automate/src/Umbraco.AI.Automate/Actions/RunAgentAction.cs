@@ -238,6 +238,8 @@ public sealed class RunAgentAction : ActionBase<RunAgentSettings, object>, IPubl
             additionalProperties.TryAdd(
                 CoreConstants.ContextKeys.LogKeys,
                 new[] { Constants.ContextKeys.RunId, Constants.ContextKeys.ThreadId });
+            // An automation run is unattended: it never loads the service account's memories or personal context.
+            additionalProperties[CoreConstants.ContextKeys.UnattendedRun] = true;
 
             var options = new AIAgentExecutionOptions
             {

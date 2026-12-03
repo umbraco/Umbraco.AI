@@ -53,6 +53,14 @@ internal interface IAIConversationShareRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Whether any share row exists for a conversation, <em>including revoked ones</em> (rows are
+    /// soft-revoked, never deleted). No ownership or recipient filtering.
+    /// </summary>
+    Task<bool> AnyByConversationAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets a paged list of every active (non-revoked) share where <paramref name="viewerUserKey"/> is
     /// the recipient, newest first, optionally filtered by <paramref name="search"/> — the recipient's
     /// own "shared with me" list. Each result carries the owning conversation's own summary fields

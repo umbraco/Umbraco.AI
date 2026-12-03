@@ -200,7 +200,7 @@ export class UaiChatMessageElement extends UmbLitElement {
                 ${repeat(
                     this.message.toolCalls,
                     (tc) => tc.id,
-                    (tc) => html`<uai-tool-renderer .toolCall=${tc}></uai-tool-renderer>`,
+                    (tc) => html`<uai-tool-renderer .toolCall=${tc} ?readonly=${this.readonly}></uai-tool-renderer>`,
                 )}
             </div>
         `;
@@ -232,7 +232,8 @@ export class UaiChatMessageElement extends UmbLitElement {
         return html`
             <div class="message ${this.message.role}">
                 <div class="message-content">
-                    ${this.#renderAgentAttribution()} ${this.#renderContent()} ${this.#renderToolCalls()} ${this.#renderActions()}
+                    ${this.#renderAgentAttribution()} ${this.#renderContent()} ${this.#renderToolCalls()}
+                    ${this.#renderActions()}
                 </div>
             </div>
         `;

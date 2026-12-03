@@ -398,7 +398,8 @@ public class AIAgentFactoryApprovalTests
             scopeCollection,
             functionFactoryMock.Object,
             workflowCollection,
-            surfaceCollection);
+            surfaceCollection,
+            AIAgentFactoryMemoryTests.MemoryFactory());
     }
 
     private static UmbracoAIAgent CreateAgent(IReadOnlyList<string> allowedToolIds)

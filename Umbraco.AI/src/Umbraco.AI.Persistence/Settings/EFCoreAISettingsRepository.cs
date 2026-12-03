@@ -11,9 +11,14 @@ internal sealed class EFCoreAISettingsRepository : IAISettingsRepository
 {
     private readonly IEFCoreScopeProvider<UmbracoAIDbContext> _scopeProvider;
 
-    public EFCoreAISettingsRepository(IEFCoreScopeProvider<UmbracoAIDbContext> scopeProvider)
+    private readonly AISettingsProviderCollection _providers;
+
+    public EFCoreAISettingsRepository(
+        IEFCoreScopeProvider<UmbracoAIDbContext> scopeProvider,
+        AISettingsProviderCollection providers)
     {
         _scopeProvider = scopeProvider;
+        _providers = providers;
     }
 
     /// <inheritdoc />
@@ -25,7 +30,7 @@ internal sealed class EFCoreAISettingsRepository : IAISettingsRepository
             await db.Settings.ToListAsync(cancellationToken));
 
         scope.Complete();
-        return AISettingsFactory.BuildDomain(entities);
+        return AISettingsFactory.BuildDomain(entities, _providers.GetDefinitions());
     }
 
     /// <inheritdoc />
@@ -43,7 +48,7 @@ internal sealed class EFCoreAISettingsRepository : IAISettingsRepository
             var existingDict = existingEntities.ToDictionary(e => e.Key, e => e);
 
             // Build updated entities
-            var updatedEntities = AISettingsFactory.BuildEntities(settings, existingEntities, userId).ToList();
+            var updatedEntities = AISettingsFactory.BuildEntities(settings, existingEntities, userId, _providers.GetDefinitions()).ToList();
 
             foreach (var entity in updatedEntities)
             {
@@ -60,10 +65,12 @@ internal sealed class EFCoreAISettingsRepository : IAISettingsRepository
             }
 
             await db.SaveChangesAsync(cancellationToken);
-            return updatedEntities;
+
+            // Return every row, not just the saved ones, so keys this save didn't touch stay in the result.
+            return existingEntities.Concat(updatedEntities.Where(e => !existingDict.ContainsKey(e.Key))).ToList();
         });
 
         scope.Complete();
-        return AISettingsFactory.BuildDomain(updatedEntities);
+        return AISettingsFactory.BuildDomain(updatedEntities, _providers.GetDefinitions());
     }
 }

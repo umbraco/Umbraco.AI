@@ -19,6 +19,7 @@ using Umbraco.AI.Core.Chat.Middleware;
 using Umbraco.AI.Core.Contexts.Resolvers;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.Tools.Scopes;
+using Umbraco.AI.Core.UserData;
 using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Hosting;
@@ -166,6 +167,7 @@ public static class UmbracoBuilderExtensions
         builder.AISettingsProviders().Add<AIMemorySettings>();
         AddAIMemoryServices(builder.Services);
         builder.AddNotificationAsyncHandler<UserDeletedNotification, UserDeletedMemoryHandler>();
+        builder.AddNotificationAsyncHandler<AIUserDataErasingNotification, UserDataErasingMemoryHandler>();
         builder.AddNotificationAsyncHandler<AIAgentDeletedNotification, AgentDeletedMemoryHandler>();
 
         // Auto-discover agent workflows via [AIAgentWorkflow] attribute

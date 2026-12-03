@@ -1,6 +1,7 @@
 import type { ManifestUaiSettingsPanel, ManifestUaiUserProfileProperty } from "@umbraco-ai/core";
 import type { ManifestUserProfileApp } from "@umbraco-cms/backoffice/current-user";
 import { memoryModalManifests } from "./modals/manifests.js";
+import { memoryUserDataManifests } from "./user-data/manifests.js";
 
 const settingsPanels: Array<ManifestUaiSettingsPanel> = [
     {
@@ -49,4 +50,5 @@ export const memoryManifests = [
     ...userProfileProperties,
     ...userProfileApps,
     ...memoryModalManifests,
+    ...memoryUserDataManifests,
 ];

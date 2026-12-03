@@ -93,6 +93,8 @@ export default {
             "Nothing is saved yet. Agents can remember facts about you, used by every agent, and things from your private chats with each agent. They will show up here.",
         loadFailed: "Your memories couldn't be loaded.",
         preferenceSaveFailed: "Your choice couldn't be saved.",
+        eraseItem: '"About you" and agent memories',
+        eraseItemNote: "Memories they saved in projects and shared chats stay with those spaces.",
     },
     uaiAgentSurface: {
         automationsLabel: "Automations",

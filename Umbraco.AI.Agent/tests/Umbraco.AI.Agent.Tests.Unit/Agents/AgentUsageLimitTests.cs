@@ -231,7 +231,7 @@ public class AgentUsageLimitTests
         var surface = new Mock<IAIAgentSurface>();
         surface.SetupGet(x => x.SupportedScopeDimensions).Returns(["section"]);
         var context = new AgentAvailabilityContext { Surface = "copilot", Section = "content" };
-        var validator = new AIAgentScopeValidator();
+        var validator = new AIAgentScopeValidator(new Umbraco.AI.Agent.Core.Templates.AIAgentTemplateCollection(() => []));
         var listed = (await harness.Service.GetAgentsBySurfaceAsync("copilot"))
             .Where(a => validator.IsAgentAvailable(a, context, surface.Object))
             .ToList();

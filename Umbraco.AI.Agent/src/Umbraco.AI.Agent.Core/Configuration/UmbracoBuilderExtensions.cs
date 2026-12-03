@@ -12,6 +12,7 @@ using Umbraco.AI.Agent.Core.Models;
 using Umbraco.AI.Agent.Core.RuntimeContext;
 using Umbraco.AI.Agent.Core.Surfaces;
 using Umbraco.AI.Agent.Core.Telemetry;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Core.Workflows;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Core.Chat.Middleware;
@@ -157,6 +158,12 @@ public static class UmbracoBuilderExtensions
         // Auto-discover agent workflows via [AIAgentWorkflow] attribute
         builder.AIAgentWorkflows()
             .Add(() => builder.TypeLoader.GetTypesWithAttribute<IAIAgentWorkflow, AIAgentWorkflowAttribute>(cache: true));
+
+        // Auto-discover agent templates via [AIAgentTemplate] attribute; warnings are logged once started
+        builder.AIAgentTemplates()
+            .Add(() => builder.TypeLoader.GetTypesWithAttribute<IAIAgentTemplate, AIAgentTemplateAttribute>(cache: true));
+        builder.Services.AddSingleton<IAIAgentTemplateValidator, AIAgentTemplateValidator>();
+        builder.AddNotificationHandler<UmbracoApplicationStartedNotification, AIAgentTemplateStartupNotificationHandler>();
 
         // Usage telemetry - contributes anonymous aggregate counts to the CMS telemetry report
         builder.Services.AddTransient<IDetailedTelemetryProvider, AIAgentUsageTelemetryProvider>();

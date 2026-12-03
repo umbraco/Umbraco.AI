@@ -9,6 +9,7 @@ using Microsoft.Extensions.Logging;
 
 using Umbraco.AI.Agent.Core;
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Automate.Helpers;
 using Umbraco.AI.Automate.Security;
 using Umbraco.AI.Automate.Triggers;
@@ -43,6 +44,7 @@ public sealed class RunAgentAction : ActionBase<RunAgentSettings, object>, IPubl
     private readonly IAutomationActionAuthorizer _authorizer;
     private readonly AgentAccessChecker _accessChecker;
     private readonly IAIAgentUnrestrictedReader _unrestrictedReader;
+    private readonly AIAgentTemplateCollection _templateCollection;
     private readonly ILogger<RunAgentAction> _logger;
 
     /// <summary>
@@ -90,7 +92,8 @@ public sealed class RunAgentAction : ActionBase<RunAgentSettings, object>, IPubl
             authorizer,
             StaticServiceProvider.Instance.GetRequiredService<AgentAccessChecker>(),
             StaticServiceProvider.Instance.GetRequiredService<IAIAgentUnrestrictedReader>(),
-            logger)
+            logger,
+            StaticServiceProvider.Instance.GetRequiredService<AIAgentTemplateCollection>())
     {
     }
 
@@ -104,11 +107,13 @@ public sealed class RunAgentAction : ActionBase<RunAgentSettings, object>, IPubl
         IAutomationActionAuthorizer authorizer,
         AgentAccessChecker accessChecker,
         IAIAgentUnrestrictedReader unrestrictedReader,
-        ILogger<RunAgentAction> logger)
+        ILogger<RunAgentAction> logger,
+        AIAgentTemplateCollection? templateCollection = null)
         : base(infrastructure)
     {
         _accessChecker = accessChecker;
         _unrestrictedReader = unrestrictedReader;
+        _templateCollection = templateCollection ?? new AIAgentTemplateCollection(() => []);
         _agentService = agentService;
         _userService = userService;
         _mediaService = mediaService;
@@ -130,7 +135,7 @@ public sealed class RunAgentAction : ActionBase<RunAgentSettings, object>, IPubl
             return null;
         }
 
-        return await AgentOutputSchemaHelper.GetOutputSchemaAsync(_unrestrictedReader, settings.AgentId, cancellationToken);
+        return await AgentOutputSchemaHelper.GetOutputSchemaAsync(_unrestrictedReader, settings.AgentId, _templateCollection, cancellationToken);
     }
 
     /// <summary>

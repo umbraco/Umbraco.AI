@@ -1,16 +1,22 @@
 using System.Diagnostics;
 using System.Text.Json;
+
+using Microsoft.Extensions.DependencyInjection;
+
+using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.AGUI;
+using Umbraco.AI.Agent.Core.Templates;
+using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Events.Lifecycle;
 using Umbraco.AI.AGUI.Events.Messages;
 using Umbraco.AI.AGUI.Events.Tools;
 using Umbraco.AI.AGUI.Models;
-using Umbraco.AI.Agent.Core.AGUI;
-using Umbraco.AI.Agent.Core.Agents;
-using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Tests;
+using Umbraco.Cms.Core.DependencyInjection;
+
 using AIConstants = Umbraco.AI.Core.Constants;
 
 namespace Umbraco.AI.Agent.Core.Tests;
@@ -26,6 +32,7 @@ public class AgentTestFeature : AITestFeatureBase<AgentTestFeatureConfig>
     private readonly IAGUIContextConverter _contextConverter;
     private readonly IAIRuntimeContextScopeProvider _scopeProvider;
     private readonly AIRuntimeContextContributorCollection _contributors;
+    private readonly AIAgentTemplateCollection _templateCollection;
 
     /// <inheritdoc />
     public override string Description => "Tests agent execution with messages, tools, and context";
@@ -33,21 +40,41 @@ public class AgentTestFeature : AITestFeatureBase<AgentTestFeatureConfig>
     /// <summary>
     /// Initializes a new instance of the <see cref="AgentTestFeature"/> class.
     /// </summary>
-    /// <summary>
-    /// Initializes a new instance of the <see cref="AgentTestFeature"/> class.
-    /// </summary>
+    [Obsolete("Use the constructor that takes an AIAgentTemplateCollection instead. Will be removed in v21.")]
     public AgentTestFeature(
         IAIAgentService agentService,
         IAGUIContextConverter contextConverter,
         IAIRuntimeContextScopeProvider scopeProvider,
         AIRuntimeContextContributorCollection contributors,
         IAITestFeatureInfrastructure infrastructure)
+        : this(
+            agentService,
+            contextConverter,
+            scopeProvider,
+            contributors,
+            infrastructure,
+            StaticServiceProvider.Instance.GetRequiredService<AIAgentTemplateCollection>())
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AgentTestFeature"/> class.
+    /// </summary>
+    [ActivatorUtilitiesConstructor]
+    public AgentTestFeature(
+        IAIAgentService agentService,
+        IAGUIContextConverter contextConverter,
+        IAIRuntimeContextScopeProvider scopeProvider,
+        AIRuntimeContextContributorCollection contributors,
+        IAITestFeatureInfrastructure infrastructure,
+        AIAgentTemplateCollection templateCollection)
         : base(infrastructure)
     {
         _agentService = agentService;
         _contextConverter = contextConverter;
         _scopeProvider = scopeProvider;
         _contributors = contributors;
+        _templateCollection = templateCollection;
     }
 
     /// <summary>
@@ -143,9 +170,11 @@ public class AgentTestFeature : AITestFeatureBase<AgentTestFeatureConfig>
                 systemParts.Add(string.Join("\n\n", scope.Context.SystemMessageParts));
             }
 
-            if (!string.IsNullOrEmpty(agent?.GetStandardConfig()?.Instructions))
+            // A linked agent's instructions start with its template's.
+            var instructions = agent?.GetEffectiveStandardConfig(_templateCollection)?.Instructions;
+            if (!string.IsNullOrEmpty(instructions))
             {
-                systemParts.Add(agent.GetStandardConfig()!.Instructions!);
+                systemParts.Add(instructions);
             }
 
             if (systemParts.Count > 0)

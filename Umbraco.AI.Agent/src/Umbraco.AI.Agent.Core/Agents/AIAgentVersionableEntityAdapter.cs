@@ -45,6 +45,7 @@ internal sealed class AIAgentVersionableEntityAdapter : AIVersionableEntityAdapt
             SurfaceIds = entity.SurfaceIds.Count > 0 ? string.Join(',', entity.SurfaceIds) : null,
             entity.Scope,
             Config = AIAgentConfigSerializer.Serialize(entity.Config),
+            entity.TemplateId,
             StarterPrompts = entity.StarterPrompts,
             entity.IsActive,
             entity.Version,
@@ -142,6 +143,9 @@ internal sealed class AIAgentVersionableEntityAdapter : AIVersionableEntityAdapt
                 AllowedUserGroupIds = allowedUserGroupIds,
                 Scope = scope,
                 Config = AIAgentConfigSerializer.Deserialize(agentType, configJson),
+                // Absent in snapshots taken before templates existed: those agents weren't linked.
+                TemplateId = root.TryGetProperty("templateId", out var templateIdEl) && templateIdEl.ValueKind == JsonValueKind.String
+                    ? templateIdEl.GetString() : null,
                 StarterPrompts = starterPrompts,
                 IsActive = root.GetProperty("isActive").GetBoolean(),
                 Version = root.GetProperty("version").GetInt32(),
@@ -238,6 +242,11 @@ internal sealed class AIAgentVersionableEntityAdapter : AIVersionableEntityAdapt
                 "StarterPrompts",
                 from.StarterPrompts.Count > 0 ? $"{from.StarterPrompts.Count} starter(s)" : "(none)",
                 to.StarterPrompts.Count > 0 ? $"{to.StarterPrompts.Count} starter(s)" : "(none)"));
+        }
+
+        if (!string.Equals(from.TemplateId, to.TemplateId, StringComparison.OrdinalIgnoreCase))
+        {
+            changes.Add(new AIValueChange("TemplateId", from.TemplateId ?? "(none)", to.TemplateId ?? "(none)"));
         }
 
         if (from.IsActive != to.IsActive)

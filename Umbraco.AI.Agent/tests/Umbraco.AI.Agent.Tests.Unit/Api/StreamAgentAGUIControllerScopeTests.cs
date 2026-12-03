@@ -1,17 +1,22 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.HttpResults;
 using Microsoft.AspNetCore.Mvc;
+
 using Moq;
+
 using Shouldly;
-using Umbraco.AI.Agent.Core.AGUI;
+
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Agents.Selection;
+using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Surfaces;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Controllers;
 using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Web.Api.Common.Models;
+
 using Xunit;
+
 using AgentConstants = Umbraco.AI.Agent.Core.Constants;
 using CoreConstants = Umbraco.AI.Core.Constants;
 using UmbracoAIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
@@ -241,7 +246,7 @@ public class StreamAgentAGUIControllerScopeTests
             toolConverterMock.Object,
             scopeProviderMock.Object,
             new AIRuntimeContextContributorCollection(() => []),
-            new AIAgentScopeValidator(),
+            new AIAgentScopeValidator(new Umbraco.AI.Agent.Core.Templates.AIAgentTemplateCollection(() => [])),
             new AIAgentSurfaceCollection(() => [new TestSurface()]));
     }
 

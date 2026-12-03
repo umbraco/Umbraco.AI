@@ -216,7 +216,7 @@ internal static class AgentSelectionTestBuilders
             return new AIAgentSelectionService(
                 agentService.Object,
                 new AIAgentSurfaceCollection(() => [new TestSurface()]),
-                new AIAgentScopeValidator(),
+                new AIAgentScopeValidator(new Umbraco.AI.Agent.Core.Templates.AIAgentTemplateCollection(() => [])),
                 new AIAgentSelectorCollection(() => _selectors),
                 eventAggregator.Object,
                 NullLogger<AIAgentSelectionService>.Instance,

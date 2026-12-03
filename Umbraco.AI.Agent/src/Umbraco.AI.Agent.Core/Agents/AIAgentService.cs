@@ -13,6 +13,7 @@ using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Chat;
 using Umbraco.AI.Agent.Core.InlineAgents;
 using Umbraco.AI.Agent.Core.Security;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Events.Lifecycle;
@@ -48,12 +49,12 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
     /// Maximum number of starter prompts an agent can carry. Also the chip window, so a single
     /// selected agent fits on one page.
     /// </summary>
-    private const int MaxStarterPrompts = 4;
+    internal const int MaxStarterPrompts = 4;
 
     /// <summary>
     /// Maximum length, in characters, of a single starter prompt.
     /// </summary>
-    private const int MaxStarterPromptLength = 200;
+    internal const int MaxStarterPromptLength = 200;
 
     private readonly IAIAgentRepository _repository;
     private readonly IAIEntityVersionService _versionService;
@@ -68,6 +69,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
     private readonly IAIGuardrailService _guardrailService;
     private readonly IAIContextService _contextService;
     private readonly IEventAggregator _eventAggregator;
+    private readonly AIAgentTemplateCollection _templateCollection;
     private readonly ILoggerFactory? _loggerFactory;
     private readonly ILogger _logger;
 
@@ -85,7 +87,8 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         IEventAggregator eventAggregator,
         IAIPermissionService permissionService,
         IBackOfficeSecurityAccessor? backOfficeSecurityAccessor = null,
-        ILoggerFactory? loggerFactory = null)
+        ILoggerFactory? loggerFactory = null,
+        AIAgentTemplateCollection? templateCollection = null)
     {
         _repository = repository;
         _versionService = versionService;
@@ -98,6 +101,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         _guardrailService = guardrailService;
         _contextService = contextService;
         _eventAggregator = eventAggregator;
+        _templateCollection = templateCollection ?? new AIAgentTemplateCollection(() => []);
         _permissionService = permissionService;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _loggerFactory = loggerFactory;
@@ -181,7 +185,9 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         CancellationToken cancellationToken = default)
         => _repository.GetPagedAsync(
             skip, take, filter, profileId, surfaceId, isActive, agentType,
-            GetUsableByGroupKeys(includeRestricted), cancellationToken);
+            GetUsableByGroupKeys(includeRestricted),
+            isActive == true ? InstalledTemplateIds : null,
+            cancellationToken);
 
     /// <inheritdoc />
     public Task<(IEnumerable<AIAgent> Items, int Total)> GetAgentsPagedAsync(
@@ -197,12 +203,16 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
     {
         ArgumentNullException.ThrowIfNull(userGroupIds);
 
-        return _repository.GetPagedAsync(skip, take, filter, profileId, surfaceId, isActive, agentType, userGroupIds, cancellationToken);
+        return _repository.GetPagedAsync(
+            skip, take, filter, profileId, surfaceId, isActive, agentType, userGroupIds,
+            isActive == true ? InstalledTemplateIds : null,
+            cancellationToken);
     }
 
     /// <inheritdoc />
     public Task<IEnumerable<AIAgent>> GetAgentsBySurfaceAsync(string surfaceId, CancellationToken cancellationToken = default)
-        => _repository.GetBySurfaceAsync(surfaceId, GetUsableByGroupKeys(includeRestricted: false), cancellationToken);
+        => _repository.GetBySurfaceAsync(
+            surfaceId, GetUsableByGroupKeys(includeRestricted: false), InstalledTemplateIds, cancellationToken);
 
     /// <inheritdoc />
     public Task<AIAgent?> GetAgentUnrestrictedAsync(Guid id, CancellationToken cancellationToken = default)
@@ -247,20 +257,51 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         if (agent is not null)
         {
             EnsureAgentAvailable(agent, new AIAgentExecutionOptions());
+            EnsureTemplateInstalled(agent);
         }
 
         return agent;
     }
 
+    /// <summary>
+    /// Refuses an agent linked to a template that isn't installed: it can't run until the template's package is
+    /// installed again, or it's detached.
+    /// </summary>
+    /// <exception cref="AIAgentTemplateNotInstalledException">Thrown if the agent's template isn't installed.</exception>
+    private void EnsureTemplateInstalled(AIAgent agent)
+    {
+        if (agent.GetTemplateStatus(_templateCollection) == AIAgentTemplateStatus.Missing)
+        {
+            throw new AIAgentTemplateNotInstalledException(agent.TemplateId!);
+        }
+    }
+
+    /// <summary>
+    /// The IDs of the installed templates, for leaving agents whose template is missing out of runnable lists.
+    /// </summary>
+    private IReadOnlyCollection<string> InstalledTemplateIds => _templateCollection.Select(t => t.Id).ToArray();
+
     /// <inheritdoc />
     public Task<AIAgent> SaveAgentAsync(AIAgent agent, CancellationToken cancellationToken = default)
-        => SaveAgentCoreAsync(agent, enforceUserGroupRule: true, cancellationToken);
+        => SaveAgentCoreAsync(agent, enforceUserGroupRule: true, enforceTemplateRules: true, cancellationToken);
 
     /// <inheritdoc />
     public Task<AIAgent> SaveAgentUnrestrictedAsync(AIAgent agent, CancellationToken cancellationToken = default)
-        => SaveAgentCoreAsync(agent, enforceUserGroupRule: false, cancellationToken);
+        => SaveAgentCoreAsync(agent, enforceUserGroupRule: false, enforceTemplateRules: false, cancellationToken);
 
-    private async Task<AIAgent> SaveAgentCoreAsync(AIAgent agent, bool enforceUserGroupRule, CancellationToken cancellationToken)
+    /// <param name="agent">The agent to save.</param>
+    /// <param name="enforceUserGroupRule">Whether the current user must be allowed to change the user group lists.</param>
+    /// <param name="enforceTemplateRules">
+    /// Whether a new agent's template must be installed, and an existing agent's <see cref="AIAgent.TemplateId"/>
+    /// must stay as stored. Off for a Deploy import, which carries the template link as exported, whether or
+    /// not the template is installed here.
+    /// </param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    private async Task<AIAgent> SaveAgentCoreAsync(
+        AIAgent agent,
+        bool enforceUserGroupRule,
+        bool enforceTemplateRules,
+        CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(agent);
         ArgumentException.ThrowIfNullOrWhiteSpace(agent.Alias);
@@ -298,6 +339,8 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         var userId = _backOfficeSecurityAccessor?.BackOfficeSecurity?.CurrentUser?.Key;
 
         var existing = await _repository.GetByIdAsync(agent.Id, cancellationToken);
+
+        ApplyTemplateRules(agent, existing, enforceTemplateRules);
 
         // Group list rule. Like the CMS, a save with no current user (Deploy import, startup) is not checked,
         // and a Deploy import (unrestricted save) skips it whoever started it.
@@ -351,6 +394,68 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         return savedAgent;
     }
 
+    /// <summary>
+    /// Checks an agent's template link and keeps its stored values to the site's own.
+    /// </summary>
+    /// <remarks>
+    /// Only standard agents can be linked. With <paramref name="enforce"/>, a new agent's template must be
+    /// installed, and an existing agent's link can't change: that's done only by detaching. For a linked
+    /// agent whose template is installed, list items the template already supplies are removed, so the
+    /// stored row holds only the site's additions even when a client sends the combined values back.
+    /// </remarks>
+    private void ApplyTemplateRules(AIAgent agent, AIAgent? existing, bool enforce)
+    {
+        if (string.IsNullOrWhiteSpace(agent.TemplateId))
+        {
+            agent.TemplateId = null;
+        }
+
+        if (enforce && existing is not null
+            && !string.Equals(existing.TemplateId, agent.TemplateId, StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException(
+                $"An agent's template can't be changed after creation. Agent '{agent.Alias}' is "
+                + (existing.TemplateId is null ? "not linked to a template." : $"linked to template '{existing.TemplateId}'."));
+        }
+
+        if (agent.TemplateId is null)
+        {
+            return;
+        }
+
+        if (agent.AgentType != AIAgentType.Standard)
+        {
+            throw new InvalidOperationException(
+                $"Only standard agents can be linked to a template. Agent '{agent.Alias}' is a {agent.AgentType} agent.");
+        }
+
+        var template = agent.GetTemplate(_templateCollection);
+        if (template is null)
+        {
+            if (enforce && existing is null)
+            {
+                throw new AIAgentTemplateNotInstalledException(agent.TemplateId);
+            }
+
+            return;
+        }
+
+        // Store the template's own spelling of its ID, so database filters on installed templates match it.
+        agent.TemplateId = template.Id;
+
+        if (agent.Config is AIStandardAgentConfig config)
+        {
+            config.AllowedToolIds = Without(config.AllowedToolIds, template.ToolIds);
+            config.AllowedToolScopeIds = Without(config.AllowedToolScopeIds, template.ToolScopeIds);
+            config.KnowledgeSetIds = Without(config.KnowledgeSetIds, template.KnowledgeSetIds);
+        }
+
+        static IReadOnlyList<string> Without(IReadOnlyList<string> own, IReadOnlyList<string> fromTemplate)
+            => fromTemplate.Count == 0
+                ? own
+                : own.Where(id => !fromTemplate.Contains(id, StringComparer.OrdinalIgnoreCase)).ToList();
+    }
+
     /// <inheritdoc />
     public async Task<bool> DeleteAgentAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -394,7 +499,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         // Resolve user groups if not provided
         var resolvedUserGroupIds = userGroupIds ?? await GetCurrentUserGroupIdsAsync(cancellationToken);
 
-        var result = AIAgentToolHelper.GetAllowedToolIds(agent, _toolCollection, resolvedUserGroupIds);
+        var result = AIAgentToolHelper.GetAllowedToolIds(agent, _toolCollection, resolvedUserGroupIds, _templateCollection);
         return result;
     }
 
@@ -408,7 +513,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         // Resolve user groups if not provided
         var resolvedUserGroupIds = userGroupIds ?? await GetCurrentUserGroupIdsAsync(cancellationToken);
 
-        var result = AIAgentToolHelper.IsToolAllowed(agent, toolId, _toolCollection, resolvedUserGroupIds);
+        var result = AIAgentToolHelper.IsToolAllowed(agent, toolId, _toolCollection, resolvedUserGroupIds, _templateCollection);
         return result;
     }
 
@@ -1290,6 +1395,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
     /// </summary>
     /// <exception cref="AIAgentNotAvailableException">Thrown if the agent is limited to user groups the caller is not in.</exception>
     /// <exception cref="InvalidOperationException">Thrown if agent not found or inactive.</exception>
+    /// <exception cref="AIAgentTemplateNotInstalledException">Thrown if the agent's template isn't installed.</exception>
     private async Task<AIAgent> ResolveActiveAgentAsync(Guid agentId, AIAgentExecutionOptions options, CancellationToken cancellationToken)
     {
         var agent = await _repository.GetByIdAsync(agentId, cancellationToken)
@@ -1301,6 +1407,8 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         {
             throw new InvalidOperationException($"Agent '{agent.Name}' is not active.");
         }
+
+        EnsureTemplateInstalled(agent);
 
         return agent;
     }
@@ -1345,7 +1453,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         var userGroupIds = options.UserGroupIds ?? await GetCurrentUserGroupIdsAsync(cancellationToken);
         var allowedToolIds = await GetAllowedToolIdsAsync(agent, userGroupIds, cancellationToken);
         var allowedToolIdSet = new HashSet<string>(allowedToolIds, StringComparer.OrdinalIgnoreCase);
-        var allowedScopeIds = agent.GetStandardConfig()?.AllowedToolScopeIds;
+        var allowedScopeIds = agent.GetEffectiveStandardConfig(_templateCollection)?.AllowedToolScopeIds;
 
         // Convert and filter frontend tools by permissions
         IList<AITool>? convertedFrontendTools = null;
@@ -1392,7 +1500,8 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
 
         // Knowledge sets are opt-in: only the agent's assigned sets (or the caller's override) reach the
         // KnowledgeSetContextResolver. Orchestrated agents have no standard config and get none.
-        if (agent.GetStandardConfig() is { } standardConfig)
+        // A linked agent's template knowledge sets are included.
+        if (agent.GetEffectiveStandardConfig(_templateCollection) is { } standardConfig)
         {
             additionalProperties[CoreConstants.ContextKeys.KnowledgeSetIds] = standardConfig.KnowledgeSetIds;
         }

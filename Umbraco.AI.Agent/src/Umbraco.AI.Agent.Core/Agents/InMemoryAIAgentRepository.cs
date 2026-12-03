@@ -58,6 +58,7 @@ internal sealed class InMemoryAIAgentRepository : IAIAgentRepository
         bool? isActive = null,
         AIAgentType? agentType = null,
         IReadOnlyCollection<Guid>? usableByGroupKeys = null,
+        IReadOnlyCollection<string>? installedTemplateIds = null,
         CancellationToken cancellationToken = default)
     {
         var query = _agents.Values.Where(p => IsUsableBy(p, usableByGroupKeys));
@@ -89,6 +90,8 @@ internal sealed class InMemoryAIAgentRepository : IAIAgentRepository
             query = query.Where(p => p.AgentType == agentType.Value);
         }
 
+        query = query.Where(p => IsTemplateInstalled(p, installedTemplateIds));
+
         var total = query.Count();
         var items = query
             .OrderBy(p => p.Name)
@@ -103,13 +106,21 @@ internal sealed class InMemoryAIAgentRepository : IAIAgentRepository
     public Task<IEnumerable<AIAgent>> GetBySurfaceAsync(
         string surfaceId,
         IReadOnlyCollection<Guid>? usableByGroupKeys = null,
+        IReadOnlyCollection<string>? installedTemplateIds = null,
         CancellationToken cancellationToken = default)
     {
         var agents = _agents.Values
-            .Where(p => p.SurfaceIds.Contains(surfaceId, StringComparer.OrdinalIgnoreCase) && IsUsableBy(p, usableByGroupKeys))
+            .Where(p => p.SurfaceIds.Contains(surfaceId, StringComparer.OrdinalIgnoreCase)
+                && IsUsableBy(p, usableByGroupKeys)
+                && IsTemplateInstalled(p, installedTemplateIds))
             .ToList();
         return Task.FromResult<IEnumerable<AIAgent>>(agents);
     }
+
+    private static bool IsTemplateInstalled(AIAgent agent, IReadOnlyCollection<string>? installedTemplateIds)
+        => installedTemplateIds is null
+            || agent.TemplateId is null
+            || installedTemplateIds.Contains(agent.TemplateId, StringComparer.OrdinalIgnoreCase);
 
     /// <inheritdoc />
     public Task<AIAgent> SaveAsync(AIAgent agent, Guid? userId = null, CancellationToken cancellationToken = default)

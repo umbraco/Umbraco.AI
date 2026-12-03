@@ -97,7 +97,8 @@ public class AgentTestRunUsageLimitTests
             contextConverter.Object,
             scopeProvider.Object,
             new AIRuntimeContextContributorCollection(() => []),
-            infrastructure.Object);
+            infrastructure.Object,
+            new Umbraco.AI.Agent.Core.Templates.AIAgentTemplateCollection(() => []));
 
         var test = new AITest
         {

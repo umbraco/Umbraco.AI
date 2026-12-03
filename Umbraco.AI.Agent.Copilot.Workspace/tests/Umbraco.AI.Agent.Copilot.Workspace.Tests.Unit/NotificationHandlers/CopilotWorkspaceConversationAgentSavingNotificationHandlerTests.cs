@@ -1,13 +1,18 @@
 using System.Reflection;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Surfaces;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.NotificationHandlers;
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Surfaces;
 using Umbraco.Cms.Core.Events;
+
 using Xunit;
+
 using UmbracoAIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.NotificationHandlers;
@@ -204,7 +209,7 @@ public class CopilotWorkspaceConversationAgentSavingNotificationHandlerTests
             _handler = new CopilotWorkspaceConversationAgentSavingNotificationHandler(
                 conversationService.Object,
                 AgentService.Object,
-                new AIAgentScopeValidator(),
+                new AIAgentScopeValidator(new Umbraco.AI.Agent.Core.Templates.AIAgentTemplateCollection(() => [])),
                 new AIAgentSurfaceCollection(() => [new CopilotWorkspaceAgentSurface()]));
         }
 

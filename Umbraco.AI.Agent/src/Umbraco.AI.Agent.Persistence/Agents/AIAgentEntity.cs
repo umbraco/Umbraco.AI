@@ -36,6 +36,11 @@ internal class AIAgentEntity
     public string? Config { get; set; }
 
     /// <summary>
+    /// ID of the agent template the agent is linked to, or null when it isn't linked to one.
+    /// </summary>
+    public string? TemplateId { get; set; }
+
+    /// <summary>
     /// Optional linked profile ID (soft FK).
     /// When null, the default chat profile from Settings will be used.
     /// </summary>

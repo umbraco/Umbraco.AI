@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Agent.Persistence.Agents;
 using Umbraco.AI.Core.Configuration;
 using Umbraco.Cms.Core;
@@ -92,6 +93,9 @@ public class UmbracoAIAgentDbContext : DbContext
                 .HasDefaultValue(0);
 
             entity.Property(e => e.Config);
+
+            entity.Property(e => e.TemplateId)
+                .HasMaxLength(255);
 
             entity.Property(e => e.ProfileId)
                 .IsRequired(false);

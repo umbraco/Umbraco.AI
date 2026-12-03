@@ -1,7 +1,10 @@
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Core.Versioning;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Agents;
@@ -189,6 +192,42 @@ public class AIAgentVersionableEntityAdapterTests
 
         // Assert
         changes.ShouldContain(c => c.Path == "StarterPrompts");
+    }
+
+    [Fact]
+    public void SnapshotRoundTrip_PreservesTemplateId()
+    {
+        var agent = CreateAgent([]);
+        agent.TemplateId = "seo-reviewer";
+
+        var restored = (AIAgent)_adapter.RestoreFromSnapshot(_adapter.CreateSnapshot(agent))!;
+
+        restored.TemplateId.ShouldBe("seo-reviewer");
+    }
+
+    [Fact]
+    public void RestoreFromSnapshot_TakenBeforeTemplatesExisted_IsNotLinked()
+    {
+        var agent = CreateAgent([]);
+        var json = System.Text.Json.Nodes.JsonNode.Parse(_adapter.CreateSnapshot(agent))!.AsObject();
+        json.Remove("templateId");
+
+        var restored = (AIAgent)_adapter.RestoreFromSnapshot(json.ToJsonString())!;
+
+        restored.TemplateId.ShouldBeNull();
+    }
+
+    [Fact]
+    public void CompareVersions_WithChangedTemplateId_ReportsAChange()
+    {
+        var from = CreateAgent([]);
+        from.TemplateId = "seo-reviewer";
+        var to = CreateAgent([]);
+        to.ProfileId = from.ProfileId;
+
+        var change = _adapter.CompareVersions(from, to).ShouldHaveSingleItem();
+
+        change.Path.ShouldBe("TemplateId");
     }
 
     private static AIAgent CreateAgent(IReadOnlyList<AIStarterPrompt> starterPrompts)

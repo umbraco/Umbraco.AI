@@ -1,4 +1,8 @@
+using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Agent.Core.Surfaces;
+using Umbraco.AI.Agent.Core.Templates;
+using Umbraco.AI.Agent.Extensions;
 
 namespace Umbraco.AI.Agent.Core.Agents;
 
@@ -11,9 +15,28 @@ namespace Umbraco.AI.Agent.Core.Agents;
 /// </remarks>
 public class AIAgentScopeValidator
 {
+    private readonly AIAgentTemplateCollection? _templates;
+
     /// <summary>
-    /// Checks if an agent can run on a specific surface in the given context: it must be active, opted
-    /// in to the surface via <see cref="AIAgent.SurfaceIds"/>, and pass the surface's scope rules
+    /// Initializes a new instance of the <see cref="AIAgentScopeValidator"/> class that doesn't check agent
+    /// templates: an agent whose template isn't installed counts as available.
+    /// </summary>
+    [Obsolete("Use the constructor that takes an AIAgentTemplateCollection instead. Will be removed in v21.")]
+    public AIAgentScopeValidator()
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AIAgentScopeValidator"/> class.
+    /// </summary>
+    /// <param name="templates">The installed agent templates. An agent whose template isn't installed can't run.</param>
+    [ActivatorUtilitiesConstructor]
+    public AIAgentScopeValidator(AIAgentTemplateCollection templates)
+        => _templates = templates ?? throw new ArgumentNullException(nameof(templates));
+
+    /// <summary>
+    /// Checks if an agent can run on a specific surface in the given context: it must be active, not linked
+    /// to a template that isn't installed, opted in to the surface via <see cref="AIAgent.SurfaceIds"/>, and pass the surface's scope rules
     /// (<see cref="IsAgentAvailable"/>).
     /// </summary>
     /// <remarks>
@@ -32,6 +55,12 @@ public class AIAgentScopeValidator
         AIAgentSurfaceCollection surfaces)
     {
         if (!agent.IsActive)
+        {
+            return false;
+        }
+
+        // An agent linked to a template that isn't installed can't run anywhere.
+        if (_templates is not null && agent.GetTemplateStatus(_templates) == AIAgentTemplateStatus.Missing)
         {
             return false;
         }

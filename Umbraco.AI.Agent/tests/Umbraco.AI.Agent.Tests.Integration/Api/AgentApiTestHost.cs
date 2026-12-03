@@ -23,6 +23,7 @@ using Moq;
 using OpenIddict.Validation.AspNetCore;
 
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Persistence;
 using Umbraco.AI.Agent.Persistence.Agents;
 using Umbraco.AI.Agent.Tests.Integration.Fixtures;
@@ -260,6 +261,7 @@ internal sealed class AgentApiTestHost : IAsyncDisposable
         services.AddSingleton(new Umbraco.AI.Core.RuntimeContext.AIRuntimeContextContributorCollection(() => []));
         services.AddSingleton<AIAgentScopeValidator>();
         services.AddSingleton(new Umbraco.AI.Agent.Core.Surfaces.AIAgentSurfaceCollection(() => []));
+        services.AddSingleton(new AIAgentTemplateCollection(() => [new TestAgentTemplate()]));
 
         // onBehalfOf: the real dispatcher over one test resolver.
         services.AddSingleton(new AIAgentUserGroupResolverCollection(() => [new WorkspaceResolver()]));
@@ -274,7 +276,7 @@ internal sealed class AgentApiTestHost : IAsyncDisposable
         services.AddSingleton<IUmbracoMapper>(sp => new UmbracoMapper(
             new MapDefinitionCollection(() => new IMapDefinition[]
             {
-                new AgentMapDefinition(Mock.Of<IShortStringHelper>()),
+                new AgentMapDefinition(Mock.Of<IShortStringHelper>(), sp.GetRequiredService<AIAgentTemplateCollection>()),
                 new Umbraco.AI.Web.Api.Management.Common.Mapping.CommonMapDefinition(),
             }),
             TestCoreScopeProvider.Create(),
@@ -285,6 +287,26 @@ internal sealed class AgentApiTestHost : IAsyncDisposable
         => principal?.Identity?.Name is { } name && users.TryGetValue(name, out var user)
             ? user
             : throw new InvalidOperationException("No test user for this request.");
+
+    /// <summary>
+    /// The one agent template installed in the test host.
+    /// </summary>
+    internal sealed class TestAgentTemplate : IAIAgentTemplate
+    {
+        public const string TemplateId = "test-template";
+
+        public string Id => TemplateId;
+        public string Name => "Test Template";
+        public string? Description => "A template for tests.";
+        public string? Icon => null;
+        public string Instructions => "Template instructions.";
+        public IReadOnlyList<string> ToolIds => [];
+        public IReadOnlyList<string> ToolScopeIds => ["content-read"];
+        public IReadOnlyList<string> KnowledgeSetIds => ["test-knowledge"];
+        public IReadOnlyList<AIStarterPrompt> StarterPrompts => [new AIStarterPrompt { Prompt = "Template starter" }];
+        public System.Text.Json.JsonElement? OutputSchema => null;
+        public IReadOnlyList<string> DefaultSurfaceIds => [];
+    }
 
     private sealed class ControllerTypesPart(Type[] types) : ApplicationPart, IApplicationPartTypeProvider
     {

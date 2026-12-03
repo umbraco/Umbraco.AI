@@ -5,16 +5,21 @@
 // there is only ever one CreateAgent/EmptyEventStream/etc.
 using System.Text;
 using System.Text.Json;
+
 using Microsoft.AspNetCore.Http;
+
 using Moq;
-using Umbraco.AI.Agent.Core.AGUI;
+
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Agents.Selection;
+using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Surfaces;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Controllers;
 using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.Core.RuntimeContext;
+
 using static Umbraco.AI.Agent.Tests.Unit.Agents.Selection.AgentSelectionTestBuilders;
+
 using AgentConstants = Umbraco.AI.Agent.Core.Constants;
 using CoreConstants = Umbraco.AI.Core.Constants;
 using UmbracoAIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
@@ -107,7 +112,7 @@ internal static class AgentSelectionTestHarness
                 toolConverter.Object,
                 scopeProvider.Object,
                 new AIRuntimeContextContributorCollection(() => []),
-                new AIAgentScopeValidator(),
+                new AIAgentScopeValidator(new Umbraco.AI.Agent.Core.Templates.AIAgentTemplateCollection(() => [])),
                 new AIAgentSurfaceCollection(() => [new TestSurface()]));
         }
 

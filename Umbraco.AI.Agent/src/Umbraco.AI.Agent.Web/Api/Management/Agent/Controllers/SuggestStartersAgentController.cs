@@ -1,7 +1,10 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Models;
 using Umbraco.AI.Core.Models;
@@ -67,6 +70,11 @@ public class SuggestStartersAgentController : AgentControllerBase
         {
             return AgentNotAvailable();
         }
+        catch (AIAgentTemplateNotInstalledException)
+        {
+            // An agent whose template isn't installed can't be used, so suggestions aren't offered for it.
+            return Ok(false);
+        }
     }
 
     /// <summary>
@@ -82,6 +90,7 @@ public class SuggestStartersAgentController : AgentControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> SuggestStarters(
         IdOrAlias agentIdOrAlias,
         CancellationToken cancellationToken = default)
@@ -100,6 +109,10 @@ public class SuggestStartersAgentController : AgentControllerBase
         catch (AIAgentNotAvailableException)
         {
             return AgentNotAvailable();
+        }
+        catch (AIAgentTemplateNotInstalledException)
+        {
+            return AgentTemplateNotInstalled();
         }
         catch (InvalidOperationException ex)
         {

@@ -1,8 +1,11 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Models;
 using Umbraco.AI.Web.Api.Common.Models;
@@ -44,6 +47,7 @@ public class RunAgentController : AgentControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> RunAgent(
         IdOrAlias agentIdOrAlias,
         RunAgentRequestModel requestModel,
@@ -65,6 +69,10 @@ public class RunAgentController : AgentControllerBase
         catch (AIAgentNotAvailableException)
         {
             return AgentNotAvailable();
+        }
+        catch (AIAgentTemplateNotInstalledException)
+        {
+            return AgentTemplateNotInstalled();
         }
         catch (InvalidOperationException ex)
         {

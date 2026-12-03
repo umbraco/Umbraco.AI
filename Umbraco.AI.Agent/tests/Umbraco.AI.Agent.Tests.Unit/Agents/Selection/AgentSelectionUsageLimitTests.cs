@@ -55,8 +55,8 @@ public class AgentSelectionUsageLimitTests
 
         var repository = new Mock<IAIAgentRepository>();
         repository
-            .Setup(x => x.GetBySurfaceAsync(SurfaceId, It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((string _, IReadOnlyCollection<Guid>? usable, CancellationToken _) =>
+            .Setup(x => x.GetBySurfaceAsync(SurfaceId, It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((string _, IReadOnlyCollection<Guid>? usable, IReadOnlyCollection<string>? _, CancellationToken _) =>
                 allAgents.Where(a => usable is null
                     || a.AllowedUserGroupIds.Count == 0
                     || a.AllowedUserGroupIds.Any(usable.Contains)));
@@ -79,7 +79,7 @@ public class AgentSelectionUsageLimitTests
         return new AIAgentSelectionService(
             agentService,
             new AIAgentSurfaceCollection(() => [new TestSurface()]),
-            new AIAgentScopeValidator(),
+            new AIAgentScopeValidator(new Umbraco.AI.Agent.Core.Templates.AIAgentTemplateCollection(() => [])),
             new AIAgentSelectorCollection(() => selectors),
             Mock.Of<IEventAggregator>(),
             NullLogger<AIAgentSelectionService>.Instance,

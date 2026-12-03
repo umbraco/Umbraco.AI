@@ -1,9 +1,14 @@
 using Microsoft.Extensions.AI;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Tests.Unit.Templates;
 using Umbraco.AI.Core.Chat;
 using Umbraco.AI.Core.InlineChat;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Agents;
@@ -104,6 +109,33 @@ public class AIStarterPromptSuggesterTests
                 It.IsAny<CancellationToken>()),
             Times.Once);
         _chatServiceMock.VerifyNoOtherCalls();
+    }
+
+    [Fact]
+    public async Task SuggestStartersAsync_LinkedAgent_AsksWithTheTemplatesInstructionsToo()
+    {
+        // Arrange
+        var templates = new FakeAgentTemplate { Instructions = "Review pages for SEO." }.AsCollection();
+        var suggester = new AIStarterPromptSuggester(_chatServiceMock.Object, templates);
+        var agent = CreateAgent("Use British spelling.");
+        agent.TemplateId = FakeAgentTemplate.DefaultId;
+
+        IEnumerable<ChatMessage>? sent = null;
+        _chatServiceMock
+            .Setup(x => x.GetChatResponseAsync(
+                It.IsAny<Action<AIChatBuilder>>(),
+                It.IsAny<IEnumerable<ChatMessage>>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<Action<AIChatBuilder>, IEnumerable<ChatMessage>, CancellationToken>((_, messages, _) => sent = messages.ToList())
+            .ReturnsAsync(new ChatResponse(new ChatMessage(ChatRole.Assistant, """{"starters":["Check this page"]}""")));
+
+        // Act
+        await suggester.SuggestStartersAsync(agent);
+
+        // Assert
+        var prompt = sent.ShouldNotBeNull().Single().Text;
+        prompt.ShouldContain("Review pages for SEO.");
+        prompt.ShouldContain("Use British spelling.");
     }
 
     private void SetupChatResponse(string text)

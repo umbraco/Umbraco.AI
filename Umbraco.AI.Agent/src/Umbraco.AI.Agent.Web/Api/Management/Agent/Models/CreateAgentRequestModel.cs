@@ -70,4 +70,13 @@ public class CreateAgentRequestModel
     /// Type-specific configuration for this agent.
     /// </summary>
     public AgentConfigModel? Config { get; init; }
+
+    /// <summary>
+    /// Optional ID of an installed agent template to link the new agent to. Standard agents only.
+    /// </summary>
+    /// <remarks>
+    /// The template's values aren't copied in: <see cref="Config"/> and <see cref="StarterPrompts"/> hold only
+    /// the site's own additions, and the template's values are combined with them when the agent runs.
+    /// </remarks>
+    public string? TemplateId { get; init; }
 }

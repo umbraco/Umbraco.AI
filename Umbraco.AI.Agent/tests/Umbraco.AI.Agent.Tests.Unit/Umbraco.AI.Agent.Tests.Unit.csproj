@@ -21,6 +21,10 @@
         <PackageReference Include="xunit.runner.visualstudio" />
     </ItemGroup>
 
+    <ItemGroup>
+        <EmbeddedResource Include="Templates\TestTemplateInstructions.md" />
+    </ItemGroup>
+
     <ItemGroup Condition="'$(UseProjectReferences)' == 'true'">
         <ProjectReference Include="..\..\..\Umbraco.AI\src\Umbraco.AI.Core\Umbraco.AI.Core.csproj" />
     </ItemGroup>

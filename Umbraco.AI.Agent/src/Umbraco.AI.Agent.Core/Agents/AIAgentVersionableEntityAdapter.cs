@@ -221,11 +221,11 @@ internal sealed class AIAgentVersionableEntityAdapter : AIVersionableEntityAdapt
             changes.Add(new AIValueChange("AgentType", from.AgentType.ToString(), to.AgentType.ToString()));
         }
 
-        // Compare serialized config blobs
-        var fromConfig = AIAgentConfigSerializer.Serialize(from.Config);
-        var toConfig = AIAgentConfigSerializer.Serialize(to.Config);
-        if (fromConfig != toConfig)
+        // Compare the config property by property (knowledge sets, contexts, tools, instructions, ...)
+        if (!AIJsonComparer.CompareObjects(from.Config, to.Config, "Config", changes)
+            && AIAgentConfigSerializer.Serialize(from.Config) != AIAgentConfigSerializer.Serialize(to.Config))
         {
+            // Fallback if the comparison failed
             changes.Add(new AIValueChange("Config", "(modified)", "(modified)"));
         }
 

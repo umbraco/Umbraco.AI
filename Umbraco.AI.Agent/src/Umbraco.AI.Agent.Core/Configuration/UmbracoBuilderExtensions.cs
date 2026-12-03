@@ -22,6 +22,7 @@ using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Extensions;
 using Umbraco.Cms.Core.Hosting;
 using Umbraco.Cms.Core.IO;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Infrastructure.Telemetry.Interfaces;
 using Umbraco.Extensions;
@@ -69,6 +70,8 @@ public static class UmbracoBuilderExtensions
         builder.Services.AddSingleton<IAIAgentSelectionService, AIAgentSelectionService>();
         // Prevent deletion of profiles referenced by agents
         builder.AddNotificationAsyncHandler<AIProfileDeletingNotification, AIProfileDeletingAgentNotificationHandler>();
+        // Give agents that existed before knowledge sets became opt-in every installed set, once
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, AIAgentKnowledgeSetSeedNotificationHandler>();
 
         // Register agent factory (scoped - depends on scoped IAIChatService)
         builder.Services.AddSingleton<IAIAgentFactory, AIAgentFactory>();

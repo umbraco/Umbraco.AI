@@ -42,6 +42,7 @@ export interface UaiStarterPrompt {
 export interface UaiStandardAgentConfig {
     $type: "standard";
     contextIds: string[];
+    knowledgeSetIds: string[];
     instructions: string | null;
     allowedToolIds: string[];
     allowedToolScopeIds: string[];

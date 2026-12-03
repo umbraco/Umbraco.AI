@@ -60,6 +60,11 @@ public sealed class AITestRun
     public IReadOnlyList<Guid> ContextIds { get; set; } = Array.Empty<Guid>();
 
     /// <summary>
+    /// The knowledge set IDs overridden for this run. Empty when the target's own knowledge sets were used.
+    /// </summary>
+    public IReadOnlyList<string> KnowledgeSetIds { get; set; } = Array.Empty<string>();
+
+    /// <summary>
     /// When this run was executed.
     /// </summary>
     public DateTime ExecutedAt { get; init; } = DateTime.UtcNow;

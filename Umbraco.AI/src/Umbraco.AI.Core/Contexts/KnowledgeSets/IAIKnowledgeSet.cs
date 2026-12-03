@@ -11,8 +11,9 @@ namespace Umbraco.AI.Core.Contexts.KnowledgeSets;
 /// they are discovered at startup via <see cref="IDiscoverable"/> and the
 /// <see cref="AIKnowledgeSetAttribute"/>, have no database persistence, and require no server-side
 /// registration code. A package author ships knowledge by dropping a single decorated class into
-/// their assembly. Every discovered set is auto-active — its items flow to the LLM on demand through
-/// the existing context resolution pipeline.
+/// their assembly. A discovered set reaches the LLM only for the agents and prompts it is assigned to (or
+/// when passed as an execution override); its items then flow to the LLM on demand through the existing
+/// context resolution pipeline.
 /// Implementations should use the <see cref="AIKnowledgeSetAttribute"/> for auto-discovery, and
 /// typically derive from <see cref="AIKnowledgeSetBase"/>.
 /// </remarks>

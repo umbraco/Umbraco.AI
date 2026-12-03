@@ -930,6 +930,15 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
             properties[CoreConstants.ContextKeys.ContextIdsOverride] = builder.ContextIds;
         }
 
+        // Knowledge sets are opt-in. WithKnowledgeSets → the inline agent's own list (inline agents don't
+        // run through PrepareAgentExecutionAsync, so the key is set here); SetKnowledgeSets → replace.
+        properties[CoreConstants.ContextKeys.KnowledgeSetIds] = builder.KnowledgeSetIds;
+
+        if (builder.KnowledgeSetIdsOverride is not null)
+        {
+            properties[CoreConstants.ContextKeys.KnowledgeSetIdsOverride] = builder.KnowledgeSetIdsOverride;
+        }
+
         // Merge any additional properties from the builder
         if (builder.AdditionalProperties is not null)
         {
@@ -1379,6 +1388,18 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         if (options.ContextIdsOverride is not null)
         {
             additionalProperties[CoreConstants.ContextKeys.ContextIdsOverride] = options.ContextIdsOverride;
+        }
+
+        // Knowledge sets are opt-in: only the agent's assigned sets (or the caller's override) reach the
+        // KnowledgeSetContextResolver. Orchestrated agents have no standard config and get none.
+        if (agent.GetStandardConfig() is { } standardConfig)
+        {
+            additionalProperties[CoreConstants.ContextKeys.KnowledgeSetIds] = standardConfig.KnowledgeSetIds;
+        }
+
+        if (options.KnowledgeSetIdsOverride is not null)
+        {
+            additionalProperties[CoreConstants.ContextKeys.KnowledgeSetIdsOverride] = options.KnowledgeSetIdsOverride;
         }
 
         if (options.GuardrailIdsOverride is not null)

@@ -53,9 +53,13 @@ public class RunTestsByTagsController : TestControllerBase
 
         var results = await _testService.RunTestsByTagsAsync(
             requestModel.Tags,
-            requestModel.ProfileIdOverride,
-            requestModel.ContextIdsOverride,
-            requestModel.GuardrailIdsOverride,
+            new AITestRunOverrides
+            {
+                ProfileId = requestModel.ProfileIdOverride,
+                ContextIds = requestModel.ContextIdsOverride?.ToList(),
+                GuardrailIds = requestModel.GuardrailIdsOverride?.ToList(),
+                KnowledgeSetIds = requestModel.KnowledgeSetIdsOverride?.ToList(),
+            },
             cancellationToken);
 
         var responseModel = new TestBatchResultsResponseModel

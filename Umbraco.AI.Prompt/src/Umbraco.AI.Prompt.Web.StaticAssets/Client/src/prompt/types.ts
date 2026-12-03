@@ -15,6 +15,7 @@ export interface UaiPromptDetailModel extends UmbEntityModel {
     instructions: string;
     profileId: string | null;
     contextIds: string[];
+    knowledgeSetIds: string[];
     tags: string[];
     displayMode: UaiPromptDisplayMode;
     /** User groups that can use the prompt. Empty means every backoffice user can. */

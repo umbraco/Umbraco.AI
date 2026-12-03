@@ -42,6 +42,7 @@ internal sealed class AIPromptVersionableEntityAdapter : AIVersionableEntityAdap
             entity.ProfileId,
             entity.AllowedUserGroupIds,
             ContextIds = entity.ContextIds.Count > 0 ? string.Join(',', entity.ContextIds) : null,
+            entity.KnowledgeSetIds,
             Tags = entity.Tags.Count > 0 ? string.Join(',', entity.Tags) : null,
             entity.IsActive,
             entity.IncludeEntityContext,
@@ -81,6 +82,14 @@ internal sealed class AIPromptVersionableEntityAdapter : AIVersionableEntityAdap
                         .Select(Guid.Parse)
                         .ToList();
                 }
+            }
+
+            IReadOnlyList<string> knowledgeSetIds = Array.Empty<string>();
+            if (root.TryGetProperty("knowledgeSetIds", out var knowledgeSetIdsElement) &&
+                knowledgeSetIdsElement.ValueKind == JsonValueKind.Array)
+            {
+                knowledgeSetIds = knowledgeSetIdsElement.Deserialize<IReadOnlyList<string>>(CoreConstants.DefaultJsonSerializerOptions)
+                    ?? Array.Empty<string>();
             }
 
             IReadOnlyList<Guid> allowedUserGroupIds = Array.Empty<Guid>();
@@ -124,6 +133,7 @@ internal sealed class AIPromptVersionableEntityAdapter : AIVersionableEntityAdap
                 ProfileId = root.TryGetProperty("profileId", out var profIdEl) && profIdEl.ValueKind != JsonValueKind.Null
                     ? profIdEl.GetGuid() : null,
                 ContextIds = contextIds,
+                KnowledgeSetIds = knowledgeSetIds,
                 AllowedUserGroupIds = allowedUserGroupIds,
                 Tags = tags,
                 IsActive = root.GetProperty("isActive").GetBoolean(),
@@ -182,6 +192,13 @@ internal sealed class AIPromptVersionableEntityAdapter : AIVersionableEntityAdap
         if (fromContextIds != toContextIds)
         {
             changes.Add(new AIValueChange("ContextIds", fromContextIds.Length > 0 ? fromContextIds : "(none)", toContextIds.Length > 0 ? toContextIds : "(none)"));
+        }
+
+        var fromKnowledgeSetIds = string.Join(",", from.KnowledgeSetIds);
+        var toKnowledgeSetIds = string.Join(",", to.KnowledgeSetIds);
+        if (fromKnowledgeSetIds != toKnowledgeSetIds)
+        {
+            changes.Add(new AIValueChange("KnowledgeSetIds", fromKnowledgeSetIds.Length > 0 ? fromKnowledgeSetIds : "(none)", toKnowledgeSetIds.Length > 0 ? toKnowledgeSetIds : "(none)"));
         }
 
         var fromAllowedUserGroupIds = string.Join(",", from.AllowedUserGroupIds);

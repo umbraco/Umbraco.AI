@@ -36,6 +36,11 @@ internal class AITestRunEntity
     public string? ContextIds { get; set; }
 
     /// <summary>
+    /// Knowledge set IDs, serialized as a JSON array of strings. Null when empty.
+    /// </summary>
+    public string? KnowledgeSetIds { get; set; }
+
+    /// <summary>
     /// When this run was executed.
     /// </summary>
     public DateTime ExecutedAt { get; set; }

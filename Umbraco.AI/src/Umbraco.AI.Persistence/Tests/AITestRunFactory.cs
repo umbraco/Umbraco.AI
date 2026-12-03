@@ -50,6 +50,7 @@ internal static class AITestRunFactory
             RunNumber = entity.RunNumber,
             ProfileId = entity.ProfileId,
             ContextIds = contextIds,
+            KnowledgeSetIds = KnowledgeSetIdsSerializer.Deserialize(entity.KnowledgeSetIds),
             ExecutedAt = entity.ExecutedAt,
             ExecutedByUserId = entity.ExecutedByUserId,
             Status = (AITestRunStatus)entity.Status,
@@ -84,6 +85,7 @@ internal static class AITestRunFactory
             RunNumber = run.RunNumber,
             ProfileId = run.ProfileId,
             ContextIds = run.ContextIds.Count > 0 ? string.Join(',', run.ContextIds) : null,
+            KnowledgeSetIds = KnowledgeSetIdsSerializer.Serialize(run.KnowledgeSetIds),
             ExecutedAt = run.ExecutedAt,
             ExecutedByUserId = run.ExecutedByUserId,
             Status = (int)run.Status,
@@ -111,6 +113,7 @@ internal static class AITestRunFactory
         entity.RunNumber = run.RunNumber;
         entity.ProfileId = run.ProfileId;
         entity.ContextIds = run.ContextIds.Count > 0 ? string.Join(',', run.ContextIds) : null;
+        entity.KnowledgeSetIds = KnowledgeSetIdsSerializer.Serialize(run.KnowledgeSetIds);
         entity.ExecutedAt = run.ExecutedAt;
         entity.ExecutedByUserId = run.ExecutedByUserId;
         entity.Status = (int)run.Status;

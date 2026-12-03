@@ -10,6 +10,7 @@ using Umbraco.AI.Prompt.Core.Prompts;
 using Umbraco.AI.Prompt.Core.Telemetry;
 using Umbraco.AI.Prompt.Core.Templates.Processors;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Infrastructure.Telemetry.Interfaces;
 
 namespace Umbraco.AI.Prompt.Core.Configuration;
@@ -62,6 +63,9 @@ public static class UmbracoBuilderExtensions
 
         // Prevent deletion of profiles referenced by prompts
         builder.AddNotificationAsyncHandler<AIProfileDeletingNotification, AIProfileDeletingPromptNotificationHandler>();
+
+        // Give prompts that existed before knowledge sets became opt-in every installed set, once
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, AIPromptKnowledgeSetSeedNotificationHandler>();
 
         // Register prompt context resolver
         builder.AIContextResolvers().Append<PromptContextResolver>();

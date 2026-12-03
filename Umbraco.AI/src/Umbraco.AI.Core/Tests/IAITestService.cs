@@ -100,6 +100,7 @@ public interface IAITestService
     /// <param name="batchId">Optional batch ID to group multiple test executions together.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Execution result with per-variation metrics and aggregate metrics.</returns>
+    [Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v21.")]
     Task<AITestExecutionResult> RunTestAsync(
         Guid testId,
         Guid? profileIdOverride = null,
@@ -118,6 +119,7 @@ public interface IAITestService
     /// <param name="guardrailIdsOverride">Optional guardrail IDs to override for testing guardrail behavior.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Dictionary of test ID to execution result.</returns>
+    [Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v21.")]
     Task<IDictionary<Guid, AITestExecutionResult>> RunTestBatchAsync(
         IEnumerable<Guid> testIds,
         Guid? profileIdOverride = null,
@@ -135,10 +137,73 @@ public interface IAITestService
     /// <param name="guardrailIdsOverride">Optional guardrail IDs to override for testing guardrail behavior.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Dictionary of test ID to execution result.</returns>
+    [Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v21.")]
     Task<IDictionary<Guid, AITestExecutionResult>> RunTestsByTagsAsync(
         IEnumerable<string> tags,
         Guid? profileIdOverride = null,
         IEnumerable<Guid>? contextIdsOverride = null,
         IEnumerable<Guid>? guardrailIdsOverride = null,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Executes a test and returns per-variation execution results.
+    /// Runs the default config plus all configured variations under a single execution ID.
+    /// </summary>
+    /// <param name="testId">The test ID to execute.</param>
+    /// <param name="overrides">
+    /// Overrides for the run. The profile, context and knowledge set overrides apply to the default
+    /// configuration only; the guardrail override applies to every run.
+    /// </param>
+    /// <param name="batchId">Optional batch ID to group multiple test executions together.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Execution result with per-variation metrics and aggregate metrics.</returns>
+    Task<AITestExecutionResult> RunTestAsync(
+        Guid testId,
+        AITestRunOverrides overrides,
+        Guid? batchId = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+#pragma warning disable CS0618 // Forwarding to the obsolete overload keeps existing implementations working.
+        return RunTestAsync(testId, overrides.ProfileId, overrides.ContextIds, overrides.GuardrailIds, batchId, cancellationToken);
+#pragma warning restore CS0618
+    }
+
+    /// <summary>
+    /// Executes multiple tests in batch and returns execution results for each.
+    /// All tests in the batch share the same batch ID for grouping.
+    /// </summary>
+    /// <param name="testIds">The test IDs to execute.</param>
+    /// <param name="overrides">Overrides applied to every test in the batch.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Dictionary of test ID to execution result.</returns>
+    Task<IDictionary<Guid, AITestExecutionResult>> RunTestBatchAsync(
+        IEnumerable<Guid> testIds,
+        AITestRunOverrides overrides,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+#pragma warning disable CS0618 // Forwarding to the obsolete overload keeps existing implementations working.
+        return RunTestBatchAsync(testIds, overrides.ProfileId, overrides.ContextIds, overrides.GuardrailIds, cancellationToken);
+#pragma warning restore CS0618
+    }
+
+    /// <summary>
+    /// Executes all tests with the specified tags and returns execution results for each.
+    /// All tests in the batch share the same batch ID for grouping.
+    /// </summary>
+    /// <param name="tags">The tags to filter tests by. Tests must have ALL specified tags.</param>
+    /// <param name="overrides">Overrides applied to every matching test.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Dictionary of test ID to execution result.</returns>
+    Task<IDictionary<Guid, AITestExecutionResult>> RunTestsByTagsAsync(
+        IEnumerable<string> tags,
+        AITestRunOverrides overrides,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+#pragma warning disable CS0618 // Forwarding to the obsolete overload keeps existing implementations working.
+        return RunTestsByTagsAsync(tags, overrides.ProfileId, overrides.ContextIds, overrides.GuardrailIds, cancellationToken);
+#pragma warning restore CS0618
+    }
 }

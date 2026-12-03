@@ -13,6 +13,7 @@ export type CreatePromptRequestModel = {
     description?: null | string;
     profileId?: null | string;
     contextIds?: null | Array<string>;
+    knowledgeSetIds?: null | Array<string>;
     guardrailIds?: null | Array<string>;
     tags?: null | Array<string>;
     allowedUserGroupIds?: null | Array<string>;
@@ -73,6 +74,7 @@ export type PromptResponseModel = {
     requiresSelection: boolean;
     profileId?: null | string;
     contextIds: Array<string>;
+    knowledgeSetIds: Array<string>;
     guardrailIds: Array<string>;
     tags: Array<string>;
     allowedUserGroupIds: Array<string>;
@@ -116,6 +118,7 @@ export type UpdatePromptRequestModel = {
     description?: null | string;
     profileId?: null | string;
     contextIds?: null | Array<string>;
+    knowledgeSetIds?: null | Array<string>;
     guardrailIds?: null | Array<string>;
     tags?: null | Array<string>;
     allowedUserGroupIds?: null | Array<string>;

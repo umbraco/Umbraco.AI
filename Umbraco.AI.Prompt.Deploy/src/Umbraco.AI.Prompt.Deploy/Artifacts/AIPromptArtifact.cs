@@ -33,6 +33,13 @@ public class AIPromptArtifact(GuidUdi udi, IEnumerable<ArtifactDependency>? depe
     public IEnumerable<Guid> ContextIds { get; set; } = [];
 
     /// <summary>
+    /// Knowledge set IDs the prompt can look up. Knowledge sets are code-defined, so these carry no
+    /// dependency; an ID not installed on the target is skipped at run time. Older artifacts
+    /// without it read as empty.
+    /// </summary>
+    public IEnumerable<string> KnowledgeSetIds { get; set; } = [];
+
+    /// <summary>
     /// Guardrail IDs assigned to this prompt for input/output safety enforcement.
     /// </summary>
     public IEnumerable<Guid> GuardrailIds { get; set; } = [];

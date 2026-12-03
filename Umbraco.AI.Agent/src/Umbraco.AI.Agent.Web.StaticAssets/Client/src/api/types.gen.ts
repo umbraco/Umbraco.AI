@@ -219,6 +219,7 @@ export type RunAgentRequestModel = {
 export type StandardAgentConfigModel = {
     $type: 'standard';
     contextIds?: null | Array<string>;
+    knowledgeSetIds?: null | Array<string>;
     instructions?: null | string;
     allowedToolIds?: null | Array<string>;
     allowedToolScopeIds?: null | Array<string>;

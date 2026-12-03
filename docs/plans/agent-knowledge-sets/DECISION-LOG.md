@@ -172,3 +172,31 @@ Left for a human (the review's "Needs sign-off"): saving an agent or prompt with
 `knowledgeSetIds` clears the list (it matches contexts, as decided, but `AllowedUserGroupIds` uses
 "missing keeps"); the obsolete messages say v21 while CLAUDE.md's rule gives v20; and both
 ModelSnapshots were regenerated with EF 11 tooling.
+
+## 03-12-2026: Review sign-off answers (user)
+
+- Saving an agent or prompt without `knowledgeSetIds` clears the list, as `contextIds` does.
+- The obsolete messages stay at "Will be removed in v21."
+- A test variation's empty knowledge set pick means "inherit"; there's no way to pick "none" in the UI.
+- The EF 11 ModelSnapshot regeneration is fine.
+
+## 03-12-2026: Review suggestions taken (agent, on the user's go-ahead)
+
+- **Shared seed base:** the agent and prompt seed handlers now derive from
+  `AIKnowledgeSetSeedNotificationHandlerBase<TItem>` in Core (public, since the add-ons are separate
+  packages). Each subclass supplies its state key, reader, writer and how to read and set the list.
+  The two `Record*KnowledgeSetSeed` migrations stay separate: each is a few lines and needs its own
+  plan step.
+- **One fetch of the set list:** `uaiGetInstalledKnowledgeSets()` loads the list once for the whole
+  backoffice; the condition, the editors and the picker share it.
+- **Picker error state:** when the list can't be loaded, assigned sets are shown by id with "Couldn't
+  load the installed knowledge sets." instead of being marked missing.
+- **Public picker:** `UaiKnowledgeSetPickerElement` is exported from `@umbraco-ai/core`, like
+  `UaiContextPickerElement`.
+- **Labels localized:** the Knowledge field labels and descriptions are in the core, agent and prompt
+  `lang/en.ts`.
+- **Agent version history:** a knowledge set change is reported as `KnowledgeSetIds` with the ids,
+  and no longer as "Config (modified)" when nothing else in the config changed.
+- **Not changed:** on a load-balanced site several servers may seed at once while their roles are
+  still unknown at startup. Each item is saved at most once per server and items already seeded are
+  skipped, so the worst case is an extra version entry; not worth a distributed job.

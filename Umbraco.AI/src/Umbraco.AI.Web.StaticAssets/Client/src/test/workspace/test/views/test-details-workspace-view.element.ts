@@ -169,7 +169,7 @@ export class UmbracoAITestDetailsWorkspaceViewElement extends UmbFormControlMixi
 
                 ${this._knowledgeSetsInstalled || (this._model.knowledgeSetIds?.length ?? 0) > 0
                     ? html`
-                    <umb-property-layout label="Knowledge" description="Override the target's knowledge sets for this test run (optional - leave empty to use the target's own knowledge sets)">
+                    <umb-property-layout label=${this.localize.term("uaiKnowledgeSet_fieldLabel")} description=${this.localize.term("uaiTest_knowledgeSetsDescription")}>
                         <div slot="editor">
                             <uai-knowledge-set-picker
                                 .value=${this._model.knowledgeSetIds.length > 0 ? this._model.knowledgeSetIds : undefined}

@@ -53,7 +53,7 @@ public class AIPromptKnowledgeSetSeedTests
 
         _saved.ShouldHaveSingleItem().ShouldBe(old);
         old.KnowledgeSetIds.ShouldBe(["engage", "commerce"]);
-        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.StateKey].ShouldBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.PromptStateKey].ShouldBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
     }
 
     [Fact]
@@ -103,7 +103,7 @@ public class AIPromptKnowledgeSetSeedTests
         await StartAsync();
 
         _saved.ShouldBeEmpty();
-        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.StateKey].ShouldBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.PromptStateKey].ShouldBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
     }
 
     [Theory]
@@ -119,7 +119,7 @@ public class AIPromptKnowledgeSetSeedTests
         await StartAsync();
 
         _saved.ShouldBeEmpty();
-        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.StateKey].ShouldNotBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.PromptStateKey].ShouldNotBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
     }
 
     [Fact]
@@ -136,7 +136,7 @@ public class AIPromptKnowledgeSetSeedTests
         _saved.ShouldHaveSingleItem().ShouldBe(ok);
 
         // Not retried: a retry would also refill items an admin has emptied on purpose since.
-        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.StateKey].ShouldBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.PromptStateKey].ShouldBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
     }
 
     [Fact]
@@ -147,7 +147,7 @@ public class AIPromptKnowledgeSetSeedTests
 
         await Should.NotThrowAsync(StartAsync);
 
-        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.StateKey].ShouldNotBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.PromptStateKey].ShouldNotBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
     }
 
     [Fact]
@@ -155,12 +155,12 @@ public class AIPromptKnowledgeSetSeedTests
     {
         var first = AIPromptKnowledgeSetSeedNotificationHandler.RecordCutoff(_keyValueService.Object, Cutoff);
         var again = AIPromptKnowledgeSetSeedNotificationHandler.RecordCutoff(_keyValueService.Object, Cutoff.AddDays(1));
-        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.StateKey] = AIPromptKnowledgeSetSeedNotificationHandler.Done;
+        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.PromptStateKey] = AIPromptKnowledgeSetSeedNotificationHandler.Done;
         AIPromptKnowledgeSetSeedNotificationHandler.RecordCutoff(_keyValueService.Object, Cutoff.AddDays(2));
 
         first.ShouldBe(Cutoff);
         again.ShouldBe(Cutoff);
-        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.StateKey].ShouldBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIPromptKnowledgeSetSeedNotificationHandler.PromptStateKey].ShouldBe(AIPromptKnowledgeSetSeedNotificationHandler.Done);
     }
 
     private void PendingSeed()

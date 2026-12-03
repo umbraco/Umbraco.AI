@@ -1,11 +1,6 @@
-using System.Globalization;
-
 using Microsoft.Extensions.Logging;
 
 using Umbraco.AI.Core.Contexts.KnowledgeSets;
-using Umbraco.Cms.Core;
-using Umbraco.Cms.Core.Events;
-using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Core.Sync;
 
@@ -13,37 +8,23 @@ namespace Umbraco.AI.Agent.Core.Agents;
 
 /// <summary>
 /// Assigns every installed knowledge set, once, to the standard agents that existed when the site
-/// upgraded to opt-in knowledge sets, so they keep the knowledge they had when sets were global.
+/// upgraded to opt-in knowledge sets. See <see cref="AIKnowledgeSetSeedNotificationHandlerBase{TItem}"/>.
 /// </summary>
 /// <remarks>
-/// <para>
-/// The upgrade migration (<see cref="Migrations.RecordAgentKnowledgeSetSeed"/>) records a cutoff; this
-/// handler seeds agents created before it, then marks the seed done. Agents created after the upgrade are
-/// never touched, and neither are orchestrated agents or agents that already have knowledge sets.
-/// </para>
-/// <para>
-/// Saves go through the unrestricted writer, so the saved notification fires (Umbraco Deploy rewrites its
-/// artifact) without depending on a signed-in user. A failure is logged and the seed retried on the next
-/// start.
-/// </para>
+/// The cutoff is recorded by <see cref="Migrations.RecordAgentKnowledgeSetSeed"/>. Orchestrated agents
+/// hold no knowledge sets and are skipped. Saves go through the unrestricted writer, so the saved
+/// notification fires (Umbraco Deploy rewrites its artifact) without depending on a signed-in user.
 /// </remarks>
 internal sealed class AIAgentKnowledgeSetSeedNotificationHandler
-    : INotificationAsyncHandler<UmbracoApplicationStartedNotification>
+    : AIKnowledgeSetSeedNotificationHandlerBase<AIAgent>
 {
     /// <summary>
-    /// The key-value entry holding the cutoff (round-trip UTC), or <see cref="Done"/> once seeded.
+    /// The key-value entry holding the cutoff (round-trip UTC), or <c>done</c> once seeded.
     /// </summary>
-    internal const string StateKey = "Umbraco.AI.Agent.KnowledgeSetSeed";
+    internal const string AgentStateKey = "Umbraco.AI.Agent.KnowledgeSetSeed";
 
-    internal const string Done = "done";
-
-    private readonly IRuntimeState _runtimeState;
-    private readonly IServerRoleAccessor _serverRoleAccessor;
-    private readonly IKeyValueService _keyValueService;
-    private readonly AIKnowledgeSetCollection _knowledgeSets;
     private readonly IAIAgentUnrestrictedReader _reader;
     private readonly IAIAgentUnrestrictedWriter _writer;
-    private readonly ILogger<AIAgentKnowledgeSetSeedNotificationHandler> _logger;
 
     public AIAgentKnowledgeSetSeedNotificationHandler(
         IRuntimeState runtimeState,
@@ -53,109 +34,43 @@ internal sealed class AIAgentKnowledgeSetSeedNotificationHandler
         IAIAgentUnrestrictedReader reader,
         IAIAgentUnrestrictedWriter writer,
         ILogger<AIAgentKnowledgeSetSeedNotificationHandler> logger)
+        : base(runtimeState, serverRoleAccessor, keyValueService, knowledgeSets, logger)
     {
-        _runtimeState = runtimeState;
-        _serverRoleAccessor = serverRoleAccessor;
-        _keyValueService = keyValueService;
-        _knowledgeSets = knowledgeSets;
         _reader = reader;
         _writer = writer;
-        _logger = logger;
-    }
-
-    /// <summary>
-    /// Stores the cutoff unless a seed is already pending or done, and returns the stored value.
-    /// </summary>
-    internal static DateTime RecordCutoff(IKeyValueService keyValueService, DateTime utcNow)
-    {
-        var existing = keyValueService.GetValue(StateKey);
-        if (TryParseCutoff(existing, out var pending))
-        {
-            return pending;
-        }
-
-        if (existing != Done)
-        {
-            keyValueService.SetValue(StateKey, utcNow.ToString("O", CultureInfo.InvariantCulture));
-        }
-
-        return utcNow;
     }
 
     /// <inheritdoc />
-    public async Task HandleAsync(UmbracoApplicationStartedNotification notification, CancellationToken cancellationToken)
-    {
-        if (_runtimeState.Level != RuntimeLevel.Run || _serverRoleAccessor.CurrentServerRole == ServerRole.Subscriber)
-        {
-            return;
-        }
+    protected override string StateKey => AgentStateKey;
 
-        try
-        {
-            if (!TryParseCutoff(_keyValueService.GetValue(StateKey), out var cutoff))
-            {
-                return;
-            }
-
-            await SeedAsync(cutoff, cancellationToken);
-
-            // Done after one pass even if some agents failed: a retry would pick them out by an empty
-            // list, and so also refill any agent an admin has emptied on purpose since.
-            _keyValueService.SetValue(StateKey, Done);
-        }
-        catch (Exception ex)
-        {
-            // Never stop the site from starting; the seed runs again on the next start.
-            _logger.LogError(ex, "Failed to assign knowledge sets to existing agents; will retry on the next start");
-        }
-    }
+    /// <inheritdoc />
+    protected override string ItemsName => "agents";
 
     /// <summary>
-    /// Assigns every installed knowledge set to each standard agent created at or before the cutoff that
-    /// has none, and returns the IDs of the agents saved.
+    /// Stores the agent seed's cutoff unless a seed is already pending or done, and returns the stored value.
     /// </summary>
-    internal async Task<IReadOnlyList<Guid>> SeedAsync(DateTime cutoff, CancellationToken cancellationToken)
-    {
-        var setIds = _knowledgeSets.Select(s => s.Id).ToList();
-        if (setIds.Count == 0)
-        {
-            _logger.LogInformation("No knowledge sets are installed; no agents were given knowledge sets");
-            return [];
-        }
+    internal static DateTime RecordCutoff(IKeyValueService keyValueService, DateTime utcNow)
+        => RecordCutoff(keyValueService, AgentStateKey, utcNow);
 
-        var seeded = new List<Guid>();
-        foreach (var agent in await _reader.GetAgentsUnrestrictedAsync(cancellationToken))
-        {
-            if (agent.Config is not AIStandardAgentConfig config
-                || config.KnowledgeSetIds.Count > 0
-                || agent.DateCreated > cutoff)
-            {
-                continue;
-            }
+    /// <inheritdoc />
+    protected override Task<IEnumerable<AIAgent>> GetItemsAsync(CancellationToken cancellationToken)
+        => _reader.GetAgentsUnrestrictedAsync(cancellationToken);
 
-            config.KnowledgeSetIds = setIds;
-            try
-            {
-                await _writer.SaveAgentUnrestrictedAsync(agent, cancellationToken);
-                seeded.Add(agent.Id);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // One agent that can't be saved must not block the rest. It is logged, not retried
-                // (see HandleAsync), so it can be assigned by hand.
-                _logger.LogWarning(ex, "Failed to assign knowledge sets to agent {AgentId}; assign them by hand", agent.Id);
-            }
-        }
+    /// <inheritdoc />
+    protected override Guid GetItemId(AIAgent item) => item.Id;
 
-        _logger.LogInformation(
-            "Assigned knowledge sets {KnowledgeSetIds} to {Count} existing agent(s): {AgentIds}",
-            setIds,
-            seeded.Count,
-            seeded);
+    /// <inheritdoc />
+    protected override IReadOnlyList<string>? GetKnowledgeSetIds(AIAgent item)
+        => (item.Config as AIStandardAgentConfig)?.KnowledgeSetIds;
 
-        return seeded;
-    }
+    /// <inheritdoc />
+    protected override DateTime GetDateCreated(AIAgent item) => item.DateCreated;
 
-    private static bool TryParseCutoff(string? value, out DateTime cutoff)
-        => DateTime.TryParse(value, CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out cutoff);
+    /// <inheritdoc />
+    protected override void SetKnowledgeSetIds(AIAgent item, IReadOnlyList<string> knowledgeSetIds)
+        => ((AIStandardAgentConfig)item.Config!).KnowledgeSetIds = knowledgeSetIds;
+
+    /// <inheritdoc />
+    protected override Task SaveItemAsync(AIAgent item, CancellationToken cancellationToken)
+        => _writer.SaveAgentUnrestrictedAsync(item, cancellationToken);
 }

@@ -132,7 +132,8 @@ export default {
         noKnowledgeSetsAvailable: "No knowledge sets are installed. Packages add them.",
         missingKnowledgeSet: (id: string) => `Missing knowledge set (${id})`,
         missingKnowledgeSetDetail: "Not installed. It is skipped until a package provides it again.",
-        emptyList: "No knowledge sets are currently installed.",
+        fieldLabel: "Knowledge",
+        loadFailedDetail: "Couldn't load the installed knowledge sets.",
         itemCount: (count: number) => (count === 1 ? "1 item" : `${count} items`),
         surfacedOnDemand:
             "Surfaced to the AI on demand — items are retrieved by the model only when relevant to a request.",
@@ -362,6 +363,9 @@ export default {
         deletedUserGroupDetail: "This group was deleted, so it matches no one.",
     },
     uaiTest: {
+        knowledgeSetsDescription:
+            "Override the target's knowledge sets for this test run (optional - leave empty to use the target's own knowledge sets)",
+        variationKnowledgeSetsDescription: "Override the knowledge sets for this variation",
         graderInput: "Input",
         testConfiguration: "Test Configuration",
         testFeatureType: "Test Feature Type",

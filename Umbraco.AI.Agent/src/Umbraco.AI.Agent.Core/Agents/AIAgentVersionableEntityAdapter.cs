@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 using Umbraco.AI.Agent.Core.Security;
 using Umbraco.AI.Core.Versioning;
@@ -221,10 +222,16 @@ internal sealed class AIAgentVersionableEntityAdapter : AIVersionableEntityAdapt
             changes.Add(new AIValueChange("AgentType", from.AgentType.ToString(), to.AgentType.ToString()));
         }
 
-        // Compare serialized config blobs
-        var fromConfig = AIAgentConfigSerializer.Serialize(from.Config);
-        var toConfig = AIAgentConfigSerializer.Serialize(to.Config);
-        if (fromConfig != toConfig)
+        // Knowledge sets live in the standard config, but are named on their own so the change is readable
+        var fromKnowledgeSetIds = string.Join(",", (from.Config as AIStandardAgentConfig)?.KnowledgeSetIds ?? []);
+        var toKnowledgeSetIds = string.Join(",", (to.Config as AIStandardAgentConfig)?.KnowledgeSetIds ?? []);
+        if (fromKnowledgeSetIds != toKnowledgeSetIds)
+        {
+            changes.Add(new AIValueChange("KnowledgeSetIds", fromKnowledgeSetIds.Length > 0 ? fromKnowledgeSetIds : "(none)", toKnowledgeSetIds.Length > 0 ? toKnowledgeSetIds : "(none)"));
+        }
+
+        // Compare the rest of the serialized config blobs
+        if (SerializeConfigWithoutKnowledgeSets(from.Config) != SerializeConfigWithoutKnowledgeSets(to.Config))
         {
             changes.Add(new AIValueChange("Config", "(modified)", "(modified)"));
         }
@@ -264,4 +271,20 @@ internal sealed class AIAgentVersionableEntityAdapter : AIVersionableEntityAdapt
     /// </remarks>
     protected override Task<AIAgent?> GetEntityAsync(Guid entityId, CancellationToken cancellationToken)
         => _agentService.GetAgentAsync(entityId, includeRestricted: true, cancellationToken);
+
+    /// <summary>
+    /// Serializes the config without its knowledge sets, which are compared on their own.
+    /// </summary>
+    private static string? SerializeConfigWithoutKnowledgeSets(IAIAgentConfig? config)
+    {
+        var json = AIAgentConfigSerializer.Serialize(config);
+        if (json is null || config is not AIStandardAgentConfig)
+        {
+            return json;
+        }
+
+        var node = JsonNode.Parse(json)!.AsObject();
+        node.Remove("knowledgeSetIds");
+        return node.ToJsonString();
+    }
 }

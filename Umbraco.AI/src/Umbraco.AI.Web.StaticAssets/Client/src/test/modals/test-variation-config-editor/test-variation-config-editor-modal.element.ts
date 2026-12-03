@@ -204,7 +204,7 @@ export class UaiTestVariationConfigEditorModalElement extends UmbModalBaseElemen
 
                         ${this._knowledgeSetsInstalled || (this._variation.knowledgeSetIds?.length ?? 0) > 0
                             ? html`
-                            <umb-property-layout label="Knowledge" description="Override the knowledge sets for this variation">
+                            <umb-property-layout label=${this.localize.term("uaiKnowledgeSet_fieldLabel")} description=${this.localize.term("uaiTest_variationKnowledgeSetsDescription")}>
                                 <div slot="editor">
                                     <uai-knowledge-set-picker
                                         .value=${this._variation.knowledgeSetIds?.length ? this._variation.knowledgeSetIds : undefined}

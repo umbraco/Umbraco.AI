@@ -290,8 +290,8 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                 ${this._knowledgeSetsInstalled || (config.knowledgeSetIds?.length ?? 0) > 0
                     ? html`
                     <umb-property-layout
-                        label="Knowledge"
-                        description="Knowledge sets this agent can look up when answering"
+                        label=${this.localize.term("uaiKnowledgeSet_fieldLabel")}
+                        description=${this.localize.term("uaiAgent_knowledgeSetsDescription")}
                     >
                         <uai-knowledge-set-picker
                             slot="editor"

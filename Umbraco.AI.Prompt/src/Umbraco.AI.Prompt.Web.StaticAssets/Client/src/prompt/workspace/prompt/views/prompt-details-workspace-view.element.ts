@@ -209,8 +209,8 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                 ${this._knowledgeSetsInstalled || (this._model.knowledgeSetIds?.length ?? 0) > 0
                     ? html`
                     <umb-property-layout
-                        label="Knowledge"
-                        description="Knowledge sets this prompt can look up when executing"
+                        label=${this.localize.term("uaiKnowledgeSet_fieldLabel")}
+                        description=${this.localize.term("uaiPrompt_knowledgeSetsDescription")}
                     >
                         <uai-knowledge-set-picker
                             slot="editor"

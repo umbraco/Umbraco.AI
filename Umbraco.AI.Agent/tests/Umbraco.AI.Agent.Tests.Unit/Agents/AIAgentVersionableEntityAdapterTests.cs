@@ -191,6 +191,38 @@ public class AIAgentVersionableEntityAdapterTests
         changes.ShouldContain(c => c.Path == "StarterPrompts");
     }
 
+    [Fact]
+    public void CompareVersions_WithOnlyKnowledgeSetsChanged_NamesThemInsteadOfConfig()
+    {
+        var from = CreateAgent([]);
+        from.Config = new AIStandardAgentConfig { KnowledgeSetIds = ["engage"] };
+        var to = CreateAgent([]);
+        to.ProfileId = from.ProfileId;
+        to.Config = new AIStandardAgentConfig { KnowledgeSetIds = ["engage", "commerce"] };
+
+        var changes = _adapter.CompareVersions(from, to);
+
+        var change = changes.ShouldHaveSingleItem();
+        change.Path.ShouldBe("KnowledgeSetIds");
+        change.OldValue.ShouldBe("engage");
+        change.NewValue.ShouldBe("engage,commerce");
+    }
+
+    [Fact]
+    public void CompareVersions_WithOtherConfigChanged_StillReportsConfig()
+    {
+        var from = CreateAgent([]);
+        from.Config = new AIStandardAgentConfig { Instructions = "Be brief" };
+        var to = CreateAgent([]);
+        to.ProfileId = from.ProfileId;
+        to.Config = new AIStandardAgentConfig { Instructions = "Be thorough" };
+
+        var changes = _adapter.CompareVersions(from, to);
+
+        changes.ShouldContain(c => c.Path == "Config");
+        changes.ShouldNotContain(c => c.Path == "KnowledgeSetIds");
+    }
+
     private static AIAgent CreateAgent(IReadOnlyList<AIStarterPrompt> starterPrompts)
         => new()
         {

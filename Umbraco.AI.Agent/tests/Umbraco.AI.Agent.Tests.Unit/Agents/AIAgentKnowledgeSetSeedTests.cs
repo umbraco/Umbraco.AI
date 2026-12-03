@@ -53,7 +53,7 @@ public class AIAgentKnowledgeSetSeedTests
 
         _saved.ShouldHaveSingleItem().ShouldBe(old);
         ((AIStandardAgentConfig)old.Config!).KnowledgeSetIds.ShouldBe(["engage", "commerce"]);
-        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.StateKey].ShouldBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.AgentStateKey].ShouldBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
     }
 
     [Fact]
@@ -111,7 +111,7 @@ public class AIAgentKnowledgeSetSeedTests
         await StartAsync();
 
         _saved.ShouldBeEmpty();
-        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.StateKey].ShouldBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.AgentStateKey].ShouldBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
     }
 
     [Theory]
@@ -127,7 +127,7 @@ public class AIAgentKnowledgeSetSeedTests
         await StartAsync();
 
         _saved.ShouldBeEmpty();
-        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.StateKey].ShouldNotBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.AgentStateKey].ShouldNotBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
     }
 
     [Fact]
@@ -144,7 +144,7 @@ public class AIAgentKnowledgeSetSeedTests
         _saved.ShouldHaveSingleItem().ShouldBe(ok);
 
         // Not retried: a retry would also refill items an admin has emptied on purpose since.
-        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.StateKey].ShouldBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.AgentStateKey].ShouldBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
     }
 
     [Fact]
@@ -155,7 +155,7 @@ public class AIAgentKnowledgeSetSeedTests
 
         await Should.NotThrowAsync(StartAsync);
 
-        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.StateKey].ShouldNotBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.AgentStateKey].ShouldNotBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
     }
 
     [Fact]
@@ -163,12 +163,12 @@ public class AIAgentKnowledgeSetSeedTests
     {
         var first = AIAgentKnowledgeSetSeedNotificationHandler.RecordCutoff(_keyValueService.Object, Cutoff);
         var again = AIAgentKnowledgeSetSeedNotificationHandler.RecordCutoff(_keyValueService.Object, Cutoff.AddDays(1));
-        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.StateKey] = AIAgentKnowledgeSetSeedNotificationHandler.Done;
+        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.AgentStateKey] = AIAgentKnowledgeSetSeedNotificationHandler.Done;
         AIAgentKnowledgeSetSeedNotificationHandler.RecordCutoff(_keyValueService.Object, Cutoff.AddDays(2));
 
         first.ShouldBe(Cutoff);
         again.ShouldBe(Cutoff);
-        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.StateKey].ShouldBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
+        _keyValues[AIAgentKnowledgeSetSeedNotificationHandler.AgentStateKey].ShouldBe(AIAgentKnowledgeSetSeedNotificationHandler.Done);
     }
 
     private void PendingSeed()

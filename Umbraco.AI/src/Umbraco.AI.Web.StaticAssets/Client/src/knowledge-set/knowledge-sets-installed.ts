@@ -1,23 +1,36 @@
 import { KnowledgeSetsService } from "../api/sdk.gen.js";
 import { coreClientReady } from "../client-ready.js";
+import { UaiKnowledgeSetTypeMapper } from "./type-mapper.js";
+import type { UaiKnowledgeSetItemModel } from "./types.js";
 
-let installed: Promise<boolean> | undefined;
+let installed: Promise<UaiKnowledgeSetItemModel[]> | undefined;
 
 /**
- * Resolves to whether any knowledge set is installed. Sets are discovered from code at startup, so the
- * answer can't change while the backoffice is open and is fetched once, then shared. A failed fetch
- * resolves to false and isn't cached, so the next call asks again.
+ * Resolves to the installed knowledge sets. Sets are discovered from code at startup, so the list
+ * can't change while the backoffice is open: it is fetched once and shared by every caller. A failed
+ * fetch rejects and isn't cached, so the next call asks again.
  */
-export function uaiHasInstalledKnowledgeSets(): Promise<boolean> {
+export function uaiGetInstalledKnowledgeSets(): Promise<UaiKnowledgeSetItemModel[]> {
     installed ??= coreClientReady
         .then(() => KnowledgeSetsService.getAllKnowledgeSets())
         .then(({ data, error }) => {
             if (error || !data) throw error ?? new Error("No knowledge sets returned.");
-            return data.length > 0;
+            return data.map(UaiKnowledgeSetTypeMapper.toItemModel);
         })
-        .catch(() => {
+        .catch((error: unknown) => {
             installed = undefined;
-            return false;
+            throw error;
         });
     return installed;
+}
+
+/**
+ * Resolves to whether any knowledge set is installed; false when the list can't be loaded.
+ */
+export async function uaiHasInstalledKnowledgeSets(): Promise<boolean> {
+    try {
+        return (await uaiGetInstalledKnowledgeSets()).length > 0;
+    } catch {
+        return false;
+    }
 }

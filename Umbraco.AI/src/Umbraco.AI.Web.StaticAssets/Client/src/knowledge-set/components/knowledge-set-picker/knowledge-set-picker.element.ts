@@ -3,12 +3,10 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { UmbFormControlMixin } from "@umbraco-cms/backoffice/validation";
 import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
-import { tryExecute } from "@umbraco-cms/backoffice/resources";
-import { KnowledgeSetsService } from "../../../api/sdk.gen.js";
 import { UAI_ITEM_PICKER_MODAL } from "../../../core/modals/item-picker/item-picker-modal.token.js";
 import type { UaiPickableItemModel } from "../../../core/modals/item-picker/types.js";
 import { UAI_KNOWLEDGE_SET_ICON } from "../../constants.js";
-import { UaiKnowledgeSetTypeMapper } from "../../type-mapper.js";
+import { uaiGetInstalledKnowledgeSets } from "../../knowledge-sets-installed.js";
 import type { UaiKnowledgeSetItemModel } from "../../types.js";
 
 const elementName = "uai-knowledge-set-picker";
@@ -62,6 +60,10 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
     @state()
     private _loading = false;
 
+    /** Set when the installed sets couldn't be loaded, so selections aren't shown as missing. */
+    @state()
+    private _loadFailed = false;
+
     #setValue(val: string[] | undefined) {
         const next = val ?? [];
         const changed = next.length !== this._selection.length || next.some((id, i) => id !== this._selection[i]);
@@ -77,12 +79,16 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
         if (this._installed) return this._installed;
 
         this._loading = true;
-        const { data, error } = await tryExecute(this, KnowledgeSetsService.getAllKnowledgeSets());
-        this._loading = false;
-
-        if (error || !data) return [];
-        this._installed = data.map(UaiKnowledgeSetTypeMapper.toItemModel);
-        return this._installed;
+        try {
+            this._installed = await uaiGetInstalledKnowledgeSets();
+            this._loadFailed = false;
+            return this._installed;
+        } catch {
+            this._loadFailed = true;
+            return [];
+        } finally {
+            this._loading = false;
+        }
     }
 
     get #selections(): UaiKnowledgeSetSelection[] {
@@ -163,12 +169,21 @@ export class UaiKnowledgeSetPickerElement extends UmbFormControlMixin<
     }
 
     #renderItem({ id, set }: UaiKnowledgeSetSelection) {
-        const name = set?.name ?? this.localize.term("uaiKnowledgeSet_missingKnowledgeSet", id);
-        const detail = set ? (set.description ?? id) : this.localize.term("uaiKnowledgeSet_missingKnowledgeSetDetail");
+        // When the list couldn't be loaded, an unresolved id is unknown, not missing.
+        const unknown = !set && this._loadFailed;
+        const name = set?.name ?? (unknown ? id : this.localize.term("uaiKnowledgeSet_missingKnowledgeSet", id));
+        const detail = set
+            ? (set.description ?? id)
+            : this.localize.term(
+                  unknown ? "uaiKnowledgeSet_loadFailedDetail" : "uaiKnowledgeSet_missingKnowledgeSetDetail",
+              );
 
         return html`
             <uui-ref-node name=${name} detail=${detail} readonly>
-                <umb-icon slot="icon" name=${set ? (set.icon ?? defaultIcon) : "icon-alert"}></umb-icon>
+                <umb-icon
+                    slot="icon"
+                    name=${set ? (set.icon ?? defaultIcon) : unknown ? defaultIcon : "icon-alert"}
+                ></umb-icon>
                 ${when(
                     set,
                     (s) =>

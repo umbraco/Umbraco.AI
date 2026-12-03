@@ -254,3 +254,7 @@ The review's suggestions, also taken:
 - `dotnet format --verify-no-changes` on the changed files: clean. The devkit pre-review checks:
   clean.
 - Not done: client regeneration (Phase 6, needs the demo site) and the manual Swagger checks.
+
+The re-review of `3f7f5f4e` passed: the finding is fixed, all three suggestions are in, and nothing
+new came up. To sign off: the `Task<AIAgent?>` return type, and that template starter prompts are now
+trimmed wherever they're used (chat surfaces included), not only on detach. **(agent decision)**

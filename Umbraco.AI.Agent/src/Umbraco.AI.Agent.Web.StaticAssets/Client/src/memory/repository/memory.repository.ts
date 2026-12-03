@@ -12,6 +12,11 @@ export class UaiMemoryRepository extends UmbControllerBase {
         this.#dataSource = new UaiMemoryServerDataSource(host);
     }
 
+    /** The active and held memories of one space, e.g. a project's. */
+    getBySpace(spaceType: string, spaceKey: string) {
+        return this.#dataSource.getBySpace(spaceType, spaceKey);
+    }
+
     update(id: string, model: UaiMemoryUpdateModel) {
         return this.#dataSource.update(id, model);
     }

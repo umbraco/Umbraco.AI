@@ -56,6 +56,11 @@ export function isMemoryNotFound(error: unknown): boolean {
     return UmbApiError.isUmbApiError(error) && error.status === 404;
 }
 
+/** Whether a failed Keep or move was refused because the layer already holds its maximum number of memories. */
+export function isMemoryLayerFull(error: unknown): boolean {
+    return UmbApiError.isUmbApiError(error) && error.status === 400 && error.problemDetails.title === "Layer full";
+}
+
 /**
  * Makes user text safe to pass as HTML content to a dialog that localizes its content. Escapes markup,
  * and writes "#" as an entity so a `#word` in the text can't be read as a localization key.

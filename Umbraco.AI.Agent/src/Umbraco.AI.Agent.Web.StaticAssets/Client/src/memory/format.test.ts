@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { formatMemoryExpiry, fromDateInputValue, toDateInputValue } from "./format.js";
+import { UmbApiError } from "@umbraco-cms/backoffice/resources";
+import { formatMemoryExpiry, fromDateInputValue, isMemoryLayerFull, toDateInputValue } from "./format.js";
 
 describe("Feature: the end date of a memory", () => {
     describe("Scenario: the server stores the start of the day after the chosen date", () => {
@@ -43,5 +44,22 @@ describe("Feature: the end date of a memory", () => {
         it("is not moved by the machine's time zone (day after a leap day)", () => {
             expect(fromDateInputValue("2028-02-29")).toBe("2028-03-01T00:00:00Z");
         });
+    });
+});
+
+describe("Feature: telling a full layer from other failures", () => {
+    const apiError = (status: number, title: string) =>
+        new UmbApiError("failed", status, undefined, { title, status, type: "Error" });
+
+    it("reads the server's Layer full refusal as full", () => {
+        expect(isMemoryLayerFull(apiError(400, "Layer full"))).toBe(true);
+    });
+
+    it("does not read another refusal as full", () => {
+        expect(isMemoryLayerFull(apiError(400, "Memory is held"))).toBe(false);
+    });
+
+    it("does not read a missing memory as full", () => {
+        expect(isMemoryLayerFull(apiError(404, "Memory not found"))).toBe(false);
     });
 });

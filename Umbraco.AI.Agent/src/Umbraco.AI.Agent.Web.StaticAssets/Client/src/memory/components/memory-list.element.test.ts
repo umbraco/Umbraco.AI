@@ -14,6 +14,16 @@ vi.mock("@umbraco-cms/backoffice/modal", async (importOriginal) => ({
     umbConfirmModal: (...args: unknown[]) => umbConfirmModal(...args),
 }));
 
+// Stub at the real boundary: the memory API.
+const keep = vi.fn();
+const remove = vi.fn();
+vi.mock("../repository/memory.repository.js", () => ({
+    UaiMemoryRepository: class {
+        keep = (...args: unknown[]) => keep(...args);
+        delete = (...args: unknown[]) => remove(...args);
+    },
+}));
+
 import "@umbraco-cms/backoffice/modal";
 import "./memory-list.element.js";
 import type { UaiMemoryListElement } from "./memory-list.element.js";
@@ -24,7 +34,15 @@ beforeAll(async () => {
             return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
         };
     }
-    umbExtensionsRegistry.registerMany(localizations);
+    // The CMS terms the list reuses (general_discard) are not in this package's dictionary.
+    const cmsTerms = {
+        type: "localization",
+        alias: "Test.CmsTerms",
+        name: "CMS terms",
+        meta: { culture: "en" },
+        js: async () => ({ default: { general: { discard: "Discard" } } }),
+    };
+    umbExtensionsRegistry.registerMany([...localizations, cmsTerms] as never);
     await umbLocalizationRegistry.loadLanguage("en");
 });
 
@@ -32,6 +50,8 @@ afterEach(() => {
     document.body.innerHTML = "";
     umbOpenModal.mockReset();
     umbConfirmModal.mockReset();
+    keep.mockReset();
+    remove.mockReset();
 });
 
 const memory: UaiMemoryModel = {
@@ -139,6 +159,52 @@ describe("Feature: the memory list", () => {
         it("shows no actions", async () => {
             const el = await renderList({ readonly: true });
             expect(editButton(el)).toBeNull();
+        });
+    });
+
+    describe("Scenario: a held memory", () => {
+        const held: UaiMemoryModel = { ...memory, id: "h1", status: "Held", text: "Always link to the offer" };
+        const heldGroups = [{ key: "p", headline: "", memories: [held] }];
+        const button = (el: HTMLElement, label: string) =>
+            [...el.shadowRoot!.querySelectorAll("uui-button")].find((b) => b.textContent?.trim() === label);
+
+        it("offers Keep and Discard instead of Edit and Delete", async () => {
+            const el = await renderList({ groups: heldGroups });
+            expect([button(el, "Keep") !== undefined, button(el, "Discard") !== undefined, editButton(el)]).toEqual([
+                true,
+                true,
+                null,
+            ]);
+        });
+
+        it("Keep makes the row active", async () => {
+            keep.mockResolvedValue({ data: { ...held, status: "Active" } });
+            const el = await renderList({ groups: heldGroups });
+            button(el, "Keep")!.dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(editButton(el)).not.toBeNull());
+        });
+
+        it("Keep that fails leaves the row held and says so with an event", async () => {
+            const error = new Error("full");
+            keep.mockResolvedValue({ error });
+            const el = await renderList({ groups: heldGroups });
+            const failed = vi.fn();
+            el.addEventListener("uai-memory-keep-failed", (e) => failed((e as CustomEvent).detail));
+            button(el, "Keep")!.dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(failed).toHaveBeenCalledWith({ memory: held, error }));
+            expect(button(el, "Keep")).toBeDefined();
+        });
+
+        it("Discard removes the row", async () => {
+            remove.mockResolvedValue({});
+            const el = await renderList({ groups: heldGroups });
+            button(el, "Discard")!.dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(el.shadowRoot!.textContent).not.toContain("Always link to the offer"));
+        });
+
+        it("shows no actions in a read-only list", async () => {
+            const el = await renderList({ groups: heldGroups, readonly: true });
+            expect(button(el, "Keep")).toBeUndefined();
         });
     });
 });

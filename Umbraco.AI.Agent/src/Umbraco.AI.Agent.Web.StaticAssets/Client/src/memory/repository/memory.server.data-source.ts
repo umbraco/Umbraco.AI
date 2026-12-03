@@ -30,6 +30,17 @@ export class UaiMemoryServerDataSource {
         this.#host = host;
     }
 
+    /** The active and held memories of one space. A 404 (not there, or not the user's to see) comes back as `error`. */
+    async getBySpace(spaceType: string, spaceKey: string) {
+        const { data, error } = await tryExecute(
+            this.#host,
+            MemoriesService.getMemoriesBySpace({ query: { spaceType, spaceKey } }),
+            { disableNotifications: true },
+        );
+        if (error || !data) return { error };
+        return { data: data.map(toMemoryModel) };
+    }
+
     /** No notification on failure: the edit dialog shows the server's reason under the field. */
     async update(id: string, model: UaiMemoryUpdateModel) {
         const { data, error } = await tryExecute(

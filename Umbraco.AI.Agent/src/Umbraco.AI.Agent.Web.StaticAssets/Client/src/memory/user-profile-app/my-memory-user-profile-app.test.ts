@@ -13,11 +13,13 @@ import type { MemoryResponseModel, MineMemoryResponseModel } from "../../api/typ
 const getMineMemories = vi.fn();
 const updateMinePreferences = vi.fn();
 const deleteMemory = vi.fn();
+const keepMemory = vi.fn();
 vi.mock("../../api/index.js", () => ({
     MemoriesService: {
         getMineMemories: (...args: unknown[]) => getMineMemories(...args),
         updateMinePreferences: (...args: unknown[]) => updateMinePreferences(...args),
         deleteMemory: (...args: unknown[]) => deleteMemory(...args),
+        keepMemory: (...args: unknown[]) => keepMemory(...args),
     },
 }));
 
@@ -117,6 +119,7 @@ beforeEach(() => {
     getMineMemories.mockReset();
     updateMinePreferences.mockReset().mockResolvedValue({ data: undefined });
     deleteMemory.mockReset().mockResolvedValue({ data: undefined });
+    keepMemory.mockReset();
     umbConfirmModal.mockReset();
     peek.mockReset();
 });
@@ -232,6 +235,30 @@ describe("Feature: Your AI memory", () => {
         it("shows no note while the site switch is on", async () => {
             const el = await renderTable(mine());
             expect(el.shadowRoot!.querySelector("#site-off-note")).toBeNull();
+        });
+    });
+
+    describe("Scenario: a held memory in a full layer", () => {
+        let el: HTMLElement;
+
+        beforeEach(async () => {
+            keepMemory.mockResolvedValue({
+                error: { name: "UmbApiError", status: 400, problemDetails: { title: "Layer full", status: 400 } },
+            });
+            el = await renderTable(mine({ aboutYou: [memory("Pinned fact", { status: "held" })] }));
+        });
+
+        it("explains Keep and Discard with a Held tag even though the table hides Status", () => {
+            expect(listRoot(el).querySelector("uui-tag")?.textContent?.trim()).toBe("Held");
+        });
+
+        it("shows a general toast when Keep is refused", async () => {
+            const keep = Array.from(listRoot(el).querySelectorAll("uui-button")).find(
+                (b) => b.textContent?.trim() === "Keep",
+            )!;
+            keep.dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(peek).toHaveBeenCalled());
+            expect(peek.mock.calls[0][1].data.message).toBe("This memory layer is full: delete or edit a memory first");
         });
     });
 

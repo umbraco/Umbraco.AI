@@ -540,7 +540,7 @@ as a draft PR into that line's `vN/dev`. The three migrations keep their ids on 
 (`UmbracoAI_AddPersonalContext`, `UmbracoAIAgent_AddMemory`,
 `UmbracoAIPrompt_AddIncludePersonalContext`).
 
-- [ ] **T58** - story: all (R41). Port to `v17/dev`. Rewrite version-line paths and floors for 17,
+- [x] **T58** - story: all (R41). Port to `v17/dev`. Rewrite version-line paths and floors for 17,
   re-take nothing (screenshots are T48's).
   Acceptance: every product's slnx builds and its tests pass on the v17 branch; the migrations
   apply on a fresh v17 demo site; a v17 Copilot sidebar chat saves and recalls a memory.

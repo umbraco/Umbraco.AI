@@ -144,6 +144,7 @@ public class UmbracoAIPromptServiceConnector
             Tags = entity.Tags.ToList(),
             IsActive = entity.IsActive,
             IncludeEntityContext = entity.IncludeEntityContext,
+            IncludePersonalContext = entity.IncludePersonalContext,
             OptionCount = entity.OptionCount,
             Scope = entity.Scope != null ? JsonSerializer.SerializeToElement(entity.Scope) : null
         };
@@ -209,6 +210,7 @@ public class UmbracoAIPromptServiceConnector
         prompt.Tags = artifact.Tags.ToList();
         prompt.IsActive = artifact.IsActive;
         prompt.IncludeEntityContext = artifact.IncludeEntityContext;
+        prompt.IncludePersonalContext = artifact.IncludePersonalContext;
         prompt.OptionCount = artifact.OptionCount;
         prompt.Scope = scope;
 

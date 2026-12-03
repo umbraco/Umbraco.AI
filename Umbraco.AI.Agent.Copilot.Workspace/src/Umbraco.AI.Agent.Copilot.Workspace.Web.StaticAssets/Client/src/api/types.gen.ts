@@ -735,6 +735,10 @@ export type StreamAgentAGUIErrors = {
      */
     401: unknown;
     /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
      * Not Found
      */
     404: unknown;

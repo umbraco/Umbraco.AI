@@ -15,15 +15,18 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
     private readonly IAIConversationShareRepository _shareRepository;
     private readonly IAIConversationRepository _conversationRepository;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
+    private readonly AIHeldMemoryRedactor _heldMemoryRedactor;
 
     public AIConversationShareReadService(
         IAIConversationShareRepository shareRepository,
         IAIConversationRepository conversationRepository,
-        IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
+        AIHeldMemoryRedactor heldMemoryRedactor)
     {
         _shareRepository = shareRepository;
         _conversationRepository = conversationRepository;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
+        _heldMemoryRedactor = heldMemoryRedactor;
     }
 
     public async Task<(AIConversation Conversation, IReadOnlyList<AIMessage> Messages, AIConversationShareScopeMode ScopeMode)?> GetSharedConversationAsync(
@@ -53,7 +56,10 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
         }
 
         var messages = await _conversationRepository.GetMessagesAsync(conversationId, cancellationToken);
-        return (conversation, ApplyCutoff(messages, share), share.ScopeMode);
+        // Live and Snapshot alike: a held memory's text is blanked by its state now, not at share time, so a
+        // snapshot taken while it was held can't leak it either.
+        var visible = await _heldMemoryRedactor.RedactAsync(ApplyCutoff(messages, share), viewerUserKey.Value, cancellationToken);
+        return (conversation, visible, share.ScopeMode);
     }
 
     public async Task<(IReadOnlyList<AISharedConversationSummary> Items, int Total)> GetSharedConversationsPagedAsync(

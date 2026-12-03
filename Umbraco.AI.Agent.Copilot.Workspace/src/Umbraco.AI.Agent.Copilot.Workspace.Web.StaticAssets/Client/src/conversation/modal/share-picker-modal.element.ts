@@ -3,7 +3,12 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { UmbUserPickerInputContext, type UmbUserItemModel } from "@umbraco-cms/backoffice/user";
-import { UAI_DEFAULT_SHARE_SCOPE_MODE, uaiBuildShareValue, uaiCanSubmitShare } from "./share-picker-modal.helpers.js";
+import {
+    UAI_DEFAULT_SHARE_SCOPE_MODE,
+    uaiBuildShareValue,
+    uaiCanSubmitShare,
+    uaiShareMemoryWarningKey,
+} from "./share-picker-modal.helpers.js";
 import type {
     UaiConversationShareScopeMode,
     UaiSharePickerModalData,
@@ -51,6 +56,17 @@ export class UaiSharePickerModalElement extends UmbModalBaseElement<UaiSharePick
         if (!this._recipient) return;
         this.value = uaiBuildShareValue(this._recipient.unique, this._scopeMode);
         this._submitModal();
+    }
+
+    #renderMemoryWarning() {
+        const key = uaiShareMemoryWarningKey(this.data?.hasMemory ?? false);
+        if (!key) return nothing;
+        return html`
+            <div class="disclosure-banner" id="memory-warning">
+                <uui-icon name="icon-alert"></uui-icon>
+                <span>${this.localize.term(key)}</span>
+            </div>
+        `;
     }
 
     override render() {
@@ -116,6 +132,7 @@ export class UaiSharePickerModalElement extends UmbModalBaseElement<UaiSharePick
                               </div>
                           `
                         : nothing}
+                    ${this.#renderMemoryWarning()}
                 </uui-box>
 
                 <uui-button

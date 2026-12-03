@@ -6,6 +6,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Deploy.Artifacts;
+using Umbraco.AI.Agent.Deploy.Serialization;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Deploy;
 using Umbraco.AI.Deploy.Configuration;
@@ -89,6 +90,7 @@ public class UmbracoAIAgentServiceConnector
     private static readonly JsonSerializerOptions JsonOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new AIAgentMemoryModeJsonConverter() },
     };
 
     /// <summary>

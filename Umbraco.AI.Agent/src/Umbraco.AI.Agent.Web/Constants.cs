@@ -65,6 +65,22 @@ public class Constants
             }
 
             /// <summary>
+            /// Memory feature constants.
+            /// </summary>
+            public static class Memory
+            {
+                /// <summary>
+                /// Route segment for memory endpoints.
+                /// </summary>
+                public const string RouteSegment = "memories";
+
+                /// <summary>
+                /// Swagger group name for memory endpoints.
+                /// </summary>
+                public const string GroupName = "Memories";
+            }
+
+            /// <summary>
             /// AIOrchestration feature constants.
             /// </summary>
             public static class Orchestration

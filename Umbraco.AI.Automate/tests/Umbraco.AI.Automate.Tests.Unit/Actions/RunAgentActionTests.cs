@@ -608,6 +608,37 @@ public class RunAgentActionTests
             .ReturnsAsync(agent);
     }
 
+    // MEM-04 AC13
+    [Fact]
+    public async Task ExecuteAsync_SetsTheUnattendedRunKey()
+    {
+        // Arrange
+        SetupAgent(TestAgentId, new AIAgent { Alias = "test-agent", Name = "Test Agent" });
+
+        AIAgentExecutionOptions? capturedOptions = null;
+        _agentServiceMock
+            .Setup(s => s.RunAgentAsync(
+                It.IsAny<Guid>(),
+                It.IsAny<IEnumerable<ChatMessage>>(),
+                It.IsAny<AIAgentExecutionOptions?>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<Guid, IEnumerable<ChatMessage>, AIAgentExecutionOptions?, CancellationToken>(
+                (_, _, opts, _) => capturedOptions = opts)
+            .ReturnsAsync(new AgentResponse(new ChatMessage(ChatRole.Assistant, "ok")));
+
+        var action = CreateAction();
+        var context = CreateContext(new RunAgentSettings { AgentId = TestAgentId, Message = "Hi" });
+
+        // Act
+        var result = await action.ExecuteAsync(context, CancellationToken.None);
+
+        // Assert
+        result.Status.ShouldBe(ActionResultStatus.Success);
+        capturedOptions.ShouldNotBeNull();
+        capturedOptions!.AdditionalProperties.ShouldNotBeNull();
+        capturedOptions.AdditionalProperties![CoreConstants.ContextKeys.UnattendedRun].ShouldBe(true);
+    }
+
     private RunAgentAction CreateAction()
         => new(
             _infrastructure,

@@ -7,4 +7,11 @@
   <ItemGroup>
     <PackageVersion Include="Umbraco.Cms.Persistence.Sqlite" Version="[19.0.0-rc1, 19.999.999)" />
   </ItemGroup>
+
+  <!-- Test-only: CMS's own NUnit integration harness (UmbracoIntegrationTest), used by Umbraco.AI.Tests.Integration.Cms. -->
+  <ItemGroup>
+    <PackageVersion Include="Umbraco.Cms.Tests.Integration" Version="[19.0.0-rc1, 19.999.999)" />
+    <PackageVersion Include="NUnit" Version="3.14.0" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
 </Project>

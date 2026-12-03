@@ -151,6 +151,22 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
 
     #region Config mapping
 
+    private static AIAgentMemoryMode MapMemoryModeFromRequest(string? value)
+        => value?.ToLowerInvariant() switch
+        {
+            "work" => AIAgentMemoryMode.Work,
+            "workandperson" => AIAgentMemoryMode.WorkAndPerson,
+            _ => AIAgentMemoryMode.Off,
+        };
+
+    private static string MapMemoryModeToResponse(AIAgentMemoryMode mode)
+        => mode switch
+        {
+            AIAgentMemoryMode.Work => "work",
+            AIAgentMemoryMode.WorkAndPerson => "workAndPerson",
+            _ => "off",
+        };
+
     private static IAIAgentConfig? MapConfigFromRequest(AgentConfigModel? source)
     {
         return source switch
@@ -162,6 +178,8 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
                 AllowedToolIds = standard.AllowedToolIds?.ToList() ?? [],
                 AllowedToolScopeIds = standard.AllowedToolScopeIds?.ToList() ?? [],
                 OutputSchema = standard.OutputSchema,
+                MemoryMode = MapMemoryModeFromRequest(standard.MemoryMode),
+                IncludePersonalContext = standard.IncludePersonalContext,
                 UserGroupPermissions = MapUserGroupPermissionsFromRequest(standard.UserGroupPermissions)
             },
             OrchestratedAgentConfigModel orchestrated => new AIOrchestratedAgentConfig
@@ -185,6 +203,8 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
                 AllowedToolIds = standard.AllowedToolIds.ToList(),
                 AllowedToolScopeIds = standard.AllowedToolScopeIds.ToList(),
                 OutputSchema = standard.OutputSchema,
+                MemoryMode = MapMemoryModeToResponse(standard.MemoryMode),
+                IncludePersonalContext = standard.IncludePersonalContext,
                 UserGroupPermissions = MapUserGroupPermissionsToResponse(standard.UserGroupPermissions)
             },
             AIAgentType.Orchestrated when source.Config is AIOrchestratedAgentConfig orchestrated => new OrchestratedAgentConfigModel

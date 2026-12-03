@@ -5,8 +5,11 @@ using System;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Core.Connections;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Profiles;
@@ -16,6 +19,7 @@ using Umbraco.AI.Deploy.Configuration;
 using Umbraco.AI.Deploy.Connectors.ServiceConnectors;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Deploy;
+
 using Xunit;
 
 namespace Umbraco.AI.Deploy.Tests.Unit.Connectors.ServiceConnectors;
@@ -36,7 +40,9 @@ public class ExtractionDeployTests
     {
         _settingsAccessorMock.Setup(x => x.Settings).Returns(new UmbracoAIDeploySettings());
         _settingsConnector = new UmbracoAISettingsServiceConnector(
-            _settingsServiceMock.Object, _profileServiceMock.Object, _settingsAccessorMock.Object);
+            _settingsServiceMock.Object, _profileServiceMock.Object, _settingsAccessorMock.Object,
+            new AISettingsProviderCollection(() => []),
+            Microsoft.Extensions.Logging.Abstractions.NullLogger<UmbracoAISettingsServiceConnector>.Instance);
         _profileConnector = new UmbracoAIProfileServiceConnector(
             _profileServiceMock.Object, _connectionServiceMock.Object, _settingsAccessorMock.Object,
             new Umbraco.AI.Core.Providers.AIProviderCollection(() => []));

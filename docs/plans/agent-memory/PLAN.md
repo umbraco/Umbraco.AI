@@ -526,7 +526,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   depends-on: T3, T13, T17, T19, T20, T24, T25, T26, T32, T38, T41, T42, T44, T45, T49, T50, T51,
   T52, T57
 
-- [ ] **T28** - story: MEM-04 (AC1). Full smoke test on the demo site with Anthropic: every
+- [x] **T28** - story: MEM-04 (AC1). Full smoke test on the demo site with Anthropic: every
   screen, the five moments (first run, mistake, wait, finish, return), Workspace prompt cache
   hits across turns, a rebuilt block after sharing a chat, personal context in an agent chat and a
   prompt, an Automate run without memory, and an admin erase.

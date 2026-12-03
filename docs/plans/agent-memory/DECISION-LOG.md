@@ -403,3 +403,6 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **03-12-2026** After merging v18/dev the version.json files read Core 18.9.1, Agent/Prompt 18.5.1, Agent.UI 18.4.2 (latest tags 18.9.0, 18.5.0, 18.5.0, 18.4.1), so the next minors are exactly what T27 assumed; the floors now match the real versions and are unchanged (feature-build, v18/dev merge, agent)
 - **03-12-2026** T27 raised the Agent.UI floor to 18.5.0 (NuGet root + @umbraco-ai/agent-ui ^18.5.0) for Workspace/Copilot, which need the remember/forget notes from T20; not in the plan list (feature-build, task 27, agent)
 - **03-12-2026** T27 also raised Umbraco.AI.Search's Core/Startup override to 18.10.0 to stay level with the root Core floor, per its comment (feature-build, task 27, agent)
+- **03-12-2026** Read-only share recipients see a neutral 'held for the owner' line, but the raw remember tool result with held text still travels in the stored chat payload; only the UI hides it (feature-build, task 28, agent)
+- **03-12-2026** A read-only viewer cannot tell a removed held memory from a held one on a 404, so both show the neutral line (feature-build, task 28, agent)
+- **03-12-2026** Held rows in the Workspace chat panel mirror the memory list's Held tag, reason and Keep/Discard instead of embedding the table (feature-build, task 28, agent)

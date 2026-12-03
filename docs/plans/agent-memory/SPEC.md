@@ -73,10 +73,11 @@ can't see is a 404.
 **`GET ?spaceType=&spaceKey=`** one shared space's memories
 - **200** `Memory[]`
 - **404** unknown space type, unknown space, or no read access
+- Held rows are listed only for a user with write access; a read-only user gets active rows only
 
 **`GET /{id}`** one memory, in whatever state it's in, for a chat note to show its current state
 - **200** `Memory`, including `forgotten` and `replaced` rows still inside their 7 days
-- **404** gone (purged or expired), or no read access
+- **404** gone (purged or expired), no read access, or held and no write access
 
 **`PUT /{id}`** `{ text, expiresAt? }` edit the text or the end date
 - **200** `Memory`

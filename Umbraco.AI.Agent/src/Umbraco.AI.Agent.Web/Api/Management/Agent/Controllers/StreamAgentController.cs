@@ -1,11 +1,15 @@
 using System.Text.Json;
+
 using Asp.Versioning;
+
 using Microsoft.Agents.AI;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Http.Features;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Models;
 using Umbraco.AI.Web.Api.Common.Models;
@@ -48,6 +52,7 @@ public class StreamAgentController : AgentControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IResult> StreamAgent(
         IdOrAlias agentIdOrAlias,
         RunAgentRequestModel requestModel,
@@ -62,6 +67,10 @@ public class StreamAgentController : AgentControllerBase
         catch (AIAgentNotAvailableException)
         {
             return Results.Problem(AgentNotAvailableProblem());
+        }
+        catch (AIAgentTemplateNotInstalledException)
+        {
+            return Results.Problem(AgentTemplateNotInstalledProblem());
         }
 
         if (agentId is null)

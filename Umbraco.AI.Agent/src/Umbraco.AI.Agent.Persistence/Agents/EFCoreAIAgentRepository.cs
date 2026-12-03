@@ -70,13 +70,16 @@ internal sealed class EFCoreAIAgentRepository : IAIAgentRepository
         bool? isActive = null,
         Core.Agents.AIAgentType? agentType = null,
         IReadOnlyCollection<Guid>? usableByGroupKeys = null,
+        IReadOnlyCollection<string>? installedTemplateIds = null,
         CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIAgentDbContext> scope = _scopeProvider.CreateScope();
 
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
-            IQueryable<AIAgentEntity> query = db.Agents.AsNoTracking().WhereUsableBy(usableByGroupKeys);
+            IQueryable<AIAgentEntity> query = db.Agents.AsNoTracking()
+                .WhereUsableBy(usableByGroupKeys)
+                .WhereTemplateInstalled(installedTemplateIds);
 
             if (!string.IsNullOrWhiteSpace(filter))
             {
@@ -129,6 +132,7 @@ internal sealed class EFCoreAIAgentRepository : IAIAgentRepository
     public async Task<IEnumerable<Core.Agents.AIAgent>> GetBySurfaceAsync(
         string surfaceId,
         IReadOnlyCollection<Guid>? usableByGroupKeys = null,
+        IReadOnlyCollection<string>? installedTemplateIds = null,
         CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIAgentDbContext> scope = _scopeProvider.CreateScope();
@@ -139,6 +143,7 @@ internal sealed class EFCoreAIAgentRepository : IAIAgentRepository
             var surfacePattern = $"\"{surfaceId}\"";
             return await db.Agents.AsNoTracking()
                 .WhereUsableBy(usableByGroupKeys)
+                .WhereTemplateInstalled(installedTemplateIds)
                 .Where(e => e.SurfaceIds != null && e.SurfaceIds.Contains(surfacePattern))
                 .OrderBy(e => e.Name)
                 .ToListAsync(cancellationToken);

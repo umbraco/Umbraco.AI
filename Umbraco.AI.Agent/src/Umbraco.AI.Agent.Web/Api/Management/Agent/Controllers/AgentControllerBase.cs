@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Web.Api.Management.Common.Controllers;
 using Umbraco.AI.Web.Api.Management.Common.Routing;
 
@@ -41,6 +42,22 @@ public abstract class AgentControllerBase : UmbracoAIAgentManagementControllerBa
     /// Returns a 403 Forbidden response for an agent the caller may not use.
     /// </summary>
     protected IActionResult AgentNotAvailable() => StatusCode(StatusCodes.Status403Forbidden, AgentNotAvailableProblem());
+
+    /// <summary>
+    /// The problem details for an agent that can't run because it's linked to a template that isn't installed.
+    /// </summary>
+    protected static ProblemDetails AgentTemplateNotInstalledProblem() => new()
+    {
+        Type = "Error",
+        Title = AIAgentTemplateNotInstalledProblem.Title,
+        Detail = AIAgentTemplateNotInstalledProblem.Detail,
+        Status = StatusCodes.Status409Conflict
+    };
+
+    /// <summary>
+    /// Returns a 409 Conflict response for an agent whose template isn't installed.
+    /// </summary>
+    protected IActionResult AgentTemplateNotInstalled() => Conflict(AgentTemplateNotInstalledProblem());
 
     /// <summary>
     /// Returns a 403 Forbidden response with the reason a change was refused.

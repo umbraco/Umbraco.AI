@@ -1,13 +1,16 @@
 using System.Text.Json;
 
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
-using Umbraco.AI.Agent.Core.AGUI;
+
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Agents.Selection;
+using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Surfaces;
+using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.AGUI;
 using Umbraco.AI.AGUI.Models;
@@ -159,6 +162,7 @@ public class StreamAgentAGUIController : AgentControllerBase
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IResult> StreamAgentAGUI(
         IdOrAlias agentIdOrAlias,
         AGUIRunRequest request,
@@ -224,6 +228,10 @@ public class StreamAgentAGUIController : AgentControllerBase
             catch (AIAgentNotAvailableException)
             {
                 return Results.Problem(AgentNotAvailableProblem());
+            }
+            catch (AIAgentTemplateNotInstalledException)
+            {
+                return Results.Problem(AgentTemplateNotInstalledProblem());
             }
 
             if (agentId is null)

@@ -1,7 +1,11 @@
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Surfaces;
+using Umbraco.AI.Agent.Tests.Unit.Templates;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.Agents;
@@ -13,7 +17,7 @@ namespace Umbraco.AI.Agent.Tests.Unit.Agents;
 /// </summary>
 public class AIAgentScopeValidatorTests
 {
-    private readonly AIAgentScopeValidator _sut = new();
+    private readonly AIAgentScopeValidator _sut = new(new FakeAgentTemplate().AsCollection());
 
     private static AIAgent AgentWithScope(AIAgentScope? scope) =>
         new() { Alias = "test-agent", Name = "Test Agent", Scope = scope };
@@ -157,6 +161,24 @@ public class AIAgentScopeValidatorTests
         var result = _sut.IsAgentAvailableOnSurface(agent, OnSurfaceId, ContentDocumentOnSurface, Surfaces("section"));
 
         result.ShouldBeTrue();
+    }
+
+    [Fact]
+    public void OnSurface_LinkedToAnInstalledTemplate_ReturnsTrue()
+    {
+        var agent = AgentOnSurfaces(surfaceIds: [OnSurfaceId]);
+        agent.TemplateId = FakeAgentTemplate.DefaultId;
+
+        _sut.IsAgentAvailableOnSurface(agent, OnSurfaceId, ContentDocumentOnSurface, Surfaces("section")).ShouldBeTrue();
+    }
+
+    [Fact]
+    public void OnSurface_LinkedToATemplateThatIsNotInstalled_ReturnsFalse()
+    {
+        var agent = AgentOnSurfaces(surfaceIds: [OnSurfaceId]);
+        agent.TemplateId = "removed-template";
+
+        _sut.IsAgentAvailableOnSurface(agent, OnSurfaceId, ContentDocumentOnSurface, Surfaces("section")).ShouldBeFalse();
     }
 
     [Fact]

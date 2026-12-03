@@ -149,6 +149,91 @@ public class AgentTemplateApiTests : IAsyncLifetime
         detail["template"].ShouldBeNull();
     }
 
+    public static TheoryData<string, string, string?> RunEndpoints => new()
+    {
+        { "POST", "run", """{ "messages": [ { "role": "user", "content": "hi" } ] }""" },
+        { "POST", "stream", """{ "messages": [ { "role": "user", "content": "hi" } ] }""" },
+        { "POST", "stream-agui", """{ "threadId": "t", "runId": "r", "messages": [] }""" },
+        { "POST", "suggest-starters", null },
+    };
+
+    [Theory]
+    [MemberData(nameof(RunEndpoints))]
+    public async Task RunEndpoints_ForAnAgentWhoseTemplateIsNotInstalled_Return409(string method, string path, string? body)
+    {
+        // Given an agent linked to a template that isn't installed
+        var id = await SeedOrphanAsync();
+
+        foreach (var idOrAlias in new[] { "orphan", id.ToString() })
+        {
+            // When  it's run, streamed or asked for starter suggestions, by alias and by id
+            var response = await _admin.SendAsync(new HttpRequestMessage(new HttpMethod(method), $"{Agents}/{idOrAlias}/{path}")
+            {
+                Content = body is null ? null : Json(body),
+            });
+
+            // Then  the response is a 409 problem, not a started stream or a 500
+            response.StatusCode.ShouldBe(HttpStatusCode.Conflict, $"{method} {path} by {idOrAlias}");
+            (await ReadJsonAsync(response))["title"]!.GetValue<string>().ShouldBe("Agent template not installed");
+        }
+    }
+
+    [Fact]
+    public async Task SuggestStartersAvailability_ForAnAgentWhoseTemplateIsNotInstalled_IsFalse()
+    {
+        await SeedOrphanAsync();
+
+        var response = await _admin.GetAsync($"{Agents}/orphan/suggest-starters/availability");
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldBe("false");
+    }
+
+    [Fact]
+    public async Task ListActiveAgents_LeavesOutAgentsWhoseTemplateIsNotInstalled()
+    {
+        // Given an orphaned agent and a linked one whose template is installed
+        await SeedOrphanAsync();
+        (await _admin.PostAsync(Agents, Json(CreateBody("linked", TestTemplate.TemplateId)))).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        // When  the active agents are listed (what Copilot reads), and when all agents are
+        var active = await ReadJsonAsync(await _admin.GetAsync($"{Agents}?isActive=true"));
+        var all = await ReadJsonAsync(await _admin.GetAsync(Agents));
+
+        // Then  the orphan is only in the full list, and the totals agree with the items
+        Aliases(active).ShouldBe(["linked"]);
+        active["total"]!.GetValue<int>().ShouldBe(1);
+        Aliases(all).ShouldBe(["linked", "orphan"], ignoreOrder: true);
+
+        static IEnumerable<string> Aliases(JsonNode page)
+            => page["items"]!.AsArray().Select(i => i!["alias"]!.GetValue<string>());
+    }
+
+    [Fact]
+    public async Task CreateAgent_WithDifferentlyCasedTemplateId_StoresTheTemplatesOwnSpelling()
+    {
+        (await _admin.PostAsync(Agents, Json(CreateBody("cased", TestTemplate.TemplateId.ToUpperInvariant()))))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        (await _host.Repository.GetByAliasAsync("cased")).ShouldNotBeNull().TemplateId.ShouldBe(TestTemplate.TemplateId);
+    }
+
+    private async Task<Guid> SeedOrphanAsync()
+    {
+        var id = Guid.NewGuid();
+        await _host.Repository.SaveAsync(new AIAgent
+        {
+            Id = id,
+            Alias = "orphan",
+            Name = "Orphan",
+            IsActive = true,
+            SurfaceIds = ["copilot"],
+            TemplateId = "removed-template",
+            Config = new AIStandardAgentConfig(),
+        });
+        return id;
+    }
+
     private static string CreateBody(
         string alias,
         string? templateId,

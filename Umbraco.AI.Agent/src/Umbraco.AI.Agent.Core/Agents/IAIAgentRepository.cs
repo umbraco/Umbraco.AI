@@ -49,6 +49,9 @@ internal interface IAIAgentRepository
     /// <param name="usableByGroupKeys">
     /// When set, only agents with no group limit, or limited to at least one of these user groups, in the same query. Null means no limit is applied.
     /// </param>
+    /// <param name="installedTemplateIds">
+    /// When set, agents linked to a template not in this list are left out, in the same query. Null means no filter.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A tuple containing the filtered/paginated agents and the total count.</returns>
     Task<(IEnumerable<AIAgent> Items, int Total)> GetPagedAsync(
@@ -60,6 +63,7 @@ internal interface IAIAgentRepository
         bool? isActive = null,
         AIAgentType? agentType = null,
         IReadOnlyCollection<Guid>? usableByGroupKeys = null,
+        IReadOnlyCollection<string>? installedTemplateIds = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -69,11 +73,15 @@ internal interface IAIAgentRepository
     /// <param name="usableByGroupKeys">
     /// When set, only agents with no group limit, or limited to at least one of these user groups. Null means no limit is applied.
     /// </param>
+    /// <param name="installedTemplateIds">
+    /// When set, agents linked to a template not in this list are left out. Null means no filter.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>Agents that have the specified surface ID in their SurfaceIds.</returns>
     Task<IEnumerable<AIAgent>> GetBySurfaceAsync(
         string surfaceId,
         IReadOnlyCollection<Guid>? usableByGroupKeys = null,
+        IReadOnlyCollection<string>? installedTemplateIds = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>

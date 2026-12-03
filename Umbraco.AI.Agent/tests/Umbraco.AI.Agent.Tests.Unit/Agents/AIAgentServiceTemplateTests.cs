@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Microsoft.Extensions.AI;
+
 using Moq;
 
 using Shouldly;
@@ -155,6 +157,76 @@ public class AIAgentServiceTemplateTests
         var ex = await Should.ThrowAsync<InvalidOperationException>(() => _service.SaveAgentUnrestrictedAsync(agent));
 
         ex.Message.ShouldContain("Only standard agents");
+    }
+
+    [Fact]
+    public async Task GetAgentForUseAsync_WhenTheTemplateIsNotInstalled_Throws()
+    {
+        var orphan = LinkedAgent();
+        orphan.TemplateId = "removed-template";
+        StoreExisting(orphan);
+
+        var ex = await Should.ThrowAsync<AIAgentTemplateNotInstalledException>(() => _service.GetAgentForUseAsync(orphan.Id));
+
+        ex.TemplateId.ShouldBe("removed-template");
+    }
+
+    [Fact]
+    public async Task GetAgentForUseAsync_WhenTheTemplateIsInstalled_ReturnsTheAgent()
+    {
+        var linked = LinkedAgent();
+        StoreExisting(linked);
+
+        (await _service.GetAgentForUseAsync(linked.Id)).ShouldBeSameAs(linked);
+    }
+
+    [Fact]
+    public async Task RunAgentAsync_WhenTheTemplateIsNotInstalled_Throws()
+    {
+        var orphan = LinkedAgent();
+        orphan.TemplateId = "removed-template";
+        orphan.IsActive = true;
+        StoreExisting(orphan);
+
+        await Should.ThrowAsync<AIAgentTemplateNotInstalledException>(
+            () => _service.RunAgentAsync(orphan.Id, [new ChatMessage(ChatRole.User, "Hello")], new AIAgentExecutionOptions(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task GetAgentsBySurfaceAsync_PassesTheInstalledTemplatesToTheQuery()
+    {
+        _repository
+            .Setup(r => r.GetBySurfaceAsync("copilot", It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync([]);
+
+        await _service.GetAgentsBySurfaceAsync("copilot");
+
+        _repository.Verify(r => r.GetBySurfaceAsync(
+            "copilot",
+            It.IsAny<IReadOnlyCollection<Guid>?>(),
+            It.Is<IReadOnlyCollection<string>?>(ids => ids != null && ids.SequenceEqual(new[] { TemplateId })),
+            It.IsAny<CancellationToken>()));
+    }
+
+    [Theory]
+    [InlineData(true, true)]
+    [InlineData(false, false)]
+    [InlineData(null, false)]
+    public async Task GetAgentsPagedAsync_LeavesOutMissingTemplates_OnlyForActiveLists(bool? isActive, bool filtered)
+    {
+        _repository
+            .Setup(r => r.GetPagedAsync(
+                It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<bool?>(),
+                It.IsAny<AIAgentType?>(), It.IsAny<IReadOnlyCollection<Guid>?>(), It.IsAny<IReadOnlyCollection<string>?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(([], 0));
+
+        await _service.GetAgentsPagedAsync(0, 10, isActive: isActive);
+
+        _repository.Verify(r => r.GetPagedAsync(
+            0, 10, null, null, null, isActive, null,
+            It.IsAny<IReadOnlyCollection<Guid>?>(),
+            It.Is<IReadOnlyCollection<string>?>(ids => (ids != null) == filtered),
+            It.IsAny<CancellationToken>()));
     }
 
     private void StoreExisting(AIAgent agent)

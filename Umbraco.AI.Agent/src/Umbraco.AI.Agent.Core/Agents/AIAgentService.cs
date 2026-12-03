@@ -185,7 +185,9 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         CancellationToken cancellationToken = default)
         => _repository.GetPagedAsync(
             skip, take, filter, profileId, surfaceId, isActive, agentType,
-            GetUsableByGroupKeys(includeRestricted), cancellationToken);
+            GetUsableByGroupKeys(includeRestricted),
+            isActive == true ? InstalledTemplateIds : null,
+            cancellationToken);
 
     /// <inheritdoc />
     public Task<(IEnumerable<AIAgent> Items, int Total)> GetAgentsPagedAsync(
@@ -201,12 +203,16 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
     {
         ArgumentNullException.ThrowIfNull(userGroupIds);
 
-        return _repository.GetPagedAsync(skip, take, filter, profileId, surfaceId, isActive, agentType, userGroupIds, cancellationToken);
+        return _repository.GetPagedAsync(
+            skip, take, filter, profileId, surfaceId, isActive, agentType, userGroupIds,
+            isActive == true ? InstalledTemplateIds : null,
+            cancellationToken);
     }
 
     /// <inheritdoc />
     public Task<IEnumerable<AIAgent>> GetAgentsBySurfaceAsync(string surfaceId, CancellationToken cancellationToken = default)
-        => _repository.GetBySurfaceAsync(surfaceId, GetUsableByGroupKeys(includeRestricted: false), cancellationToken);
+        => _repository.GetBySurfaceAsync(
+            surfaceId, GetUsableByGroupKeys(includeRestricted: false), InstalledTemplateIds, cancellationToken);
 
     /// <inheritdoc />
     public Task<AIAgent?> GetAgentUnrestrictedAsync(Guid id, CancellationToken cancellationToken = default)
@@ -251,10 +257,29 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         if (agent is not null)
         {
             EnsureAgentAvailable(agent, new AIAgentExecutionOptions());
+            EnsureTemplateInstalled(agent);
         }
 
         return agent;
     }
+
+    /// <summary>
+    /// Refuses an agent linked to a template that isn't installed: it can't run until the template's package is
+    /// installed again, or it's detached.
+    /// </summary>
+    /// <exception cref="AIAgentTemplateNotInstalledException">Thrown if the agent's template isn't installed.</exception>
+    private void EnsureTemplateInstalled(AIAgent agent)
+    {
+        if (agent.GetTemplateStatus(_templateCollection) == AIAgentTemplateStatus.Missing)
+        {
+            throw new AIAgentTemplateNotInstalledException(agent.TemplateId!);
+        }
+    }
+
+    /// <summary>
+    /// The IDs of the installed templates, for leaving agents whose template is missing out of runnable lists.
+    /// </summary>
+    private IReadOnlyCollection<string> InstalledTemplateIds => _templateCollection.Select(t => t.Id).ToArray();
 
     /// <inheritdoc />
     public Task<AIAgent> SaveAgentAsync(AIAgent agent, CancellationToken cancellationToken = default)
@@ -414,6 +439,9 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
 
             return;
         }
+
+        // Store the template's own spelling of its ID, so database filters on installed templates match it.
+        agent.TemplateId = template.Id;
 
         if (agent.Config is AIStandardAgentConfig config)
         {
@@ -1367,6 +1395,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
     /// </summary>
     /// <exception cref="AIAgentNotAvailableException">Thrown if the agent is limited to user groups the caller is not in.</exception>
     /// <exception cref="InvalidOperationException">Thrown if agent not found or inactive.</exception>
+    /// <exception cref="AIAgentTemplateNotInstalledException">Thrown if the agent's template isn't installed.</exception>
     private async Task<AIAgent> ResolveActiveAgentAsync(Guid agentId, AIAgentExecutionOptions options, CancellationToken cancellationToken)
     {
         var agent = await _repository.GetByIdAsync(agentId, cancellationToken)
@@ -1378,6 +1407,8 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         {
             throw new InvalidOperationException($"Agent '{agent.Name}' is not active.");
         }
+
+        EnsureTemplateInstalled(agent);
 
         return agent;
     }

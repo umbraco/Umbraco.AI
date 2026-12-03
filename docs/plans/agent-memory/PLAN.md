@@ -488,7 +488,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Deploy
 
-- [ ] **T44** - story: MEM-22 (AC1-AC4, AC7-AC10). In `Umbraco.AI.Deploy`: `AISettingsArtifact`
+- [x] **T44** - story: MEM-22 (AC1-AC4, AC7-AC10). In `Umbraco.AI.Deploy`: `AISettingsArtifact`
   gains `PersonalContextEnabled` (nullable) and an `Additional` map. `UmbracoAISettingsServiceConnector`
   exports both; on import it sets `PersonalContextEnabled` only when the artifact has a value, and
   saves each additional value through `IAISettingsService`, skipping keys the target hasn't

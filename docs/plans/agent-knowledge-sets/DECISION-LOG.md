@@ -195,8 +195,19 @@ ModelSnapshots were regenerated with EF 11 tooling.
   `UaiContextPickerElement`.
 - **Labels localized:** the Knowledge field labels and descriptions are in the core, agent and prompt
   `lang/en.ts`.
-- **Agent version history:** a knowledge set change is reported as `KnowledgeSetIds` with the ids,
-  and no longer as "Config (modified)" when nothing else in the config changed.
+- **Agent version history:** replaced by the 03-12-2026 entry below.
 - **Not changed:** on a load-balanced site several servers may seed at once while their roles are
   still unknown at startup. Each item is saved at most once per server and items already seeded are
   skipped, so the worst case is an extra version entry; not worth a distributed job.
+
+## 03-12-2026: Agent config diffs property by property (user asked for a generic approach)
+
+Agent version history compared the config as one blob ("Config (modified)"). It now uses Core's
+`AIJsonComparer`, as context and connection history already do, so every config setting is named:
+`Config.knowledgeSetIds`, `Config.contextIds`, `Config.allowedToolIds`, `Config.instructions`, and so
+on, including any setting added later.
+
+`AIJsonComparer` now shows a changed list of plain values (IDs, aliases) as the values, e.g.
+`engage` → `engage, commerce`, instead of `[1 items]` → `[2 items]`. Lists of objects still show a
+count. This also improves context and connection history. A list the caller marks sensitive is
+masked, which arrays weren't before because they only ever showed a count.

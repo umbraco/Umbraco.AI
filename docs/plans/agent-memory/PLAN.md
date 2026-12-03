@@ -471,7 +471,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   memories.
   depends-on: T54
 
-- [ ] **T56** - story: MEM-24 (AC2, AC3). Agent package: `UserDataErasingMemoryHandler` using T9's
+- [x] **T56** - story: MEM-24 (AC2, AC3). Agent package: `UserDataErasingMemoryHandler` using T9's
   bulk delete by user (own layers only, every status), registered in Startup; and
   `memory/user-data/manifests.ts` registering a `uaiUserDataEraseItem` (""About you" and agent
   memories").

@@ -394,3 +394,4 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **03-12-2026** Menu visibility is the CMS Users section condition only; the CMS's user conditions hide actions for the current user (SPEC allows self-erase) and none checks per-user permission in the frontend, so the server (T53) enforces it (feature-build, task 55, agent)
 - **03-12-2026** Items are sorted by weight and joined with Intl.ListFormat; core's item weight is 100, so the Agent item (T56) needs a lower weight to list first as in the mockup (feature-build, task 55, agent)
 - **03-12-2026** Cancelling the dialog is swallowed with .catch(() => undefined), as the repo's create actions do (feature-build, task 55, agent)
+- **03-12-2026** Label is the quoted UI name "About you" and agent memories with a capital A, per SPEC and mockup (feature-build, task 56, agent)

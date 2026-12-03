@@ -377,3 +377,7 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **02-12-2026** Workspace.Startup now references Umbraco.AI.Agent.Startup to ComposeAfter UmbracoAIAgentComposer; version floor raise belongs to T27 (feature-build, task 23, agent)
 - **02-12-2026** Handlers are transient singleton-safe: they inject only the singleton IAIMemoryService; specs mock the service (bulk delete by space is the whole contract) (feature-build, task 24, agent)
 - **02-12-2026** Plan said 5 pending Workspace specs belong to T24, only 2 (MEM-16 AC4/AC5) were; the other 3 skips are existing 'verified live in SC-10' specs left alone (feature-build, task 24, agent)
+- **03-12-2026** Tab badge uses the CMS workspace-view hint, so it hides while the Memory tab is active (feature-build, task T25, agent)
+- **03-12-2026** Empty state adds a second line because AC7 requires it; mockup shows only the first (feature-build, task T25, agent)
+- **03-12-2026** Shared memory list shows Keep/Discard on held rows everywhere; keep-failed event is cancelable with a default toast, project view overrides it (feature-build, task T25, agent)
+- **03-12-2026** Held rows force the Status column on even with hide-status so the buttons are explained (feature-build, task T25, agent)

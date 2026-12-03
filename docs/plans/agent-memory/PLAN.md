@@ -422,7 +422,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   removes its rows.
   depends-on: T23
 
-- [ ] **T25** - story: MEM-14 (AC3-AC7). Project "Memory" workspace view
+- [x] **T25** - story: MEM-14 (AC3-AC7). Project "Memory" workspace view
   (`project-memory-workspace-view.element.ts`, weight 150) reusing the shared list, held rows
   first, tab badge counting held only, empty state. Matches `mockups/project-memory.png` and
   `-empty.png`.

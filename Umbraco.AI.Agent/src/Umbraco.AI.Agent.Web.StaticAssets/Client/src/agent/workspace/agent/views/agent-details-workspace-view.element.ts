@@ -5,7 +5,13 @@ import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { umbBindToValidation } from "@umbraco-cms/backoffice/validation";
 import { UaiPartialUpdateCommand } from "@umbraco-ai/core";
 import type { UaiModelEditorChangeEventDetail } from "@umbraco-ai/core";
-import type { UaiAgentDetailModel, UaiStandardAgentConfig, UaiOrchestratedAgentConfig, UaiWorkflowItem, UaiStarterPrompt } from "../../../types.js";
+import type {
+    UaiAgentDetailModel,
+    UaiStandardAgentConfig,
+    UaiOrchestratedAgentConfig,
+    UaiWorkflowItem,
+    UaiStarterPrompt,
+} from "../../../types.js";
 import { isStandardConfig, isOrchestratedConfig } from "../../../types.js";
 import { UAI_AGENT_WORKSPACE_CONTEXT } from "../agent-workspace.context-token.js";
 import { UAI_AGENT_STARTER_PROMPTS_PROPERTY_EDITOR_UI_ALIAS } from "../../../property-actions/constants.js";
@@ -211,6 +217,8 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
         if (!this._model) return html`<uui-loader></uui-loader>`;
 
         return html`
+            ${this.#renderMissingTemplate()}
+
             <uui-box headline="General">
                 <umb-property-layout label="Description" description="Brief description of this agent">
                     <uui-input
@@ -235,8 +243,24 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                 </umb-property-layout>
             </uui-box>
 
-            ${this.#renderStandardSection()}
-            ${this.#renderOrchestratedSection()}
+            ${this.#renderStandardSection()} ${this.#renderOrchestratedSection()}
+        `;
+    }
+
+    // The workspace editor has no slot above its views, so the warning lives at the top of this, the
+    // first view. The header's "Template missing" tag shows on every view.
+    #renderMissingTemplate() {
+        const model = this._model;
+        if (model?.templateStatus !== "missing") return nothing;
+
+        return html`
+            <div id="missing-template" role="alert">
+                <uui-icon name="icon-alert"></uui-icon>
+                <span>
+                    Template <code>${model.templateId}</code> isn't installed. This agent can't run until it is, or
+                    until you detach it.
+                </span>
+            </div>
         `;
     }
 
@@ -258,6 +282,7 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                 <uai-agent-starter-prompts-editor
                     slot="editor"
                     .prompts=${model.starterPrompts}
+                    .templatePrompts=${model.template?.starterPrompts}
                     @change=${this.#onStarterPromptsChange}
                 ></uai-agent-starter-prompts-editor>
             </umb-property-layout>
@@ -267,6 +292,12 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
     #renderStandardSection() {
         const config = this.#standardConfig;
         if (!config) return nothing;
+
+        const template = this._model?.template ?? null;
+        // A linked agent gets its instructions from the template, so its own are optional (as on the
+        // server). That includes a new agent from a template, whose template values load once it's saved.
+        const instructionsRequired = !this._model?.templateId;
+        const lockedHint = template ? `From template: ${template.name}` : undefined;
 
         return html`
             <uui-box headline="Agent Behavior">
@@ -289,34 +320,74 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                     <uai-knowledge-set-picker
                         slot="editor"
                         .value=${config.knowledgeSetIds}
+                        .lockedValues=${template?.knowledgeSetIds}
+                        .lockedHint=${lockedHint}
                         @change=${this.#onKnowledgeSetIdsChange}
                     ></uai-knowledge-set-picker>
                 </umb-property-layout>
 
-                <umb-property-layout label="Instructions" description="Instructions that define how this agent behaves" mandatory>
-                    <umb-input-markdown
+                <umb-property-layout
+                    label="Instructions"
+                    description="Instructions that define how this agent behaves"
+                    ?mandatory=${instructionsRequired}
+                >
+                    <uai-agent-instructions-input
                         slot="editor"
-                        .value=${config.instructions ?? ""}
-                        @change=${this.#onInstructionsChange}
-                        required
-                        ${umbBindToValidation(this, "$.config.instructions", config.instructions)}
-                    ></umb-input-markdown>
+                        .templateInstructions=${template?.instructions}
+                        .templateName=${template?.name}
+                    >
+                        <umb-input-markdown
+                            .value=${config.instructions ?? ""}
+                            @change=${this.#onInstructionsChange}
+                            ?required=${instructionsRequired}
+                            ${umbBindToValidation(this, "$.config.instructions", config.instructions)}
+                        ></umb-input-markdown>
+                    </uai-agent-instructions-input>
                 </umb-property-layout>
 
                 ${this.#renderStarterPromptsProperty()}
             </uui-box>
 
+            ${template?.outputSchema != null
+                ? this.#renderTemplateOutput(template.outputSchema, template.name)
+                : this.#renderOutput(config)}
+        `;
+    }
+
+    // The template sets the output schema, and it wins over the agent's own, so show it read-only.
+    #renderTemplateOutput(outputSchema: Record<string, unknown>, templateName: string) {
+        return html`
             <uui-box headline="Output">
                 <umb-property-layout
-                    label="Output Format"
-                    description="How the agent's response should be formatted"
+                    label="JSON Schema"
+                    description=${`Set by the template "${templateName}". Detach the agent to change it.`}
                 >
+                    <umb-code-editor
+                        slot="editor"
+                        language="json"
+                        readonly
+                        .code=${JSON.stringify(outputSchema, null, 2)}
+                        disable-minimap
+                    ></umb-code-editor>
+                </umb-property-layout>
+            </uui-box>
+        `;
+    }
+
+    #renderOutput(config: UaiStandardAgentConfig) {
+        return html`
+            <uui-box headline="Output">
+                <umb-property-layout label="Output Format" description="How the agent's response should be formatted">
                     <uui-select
                         slot="editor"
                         .value=${config.outputSchema != null ? "structured" : "text"}
                         .options=${[
                             { name: "Text", value: "text", selected: config.outputSchema == null },
-                            { name: "Structured (JSON Schema)", value: "structured", selected: config.outputSchema != null },
+                            {
+                                name: "Structured (JSON Schema)",
+                                value: "structured",
+                                selected: config.outputSchema != null,
+                            },
                         ]}
                         @change=${this.#onOutputFormatChange}
                         style="width: 100%;"
@@ -398,6 +469,18 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
             }
             uui-box:not(:first-child) {
                 margin-top: var(--uui-size-layout-1);
+            }
+
+            #missing-template {
+                display: flex;
+                align-items: flex-start;
+                gap: var(--uui-size-space-3);
+                margin-bottom: var(--uui-size-layout-1);
+                padding: var(--uui-size-space-4) var(--uui-size-space-5);
+                border: 1px solid var(--uui-color-danger);
+                border-radius: var(--uui-border-radius);
+                background: var(--uui-color-danger-emphasis, var(--uui-color-danger));
+                color: var(--uui-color-danger-contrast);
             }
 
             uai-model-editor {

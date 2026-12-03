@@ -23,6 +23,10 @@ export const UAI_MAX_STARTER_PROMPT_LENGTH = 200;
  * (`UmbracoAIAgent.PropertyAction.SuggestStarterPrompts`), not part of this element — it writes
  * straight to the workspace model through the `...` menu on the property label.
  *
+ * For an agent linked to a template, pass the template's prompts as `templatePrompts`. While the agent
+ * has none of its own, those are shown read-only with a "Customise" button that copies them in for
+ * editing. Once it has its own (which replace the template's), "Use template prompts" clears them.
+ *
  * @fires change - Fires with the updated `UaiStarterPrompt[]` once every entry is within the
  * character cap. An edit that pushes an entry over the cap is never propagated — the CMS component
  * still shows what was typed (it owns its own internal state), but the value seen by the workspace
@@ -32,6 +36,10 @@ export const UAI_MAX_STARTER_PROMPT_LENGTH = 200;
 export class UaiAgentStarterPromptsEditorElement extends UmbLitElement {
     @property({ type: Array })
     prompts: UaiStarterPrompt[] = [];
+
+    /** The linked template's starter prompts, used while the agent has none of its own. */
+    @property({ type: Array, attribute: false })
+    templatePrompts?: UaiStarterPrompt[];
 
     @state()
     private _error: string | null = null;
@@ -61,7 +69,45 @@ export class UaiAgentStarterPromptsEditorElement extends UmbLitElement {
         );
     }
 
+    #onCustomise() {
+        this._error = null;
+        this.#dispatchChange((this.templatePrompts ?? []).map((p) => ({ prompt: p.prompt })));
+    }
+
+    #onUseTemplatePrompts() {
+        this._error = null;
+        this.#dispatchChange([]);
+    }
+
     render() {
+        const templatePrompts = this.templatePrompts ?? [];
+        if (templatePrompts.length === 0) return this.#renderEditor();
+
+        if (this.prompts.length === 0) {
+            return html`
+                <ul id="template-prompts" aria-label="Starter prompts from the template">
+                    ${templatePrompts.map(
+                        (p) =>
+                            html`<li><uui-icon name="icon-lock" title="From the template"></uui-icon> ${p.prompt}</li>`,
+                    )}
+                </ul>
+                <uui-button look="secondary" compact label="Customise" @click=${this.#onCustomise}></uui-button>
+            `;
+        }
+
+        return html`
+            ${this.#renderEditor()}
+            <uui-button
+                look="secondary"
+                compact
+                label="Use template prompts"
+                title="Remove these and use the template's starter prompts"
+                @click=${this.#onUseTemplatePrompts}
+            ></uui-button>
+        `;
+    }
+
+    #renderEditor() {
         return html`
             <umb-input-multiple-text-string
                 .items=${this.prompts.map((p) => p.prompt)}
@@ -77,6 +123,27 @@ export class UaiAgentStarterPromptsEditorElement extends UmbLitElement {
         css`
             :host {
                 display: block;
+            }
+
+            #template-prompts {
+                list-style: none;
+                margin: 0 0 var(--uui-size-space-3);
+                padding: 0;
+                display: flex;
+                flex-direction: column;
+                gap: var(--uui-size-space-2);
+                color: var(--uui-color-text-alt);
+            }
+
+            #template-prompts li {
+                border: 1px solid var(--uui-color-border);
+                border-radius: var(--uui-border-radius);
+                background: var(--uui-color-surface-alt);
+                padding: var(--uui-size-space-2) var(--uui-size-space-3);
+            }
+
+            uui-button {
+                margin-top: var(--uui-size-space-2);
             }
 
             .error {

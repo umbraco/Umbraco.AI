@@ -1,4 +1,4 @@
-import { html, css, customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { html, css, customElement, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import type {
     UmbTableColumn,
@@ -78,9 +78,10 @@ export class UaiAgentTableCollectionViewElement extends UmbLitElement {
                 {
                     columnAlias: "name",
                     value: html`<a
-                        href=${UAI_EDIT_AGENT_WORKSPACE_PATH_PATTERN.generateAbsolute({ unique: item.unique })}
-                        >${item.name}</a
-                    >`,
+                            href=${UAI_EDIT_AGENT_WORKSPACE_PATH_PATTERN.generateAbsolute({ unique: item.unique })}
+                            >${item.name}</a
+                        >
+                        ${this.#renderTemplateBadge(item)}`,
                 },
                 {
                     columnAlias: "alias",
@@ -92,9 +93,8 @@ export class UaiAgentTableCollectionViewElement extends UmbLitElement {
                 },
                 {
                     columnAlias: "agentType",
-                    value: html`<uui-tag
-                        look="secondary"
-                    >${item.agentType === "orchestrated" ? "Orchestrated" : "Standard"}</uui-tag
+                    value: html`<uui-tag look="secondary"
+                        >${item.agentType === "orchestrated" ? "Orchestrated" : "Standard"}</uui-tag
                     >`,
                 },
                 {
@@ -109,6 +109,19 @@ export class UaiAgentTableCollectionViewElement extends UmbLitElement {
                 },
             ],
         }));
+    }
+
+    // Linked agents get a "Template" badge; a missing template gets a danger one, since the agent can't run.
+    #renderTemplateBadge(item: UaiAgentItemModel) {
+        if (item.templateStatus === "linked") {
+            return html`<uui-tag look="secondary" title="Linked to a template">Template</uui-tag>`;
+        }
+        if (item.templateStatus === "missing") {
+            return html`<uui-tag color="danger" title="Its template isn't installed, so it can't run"
+                >Template missing</uui-tag
+            >`;
+        }
+        return nothing;
     }
 
     #handleSelect(event: UmbTableSelectedEvent) {
@@ -134,7 +147,14 @@ export class UaiAgentTableCollectionViewElement extends UmbLitElement {
         ></umb-table>`;
     }
 
-    static styles = [UmbTextStyles, css`uui-tag { white-space: nowrap; }`];
+    static styles = [
+        UmbTextStyles,
+        css`
+            uui-tag {
+                white-space: nowrap;
+            }
+        `,
+    ];
 }
 
 export default UaiAgentTableCollectionViewElement;

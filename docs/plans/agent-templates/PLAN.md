@@ -406,9 +406,9 @@ Commits: `feat(frontend): Support locked values in tool pickers`, then
 
 #### Automated Verification
 
-- [ ] `npm run build` (core first)
-- [ ] Vitest for `lockedValues` in the core tool picker: locked items are rendered, are kept out of `value`, and can't be removed
-- [ ] `npx prettier --check` on changed files
+- [x] `npm run build` (core first)
+- [x] Vitest for `lockedValues` in the core tool picker: locked items are rendered, are kept out of `value`, and can't be removed
+- [x] `npx prettier --check` on changed files
 
 #### Manual Verification
 
@@ -425,6 +425,12 @@ Commits: `feat(frontend): Support locked values in tool pickers`, then
     - [ ] afterwards every field is editable and the tag is gone
 - [ ] Template missing: the warning box and Detach show in the editor, and the badge shows in the collection
 - [ ] An unlinked agent's editor is unchanged
+
+**Built.** Two changes from the plan above:
+- The missing-template warning box is at the top of the Details view, not above every view:
+  `umb-workspace-editor`'s default slot is deprecated and replaces the views. The header shows a
+  "Template missing" tag on every view.
+- Detach is only in the editor's ⋯ menu (a workspace condition), not in the collection's row menu.
 
 ---
 

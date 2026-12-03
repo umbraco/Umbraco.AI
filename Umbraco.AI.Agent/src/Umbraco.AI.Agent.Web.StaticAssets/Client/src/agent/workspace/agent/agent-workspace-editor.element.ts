@@ -218,6 +218,8 @@ export class UaiAgentWorkspaceEditorElement extends UmbFormControlMixin(UmbLitEl
                         </uui-input-lock>
                     </uui-input>
 
+                    ${this.#renderTemplateTag()}
+
                     <uai-status-selector
                         .value=${this._model.isActive}
                         @change=${this.#onActiveChange}
@@ -236,6 +238,27 @@ export class UaiAgentWorkspaceEditorElement extends UmbFormControlMixin(UmbLitEl
                 </div>
             </umb-workspace-editor>
         `;
+    }
+
+    #renderTemplateTag() {
+        const model = this._model;
+        if (!model?.templateId) return nothing;
+
+        if (model.templateStatus === "missing") {
+            return html`<uui-tag
+                id="template-tag"
+                color="danger"
+                look="primary"
+                title=${`Template "${model.templateId}" isn't installed`}
+                >Template missing</uui-tag
+            >`;
+        }
+
+        // A new agent from a template has no template values until it's saved, so fall back to the id.
+        const name = model.template?.name ?? model.templateId;
+        return html`<uui-tag id="template-tag" look="secondary" title=${model.templateId}
+            >From template: ${name}</uui-tag
+        >`;
     }
 
     static styles = [
@@ -257,6 +280,11 @@ export class UaiAgentWorkspaceEditorElement extends UmbFormControlMixin(UmbLitEl
                 width: 100%;
                 flex: 1 1 auto;
                 align-items: center;
+            }
+
+            #template-tag {
+                align-self: center;
+                white-space: nowrap;
             }
 
             #footer {

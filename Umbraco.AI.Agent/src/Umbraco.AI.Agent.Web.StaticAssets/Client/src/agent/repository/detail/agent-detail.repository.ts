@@ -13,8 +13,23 @@ import { UAI_AGENT_ENTITY_TYPE, UAI_AGENT_ROOT_ENTITY_TYPE } from "../../constan
  * Dispatches entity action events after successful CRUD operations.
  */
 export class UaiAgentDetailRepository extends UmbDetailRepositoryBase<UaiAgentDetailModel> {
+    #dataSource: UaiAgentDetailServerDataSource;
+
     constructor(host: UmbControllerHost) {
         super(host, UaiAgentDetailServerDataSource, UAI_AGENT_DETAIL_STORE_CONTEXT);
+        this.#dataSource = new UaiAgentDetailServerDataSource(host);
+    }
+
+    /**
+     * Detaches an agent from its template, so the template's values become its own. Can't be undone.
+     * Returns the agent as it is afterwards.
+     */
+    async detach(unique: string) {
+        const result = await this.#dataSource.detach(unique);
+        if (!result.error) {
+            dispatchActionEvent(this, UaiEntityActionEvent.updated(unique, UAI_AGENT_ENTITY_TYPE));
+        }
+        return result;
     }
 
     override async create(model: UaiAgentDetailModel) {

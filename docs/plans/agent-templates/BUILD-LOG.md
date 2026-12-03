@@ -314,3 +314,41 @@ Not taken: localizing the new strings. These files' existing strings aren't loca
 The re-review of `0461e971` passed: the finding is fixed, and the suggestions above are in. Its one
 new suggestion is also taken: when the template request fails, `tryExecute`'s own error is the only
 message, rather than also a misleading "Template not installed" warning.
+
+## Phase 7: Backoffice: editing a linked agent
+
+**Commits:** `cb05b3d8` (core: locked values in the tool pickers), then the Agent editor commit.
+
+**What was built**
+
+- Core: `uai-tool-picker`, `uai-tool-scope-permissions` and `uai-knowledge-set-picker` take
+  `lockedValues` and `lockedHint`. Locked items show a lock, can't be removed or toggled off, are left
+  out of the picker modal and aren't part of `value`. A new `uaiGeneral_locked` term is the default hint.
+- Agent:
+  - `UaiAgentDetailModel.template` (the template's own values) and `UaiAgentItemModel.templateStatus`.
+  - `uai-agent-instructions-input`: the template's instructions as a read-only block on top of the
+    slotted `umb-input-markdown`, so the editor and its validation binding are unchanged. Site
+    instructions are only required when the agent isn't linked (the server never required them).
+  - Starter prompts editor: `templatePrompts`, with "Customise" and "Use template prompts".
+  - Details view: locked knowledge sets; a read-only output schema when the template sets one.
+  - Governance view: locked tools and scopes; the user group overrides start from template + site.
+  - Header tag ("From template: X", or a danger "Template missing").
+  - Missing-template warning at the top of the Details view.
+  - Detach entity action, confirmed, behind a new `UmbracoAIAgent.Condition.AgentTemplateLinked`
+    workspace condition. It reloads the editor afterwards, discarding unsaved changes; the dialog says so.
+  - Collection badge for linked and missing agents.
+
+**Deviations:** the warning box is on the Details view only (the workspace editor has no slot above
+its views), and Detach is only in the editor's menu.
+
+**Known gap:** a new agent created from a template shows the "From template" tag, but its locked
+values only appear after the first save: the template list doesn't carry them.
+
+**Verification**
+
+- `npm run build` (all frontends, core first): passed.
+- Core vitest: 397 passed, with 5 new tool picker tests (locked items render first with a lock, are
+  kept out of `value`, can't be removed, show once when also selected).
+- Agent vitest: 30 passed, with new mapper tests and starter-prompts editor tests.
+- `npx prettier --check` on the changed files: clean.
+- Not done: the manual screen checks. They need the demo site and the regenerated client.

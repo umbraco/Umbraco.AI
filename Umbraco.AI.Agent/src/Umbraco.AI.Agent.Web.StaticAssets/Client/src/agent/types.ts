@@ -110,6 +110,23 @@ export interface UaiAgentTemplateItem {
     warnings: string[];
 }
 
+/**
+ * The values a linked agent gets from its template, shown locked in the editor. They're combined with
+ * the agent's own values when it runs: the agent's own fields hold only what the site adds.
+ */
+export interface UaiAgentTemplateValues {
+    id: string;
+    name: string;
+    description: string | null;
+    icon: string | null;
+    instructions: string;
+    toolIds: string[];
+    toolScopeIds: string[];
+    knowledgeSetIds: string[];
+    starterPrompts: UaiStarterPrompt[];
+    outputSchema: Record<string, unknown> | null;
+}
+
 // ── Detail and item models ──────────────────────────────────────────────
 
 /**
@@ -133,6 +150,8 @@ export interface UaiAgentDetailModel extends UmbEntityModel {
     /** The template the agent is linked to. Set on create only. */
     templateId: string | null;
     templateStatus: UaiAgentTemplateStatus;
+    /** The template's own values, for locked display. Null when not linked or the template is missing. */
+    template: UaiAgentTemplateValues | null;
     isActive: boolean;
     dateCreated: string | null;
     dateModified: string | null;
@@ -154,6 +173,7 @@ export interface UaiAgentItemModel extends UmbEntityModel {
     scope: UaiAgentScope | null;
     guardrailIds: string[];
     starterPrompts: UaiStarterPrompt[];
+    templateStatus: UaiAgentTemplateStatus;
     isActive: boolean;
     dateCreated: string | null;
     dateModified: string | null;

@@ -57,4 +57,50 @@ describe("UaiAgentTypeMapper templates", () => {
             warnings: ["Tool 'x' isn't installed."],
         });
     });
+
+    it("reads the template's own values for locked display", () => {
+        const model = UaiAgentTypeMapper.toDetailModel({
+            ...response,
+            template: {
+                id: "seo-reviewer",
+                name: "SEO Reviewer",
+                instructions: "Review for SEO.",
+                toolIds: ["search-content"],
+                toolScopeIds: ["content-read"],
+                knowledgeSetIds: ["seo-guide"],
+                starterPrompts: [{ prompt: "Review this page" }],
+                outputSchema: { type: "object" },
+            },
+        });
+
+        expect(model.template).toEqual({
+            id: "seo-reviewer",
+            name: "SEO Reviewer",
+            description: null,
+            icon: null,
+            instructions: "Review for SEO.",
+            toolIds: ["search-content"],
+            toolScopeIds: ["content-read"],
+            knowledgeSetIds: ["seo-guide"],
+            starterPrompts: [{ prompt: "Review this page" }],
+            outputSchema: { type: "object" },
+        });
+    });
+
+    it("has no template values when the template is missing", () => {
+        const model = UaiAgentTypeMapper.toDetailModel({ ...response, templateStatus: "missing", template: null });
+
+        expect(model.templateStatus).toBe("missing");
+        expect(model.template).toBeNull();
+    });
+
+    it("reads an unknown template status as not linked", () => {
+        expect(UaiAgentTypeMapper.toDetailModel({ ...response, templateStatus: "other" }).templateStatus).toBe("none");
+    });
+
+    it("reads the template status on collection items", () => {
+        const item = UaiAgentTypeMapper.toItemModel({ ...response, templateStatus: "missing" } as never);
+
+        expect(item.templateStatus).toBe("missing");
+    });
 });

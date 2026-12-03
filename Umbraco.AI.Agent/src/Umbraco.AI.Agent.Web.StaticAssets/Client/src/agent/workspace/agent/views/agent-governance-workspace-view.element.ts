@@ -105,6 +105,15 @@ export class UaiAgentGovernanceWorkspaceViewElement extends UmbLitElement {
         const config = this.#standardConfig;
         if (!config) return nothing;
 
+        // A linked agent's template tools and scopes are always on: show them locked, and count them in
+        // the defaults the user group overrides start from.
+        const template = this._model?.template ?? null;
+        const lockedHint = template ? `From template: ${template.name}` : undefined;
+        const union = (a: string[], b: string[]) => [
+            ...a,
+            ...b.filter((id) => !a.some((x) => x.toLowerCase() === id.toLowerCase())),
+        ];
+
         return html`
             <uui-box headline="Tool Permissions">
                 <umb-property-layout
@@ -115,6 +124,8 @@ export class UaiAgentGovernanceWorkspaceViewElement extends UmbLitElement {
                         slot="editor"
                         multiple
                         .value=${config.allowedToolScopeIds}
+                        .lockedValues=${template?.toolScopeIds}
+                        .lockedHint=${lockedHint}
                         .hideEmptyScopes=${true}
                         @change=${this.#onAllowedToolScopeIdsChange}
                     ></uai-tool-scope-permissions>
@@ -126,6 +137,8 @@ export class UaiAgentGovernanceWorkspaceViewElement extends UmbLitElement {
                     <uai-tool-picker
                         slot="editor"
                         .value=${config.allowedToolIds}
+                        .lockedValues=${template?.toolIds}
+                        .lockedHint=${lockedHint}
                         .frontendTools=${this._frontendTools}
                         @change=${this.#onAllowedToolIdsChange}
                     ></uai-tool-picker>
@@ -138,8 +151,8 @@ export class UaiAgentGovernanceWorkspaceViewElement extends UmbLitElement {
                         slot="editor"
                         .value=${config.userGroupPermissions}
                         .agentDefaults=${{
-                            allowedToolIds: config.allowedToolIds,
-                            allowedToolScopeIds: config.allowedToolScopeIds,
+                            allowedToolIds: union(template?.toolIds ?? [], config.allowedToolIds),
+                            allowedToolScopeIds: union(template?.toolScopeIds ?? [], config.allowedToolScopeIds),
                         }}
                         .editableUserGroupIds=${this._editableUserGroupIds}
                         @change=${this.#onUserGroupPermissionsChange}

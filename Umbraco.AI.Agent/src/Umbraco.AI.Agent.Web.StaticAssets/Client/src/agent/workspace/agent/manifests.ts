@@ -1,7 +1,10 @@
 import { UmbSubmitWorkspaceAction } from "@umbraco-cms/backoffice/workspace";
 import { UAI_AGENT_WORKSPACE_ALIAS, UAI_AGENT_ENTITY_TYPE } from "../../constants.js";
 import { UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
-import { UAI_AGENT_TYPE_CONDITION_ALIAS } from "./agent-type.condition.constants.js";
+import {
+    UAI_AGENT_TEMPLATE_LINKED_CONDITION_ALIAS,
+    UAI_AGENT_TYPE_CONDITION_ALIAS,
+} from "./agent-type.condition.constants.js";
 
 export const manifests: Array<UmbExtensionManifest> = [
     // Workspace condition: matches agent type from workspace context
@@ -10,6 +13,13 @@ export const manifests: Array<UmbExtensionManifest> = [
         alias: UAI_AGENT_TYPE_CONDITION_ALIAS,
         name: "Agent Type Condition",
         api: () => import("./agent-type.condition.js"),
+    },
+    // Workspace condition: the open agent is linked to a template (installed or missing)
+    {
+        type: "condition",
+        alias: UAI_AGENT_TEMPLATE_LINKED_CONDITION_ALIAS,
+        name: "Agent Template Linked Condition",
+        api: () => import("./agent-template-linked.condition.js"),
     },
     {
         type: "workspace",

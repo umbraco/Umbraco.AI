@@ -55,6 +55,7 @@ export class UaiAgentDetailServerDataSource implements UmbDetailDataSource<UaiAg
             starterPrompts: [],
             templateId: null,
             templateStatus: "none",
+            template: null,
             isActive: true,
             dateCreated: null,
             dateModified: null,
@@ -138,5 +139,18 @@ export class UaiAgentDetailServerDataSource implements UmbDetailDataSource<UaiAg
         }
 
         return {};
+    }
+
+    /**
+     * Detaches an agent from its template: the template's values become the agent's own. Can't be undone.
+     */
+    async detach(unique: string) {
+        const { error } = await tryExecute(this.#host, AgentsService.detachAgent({ path: { agentIdOrAlias: unique } }));
+
+        if (error) {
+            return { error };
+        }
+
+        return this.read(unique);
     }
 }

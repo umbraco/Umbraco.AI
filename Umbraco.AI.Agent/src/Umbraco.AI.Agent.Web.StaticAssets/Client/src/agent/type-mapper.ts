@@ -2,6 +2,7 @@ import type {
     AgentResponseModel,
     AgentItemResponseModel,
     AgentTemplateItemResponseModel,
+    AgentTemplateValuesModel,
     CreateAgentRequestModel,
     UpdateAgentRequestModel,
     StandardAgentConfigModel,
@@ -18,6 +19,7 @@ import type {
     UaiStarterPrompt,
     UaiAgentTemplateStatus,
     UaiAgentTemplateItem,
+    UaiAgentTemplateValues,
 } from "./types.js";
 
 function mapConfigFromResponse(
@@ -81,6 +83,26 @@ function mapStarterPromptsFromResponse(starterPrompts: { prompt: string }[] | nu
     return (starterPrompts ?? []).map((p) => ({ prompt: p.prompt }));
 }
 
+function mapTemplateStatus(status: string | null | undefined): UaiAgentTemplateStatus {
+    return status === "linked" || status === "missing" ? status : "none";
+}
+
+function mapTemplateValues(template: AgentTemplateValuesModel | null | undefined): UaiAgentTemplateValues | null {
+    if (!template) return null;
+    return {
+        id: template.id,
+        name: template.name,
+        description: template.description ?? null,
+        icon: template.icon ?? null,
+        instructions: template.instructions ?? "",
+        toolIds: template.toolIds ?? [],
+        toolScopeIds: template.toolScopeIds ?? [],
+        knowledgeSetIds: template.knowledgeSetIds ?? [],
+        starterPrompts: mapStarterPromptsFromResponse(template.starterPrompts),
+        outputSchema: (template.outputSchema as Record<string, unknown> | null | undefined) ?? null,
+    };
+}
+
 export const UaiAgentTypeMapper = {
     toDetailModel(response: AgentResponseModel): UaiAgentDetailModel {
         const agentType = (response.agentType ?? "standard") as UaiAgentType;
@@ -99,7 +121,8 @@ export const UaiAgentTypeMapper = {
             guardrailIds: response.guardrailIds ?? [],
             starterPrompts: mapStarterPromptsFromResponse(response.starterPrompts),
             templateId: response.templateId ?? null,
-            templateStatus: (response.templateStatus ?? "none") as UaiAgentTemplateStatus,
+            templateStatus: mapTemplateStatus(response.templateStatus),
+            template: mapTemplateValues(response.template),
             isActive: response.isActive,
             dateCreated: response.dateCreated,
             dateModified: response.dateModified,
@@ -120,6 +143,7 @@ export const UaiAgentTypeMapper = {
             scope: (response as any).scope ?? null,
             guardrailIds: (response as any).guardrailIds ?? [],
             starterPrompts: mapStarterPromptsFromResponse(response.starterPrompts),
+            templateStatus: mapTemplateStatus(response.templateStatus),
             isActive: response.isActive,
             dateCreated: response.dateCreated,
             dateModified: response.dateModified,

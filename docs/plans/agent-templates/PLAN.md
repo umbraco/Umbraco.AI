@@ -43,10 +43,10 @@ and recheck those steps.
 - [x] Phase 2: Create a linked agent (storage, service, API) (client regeneration and manual checks pending)
 - [x] Phase 3: Linked agents run with template values (manual checks pending)
 - [x] Phase 4: Template missing (manual checks pending)
-- [ ] Phase 5: Detach
-- [ ] Phase 6: Backoffice: create from template
-- [ ] Phase 7: Backoffice: editing a linked agent
-- [ ] Phase 8: Deploy
+- [x] Phase 5: Detach (manual checks pending)
+- [x] Phase 6: Backoffice: create from template (client regeneration and manual checks pending)
+- [x] Phase 7: Backoffice: editing a linked agent (manual checks pending)
+- [x] Phase 8: Deploy (manual checks pending)
 - [ ] Phase 9: Docs
 
 Phases 1 to 5 are backend and can be tested through the API alone. Phases 6 and 7 can't start

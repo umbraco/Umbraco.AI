@@ -391,3 +391,10 @@ and it found no regressions.
   clears the link on an existing agent, and an older artifact without the property.
 - `dotnet format --verify-no-changes` on the changed files: clean.
 - Not done: the manual export/import checks. They need two environments with Umbraco Deploy.
+
+**Review (umbraco-devkit `reviewer`):** PASS, with no Critical or Important findings. It traced the
+import through `SaveAgentUnrestrictedAsync` and `ApplyTemplateRules`, and the export through the
+unrestricted reader (site values only, no template dependency). Suggestions taken: the phase
+checklist above is now ticked for Phases 5 to 8. Left for the user: two notes on
+`Umbraco.AI.Agent.Deploy/CLAUDE.md`, a `TemplateId` bullet in the artifact list, and the import
+sample showing `SaveAgentAsync` (pre-existing) where import uses the unrestricted writer.

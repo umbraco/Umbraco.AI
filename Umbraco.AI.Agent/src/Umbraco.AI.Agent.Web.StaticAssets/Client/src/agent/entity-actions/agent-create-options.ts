@@ -3,7 +3,7 @@ import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
 import { tryExecute } from "@umbraco-cms/backoffice/resources";
 import { AgentsService } from "../../api/sdk.gen.js";
-import { UaiAgentTypeMapper } from "../type-mapper.js";
+import { UaiAgentTemplateRepository } from "../repository/template/index.js";
 import type { UaiAgentTemplateItem, UaiAgentType } from "../types.js";
 import {
     UAI_CREATE_AGENT_FROM_TEMPLATE_WORKSPACE_PATH_PATTERN,
@@ -29,12 +29,12 @@ export interface UaiAgentCreateOptions {
 export async function getAgentCreateOptions(host: UmbControllerHost): Promise<UaiAgentCreateOptions> {
     const [workflows, templates] = await Promise.all([
         tryExecute(host, AgentsService.getAgentWorkflows()),
-        tryExecute(host, AgentsService.getAgentTemplates()),
+        new UaiAgentTemplateRepository(host).requestTemplates(),
     ]);
 
     return {
         hasWorkflows: Array.isArray(workflows.data) && workflows.data.length > 0,
-        templates: (templates.data ?? []).map((t) => UaiAgentTypeMapper.toTemplateItem(t)),
+        templates: templates.data ?? [],
     };
 }
 

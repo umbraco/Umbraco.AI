@@ -58,7 +58,7 @@ export class UaiAgentCreateOptionsModalElement extends UmbModalBaseElement<
         return html`
             <uui-ref-node
                 name=${template.name}
-                detail=${template.description ?? ""}
+                detail=${this.#templateDetail(template)}
                 select-only
                 selectable
                 @selected=${() => this.#onSelect({ templateId: template.id })}
@@ -66,12 +66,18 @@ export class UaiAgentCreateOptionsModalElement extends UmbModalBaseElement<
             >
                 <umb-icon slot="icon" name=${template.icon ?? "icon-bot"}></umb-icon>
                 ${template.warnings.length > 0
-                    ? html`<uui-tag slot="tag" color="warning" look="secondary" title=${template.warnings.join("\n")}>
+                    ? html`<uui-tag slot="tag" color="warning" look="secondary">
                           ${template.warnings.length === 1 ? "1 warning" : `${template.warnings.length} warnings`}
                       </uui-tag>`
                     : nothing}
             </uui-ref-node>
         `;
+    }
+
+    // Warnings go in the visible detail text, not only the tag's tooltip, so every user can read them.
+    #templateDetail(template: UaiAgentTemplateItem) {
+        const warnings = template.warnings.map((warning) => `Warning: ${warning}`);
+        return [template.description, ...warnings].filter((part) => !!part).join(" ");
     }
 
     #renderTemplates() {

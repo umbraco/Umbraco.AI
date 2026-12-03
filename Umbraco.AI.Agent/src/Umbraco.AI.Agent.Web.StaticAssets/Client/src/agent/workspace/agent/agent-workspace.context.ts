@@ -9,7 +9,7 @@ import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { UmbBasicState, UmbObjectState } from "@umbraco-cms/backoffice/observable-api";
 import { UmbEntityContext } from "@umbraco-cms/backoffice/entity";
 import { UmbValidationContext } from "@umbraco-cms/backoffice/validation";
-import { tryExecute } from "@umbraco-cms/backoffice/resources";
+import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import type { UaiCommand } from "@umbraco-ai/core";
 import { UaiCommandStore, UAI_EMPTY_GUID, UaiEntityDeletedRedirectController } from "@umbraco-ai/core";
 import { UaiAgentDetailRepository } from "../../repository/detail/agent-detail.repository.js";
@@ -17,7 +17,7 @@ import { UAI_AGENT_WORKSPACE_ALIAS, UAI_AGENT_ENTITY_TYPE } from "../../constant
 import type { UaiAgentDetailModel, UaiAgentType } from "../../types.js";
 import { UaiAgentWorkspaceEditorElement } from "./agent-workspace-editor.element.js";
 import { UAI_AGENT_ROOT_WORKSPACE_PATH } from "../agent-root/paths.js";
-import { AgentsService } from "../../../api/sdk.gen.js";
+import { UaiAgentTemplateRepository } from "../../repository/template/index.js";
 import { generateAgentAlias } from "./agent-alias.js";
 
 /**
@@ -38,6 +38,7 @@ export class UaiAgentWorkspaceContext
     readonly model = this.#model.asObservable();
 
     #repository: UaiAgentDetailRepository;
+    #templateRepository = new UaiAgentTemplateRepository(this);
     #commandStore = new UaiCommandStore();
     #entityContext = new UmbEntityContext(this);
     #validationContext = new UmbValidationContext(this);
@@ -130,10 +131,16 @@ export class UaiAgentWorkspaceContext
     async scaffoldFromTemplate(templateId: string) {
         this.resetState();
 
-        const { data: templates } = await tryExecute(this, AgentsService.getAgentTemplates());
-        const template = templates?.find((t) => t.id === templateId);
+        const { data: template } = await this.#templateRepository.requestTemplate(templateId);
         if (!template) {
-            // The template isn't installed (any more): start a plain agent instead.
+            // The template isn't installed (any more): start a plain agent instead, and say so.
+            const notifications = await this.getContext(UMB_NOTIFICATION_CONTEXT);
+            notifications?.peek("warning", {
+                data: {
+                    headline: "Template not installed",
+                    message: `The template "${templateId}" isn't installed, so a standard agent was started instead.`,
+                },
+            });
             await this.scaffold("standard");
             return;
         }

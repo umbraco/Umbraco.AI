@@ -333,6 +333,15 @@ Commit: `feat(agent): Detach agents from their template`
 
 ## Phase 6: Backoffice: create from template
 
+> **Built 03-12-2026.** As planned, except:
+> - the new route is registered in the workspace context's routes, where the other create routes live;
+> - the collection's Create button gets a "From template..." item, which opens the same modal;
+> - the template list endpoint now also returns each template's default surfaces, for the scaffold.
+>
+> The API client additions are hand-written and marked `TODO(stopgap)`, the user's choice, because no
+> demo site could run where this was built (Node 22). Regenerate the client and do the manual checks
+> on a dev machine. See [BUILD-LOG.md](BUILD-LOG.md).
+
 ```diff
  Umbraco.AI.Agent/src/Umbraco.AI.Agent.Web.StaticAssets/Client/src/agent/
  ├── entity-actions/agent-create.action.ts        ~ open the options modal when workflows OR templates exist
@@ -353,8 +362,8 @@ Commit: `feat(agent): Create agents from a template in the backoffice`
 
 #### Automated Verification
 
-- [ ] `npm run build:core && npm run build:agent`
-- [ ] `npx prettier --check` on changed files
+- [x] `npm run build:core && npm run build:agent`
+- [x] `npx prettier --check` on changed files
 
 #### Manual Verification
 

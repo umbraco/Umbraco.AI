@@ -258,3 +258,55 @@ The review's suggestions, also taken:
 The re-review of `3f7f5f4e` passed: the finding is fixed, all three suggestions are in, and nothing
 new came up. To sign off: the `Task<AIAgent?>` return type, and that template starter prompts are now
 trimmed wherever they're used (chat surfaces included), not only on detach. **(agent decision)**
+
+## Phase 6: Backoffice: create from template (03-12-2026)
+
+**No demo site.** The container has Node 22 and the demo-site script needs 24 or newer. Unpacking
+Node 24 from the npm registry was blocked. The user chose to hand-write the API client additions:
+- the template fields on the agent models
+- `GET agents/templates`
+- `POST agents/{agentIdOrAlias}/detach`
+
+They're in `src/api/types.gen.ts` and `sdk.gen.ts`, each marked `TODO(stopgap)`. Running
+`npm run generate-client` against the demo site replaces them. **(user decision)**
+
+What changed:
+- **Backend:** the template list response now has `defaultSurfaceIds`, for the scaffold, with an
+  API test.
+- **Create-options modal:** it lists the templates, with each one's description and warnings, and
+  opens when workflows or templates exist. Orchestrated is only offered when workflows exist.
+- **Collection Create button:** gets a "From template..." item.
+- **Template repository:** `repository/template/` holds the one mapped path to the template list,
+  used by the create options and the workspace.
+- **New route:** `create/template/:templateId` starts a standard agent from the template's name,
+  description, alias (generated the same way as the editor's) and default surfaces. The template ID
+  is sent on create.
+- **Missing template:** if it isn't installed, a standard agent starts, with a warning notification.
+- **Alias check:** the editor checks a template-filled alias for uniqueness once, so creating from
+  the same template twice shows the clash before save.
+- **Public model:** `templateId` and `templateStatus` are added to `UaiAgentDetailModel`. They're
+  required fields on a public type, which is fine on the v19 major but should be a changelog line.
+  `UaiAgentTemplateItem` and `UaiAgentTemplateStatus` are exported.
+
+**Review (umbraco-devkit `reviewer`):** FAIL, with 1 Important finding, now fixed. The workspace
+context called the generated client directly and read the raw generated type, while the create
+options fetched and mapped the same list separately. Both now go through `UaiAgentTemplateRepository`.
+
+Suggestions taken:
+- the new types are exported;
+- warnings show in the visible detail text, not only a tooltip;
+- a notification shows when the template is missing.
+
+Not taken: localizing the new strings. These files' existing strings aren't localized either
+(pre-existing), so localizing them belongs in one pass for the whole agent create flow.
+
+**Verification**
+
+- `npm run build:core && npm run build:agent`: passed on Node 22, with engine warnings only. The
+  `package-lock.json` change from the older npm was reverted.
+- `npx vitest run` (Agent client): 22 tests passed, with new tests for the mapper and the template
+  data source.
+- `npx prettier --check` on the changed files: clean. This includes parts of
+  `agent-workspace-editor.element.ts` that were already unformatted before this phase.
+- `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`: 594 unit and 110 integration tests passed.
+- Not done: client regeneration and the manual screen checks. Both need the demo site.

@@ -389,3 +389,8 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **03-12-2026** Erase service publishes the notification with CancellationToken.None so a client disconnect cannot leave a half erase (feature-build, task 53, agent)
 - **03-12-2026** EraseUserAIDataController added to AreaWriteAuthorizationTests section-policy-only exceptions: it uses the CMS Users policy plus per-user resource check, not an AI right (feature-build, task 53, agent)
 - **03-12-2026** T54 needed no server code: T53 already registered the service and handler; only the core OpenAPI client was regenerated (feature-build, task 54, agent)
+- **03-12-2026** Custom modal instead of umbConfirmModal: the CMS confirm modal always closes on confirm, SPEC needs the dialog to stay open when the erase fails (feature-build, task 55, agent)
+- **03-12-2026** Erase item gains optional meta.note (string or #key); the dialog shows each registered item's note before "This can't be undone." so the Agent package's T56 item must supply the shared-memories sentence and key; core holds no Agent wording (feature-build, task 55, agent)
+- **03-12-2026** Menu visibility is the CMS Users section condition only; the CMS's user conditions hide actions for the current user (SPEC allows self-erase) and none checks per-user permission in the frontend, so the server (T53) enforces it (feature-build, task 55, agent)
+- **03-12-2026** Items are sorted by weight and joined with Intl.ListFormat; core's item weight is 100, so the Agent item (T56) needs a lower weight to list first as in the mockup (feature-build, task 55, agent)
+- **03-12-2026** Cancelling the dialog is swallowed with .catch(() => undefined), as the repo's create actions do (feature-build, task 55, agent)

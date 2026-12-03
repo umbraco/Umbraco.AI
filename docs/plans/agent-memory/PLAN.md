@@ -459,7 +459,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   and empties their personal context; as an editor without the Users section it returns **403**.
   depends-on: T53
 
-- [ ] **T55** - story: MEM-24 (AC4-AC6, AC11, AC12). Core backoffice in
+- [x] **T55** - story: MEM-24 (AC4-AC6, AC11, AC12). Core backoffice in
   `Client/src/user-data/`: an entity action on the `user` entity type (`UmbEntityActionBase`),
   opening `umbConfirmModal` with the danger colour, listing the labels of every
   `uaiUserDataEraseItem` manifest; the manifest type itself; core's own item ("personal contexts

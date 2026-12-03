@@ -30,6 +30,7 @@ import { manifests as coreManifests } from "./core/manifests.js";
 import { workspaceRegistryManifests } from "./workspace-registry/manifests.js";
 import { disclosureManifests } from "./disclosure/manifests.js";
 import { personalContextManifests } from "./personal-context/manifests.js";
+import { userDataManifests } from "./user-data/manifests.js";
 import { settingsManifests } from "./settings/manifests.js";
 import { requestContextManifests } from "./request-context/manifests.js";
 import { testManifests } from "./test/manifests.js";
@@ -58,6 +59,7 @@ export const manifests: Array<UmbExtensionManifest | UmbExtensionManifestKind> =
     ...disclosureManifests,
     ...settingsManifests,
     ...personalContextManifests,
+    ...userDataManifests,
     ...requestContextManifests,
     ...testManifests,
     ...guardrailManifests,

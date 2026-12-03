@@ -99,6 +99,16 @@ export default {
         loadFailed: "Your AI settings could not be loaded",
         saveFailed: "Your change could not be saved. The list was put back.",
     },
+    uaiUserData: {
+        eraseAction: "Erase AI memory and personal context…",
+        eraseHeadline: "Erase AI memory and personal context",
+        eraseConfirm: "Erase AI data for <strong>{0}</strong>? This permanently deletes their {1}.",
+        eraseIrreversible: "This can't be undone.",
+        eraseButton: "Erase",
+        eraseItemPersonalContext: "personal contexts and resources",
+        erased: "AI data erased for {0}",
+        eraseFailed: "AI data could not be erased for {0}. Try again.",
+    },
     uaiSettings: {
         personalContextLabel: "Personal Context",
         personalContextDescription:

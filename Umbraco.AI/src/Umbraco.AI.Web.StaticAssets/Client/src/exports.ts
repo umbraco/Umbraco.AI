@@ -17,6 +17,7 @@ export * from "./test/exports.js";
 export * from "./permissions/exports.js";
 export * from "./settings/exports.js";
 export * from "./personal-context/exports.js";
+export * from "./user-data/exports.js";
 export * from "./constants.js";
 
 // Property value operation API surface — needed by add-on packages (e.g. agent-copilot's

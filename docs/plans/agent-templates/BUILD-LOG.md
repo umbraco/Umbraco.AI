@@ -370,3 +370,6 @@ the scope repository and the workspace context faked; the shared `idsChanged` lo
 
 Verification after the fixes: `npm run build` passed; core vitest 403 passed; agent vitest 30 passed;
 prettier clean on the changed files.
+
+The re-review of `7a787c25` passed: the Important finding is fixed, the suggestions taken are correct,
+and it found no regressions.

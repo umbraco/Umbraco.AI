@@ -1,6 +1,7 @@
 using System.Text.Json;
 
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.Cms.Core.Composing;
 
 namespace Umbraco.AI.Agent.Core.Templates;
 
@@ -25,7 +26,7 @@ namespace Umbraco.AI.Agent.Core.Templates;
 /// background knowledge as an <c>IAIKnowledgeSet</c> and list it in <see cref="KnowledgeSetIds"/>.
 /// </para>
 /// </remarks>
-public interface IAIAgentTemplate
+public interface IAIAgentTemplate : IDiscoverable
 {
     /// <summary>
     /// Gets the unique, immutable identifier of the template, e.g. <c>umbraco-seo-reviewer</c>.

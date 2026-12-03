@@ -186,3 +186,25 @@ stream is started first.
 - `dotnet test Umbraco.AI.Automate/Umbraco.AI.Automate.slnx`: 305 tests passed.
 - `dotnet format --verify-no-changes` on the changed files: clean.
 - Not done: the manual checks on the demo site.
+
+## Review: Phases 1–4 (umbraco-devkit `reviewer`)
+
+The devkit's `reviewer` agent reviewed `fb4c6a4b..HEAD`. Build, tests and format passed.
+Verdict: **FAIL**, with 2 Important findings and no Critical ones. Both are now fixed:
+
+- `AIAgentScopeValidator`: the obsolete parameterless constructor now hands off to the new one,
+  resolving `AIAgentTemplateCollection` through `StaticServiceProvider`, as the root CLAUDE.md
+  rule asks. Before this, it turned the template check off.
+- `IAIAgentTemplate` now extends `IDiscoverable`, as ARCHITECTURE §1 says. The `TypeLoader` then
+  reads its cached type list instead of scanning every assembly at startup.
+
+Suggestions, not fixed yet:
+
+- Phase 6 needs `DefaultSurfaceIds` on `GET /agent/templates`, or create needs to apply them.
+- `CreateAgentController` finds the orchestrated-agent refusal by its message text.
+- Production code falls back silently to an empty template collection.
+- A template ID that a Deploy import stores with different casing is matched case-sensitively on
+  SQLite.
+
+The reviewer also listed decisions to sign off. Each is already described in the Phase 2–4
+entries above.

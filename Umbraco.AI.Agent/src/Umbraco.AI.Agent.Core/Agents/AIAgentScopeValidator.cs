@@ -3,6 +3,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Umbraco.AI.Agent.Core.Surfaces;
 using Umbraco.AI.Agent.Core.Templates;
 using Umbraco.AI.Agent.Extensions;
+using Umbraco.Cms.Core.DependencyInjection;
 
 namespace Umbraco.AI.Agent.Core.Agents;
 
@@ -15,14 +16,14 @@ namespace Umbraco.AI.Agent.Core.Agents;
 /// </remarks>
 public class AIAgentScopeValidator
 {
-    private readonly AIAgentTemplateCollection? _templates;
+    private readonly AIAgentTemplateCollection _templates;
 
     /// <summary>
-    /// Initializes a new instance of the <see cref="AIAgentScopeValidator"/> class that doesn't check agent
-    /// templates: an agent whose template isn't installed counts as available.
+    /// Initializes a new instance of the <see cref="AIAgentScopeValidator"/> class.
     /// </summary>
     [Obsolete("Use the constructor that takes an AIAgentTemplateCollection instead. Will be removed in v21.")]
     public AIAgentScopeValidator()
+        : this(StaticServiceProvider.Instance.GetRequiredService<AIAgentTemplateCollection>())
     {
     }
 
@@ -60,7 +61,7 @@ public class AIAgentScopeValidator
         }
 
         // An agent linked to a template that isn't installed can't run anywhere.
-        if (_templates is not null && agent.GetTemplateStatus(_templates) == AIAgentTemplateStatus.Missing)
+        if (agent.GetTemplateStatus(_templates) == AIAgentTemplateStatus.Missing)
         {
             return false;
         }

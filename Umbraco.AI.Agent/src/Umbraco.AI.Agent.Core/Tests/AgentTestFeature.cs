@@ -40,7 +40,7 @@ public class AgentTestFeature : AITestFeatureBase<AgentTestFeatureConfig>
     /// <summary>
     /// Initializes a new instance of the <see cref="AgentTestFeature"/> class.
     /// </summary>
-    [Obsolete("Use the constructor that takes an AIAgentTemplateCollection instead. Will be removed in v20.")]
+    [Obsolete("Use the constructor that takes an AIAgentTemplateCollection instead. Will be removed in v21.")]
     public AgentTestFeature(
         IAIAgentService agentService,
         IAGUIContextConverter contextConverter,

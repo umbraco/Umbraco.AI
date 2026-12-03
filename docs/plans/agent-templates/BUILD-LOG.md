@@ -111,7 +111,7 @@ back. Phase 4 makes a missing template unavailable.
   returns the site's own prompts plus `template.starterPrompts`, for the editor.
 - Not in the plan: `AgentTestFeature`, which shows the system message in test transcripts.
   `AgentTestFeature` is public, so it gets a new constructor that takes the template collection.
-  The old constructor is `[Obsolete]` ("Will be removed in v20.") and resolves the collection
+  The old constructor is `[Obsolete]` ("Will be removed in v21.": it first ships in v19, so v19 + 2) and resolves the collection
   through `StaticServiceProvider`. The new one is marked `[ActivatorUtilitiesConstructor]`.
 - Not in the plan: Automate's `AgentOutputSchemaHelper`. The Run Agent action's bindable outputs
   now include a linked agent's template output schema. `RunAgentAction`'s public constructors are

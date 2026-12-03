@@ -129,3 +129,20 @@ in C# declaration order. Regenerating on a machine with the demo site should cha
 does, the generated version wins.
 
 - **Revisit:** before merge, run `npm run generate-client` and commit whatever it produces.
+
+## 03-12-2026: Hide the Knowledge Sets area and the Knowledge fields when no set is installed (user)
+
+No knowledge sets ship with Umbraco.AI, so most sites would see an empty Knowledge Sets menu item
+and a "Knowledge" field on every agent, prompt, test and variation that can never hold anything.
+The user chose hiding over a better empty state.
+
+- **How:** `uaiHasInstalledKnowledgeSets()` fetches the set list once and shares the answer (sets
+  are discovered from code at startup, so it can't change while the backoffice is open; a failed
+  fetch isn't cached). The `Uai.Condition.KnowledgeSetsInstalled` condition uses it, and is added
+  to the area's menu item, collection and workspaces next to the area permission. The four editors
+  check the same function.
+- **Exception:** a Knowledge field that already holds ids (imported through Deploy, or the package
+  that shipped the set was removed) stays visible, so its "Missing knowledge set" rows can still be
+  seen and removed.
+- **Public API:** `uaiHasInstalledKnowledgeSets` and `UAI_KNOWLEDGE_SETS_INSTALLED_CONDITION_ALIAS`
+  are exported from `@umbraco-ai/core`, since the Agent and Prompt editors need them.

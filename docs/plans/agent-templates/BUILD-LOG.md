@@ -208,3 +208,6 @@ Suggestions, not fixed yet:
 
 The reviewer also listed decisions to sign off. Each is already described in the Phase 2–4
 entries above.
+
+The re-review of `94df2a4b` passed: both findings are fixed and the round found nothing new.
+The Agent, Copilot Workspace and Automate builds, tests and format checks all passed.

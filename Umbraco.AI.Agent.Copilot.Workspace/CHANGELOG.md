@@ -5,6 +5,16 @@ All notable changes to Umbraco.AI.Agent.Copilot.Workspace will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.4.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot.Workspace@18.3.3...Umbraco.AI.Agent.Copilot.Workspace@18.4.0) (2026-12-02)
+
+### feat
+
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#779) ([a4de0c5](https://github.com/umbraco/Umbraco.AI/commit/a4de0c5e1a904faa5ab268ae7f4c0e4239c482c0)), closes [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+
+### fix
+
+* **agent,agent-ui,copilot-workspace:** Keep denied tool results and parallel approvals intact (#818) ([6021341](https://github.com/umbraco/Umbraco.AI/commit/602134143ccddb8c1a9d3976444b01f46a1a5f90)), closes [#818](https://github.com/umbraco/Umbraco.AI/issues/818)
+
 ## [18.3.3](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot.Workspace@18.3.2...Umbraco.AI.Agent.Copilot.Workspace@18.3.3) (2026-11-23)
 
 ### fix

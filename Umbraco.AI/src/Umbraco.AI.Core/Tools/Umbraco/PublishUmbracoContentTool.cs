@@ -14,7 +14,7 @@ public record PublishUmbracoContentArgs(
     [property: Description("The unique key (GUID) of the content item to publish.")]
     Guid Key,
 
-    [property: Description("Optional culture code to publish (e.g., 'en-US', 'da-DK'). Omit for invariant content.")]
+    [property: Description("Optional culture code to publish, as listed in the item's cultures. Omit for invariant content.")]
     string? Culture = null);
 
 /// <summary>
@@ -40,7 +40,9 @@ public class PublishUmbracoContentTool(
             return new PublishUmbracoContentResult(false, "Content key cannot be empty.");
         }
 
-        var cultures = args.Culture is not null ? new[] { args.Culture } : null;
+        // Check the user's language access for every culture the publish touches, like the backoffice
+        // does and like unpublish. Without a culture, that's every culture a variant item has.
+        var cultures = await ContentCultureResolver.GetAffectedCulturesAsync(contentEditingService, args.Key, args.Culture);
         var authResult = await authorizer.AuthorizeContentAsync(ActionPublish.ActionLetter, args.Key, cultures);
         if (!authResult.IsAuthorized)
         {

@@ -46,7 +46,7 @@ Execute the requested browser interaction with the demo site.
 
 - **Email**: admin@example.com
 - **Password**: password1234
-- **Base URL**: Discovered via demo-site skill or default to https://localhost:44355
+- **Base URL**: Discovered via the demo-site skill, from this worktree's port (`git wdp-port`). Don't fall back to `44355`: that's the main checkout's site, which may be a different branch.
 
 ## Implementation Guide
 
@@ -65,7 +65,7 @@ If demo site is not running, start it first:
 /demo-site-management start
 ```
 
-Extract the URL from the status output (format: `https://127.0.0.1:<port>` or `https://localhost:44355`).
+Extract the URL from the status output (format: `https://127.0.0.1:<port>`, where the port is this worktree's `git wdp-port`).
 
 ### Step 2: Initialize Browser (if needed)
 

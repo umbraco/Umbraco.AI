@@ -1,5 +1,7 @@
 # Granular permissions
 
+> **Status:** Shipped 25-11-2026, #779 into `v18/dev` (ported in #804 to `v17/dev` and #805 to `v19/dev` on 02-12-2026; released in 18.9.0 and 17.9.0 on 02-12-2026). v19 ships with the next v19 release; docs in UmbracoDocs#8823 (v18) are in review, and v17 docs are not written yet.
+
 | File | In one line | Needs you |
 |---|---|---|
 | ✅ [Brief](./BRIEF.md) | Who can manage each AI area, and who can use each agent and prompt | |

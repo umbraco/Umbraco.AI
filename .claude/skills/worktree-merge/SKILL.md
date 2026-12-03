@@ -20,8 +20,10 @@ You are merging a feature branch from a worktree into the appropriate versioned 
    # Get the main repo root and current working directory
    MAIN_ROOT=$(git worktree list | head -1 | awk '{print $1}')
    CWD=$(pwd)
+   # In a linked worktree, the git dir differs from the common git dir
+   [ "$(git rev-parse --absolute-git-dir)" != "$(git rev-parse --path-format=absolute --git-common-dir)" ] && echo "in a worktree: $(git rev-parse --show-toplevel)"
    ```
-   If `CWD` is inside a `.claude/worktrees/` path (i.e., we're currently in a worktree), extract the worktree name and ask the user: "You're currently in worktree `<name>` — merge this one?" If they confirm, use it. If they decline, fall through to the list.
+   If we're in a linked worktree (wherever it lives and however it was made), take its name from the folder and ask the user: "You're currently in worktree `<name>` — merge this one?" If they confirm, use it. If they decline, fall through to the list.
 
    If not in a worktree (or user declined), list all worktrees and ask the user which one to merge:
    ```bash
@@ -88,6 +90,6 @@ You are merging a feature branch from a worktree into the appropriate versioned 
 
 - Always use `--no-ff` to preserve the merge commit for history.
 - Never force-push.
-- If the user is currently inside the worktree, navigate out before cleanup.
+- If the user is currently inside the worktree, navigate out before cleanup. If this session started inside it rather than entering it, `worktree-cleanup` leaves the folder for the user to remove (see the root `CLAUDE.md`'s "Worktrees" section).
 - The target branch is always `vN/dev` derived from the feature branch prefix — never the bare `dev`.
 - If merge conflicts occur, stop and let the user resolve — don't attempt auto-resolution.

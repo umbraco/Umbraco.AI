@@ -1,20 +1,65 @@
 // MEM-14 — Project memory (AC10)
-import { describe, it } from "vitest";
+import { beforeAll, describe, expect, it, vi } from "vitest";
+import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
+import { umbLocalizationRegistry } from "@umbraco-cms/backoffice/localization";
+import { UmbControllerHostElementMixin } from "@umbraco-cms/backoffice/controller-api";
+import { manifests as localizations } from "../../lang/manifests.js";
+import { uaiShareMemoryWarningKey } from "./share-picker-modal.helpers.js";
+import { uaiShareHasMemory } from "../workspace/conversation-context-panel.helpers.js";
+import "./share-picker-modal.element.js";
+import type { UaiSharePickerModalElement } from "./share-picker-modal.element.js";
 
-// Real entry point: the share picker modal's warning (share-picker-modal.helpers.ts / element, T26).
-// This project's convention is flat Vitest over the view's pure helpers (see
-// conversation-context-panel.helpers.test.ts); the builder may instead render the element if the harness allows.
-// Pending specs: no imports of the not-yet-built modules, so this file loads before they exist. The builder
-// adds the imports and fixture, fills each `it` with its single assertion (shown as a comment) and
-// removes `.skip`.
+class Host extends UmbControllerHostElementMixin(HTMLElement) {}
+customElements.define("uai-test-share-picker-host", Host);
+
+async function openPicker(data: Record<string, unknown>) {
+    const modal = document.createElement("uai-copilot-workspace-share-picker-modal") as UaiSharePickerModalElement;
+    (modal as unknown as { data: unknown }).data = { title: "Q1", hasAttachments: false, ...data };
+    document.body.appendChild(modal);
+    await modal.updateComplete;
+    return modal;
+}
+
+const warning = (modal: Element) => modal.shadowRoot!.querySelector("#memory-warning")?.textContent?.trim();
+
+beforeAll(async () => {
+    if (!HTMLElement.prototype.attachInternals) {
+        HTMLElement.prototype.attachInternals = function () {
+            return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
+        };
+    }
+    umbExtensionsRegistry.registerMany(localizations);
+    await umbLocalizationRegistry.loadLanguage("en");
+    await vi.waitFor(() => {
+        const en = umbLocalizationRegistry.localizations.get("en") as unknown as Record<string, unknown> | undefined;
+        expect(en?.["uaiCopilotWorkspace_shareMemoryWarning"]).toBeDefined();
+    });
+});
 
 describe("Feature: share warning mentions memory", () => {
     describe("Scenario: the owner shares a chat in a project with memories", () => {
-        // Arrange (beforeEach): conversation in a project with memories
-
         // AC10
-        it.skip("warns that the recipient will see replies shaped by the owner's memory", () => {
-            // expect(warningText).toContain("replies shaped by your memory"); // exact wording is the builder's
+        it("warns that the recipient will see replies shaped by the owner's memory", async () => {
+            const hasMemory = uaiShareHasMemory([], true);
+            const modal = await openPicker({ hasMemory });
+            expect(warning(modal)).toContain("replies shaped by your memory");
+        });
+    });
+
+    describe("Scenario: the owner shares a chat with no memory", () => {
+        it("shows no memory warning", async () => {
+            const modal = await openPicker({ hasMemory: uaiShareHasMemory([], false) });
+            expect(warning(modal)).toBeUndefined();
+        });
+
+        it("has no warning key", () => {
+            expect(uaiShareMemoryWarningKey(false)).toBeUndefined();
+        });
+    });
+
+    describe("Scenario: the chat itself holds memories", () => {
+        it("counts them", () => {
+            expect(uaiShareHasMemory([{} as never], false)).toBe(true);
         });
     });
 });

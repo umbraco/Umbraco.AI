@@ -48,3 +48,6 @@ export const UAI_PROJECT_MEMORY_VIEW_ALIAS = "Uai.CopilotWorkspace.Workspace.Pro
 
 /** The memory space type a project's memories live in. */
 export const UAI_PROJECT_MEMORY_SPACE_TYPE = "project";
+
+/** The memory space type a shared chat's memories live in. */
+export const UAI_CONVERSATION_MEMORY_SPACE_TYPE = "conversation";

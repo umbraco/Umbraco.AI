@@ -4,15 +4,31 @@ import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { UmbModalRouteRegistrationController } from "@umbraco-cms/backoffice/router";
 import type { UaiContextPickerElement } from "@umbraco-ai/core";
 import {
+    escapeForLocalizedHtml,
+    formatMemoryDate,
+    UAI_EDIT_MEMORY_MODAL,
+    UaiMemoryRepository,
+    type UaiMemoryModel,
+} from "@umbraco-ai/agent";
+import { umbConfirmModal, umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import {
     UAI_CONVERSATION_WORKSPACE_CONTEXT,
     type UaiConversationWorkspaceContext,
 } from "./conversation-workspace.context.js";
 import { UaiConversationRepository } from "../repository/conversation.repository.js";
 import { UAI_SHARE_PICKER_MODAL, type UaiSharePickerModalValue } from "../modal/share-picker-modal.token.js";
 import { UAI_DEFAULT_SHARE_SCOPE_MODE, uaiShareHasAttachments } from "../modal/share-picker-modal.helpers.js";
-import { uaiRemoveShare, uaiSharesConversationId, uaiSortShares } from "./conversation-context-panel.helpers.js";
+import {
+    uaiMemoryRowDetail,
+    uaiRemoveShare,
+    uaiShareHasMemory,
+    uaiSharesConversationId,
+    uaiShowMemorySection,
+    uaiSortShares,
+} from "./conversation-context-panel.helpers.js";
 import type { ContextResourceModel, ConversationShareResponseModel, UaiConversationDetailModel } from "../types.js";
 import type { ProjectResponseModel } from "../../project/types.js";
+import { UAI_CONVERSATION_MEMORY_SPACE_TYPE, UAI_PROJECT_MEMORY_SPACE_TYPE } from "../../constants.js";
 
 /** Minimal structural type for the globally-registered (but not type-exported) `uai-resource-list`. */
 interface ResourceListElement extends HTMLElement {
@@ -56,6 +72,15 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
     @state() private _conversation?: UaiConversationDetailModel;
     @state() private _shares: ConversationShareResponseModel[] = [];
     @state() private _sharePickerPath?: string;
+    /** The open chat's memories; undefined until fetched, or when the server says they aren't ours to see (404). */
+    @state() private _memories?: UaiMemoryModel[];
+    /** Whether the chat's project holds memories (owner only), for the share picker's warning. */
+    #projectHasMemory = false;
+    #memoryRepository = new UaiMemoryRepository(this);
+    #memoryConversationId?: string;
+    #memoryProjectId?: string | null;
+    #memoryRequestToken = 0;
+    #projectMemoryRequestToken = 0;
 
     /** The conversation the open share picker was set up for, so a submit always shares that one. */
     #sharePickerConversationId?: string;
@@ -73,8 +98,11 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                 this.#sharePickerConversationId = conversation.id;
                 return {
                     data: {
-                        title: conversation.title?.trim() || this.localize.term("uaiCopilotWorkspace_untitledConversation"),
+                        title:
+                            conversation.title?.trim() ||
+                            this.localize.term("uaiCopilotWorkspace_untitledConversation"),
                         hasAttachments: uaiShareHasAttachments(conversation.contextIds, conversation.resources),
+                        hasMemory: uaiShareHasMemory(this._memories, this.#projectHasMemory),
                     },
                     // Nobody picked yet; the modal only submits once a person is chosen.
                     value: { recipientUserKey: "", scopeMode: UAI_DEFAULT_SHARE_SCOPE_MODE },
@@ -88,6 +116,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             this.observe(store?.conversation$, (c) => {
                 this._conversation = c;
                 this.#syncShares(c);
+                this.#syncMemory(c);
             });
             this.observe(store?.project$, (p) => (this._project = p));
             this.observe(store?.isResolved$, (r) => (this._resolved = r ?? false));
@@ -120,6 +149,35 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         this._shares = uaiSortShares(data ?? []);
     }
 
+    /** Fetches the chat's memories (and, for the owner, its project's) when the open chat or its project changes. */
+    #syncMemory(conversation?: UaiConversationDetailModel) {
+        const id = conversation?.id;
+        const projectId = conversation && !conversation.isShared ? conversation.projectId : null;
+        if (id === this.#memoryConversationId && projectId === this.#memoryProjectId) return;
+        const idChanged = id !== this.#memoryConversationId;
+        this.#memoryConversationId = id;
+        this.#memoryProjectId = projectId;
+        if (idChanged) this._memories = undefined;
+        this.#projectHasMemory = false;
+        if (!id) return;
+        if (idChanged) void this.#fetchMemory(id);
+        if (projectId) void this.#fetchProjectMemory(projectId);
+    }
+
+    async #fetchMemory(id: string) {
+        const token = ++this.#memoryRequestToken;
+        const { data } = await this.#memoryRepository.getBySpace(UAI_CONVERSATION_MEMORY_SPACE_TYPE, id);
+        if (token !== this.#memoryRequestToken || id !== this.#memoryConversationId) return; // superseded
+        this._memories = data; // an error (404 for a Snapshot or revoked recipient) leaves it hidden
+    }
+
+    async #fetchProjectMemory(projectId: string) {
+        const token = ++this.#projectMemoryRequestToken;
+        const { data } = await this.#memoryRepository.getBySpace(UAI_PROJECT_MEMORY_SPACE_TYPE, projectId);
+        if (token !== this.#projectMemoryRequestToken) return;
+        this.#projectHasMemory = (data?.length ?? 0) > 0;
+    }
+
     async #onShareSubmitted(result: UaiSharePickerModalValue | undefined) {
         const conversationId = this.#sharePickerConversationId;
         this.#sharePickerConversationId = undefined;
@@ -127,6 +185,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
 
         await this.#shareRepository.share(conversationId, result.recipientUserKey, result.scopeMode);
         await this.#fetchShares(conversationId);
+        await this.#fetchMemory(conversationId);
     }
 
     async #onRevokeShare(userKey: string) {
@@ -161,6 +220,9 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         return html`
             ${conversation && !conversation.readonly
                 ? this.#renderBlock("uaiCopilotWorkspace_contextSharedHeading", this.#renderShared())
+                : nothing}
+            ${uaiShowMemorySection(conversation, this._shares, this._memories)
+                ? this.#renderBlock("uaiCopilotWorkspace_contextMemoryHeading", this.#renderMemory(), true)
                 : nothing}
             ${project
                 ? this.#renderBlock(
@@ -273,6 +335,88 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         `;
     }
 
+    async #editMemory(memory: UaiMemoryModel) {
+        let result;
+        try {
+            result = await umbOpenModal(this, UAI_EDIT_MEMORY_MODAL, {
+                data: { memory, location: this.localize.term("uaiCopilotWorkspace_contextMemoryThisChat") },
+            });
+        } catch {
+            return; // Cancelled: the modal rejects, nothing changed.
+        }
+        this._memories = this._memories?.map((m) => (m.id === result.memory.id ? result.memory : m));
+    }
+
+    async #deleteMemory(memory: UaiMemoryModel) {
+        try {
+            await umbConfirmModal(this, {
+                headline: this.localize.term("uaiMemory_deleteHeadline"),
+                content: this.localize.term("uaiMemory_deleteConfirm", escapeForLocalizedHtml(memory.text)),
+                color: "danger",
+                confirmLabel: this.localize.term("general_delete"),
+            });
+        } catch {
+            return; // Cancelled: the modal rejects, nothing is deleted.
+        }
+        const { error } = await this.#memoryRepository.delete(memory.id);
+        if (error) return;
+        this._memories = this._memories?.filter((m) => m.id !== memory.id);
+    }
+
+    // One one-line row per memory. The owner gets Edit and Delete; a recipient's rows are readonly. Memory
+    // text is user data, so it only ever goes into attribute bindings, never localized or HTML.
+    #renderMemory() {
+        const memories = this._memories ?? [];
+        if (memories.length === 0) return this.#renderEmpty("uaiCopilotWorkspace_contextNoMemory");
+        const deletedUser = this.localize.term("uaiMemory_deletedUser");
+        const isOwner = !this._conversation?.isShared;
+        return html`
+            <uui-ref-list class="memory-list">
+                ${repeat(
+                    memories,
+                    (memory) => memory.id,
+                    (memory) => html`
+                        <uui-ref-node
+                            class=${isOwner && memory.canEdit ? "memory-row has-actions" : "memory-row"}
+                            title=${memory.text}
+                            detail=${uaiMemoryRowDetail(memory, deletedUser, formatMemoryDate)}
+                            ?readonly=${!isOwner}
+                        >
+                            <uui-icon slot="icon" name="icon-bookmark"></uui-icon>
+                            <span slot="name" class="memory-text">${memory.text}</span>
+                            ${isOwner && memory.canEdit ? this.#renderMemoryActions(memory) : nothing}
+                        </uui-ref-node>
+                    `,
+                )}
+            </uui-ref-list>
+        `;
+    }
+
+    #renderMemoryActions(memory: UaiMemoryModel) {
+        return html`<uui-action-bar slot="actions">
+            <uui-button
+                look="secondary"
+                label=${`${this.localize.term("general_edit")}: ${memory.text}`}
+                @click=${(e: Event) => {
+                    e.stopPropagation();
+                    void this.#editMemory(memory);
+                }}
+            >
+                <uui-icon name="icon-edit"></uui-icon>
+            </uui-button>
+            <uui-button
+                look="secondary"
+                label=${`${this.localize.term("general_delete")}: ${memory.text}`}
+                @click=${(e: Event) => {
+                    e.stopPropagation();
+                    void this.#deleteMemory(memory);
+                }}
+            >
+                <uui-icon name="icon-trash"></uui-icon>
+            </uui-button>
+        </uui-action-bar>`;
+    }
+
     #renderChooseButton() {
         return html`
             <uui-button look="placeholder" href=${this._sharePickerPath ?? nothing}>
@@ -282,12 +426,20 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
     }
 
     /** An auto-open collapsible block with a localized heading and rotating chevron. */
-    #renderBlock(headingKey: string, content: unknown) {
+    #renderBlock(headingKey: string, content: unknown, withInfo = false) {
         return html`
             <details class="block" open>
                 <summary>
                     <uui-icon class="chevron" name="icon-navigation-right"></uui-icon>
                     <span>${this.localize.term(headingKey)}</span>
+                    ${withInfo
+                        ? html`<uui-icon
+                              class="info"
+                              name="icon-info"
+                              title=${this.localize.term("uaiCopilotWorkspace_contextMemoryInfo")}
+                              aria-label=${this.localize.term("uaiCopilotWorkspace_contextMemoryInfoLabel")}
+                          ></uui-icon>`
+                        : nothing}
                 </summary>
                 <div class="block-body">${content}</div>
             </details>
@@ -367,6 +519,32 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             }
             .block[open] > summary > .chevron {
                 transform: rotate(90deg);
+            }
+            .info {
+                font-size: 0.9em;
+                cursor: help;
+            }
+            /* uui-ref-node doesn't cut its name, and inside it a nowrap line sizes to its full width (flex items
+               and fit-content never go below min-content), so a percentage can't cap it. The row is a size
+               container instead and the text is capped from the row's width minus what sits beside it (icon,
+               padding, and the action bar when the owner has one): one line, ellipsis, full text in the title. */
+            .memory-row {
+                container-type: inline-size;
+                --memory-reserve: 4rem;
+            }
+            .memory-row.has-actions {
+                --memory-reserve: 10rem;
+            }
+            .memory-text {
+                display: block;
+                max-width: calc(100cqw - var(--memory-reserve));
+                overflow: hidden;
+                text-overflow: ellipsis;
+                white-space: nowrap;
+            }
+            .memory-list {
+                display: flex;
+                flex-direction: column;
             }
             .block-body {
                 padding: 0 var(--uui-size-space-4) var(--uui-size-space-4);

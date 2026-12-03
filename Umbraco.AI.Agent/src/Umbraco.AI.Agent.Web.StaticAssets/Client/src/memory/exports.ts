@@ -12,6 +12,7 @@ export type { UaiMemoryListElement } from "./components/memory-list.element.js";
 export { UAI_EDIT_MEMORY_MODAL } from "./modals/edit-memory/edit-memory-modal.token.js";
 export type { UaiEditMemoryModalData, UaiEditMemoryModalValue } from "./modals/edit-memory/edit-memory-modal.token.js";
 export {
+    escapeForLocalizedHtml,
     formatMemoryDate,
     formatMemoryExpiry,
     getProblemMessage,

@@ -131,10 +131,11 @@ export class UaiAgentWorkspaceContext
     async scaffoldFromTemplate(templateId: string) {
         this.resetState();
 
-        const { data: template } = await this.#templateRepository.requestTemplate(templateId);
+        const { data: template, error } = await this.#templateRepository.requestTemplate(templateId);
         if (!template) {
-            // The template isn't installed (any more): start a plain agent instead, and say so.
-            const notifications = await this.getContext(UMB_NOTIFICATION_CONTEXT);
+            // The template isn't installed (any more): start a plain agent instead, and say so. A failed
+            // request already shows its own error, so only say "not installed" when the list loaded.
+            const notifications = error ? undefined : await this.getContext(UMB_NOTIFICATION_CONTEXT);
             notifications?.peek("warning", {
                 data: {
                     headline: "Template not installed",

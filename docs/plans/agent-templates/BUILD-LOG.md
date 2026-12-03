@@ -310,3 +310,7 @@ Not taken: localizing the new strings. These files' existing strings aren't loca
   `agent-workspace-editor.element.ts` that were already unformatted before this phase.
 - `dotnet test Umbraco.AI.Agent/Umbraco.AI.Agent.slnx`: 594 unit and 110 integration tests passed.
 - Not done: client regeneration and the manual screen checks. Both need the demo site.
+
+The re-review of `0461e971` passed: the finding is fixed, and the suggestions above are in. Its one
+new suggestion is also taken: when the template request fails, `tryExecute`'s own error is the only
+message, rather than also a misleading "Template not installed" warning.

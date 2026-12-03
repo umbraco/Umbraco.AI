@@ -247,6 +247,28 @@ public interface IAIAgentService
     Task<AIAgent> SaveAgentAsync(AIAgent agent, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Detaches an agent from its template, for good.
+    /// </summary>
+    /// <param name="id">The agent ID.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>The detached agent, or null if there is no such agent.</returns>
+    /// <exception cref="InvalidOperationException">Thrown if the agent isn't linked to a template.</exception>
+    /// <remarks>
+    /// <para>
+    /// The agent keeps behaving as it did: the values it ran with, its template's combined with its own, are
+    /// written into its own fields, and its <see cref="AIAgent.TemplateId"/> is cleared. When the template
+    /// isn't installed, only the agent's own values are kept. The change is saved like any other edit, with
+    /// notifications and a new version, so a rollback can restore the link.
+    /// </para>
+    /// <para>
+    /// The default implementation exists so that third-party implementations of this interface keep
+    /// compiling; it throws <see cref="NotSupportedException"/>.
+    /// </para>
+    /// </remarks>
+    Task<AIAgent?> DetachAgentFromTemplateAsync(Guid id, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException("This agent service doesn't support detaching agents from templates.");
+
+    /// <summary>
     /// Deletes a agent.
     /// </summary>
     /// <param name="id">The agent ID.</param>

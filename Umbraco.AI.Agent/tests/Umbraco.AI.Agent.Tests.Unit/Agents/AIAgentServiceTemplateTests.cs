@@ -25,7 +25,11 @@ public class AIAgentServiceTemplateTests
 {
     private const string TemplateId = "seo-reviewer";
 
+    private static readonly JsonElement TemplateSchema = JsonDocument.Parse("""{"type":"object","title":"template"}""").RootElement;
+
     private readonly Mock<IAIAgentRepository> _repository = new();
+    private readonly Mock<IAIEntityVersionService> _versions = new();
+    private readonly Mock<IEventAggregator> _events = new();
     private readonly AIAgentService _service;
 
     public AIAgentServiceTemplateTests()
@@ -36,7 +40,7 @@ public class AIAgentServiceTemplateTests
 
         _service = new AIAgentService(
             _repository.Object,
-            Mock.Of<IAIEntityVersionService>(),
+            _versions.Object,
             null!, // IAIAgentFactory
             null!, // IAGUIStreamingService
             null!, // IAGUIContextConverter
@@ -45,7 +49,7 @@ public class AIAgentServiceTemplateTests
             null!, // IAIProfileService
             null!, // IAIGuardrailService
             null!, // IAIContextService
-            Mock.Of<IEventAggregator>(),
+            _events.Object,
             new AIPermissionService(Mock.Of<IBackOfficeSecurityAccessor>()),
             null, // IBackOfficeSecurityAccessor
             null, // ILoggerFactory
@@ -229,6 +233,111 @@ public class AIAgentServiceTemplateTests
             It.IsAny<CancellationToken>()));
     }
 
+    [Fact]
+    public async Task DetachAgentFromTemplateAsync_WritesTheCombinedValuesIntoTheAgentAndClearsTheLink()
+    {
+        var agent = LinkedAgent();
+        agent.Config = new AIStandardAgentConfig
+        {
+            Instructions = "Site instructions.",
+            AllowedToolIds = ["site-tool"],
+            AllowedToolScopeIds = ["search"],
+            KnowledgeSetIds = ["site-knowledge"],
+        };
+        StoreExisting(agent);
+
+        var detached = (await _service.DetachAgentFromTemplateAsync(agent.Id)).ShouldNotBeNull();
+
+        detached.TemplateId.ShouldBeNull();
+        var config = (AIStandardAgentConfig)detached.Config!;
+        config.Instructions.ShouldBe("Review pages.\n\nSite instructions.");
+        config.AllowedToolIds.ShouldBe(["template-tool", "site-tool"]);
+        config.AllowedToolScopeIds.ShouldBe(["content-read", "search"]);
+        config.KnowledgeSetIds.ShouldBe(["seo-guidelines", "site-knowledge"]);
+        config.OutputSchema!.Value.GetProperty("title").GetString().ShouldBe("template");
+        detached.StarterPrompts.Select(p => p.Prompt).ShouldBe(["Template starter"]);
+    }
+
+    [Fact]
+    public async Task DetachAgentFromTemplateAsync_KeepsTheSitesOwnStarterPrompts()
+    {
+        var agent = LinkedAgent();
+        agent.StarterPrompts = [new AIStarterPrompt { Prompt = "Site starter" }];
+        StoreExisting(agent);
+
+        var detached = (await _service.DetachAgentFromTemplateAsync(agent.Id)).ShouldNotBeNull();
+
+        detached.StarterPrompts.Select(p => p.Prompt).ShouldBe(["Site starter"]);
+    }
+
+    [Fact]
+    public async Task DetachAgentFromTemplateAsync_WhenTheTemplateIsNotInstalled_KeepsOnlyTheSitesValues()
+    {
+        var orphan = LinkedAgent();
+        orphan.TemplateId = "removed-template";
+        orphan.Config = new AIStandardAgentConfig { Instructions = "Site instructions.", AllowedToolScopeIds = ["search"] };
+        StoreExisting(orphan);
+
+        var detached = (await _service.DetachAgentFromTemplateAsync(orphan.Id)).ShouldNotBeNull();
+
+        detached.TemplateId.ShouldBeNull();
+        var config = (AIStandardAgentConfig)detached.Config!;
+        config.Instructions.ShouldBe("Site instructions.");
+        config.AllowedToolScopeIds.ShouldBe(["search"]);
+        detached.StarterPrompts.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task DetachAgentFromTemplateAsync_SavesLikeAnEdit_WithNotificationsAndANewVersion()
+    {
+        var agent = LinkedAgent();
+        StoreExisting(agent);
+
+        await _service.DetachAgentFromTemplateAsync(agent.Id);
+
+        _events.Verify(e => e.PublishAsync(It.IsAny<AIAgentSavingNotification>(), It.IsAny<CancellationToken>()), Times.Once);
+        _events.Verify(e => e.PublishAsync(It.IsAny<AIAgentSavedNotification>(), It.IsAny<CancellationToken>()), Times.Once);
+        _versions.Verify(
+            v => v.SaveVersionAsync(It.Is<AIAgent>(a => a.Id == agent.Id), It.IsAny<Guid?>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            Times.Once);
+        _repository.Verify(r => r.SaveAsync(It.Is<AIAgent>(a => a.TemplateId == null), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DetachAgentFromTemplateAsync_AgentThatIsNotLinked_Throws()
+    {
+        var agent = LinkedAgent();
+        agent.TemplateId = null;
+        StoreExisting(agent);
+
+        await Should.ThrowAsync<InvalidOperationException>(() => _service.DetachAgentFromTemplateAsync(agent.Id));
+        _repository.Verify(r => r.SaveAsync(It.IsAny<AIAgent>(), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DetachAgentFromTemplateAsync_UnknownAgent_ReturnsNull()
+        => (await _service.DetachAgentFromTemplateAsync(Guid.NewGuid())).ShouldBeNull();
+
+    [Fact]
+    public async Task RollbackAsync_PastADetach_RestoresTheTemplateLink()
+    {
+        // Given an agent that was detached, and its version from before
+        var current = LinkedAgent();
+        current.TemplateId = null;
+        StoreExisting(current);
+        var beforeDetach = LinkedAgent(current.Id);
+        _versions
+            .Setup(v => v.GetVersionSnapshotAsync<AIAgent>(current.Id, 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(beforeDetach);
+        var adapter = new AIAgentVersionableEntityAdapter(_service, _versions.Object, _service);
+
+        // When  it's rolled back to that version
+        await adapter.RollbackAsync(current.Id, 1);
+
+        // Then  the link is restored
+        _repository.Verify(r => r.SaveAsync(It.Is<AIAgent>(a => a.TemplateId == TemplateId), It.IsAny<Guid?>(), It.IsAny<CancellationToken>()), Times.Once);
+    }
+
     private void StoreExisting(AIAgent agent)
         => _repository
             .Setup(r => r.GetByIdAsync(agent.Id, It.IsAny<CancellationToken>()))
@@ -254,8 +363,8 @@ public class AIAgentServiceTemplateTests
         public IReadOnlyList<string> ToolIds => ["template-tool"];
         public IReadOnlyList<string> ToolScopeIds => ["content-read"];
         public IReadOnlyList<string> KnowledgeSetIds => ["seo-guidelines"];
-        public IReadOnlyList<AIStarterPrompt> StarterPrompts => [];
-        public JsonElement? OutputSchema => null;
+        public IReadOnlyList<AIStarterPrompt> StarterPrompts => [new AIStarterPrompt { Prompt = "Template starter" }];
+        public JsonElement? OutputSchema => TemplateSchema;
         public IReadOnlyList<string> DefaultSurfaceIds => [];
     }
 }

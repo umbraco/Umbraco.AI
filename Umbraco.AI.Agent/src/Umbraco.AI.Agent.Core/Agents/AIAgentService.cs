@@ -43,7 +43,8 @@ namespace Umbraco.AI.Agent.Core.Agents;
 /// <summary>
 /// Service implementation for agent management operations.
 /// </summary>
-internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedReader, IAIAgentUnrestrictedWriter
+internal sealed class AIAgentService
+    : IAIAgentService, IAIAgentUnrestrictedReader, IAIAgentUnrestrictedWriter, IAIAgentVersionRestorer
 {
     /// <summary>
     /// Maximum number of starter prompts an agent can carry. Also the chip window, so a single
@@ -289,12 +290,43 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
     public Task<AIAgent> SaveAgentUnrestrictedAsync(AIAgent agent, CancellationToken cancellationToken = default)
         => SaveAgentCoreAsync(agent, enforceUserGroupRule: false, enforceTemplateRules: false, cancellationToken);
 
+    /// <inheritdoc />
+    public Task<AIAgent> RestoreAgentVersionAsync(AIAgent snapshot, CancellationToken cancellationToken = default)
+        => SaveAgentCoreAsync(snapshot, enforceUserGroupRule: true, enforceTemplateRules: false, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<AIAgent?> DetachAgentFromTemplateAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var agent = await _repository.GetByIdAsync(id, cancellationToken);
+        if (agent is null)
+        {
+            return null;
+        }
+
+        if (agent.TemplateId is null)
+        {
+            throw new InvalidOperationException($"Agent '{agent.Alias}' isn't linked to a template.");
+        }
+
+        // Missing template: these are the agent's own values, so only those are kept.
+        if (agent.GetEffectiveStandardConfig(_templateCollection) is { } effective)
+        {
+            agent.Config = effective;
+        }
+
+        agent.StarterPrompts = agent.GetEffectiveStarterPrompts(_templateCollection).ToList();
+        agent.TemplateId = null;
+
+        // The normal save, so notifications fire and a version is kept; only the link-change rule is skipped.
+        return await SaveAgentCoreAsync(agent, enforceUserGroupRule: true, enforceTemplateRules: false, cancellationToken);
+    }
+
     /// <param name="agent">The agent to save.</param>
     /// <param name="enforceUserGroupRule">Whether the current user must be allowed to change the user group lists.</param>
     /// <param name="enforceTemplateRules">
     /// Whether a new agent's template must be installed, and an existing agent's <see cref="AIAgent.TemplateId"/>
     /// must stay as stored. Off for a Deploy import, which carries the template link as exported, whether or
-    /// not the template is installed here.
+    /// not the template is installed here, and for detach and rollback, which change the link on purpose.
     /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     private async Task<AIAgent> SaveAgentCoreAsync(

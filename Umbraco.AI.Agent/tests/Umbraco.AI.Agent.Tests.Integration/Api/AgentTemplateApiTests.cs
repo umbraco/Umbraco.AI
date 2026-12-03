@@ -2,6 +2,8 @@ using System.Net;
 using System.Text;
 using System.Text.Json.Nodes;
 
+using Moq;
+
 using Shouldly;
 
 using Umbraco.AI.Agent.Core.Agents;
@@ -216,6 +218,70 @@ public class AgentTemplateApiTests : IAsyncLifetime
             .StatusCode.ShouldBe(HttpStatusCode.Created);
 
         (await _host.Repository.GetByAliasAsync("cased")).ShouldNotBeNull().TemplateId.ShouldBe(TestTemplate.TemplateId);
+    }
+
+    [Fact]
+    public async Task DetachAgent_KeepsTheValuesItRanWithAndClearsTheLink()
+    {
+        // Given a linked agent with a tool scope of its own
+        (await _admin.PostAsync(Agents, Json(CreateBody("detach-me", TestTemplate.TemplateId, toolScopeIds: ["search"]))))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        // When  it's detached
+        var response = await _admin.PostAsync($"{Agents}/detach-me/detach", null);
+
+        // Then  it holds the combined values as its own, and reads as not linked
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        var stored = (await _host.Repository.GetByAliasAsync("detach-me")).ShouldNotBeNull();
+        stored.TemplateId.ShouldBeNull();
+        var config = (AIStandardAgentConfig)stored.Config!;
+        config.Instructions.ShouldBe("Template instructions.");
+        config.AllowedToolScopeIds.ShouldBe(["content-read", "search"]);
+        config.KnowledgeSetIds.ShouldBe(["test-knowledge"]);
+        stored.StarterPrompts.Select(p => p.Prompt).ShouldBe(["Template starter"]);
+
+        var detail = await ReadJsonAsync(await _admin.GetAsync($"{Agents}/detach-me"));
+        detail["templateStatus"]!.GetValue<string>().ShouldBe("none");
+
+        // and the linked state was kept as a version
+        _host.Versions.Verify(v => v.SaveVersionAsync(
+            It.Is<AIAgent>(a => a.Alias == "detach-me" && a.TemplateId == TestTemplate.TemplateId),
+            It.IsAny<Guid?>(),
+            It.IsAny<string?>(),
+            It.IsAny<CancellationToken>()));
+    }
+
+    [Fact]
+    public async Task DetachAgent_NotLinked_Returns400()
+    {
+        (await _admin.PostAsync(Agents, Json(CreateBody("plain", templateId: null)))).StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var response = await _admin.PostAsync($"{Agents}/plain/detach", null);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    [Fact]
+    public async Task DetachAgent_Unknown_Returns404()
+        => (await _admin.PostAsync($"{Agents}/no-such-agent/detach", null)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+    [Fact]
+    public async Task Rollback_PastADetach_RestoresTheTemplateLink()
+    {
+        // Given an agent that was detached, with its linked state kept as version 1
+        (await _admin.PostAsync(Agents, Json(CreateBody("restore-me", TestTemplate.TemplateId)))).StatusCode.ShouldBe(HttpStatusCode.Created);
+        var linked = (await _host.Repository.GetByAliasAsync("restore-me")).ShouldNotBeNull();
+        _host.Versions
+            .Setup(v => v.GetVersionSnapshotAsync<AIAgent>(linked.Id, 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(linked);
+        (await _admin.PostAsync($"{Agents}/restore-me/detach", null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        // When  it's rolled back to that version
+        var response = await _admin.PostAsync($"/umbraco/ai/management/api/v1/versions/agent/{linked.Id}/1/rollback", null);
+
+        // Then  it's linked again
+        response.IsSuccessStatusCode.ShouldBeTrue();
+        (await _host.Repository.GetByIdAsync(linked.Id)).ShouldNotBeNull().TemplateId.ShouldBe(TestTemplate.TemplateId);
     }
 
     private async Task<Guid> SeedOrphanAsync()

@@ -204,6 +204,7 @@ internal sealed class AgentApiTestHost : IAsyncDisposable
             typeof(CreateAgentController),
             typeof(UpdateAgentController),
             typeof(DeleteAgentController),
+            typeof(DetachAgentController),
             typeof(RunAgentController),
             typeof(StreamAgentController),
             typeof(StreamAgentAGUIController),
@@ -269,7 +270,9 @@ internal sealed class AgentApiTestHost : IAsyncDisposable
 
         // Rollback: the core controller over the real agent adapter.
         services.AddSingleton<IAIVersionableEntityAdapter>(sp => new AIAgentVersionableEntityAdapter(
-            sp.GetRequiredService<IAIAgentService>(), sp.GetRequiredService<IAIEntityVersionService>()));
+            sp.GetRequiredService<IAIAgentService>(),
+            sp.GetRequiredService<IAIEntityVersionService>(),
+            sp.GetRequiredService<AIAgentService>()));
         services.AddSingleton(sp => new AIVersionableEntityAdapterCollection(
             () => sp.GetServices<IAIVersionableEntityAdapter>()));
 

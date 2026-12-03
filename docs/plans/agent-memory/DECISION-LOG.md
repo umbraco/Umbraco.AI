@@ -398,3 +398,4 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **03-12-2026** T57 smoke used seeded memory rows rather than a real chat; erase path is identical (feature-build, task T57, user)
 - **03-12-2026** Connector filters add-on values via AISettingsProviderCollection definitions and TryConvert, since SaveSettingsAsync rejects the whole save on a bad key; unknown or wrong-typed keys are skipped with a warning (feature-build, task 44, agent)
 - **03-12-2026** Settings connector ctor gained provider collection and logger params; old 3-arg ctor kept as Obsolete 'Will be removed in v20.' via StaticServiceProvider (feature-build, task 44, agent)
+- **03-12-2026** Agent.Deploy now exports memoryMode as the camelCase name (was a number, reversing T5's note) and reads names or numbers; unknown values import as Off (feature-build, task 45, agent)

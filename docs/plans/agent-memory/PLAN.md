@@ -498,7 +498,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Umbraco.AI.Deploy/Umbraco.AI.Deploy.slnx`.
   depends-on: T1, T43, T49. parallel-group: E
 
-- [ ] **T45** - story: MEM-22 (AC5, AC6, AC11, AC12). In `Umbraco.AI.Agent.Deploy`: connector
+- [x] **T45** - story: MEM-22 (AC5, AC6, AC11, AC12). In `Umbraco.AI.Agent.Deploy`: connector
   specs that `memoryMode` and `includePersonalContext` round-trip in the agent config JSON, that a
   missing `includePersonalContext` imports as true, and that the export holds no memories.
   `UmbracoAIAgentServiceConnector` already serialises the config, so this should need no

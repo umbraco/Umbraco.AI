@@ -385,3 +385,6 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **03-12-2026** Owner rows get Edit and Delete in the panel, per the mockup source; held-row Keep/Discard not offered in the shared-chat panel (feature-build, task 26, agent)
 - **03-12-2026** Memory rows cap text with a container query and fixed 4rem/10rem reserves, so long text is cut about 50px early next to the hidden action bar (feature-build, task 26, agent)
 - **03-12-2026** Share-picker memory warning counts the chat's memories and its project's (feature-build, task 26, agent)
+- **03-12-2026** Authorize (CMS user permission) before the 404 user lookup so a caller without permission gets 403 for real and unknown keys alike (feature-build, task 53, agent)
+- **03-12-2026** Erase service publishes the notification with CancellationToken.None so a client disconnect cannot leave a half erase (feature-build, task 53, agent)
+- **03-12-2026** EraseUserAIDataController added to AreaWriteAuthorizationTests section-policy-only exceptions: it uses the CMS Users policy plus per-user resource check, not an AI right (feature-build, task 53, agent)

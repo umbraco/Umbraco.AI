@@ -442,7 +442,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
 
 ## Erase a user's AI data
 
-- [ ] **T53** - story: MEM-24 (AC1, AC7-AC10). Core, following ARCHITECTURE "Erasing a user's AI
+- [x] **T53** - story: MEM-24 (AC1, AC7-AC10). Core, following ARCHITECTURE "Erasing a user's AI
   data": `IAIUserDataEraseService` / `AIUserDataEraseService` publishing
   `AIUserDataErasingNotification` (user key, not cancelable), `UserDataErasingPersonalContextHandler`
   deleting the personal context (and `UserDeletedPersonalContextHandler` calling the same service

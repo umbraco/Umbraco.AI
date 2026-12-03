@@ -1,6 +1,6 @@
 import { UMB_ENTITY_ACTION_GROUP_CREATE } from "@umbraco-cms/backoffice/entity-action";
 import { UAI_AGENT_ENTITY_TYPE, UAI_AGENT_ROOT_ENTITY_TYPE } from "../constants.js";
-import { UAI_AGENT_TEMPLATE_LINKED_CONDITION_ALIAS } from "../workspace/agent/agent-type.condition.constants.js";
+import { UAI_AGENT_TEMPLATE_LINKED_CONDITION_ALIAS } from "../workspace/agent/agent-template-linked.condition.constants.js";
 
 export const agentEntityActionManifests: Array<UmbExtensionManifest> = [
     {

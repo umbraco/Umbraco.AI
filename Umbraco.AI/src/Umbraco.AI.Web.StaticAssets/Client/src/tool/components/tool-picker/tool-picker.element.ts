@@ -1,5 +1,6 @@
 import { css, customElement, html, nothing, property, repeat, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { idsChanged } from "../../../core/utils/ids.utils.js";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { UmbFormControlMixin } from "@umbraco-cms/backoffice/validation";
 import { UMB_MODAL_MANAGER_CONTEXT } from "@umbraco-cms/backoffice/modal";
@@ -58,7 +59,8 @@ export class UaiToolPickerElement extends UmbFormControlMixin<string[] | undefin
      * Tool IDs that are always included and can't be removed here, such as those an agent gets from its
      * template. They're shown first, with a lock, and aren't part of `value`.
      */
-    @property({ type: Array, attribute: false })
+    // Compared by contents: callers often pass a new array with the same ids on every render.
+    @property({ type: Array, attribute: false, hasChanged: idsChanged })
     public lockedValues?: string[];
 
     /**

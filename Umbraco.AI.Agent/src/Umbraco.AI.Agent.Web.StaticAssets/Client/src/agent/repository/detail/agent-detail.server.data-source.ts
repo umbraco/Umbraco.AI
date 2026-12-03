@@ -151,6 +151,7 @@ export class UaiAgentDetailServerDataSource implements UmbDetailDataSource<UaiAg
             return { error };
         }
 
-        return this.read(unique);
+        // The caller reloads the agent (the workspace has to reset its pending edits anyway).
+        return {};
     }
 }

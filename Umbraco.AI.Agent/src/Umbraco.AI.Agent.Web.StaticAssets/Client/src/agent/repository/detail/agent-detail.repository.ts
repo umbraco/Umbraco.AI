@@ -22,7 +22,7 @@ export class UaiAgentDetailRepository extends UmbDetailRepositoryBase<UaiAgentDe
 
     /**
      * Detaches an agent from its template, so the template's values become its own. Can't be undone.
-     * Returns the agent as it is afterwards.
+     * Reload the agent afterwards to see its new values.
      */
     async detach(unique: string) {
         const result = await this.#dataSource.detach(unique);

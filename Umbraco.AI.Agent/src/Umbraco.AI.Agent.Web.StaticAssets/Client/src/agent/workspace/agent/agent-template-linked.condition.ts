@@ -7,7 +7,7 @@ import type {
 import { UmbConditionBase } from "@umbraco-cms/backoffice/extension-registry";
 import { UAI_AGENT_WORKSPACE_CONTEXT } from "./agent-workspace.context-token.js";
 
-export { UAI_AGENT_TEMPLATE_LINKED_CONDITION_ALIAS } from "./agent-type.condition.constants.js";
+export { UAI_AGENT_TEMPLATE_LINKED_CONDITION_ALIAS } from "./agent-template-linked.condition.constants.js";
 
 /**
  * Workspace condition that permits an extension only while the open agent is linked to a template,

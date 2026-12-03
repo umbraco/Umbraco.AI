@@ -91,4 +91,22 @@ describe("Feature: locked tools in the tool picker", () => {
         expect(el.value).toBeUndefined();
         expect(nodes(el).map((n) => n.getAttribute("name"))).toEqual(["search-content"]);
     });
+
+    it("doesn't reload when given a new array with the same locked ids", async () => {
+        const el = await renderPicker(["web-fetch"], ["search-content"], 2);
+        getTools.mockClear();
+
+        el.lockedValues = ["SEARCH-CONTENT"];
+        await el.updateComplete;
+
+        expect(getTools).not.toHaveBeenCalled();
+        expect(nodes(el)).toHaveLength(2);
+    });
+
+    it("reloads when the locked ids change", async () => {
+        const el = await renderPicker(["web-fetch"], ["search-content"], 2);
+
+        el.lockedValues = ["search-content", "get-content"];
+        await vi.waitFor(() => expect(nodes(el)).toHaveLength(3));
+    });
 });

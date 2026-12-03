@@ -1,5 +1,6 @@
 import { css, customElement, html, nothing, property, repeat, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
+import { idsChanged } from "../../../core/utils/ids.utils.js";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { UmbFormControlMixin } from "@umbraco-cms/backoffice/validation";
 import type { UaiToolScope } from "../../types.js";
@@ -45,7 +46,8 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
      * Scope IDs that are always on and can't be turned off here, such as those an agent gets from its
      * template. They show as on, with a lock, and aren't part of `value`.
      */
-    @property({ type: Array, attribute: false })
+    // Compared by contents: callers often pass a new array with the same ids on every render.
+    @property({ type: Array, attribute: false, hasChanged: idsChanged })
     public lockedValues?: string[];
 
     /**
@@ -55,15 +57,15 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
     public lockedHint?: string;
 
     /**
-     * The selected tool scope IDs, not counting locked ones.
+     * The selected tool scope IDs. Locked scopes are never added here, but a selected scope that's also
+     * locked stays, as in the other pickers, so the site keeps it if the template later drops it.
      */
     override set value(val: string[] | undefined) {
         this._selection = val ? [...val] : [];
         this.requestUpdate();
     }
     override get value(): string[] | undefined {
-        const selection = this._selection.filter((id) => !this.#isLocked(id));
-        return selection.length > 0 ? selection : undefined;
+        return this._selection.length > 0 ? this._selection : undefined;
     }
 
     #isLocked(scopeId: string): boolean {
@@ -189,6 +191,10 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
         }
     }
 
+    #selectedLockedScopeIds(): string[] {
+        return this._selection.filter((id) => this.#isLocked(id));
+    }
+
     #allUnlockedScopeIds(): string[] {
         return this._groups
             .flatMap((group) => group.scopes.map((scope) => scope.id))
@@ -228,11 +234,11 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
         const isChecking = target.checked;
 
         if (isChecking) {
-            // Select all scopes
-            this._selection = this.#allUnlockedScopeIds();
+            // Select all scopes. Locked scopes can't be toggled, so a selected one stays as it is.
+            this._selection = [...this.#selectedLockedScopeIds(), ...this.#allUnlockedScopeIds()];
         } else {
-            // Deselect all scopes
-            this._selection = [];
+            // Deselect all scopes that can be toggled
+            this._selection = this.#selectedLockedScopeIds();
         }
 
         this.dispatchEvent(new UmbChangeEvent());
@@ -245,11 +251,11 @@ export class UaiToolScopePermissionsElement extends UmbFormControlMixin<
         const shouldCheck = !state.checked;
 
         if (shouldCheck) {
-            // Select all scopes
-            this._selection = this.#allUnlockedScopeIds();
+            // Select all scopes. Locked scopes can't be toggled, so a selected one stays as it is.
+            this._selection = [...this.#selectedLockedScopeIds(), ...this.#allUnlockedScopeIds()];
         } else {
-            // Deselect all scopes
-            this._selection = [];
+            // Deselect all scopes that can be toggled
+            this._selection = this.#selectedLockedScopeIds();
         }
 
         this.dispatchEvent(new UmbChangeEvent());

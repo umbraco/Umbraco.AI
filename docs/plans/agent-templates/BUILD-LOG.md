@@ -352,3 +352,21 @@ values only appear after the first save: the template list doesn't carry them.
 - Agent vitest: 30 passed, with new mapper tests and starter-prompts editor tests.
 - `npx prettier --check` on the changed files: clean.
 - Not done: the manual screen checks. They need the demo site and the regenerated client.
+
+**Review (umbraco-devkit `reviewer`):** FAIL, with 1 Important finding, now fixed. On a linked agent,
+every Governance edit gave the tool picker a new `lockedValues` array (the workspace clones the model),
+so it refetched every tool and showed its loader each time. `lockedValues` is now compared by its
+ids (`idsChanged`, case-insensitive) on all three pickers. A test assigns the same ids in a new array
+and checks there's no reload; it fails without the fix.
+
+Suggestions taken:
+- the scope toggles keep a selected scope that's also locked in `value`, like the other two pickers,
+  so the site keeps it if the template drops it; select-all and deselect-all leave it alone too;
+- the template-linked condition alias has its own constants file;
+- detach doesn't read the agent back, since the action reloads it.
+
+Not taken: element tests for the scope toggles, the knowledge set picker and the condition. They need
+the scope repository and the workspace context faked; the shared `idsChanged` logic has unit tests.
+
+Verification after the fixes: `npm run build` passed; core vitest 403 passed; agent vitest 30 passed;
+prettier clean on the changed files.

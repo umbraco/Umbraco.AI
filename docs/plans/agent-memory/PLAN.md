@@ -478,7 +478,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Acceptance: MEM-24 AC2, AC3 specs green; `npm run build:agent`.
   depends-on: T13, T18, T53, T55
 
-- [ ] **T57** - **wire: erase into a real user.** story: MEM-24 (AC1-AC3, AC5, AC6). On the demo
+- [x] **T57** - **wire: erase into a real user.** story: MEM-24 (AC1-AC3, AC5, AC6). On the demo
   site, give Sophie an "about you" memory, a project memory and an Always resource, then erase her
   AI data from Users.
   Acceptance: the dialog lists both items, the toast shows, `GET /mine` as Sophie is empty, her

@@ -29,6 +29,20 @@ internal sealed class AIConversationShareService : IAIConversationShareService
         _eventAggregator = eventAggregator;
     }
 
+    /// <inheritdoc />
+    public Task<bool> ConversationHasEverBeenSharedAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default)
+        => _shareRepository.AnyByConversationAsync(conversationId, cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<bool> UserHasActiveLiveShareAsync(
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken = default)
+        => await _shareRepository.GetActiveShareAsync(conversationId, userKey, cancellationToken)
+            is { ScopeMode: AIConversationShareScopeMode.Live };
+
     public async Task<IReadOnlyList<AIConversationShare>> ShareConversationAsync(
         Guid conversationId,
         IReadOnlyList<Guid> recipientUserKeys,

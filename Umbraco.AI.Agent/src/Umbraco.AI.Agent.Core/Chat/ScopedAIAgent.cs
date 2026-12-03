@@ -167,6 +167,13 @@ internal sealed class ScopedAIAgent : DelegatingAIAgent
         context.SetValue(CoreConstants.ContextKeys.FeatureAlias, _definition.Alias);
         context.SetValue(CoreConstants.ContextKeys.FeatureVersion, _definition.Version);
 
+        // Opt this run into the user's personal context when the agent allows it. Set before the additional
+        // properties so a caller can still override it.
+        if (_definition.Config is AIStandardAgentConfig { IncludePersonalContext: true })
+        {
+            context.SetValue(CoreConstants.ContextKeys.IncludePersonalContext, true);
+        }
+
         // Set additional properties (RunId, ThreadId, etc.)
         if (_additionalProperties != null)
         {

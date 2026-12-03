@@ -6,6 +6,8 @@ import { UAI_SETTINGS_WORKSPACE_CONTEXT } from "./settings-workspace.context-tok
 import type { UaiSettingsModel } from "../../types.js";
 import type { UaiDisclosureNoticeMode } from "../../../disclosure/types.js";
 import { UaiPartialUpdateCommand } from "../../../core/command/implement/partial-update.command.js";
+import type { UmbExtensionElementInitializer } from "@umbraco-cms/backoffice/extension-api";
+import type { ManifestUaiSettingsPanel } from "../../extensions/uai-settings-panel.extension.js";
 import { UaiEnabledCapabilitiesRepository } from "../../../capability/repository/enabled-capabilities.repository.js";
 
 @customElement("uai-settings-editor")
@@ -66,6 +68,17 @@ export class UaiSettingsEditorElement extends UmbLitElement {
         const value = (e.target as HTMLElement & { value?: string }).value as UaiDisclosureNoticeMode;
         this.#workspaceContext?.handleCommand(
             new UaiPartialUpdateCommand<UaiSettingsModel>({ disclosureNoticeMode: value }, "disclosureNoticeMode"),
+        );
+    }
+
+    #onPersonalContextEnabledChange(e: Event): void {
+        e.stopPropagation();
+        const checked = (e.target as HTMLElement & { checked?: boolean }).checked ?? true;
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiSettingsModel>(
+                { personalContextEnabled: checked },
+                "personalContextEnabled",
+            ),
         );
     }
 
@@ -220,8 +233,30 @@ export class UaiSettingsEditorElement extends UmbLitElement {
                     </div>
                 </umb-property-layout>
             </uui-box>
+
+            <uui-box headline=${this.localize.term("uaiSettings_personalContextLabel")}>
+                <umb-property-layout
+                    label=${this.localize.term("uaiSettings_personalContextLabel")}
+                    description=${this.localize.term("uaiSettings_personalContextDescription")}
+                >
+                    <div slot="editor">
+                        <uui-toggle
+                            label=${this.localize.term("uaiSettings_personalContextLabel")}
+                            .checked=${this._model?.personalContextEnabled ?? true}
+                            @change=${this.#onPersonalContextEnabledChange}
+                        ></uui-toggle>
+                    </div>
+                </umb-property-layout>
+            </uui-box>
+
+            <umb-extension-slot type="uaiSettingsPanel" .renderMethod=${this.#renderPanel}></umb-extension-slot>
         `;
     }
+
+    // Each add-on panel gets its own box, after the built-in ones. The panel element reads and
+    // writes its values through the settings workspace context.
+    #renderPanel = (extension: UmbExtensionElementInitializer<ManifestUaiSettingsPanel>) =>
+        html`<uui-box headline=${extension.manifest?.meta.headline ?? ""}>${extension.component}</uui-box>`;
 
     static override styles = [
         UmbTextStyles,

@@ -19,6 +19,7 @@ import {
 // their tabs available even though this element mounts the workspace context directly.
 import "./views/project-details-workspace-view.element.js";
 import "./views/project-info-workspace-view.element.js";
+import "./views/project-memory-workspace-view.element.js";
 
 /**
  * Hosts the project entity workspace inside the section shell. It owns + provides the

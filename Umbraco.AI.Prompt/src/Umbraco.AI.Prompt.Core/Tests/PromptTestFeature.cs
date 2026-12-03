@@ -1,9 +1,11 @@
 using System.Diagnostics;
 using System.Text.Json;
+
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.Tests;
-using AIConstants = Umbraco.AI.Core.Constants;
 using Umbraco.AI.Prompt.Core.Prompts;
+
+using AIConstants = Umbraco.AI.Core.Constants;
 
 namespace Umbraco.AI.Prompt.Core.Tests;
 
@@ -110,7 +112,8 @@ public class PromptTestFeature : AITestFeatureBase<PromptTestFeatureConfig>
                 ValidateScope = false,
                 ProfileIdOverride = profileIdOverride,
                 ContextIdsOverride = contextIdsOverride?.ToList(),
-                GuardrailIdsOverride = guardrailIdsOverride?.ToList()
+                GuardrailIdsOverride = guardrailIdsOverride?.ToList(),
+                Unattended = true
             };
 
             result = await _promptService.ExecutePromptAsync(promptId, request, options, cancellationToken);

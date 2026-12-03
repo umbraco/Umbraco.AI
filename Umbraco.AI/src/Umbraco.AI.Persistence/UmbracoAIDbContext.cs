@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Umbraco.AI.Core.Configuration;
 using Umbraco.AI.Persistence.Connections;
 using Umbraco.AI.Persistence.Context;
+using Umbraco.AI.Persistence.PersonalContext;
 using Umbraco.AI.Persistence.Guardrails;
 using Umbraco.AI.Persistence.AuditLog;
 using Umbraco.AI.Persistence.Profiles;
@@ -38,6 +39,16 @@ public class UmbracoAIDbContext : DbContext
     /// AI context resources.
     /// </summary>
     internal DbSet<AIContextResourceEntity> ContextResources { get; set; } = null!;
+
+    /// <summary>
+    /// Users' personal contexts.
+    /// </summary>
+    internal DbSet<AIPersonalContextEntity> PersonalContexts { get; set; } = null!;
+
+    /// <summary>
+    /// Resources in users' personal contexts.
+    /// </summary>
+    internal DbSet<AIPersonalContextResourceEntity> PersonalContextResources { get; set; } = null!;
 
     /// <summary>
     /// AI guardrails.
@@ -310,6 +321,55 @@ public class UmbracoAIDbContext : DbContext
 
             entity.HasIndex(e => e.ContextId);
             entity.HasIndex(e => e.ResourceTypeId);
+        });
+
+        modelBuilder.Entity<AIPersonalContextEntity>(entity =>
+        {
+            entity.ToTable("umbracoAIPersonalContext");
+            entity.HasKey(e => e.UserKey);
+
+            entity.Property(e => e.ContextIds)
+                .HasMaxLength(4000)
+                .IsRequired();
+
+            entity.Property(e => e.DateModified)
+                .IsRequired();
+
+            entity.HasMany(e => e.Resources)
+                .WithOne(r => r.PersonalContext)
+                .HasForeignKey(r => r.UserKey)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AIPersonalContextResourceEntity>(entity =>
+        {
+            entity.ToTable("umbracoAIPersonalContextResource");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.UserKey)
+                .IsRequired();
+
+            entity.Property(e => e.ResourceTypeId)
+                .HasMaxLength(255)
+                .IsRequired();
+
+            entity.Property(e => e.Name)
+                .HasMaxLength(255)
+                .IsRequired();
+
+            entity.Property(e => e.Description)
+                .HasMaxLength(1000);
+
+            entity.Property(e => e.SortOrder)
+                .IsRequired();
+
+            entity.Property(e => e.Settings)
+                .IsRequired();
+
+            entity.Property(e => e.InjectionMode)
+                .IsRequired();
+
+            entity.HasIndex(e => new { e.UserKey, e.SortOrder });
         });
 
         modelBuilder.Entity<AIGuardrailEntity>(entity =>

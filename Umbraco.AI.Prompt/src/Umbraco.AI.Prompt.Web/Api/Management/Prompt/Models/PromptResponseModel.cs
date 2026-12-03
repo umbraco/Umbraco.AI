@@ -85,6 +85,11 @@ public class PromptResponseModel
     public bool IncludeEntityContext { get; set; }
 
     /// <summary>
+    /// Whether the signed-in user's personal context is added to this prompt's runs.
+    /// </summary>
+    public bool IncludePersonalContext { get; set; }
+
+    /// <summary>
     /// The number of result options the AI should generate.
     /// </summary>
     public int OptionCount { get; set; }

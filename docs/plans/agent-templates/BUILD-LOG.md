@@ -373,3 +373,21 @@ prettier clean on the changed files.
 
 The re-review of `7a787c25` passed: the Important finding is fixed, the suggestions taken are correct,
 and it found no regressions.
+
+## Phase 8: Deploy
+
+**What was built**
+
+- `AIAgentArtifact.TemplateId`, written on export and set on import. It's not a Deploy dependency.
+- No core change was needed: since Phase 2 the unrestricted writer that Deploy saves through skips
+  the template rules. An import can set or clear the link on an existing agent, and a target without
+  the template imports the agent with its template missing.
+- Only the agent's own values travel. The template's values aren't copied into the artifact.
+
+**Verification**
+
+- `dotnet test Umbraco.AI.Agent.Deploy/Umbraco.AI.Agent.Deploy.slnx`: 34 passed. New tests cover a
+  round trip with and without `TemplateId` (no dependency added, site values only), an import that
+  clears the link on an existing agent, and an older artifact without the property.
+- `dotnet format --verify-no-changes` on the changed files: clean.
+- Not done: the manual export/import checks. They need two environments with Umbraco Deploy.

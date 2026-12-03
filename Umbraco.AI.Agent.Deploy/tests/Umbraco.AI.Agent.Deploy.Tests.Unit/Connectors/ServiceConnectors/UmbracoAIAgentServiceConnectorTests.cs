@@ -434,4 +434,88 @@ public class UmbracoAIAgentServiceConnectorTests
         savedAgent.ShouldNotBeNull();
         savedAgent.StarterPrompts.Single().Prompt.Length.ShouldBe(200);
     }
+
+    [Theory]
+    [InlineData("umbraco-seo-specialist")]
+    [InlineData(null)]
+    public async Task ProcessAsync_WithTemplateLink_RoundTripsIt(string? templateId)
+    {
+        var agent = new AIAgent
+        {
+            Alias = "seo",
+            Name = "SEO",
+            AgentType = AIAgentType.Standard,
+            Config = new AIStandardAgentConfig { Instructions = "Site extras" },
+            TemplateId = templateId,
+        };
+
+        var artifact = await _connector.GetArtifactAsync(new GuidUdi("umbraco-ai-agent", agent.Id), agent);
+        artifact.ShouldNotBeNull();
+        artifact.TemplateId.ShouldBe(templateId);
+        // Not a dependency: templates ship in code.
+        artifact.Dependencies.ShouldBeEmpty();
+
+        var savedAgent = await ImportAsync(artifact, existing: null);
+
+        savedAgent.TemplateId.ShouldBe(templateId);
+        // Only the site's own values travel; the template's aren't copied in.
+        savedAgent.Config.ShouldBeOfType<AIStandardAgentConfig>().Instructions.ShouldBe("Site extras");
+    }
+
+    [Fact]
+    public async Task ProcessAsync_OverAnExistingAgent_TakesTheSourcesTemplateLink()
+    {
+        var artifact = new AIAgentArtifact(new GuidUdi("umbraco-ai-agent", Guid.NewGuid()))
+        {
+            Alias = "seo",
+            Name = "SEO",
+            AgentType = "Standard",
+            TemplateId = null,
+        };
+        var existing = new AIAgent(artifact.Udi.Guid)
+        {
+            Alias = "seo",
+            Name = "SEO",
+            AgentType = AIAgentType.Standard,
+            TemplateId = "umbraco-seo-specialist",
+        };
+
+        var savedAgent = await ImportAsync(artifact, existing);
+
+        // Detached on the source, so detached here too.
+        savedAgent.TemplateId.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task ProcessAsync_OldArtifactWithoutTemplateId_ImportsAsNotLinked()
+    {
+        // An artifact written before the property existed never sets it, so it keeps the default.
+        var artifact = new AIAgentArtifact(new GuidUdi("umbraco-ai-agent", Guid.NewGuid()))
+        {
+            Alias = "seo",
+            Name = "SEO",
+            AgentType = "Standard",
+        };
+
+        var savedAgent = await ImportAsync(artifact, existing: null);
+
+        savedAgent.TemplateId.ShouldBeNull();
+    }
+
+    private async Task<AIAgent> ImportAsync(AIAgentArtifact artifact, AIAgent? existing)
+    {
+        AIAgent? savedAgent = null;
+        _agentServiceMock
+            .Setup(x => x.SaveAgentUnrestrictedAsync(It.IsAny<AIAgent>(), It.IsAny<CancellationToken>()))
+            .Callback<AIAgent, CancellationToken>((a, _) => savedAgent = a)
+            .ReturnsAsync((AIAgent a, CancellationToken _) => a);
+
+        await _connector.ProcessAsync(
+            new ArtifactDeployState<AIAgentArtifact, AIAgent>(artifact, existing, _connector, 3),
+            Mock.Of<IDeployContext>(),
+            3);
+
+        savedAgent.ShouldNotBeNull();
+        return savedAgent;
+    }
 }

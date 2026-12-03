@@ -187,6 +187,7 @@ public class UmbracoAIAgentServiceConnector
             Scope = entity.Scope != null ? JsonSerializer.SerializeToElement(entity.Scope) : null,
             StarterPrompts = entity.StarterPrompts.ToList(),
             AllowedUserGroups = await UmbracoAIUserGroupMapper.GetAliasesAsync(_userGroupService, entity.AllowedUserGroupIds),
+            TemplateId = entity.TemplateId,
             IsActive = entity.IsActive
         };
 
@@ -270,6 +271,9 @@ public class UmbracoAIAgentServiceConnector
                 : p)
             .ToList();
         agent.AllowedUserGroupIds = allowedUserGroupIds;
+        // The source is authoritative, link included: the unrestricted writer lets an import set or clear
+        // it on an existing agent, which an editor's save can't, and doesn't need the template installed.
+        agent.TemplateId = artifact.TemplateId;
         agent.IsActive = artifact.IsActive;
 
         state.Entity = await _agentWriter.SaveAgentUnrestrictedAsync(agent, cancellationToken);

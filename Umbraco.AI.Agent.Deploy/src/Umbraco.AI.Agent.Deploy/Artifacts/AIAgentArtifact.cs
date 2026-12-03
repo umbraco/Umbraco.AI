@@ -61,6 +61,18 @@ public class AIAgentArtifact(GuidUdi udi, IEnumerable<ArtifactDependency>? depen
     public IEnumerable<string> AllowedUserGroups { get; set; } = [];
 
     /// <summary>
+    /// The ID of the agent template the agent is linked to, or null when it isn't linked. Not a Deploy
+    /// dependency: templates ship in code, like tools. An environment without the template imports the
+    /// agent linked but with its template missing. Artifacts written before this property existed don't
+    /// set it and import as not linked.
+    /// </summary>
+    /// <remarks>
+    /// The agent's own fields (config, starter prompts) hold only what the site adds; the template's
+    /// values aren't copied into the artifact.
+    /// </remarks>
+    public string? TemplateId { get; set; }
+
+    /// <summary>
     /// Whether the agent is active.
     /// </summary>
     public bool IsActive { get; set; }

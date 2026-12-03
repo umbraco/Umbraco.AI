@@ -76,6 +76,8 @@ IAIAgentConfig? config = agentType switch
 
 **Artifact property** `AllowedUserGroups`: user group aliases the agent is limited to (empty means everyone); older artifacts without it read as empty.
 
+**Artifact property** `TemplateId`: the agent template the agent is linked to, or null. Not a dependency (templates ship in code, like tools): a target without the template imports the agent with its template missing. Import sets it as exported, also on an existing agent, through the unrestricted writer. Only the agent's own values travel, never the template's.
+
 **Orchestrated config** (`AIOrchestratedAgentConfig`):
 - WorkflowId, Settings (JsonElement)
 

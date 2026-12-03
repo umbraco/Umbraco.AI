@@ -453,8 +453,8 @@ Commit: `feat(agent-deploy): Carry an agent's template link through Deploy`
 
 #### Automated Verification
 
-- [ ] Artifact round-trip test with and without `TemplateId`
-- [ ] `dotnet test Umbraco.AI.Agent.Deploy/Umbraco.AI.Agent.Deploy.slnx`
+- [x] Artifact round-trip test with and without `TemplateId`
+- [x] `dotnet test Umbraco.AI.Agent.Deploy/Umbraco.AI.Agent.Deploy.slnx`
 
 #### Manual Verification
 

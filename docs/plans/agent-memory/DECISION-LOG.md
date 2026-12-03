@@ -381,3 +381,7 @@ refuted, 24 survived (11 significant, 13 minor, none blocking). Decisions are th
 - **03-12-2026** Empty state adds a second line because AC7 requires it; mockup shows only the first (feature-build, task T25, agent)
 - **03-12-2026** Shared memory list shows Keep/Discard on held rows everywhere; keep-failed event is cancelable with a default toast, project view overrides it (feature-build, task T25, agent)
 - **03-12-2026** Held rows force the Status column on even with hide-status so the buttons are explained (feature-build, task T25, agent)
+- **03-12-2026** Owner sees the Memory section when the chat has active shares or already has memories (a revoked chat with no memories hides it) (feature-build, task 26, agent)
+- **03-12-2026** Owner rows get Edit and Delete in the panel, per the mockup source; held-row Keep/Discard not offered in the shared-chat panel (feature-build, task 26, agent)
+- **03-12-2026** Memory rows cap text with a container query and fixed 4rem/10rem reserves, so long text is cut about 50px early next to the hidden action bar (feature-build, task 26, agent)
+- **03-12-2026** Share-picker memory warning counts the chat's memories and its project's (feature-build, task 26, agent)

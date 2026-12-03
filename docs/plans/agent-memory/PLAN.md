@@ -431,7 +431,7 @@ memory still exists; every other Undo is still `DELETE /{id}` as guess 1 says.
   Info, held rows first with the badge count.
   depends-on: T18, T23
 
-- [ ] **T26** - story: MEM-15 (AC4, AC5, AC8, AC11), MEM-14 (AC10). Memory section after "Shared
+- [x] **T26** - story: MEM-15 (AC4, AC5, AC8, AC11), MEM-14 (AC10). Memory section after "Shared
   with" in `conversation-context-panel.element.ts` with the info tooltip and read-only rows for
   recipients; the share picker warning mentions memory. Matches
   `mockups/conversation-memory.png` and `-recipient.png`.

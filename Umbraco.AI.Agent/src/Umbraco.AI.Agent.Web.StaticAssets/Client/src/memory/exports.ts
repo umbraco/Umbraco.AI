@@ -18,6 +18,7 @@ export {
     getProblemMessage,
     isMemoryLayerFull,
     isMemoryNotFound,
+    memoryHoldReasonKey,
 } from "./format.js";
 export { UAI_MEMORY_MAX_LENGTH } from "./types.js";
 export type {

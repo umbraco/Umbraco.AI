@@ -91,6 +91,13 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
             return { variant: "not-saved", icon: "icon-block", label: t("uaiMemoryNote_notSaved"), text: reason };
         }
 
+        // A read-only viewer can't read a held memory, so the stored result's text isn't shown: that would leak
+        // it until the refresh answers 404, and then mislabel it Removed. Anyone who can still read it (an
+        // archived chat's owner) has _memory and falls through to the normal note.
+        if (this.readonly && result.status === "held" && !this._memory) {
+            return { variant: "muted", icon: "icon-alert", label: t("uaiMemoryNote_heldForOwner") };
+        }
+
         const memory = this._memory ?? original;
         const gone = this._gone || (this._memory ? !isLive(this._memory.status) : false);
         if (gone || this._removedAs) {

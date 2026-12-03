@@ -38,9 +38,11 @@ internal sealed class AIMemoryService : IAIMemoryService
             return Attempt<IReadOnlyList<AIMemory>?, AIMemoryOperationStatus>.Fail(AIMemoryOperationStatus.NotFound);
         }
 
+        // A held memory is for the saver to Keep or Discard, so only someone who can change the space sees it.
+        var canSeeHeld = await HasAccessAsync(space, userKey, write: true, cancellationToken);
         var rows = await ReadSpaceAsync(space, DateTime.UtcNow, cancellationToken);
         IReadOnlyList<AIMemory> listed = rows
-            .Where(m => m.Status is AIMemoryStatus.Active or AIMemoryStatus.Held)
+            .Where(m => m.Status == AIMemoryStatus.Active || (canSeeHeld && m.Status == AIMemoryStatus.Held))
             .ToList();
 
         return Attempt<IReadOnlyList<AIMemory>?, AIMemoryOperationStatus>.Succeed(AIMemoryOperationStatus.Success, listed);
@@ -53,7 +55,19 @@ internal sealed class AIMemoryService : IAIMemoryService
         CancellationToken cancellationToken = default)
     {
         var (memory, status) = await LoadAsync(id, userKey, write: false, DateTime.UtcNow, cancellationToken);
-        return memory is null ? Fail(status) : Succeed(memory);
+        if (memory is null)
+        {
+            return Fail(status);
+        }
+
+        // Read-only users never see a held memory, not even by id.
+        if (memory.Status == AIMemoryStatus.Held
+            && !await HasAccessAsync(SpaceOf(memory), userKey, write: true, cancellationToken))
+        {
+            return Fail(AIMemoryOperationStatus.NotFound);
+        }
+
+        return Succeed(memory);
     }
 
     /// <inheritdoc />

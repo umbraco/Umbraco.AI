@@ -8,7 +8,13 @@ import {
     UAI_MEMORY_KEEP_FAILED_EVENT,
     UAI_MEMORY_UPDATED_EVENT,
 } from "./memory-list.events.js";
-import { escapeForLocalizedHtml, formatMemoryDate, formatMemoryExpiry, isMemoryLayerFull } from "../format.js";
+import {
+    escapeForLocalizedHtml,
+    formatMemoryDate,
+    formatMemoryExpiry,
+    isMemoryLayerFull,
+    memoryHoldReasonKey,
+} from "../format.js";
 import { UaiMemoryRepository } from "../repository/memory.repository.js";
 import { UAI_EDIT_MEMORY_MODAL } from "../modals/edit-memory/edit-memory-modal.token.js";
 import type { UaiMemoryGroupModel, UaiMemoryModel } from "../types.js";
@@ -152,10 +158,19 @@ export class UaiMemoryListElement extends UmbLitElement {
         return label === key ? memory.kind : label;
     }
 
+    #holdReasonText(reason?: string | null): string {
+        const key = memoryHoldReasonKey(reason);
+        return key ? this.localize.term(key) : "";
+    }
+
     #renderStatus(memory: UaiMemoryModel) {
         if (memory.status.toLowerCase() === "active") return nothing;
         const held = memory.status.toLowerCase() === "held";
-        return html`<uui-tag look="secondary" color=${held ? "warning" : "default"} title=${memory.holdReason ?? ""}>
+        return html`<uui-tag
+            look="secondary"
+            color=${held ? "warning" : "default"}
+            title=${this.#holdReasonText(memory.holdReason)}
+        >
             ${held ? this.localize.term("uaiMemory_statusHeld") : memory.status}
         </uui-tag>`;
     }

@@ -3,6 +3,7 @@ import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vite
 import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
 import { umbLocalizationRegistry } from "@umbraco-cms/backoffice/localization";
 import { manifests as localizations } from "../../../lang/manifests.js";
+import { manifests as agentLocalizations } from "../../../../../../../../Umbraco.AI.Agent/src/Umbraco.AI.Agent.Web.StaticAssets/Client/src/lang/manifests.js";
 
 // Stub at the real boundary: the memory repository the buttons and the reopened note call.
 const repository = {
@@ -27,6 +28,7 @@ vi.mock("@umbraco-ai/agent", async () => {
         getProblemMessage: (error: { message?: string }) => error?.message,
         isMemoryNotFound: (error: { status?: number }) => error?.status === 404,
         formatMemoryExpiry: actual.formatMemoryExpiry,
+        memoryHoldReasonKey: actual.memoryHoldReasonKey,
     };
 });
 
@@ -48,7 +50,7 @@ beforeAll(async () => {
             return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
         };
     }
-    umbExtensionsRegistry.registerMany([...localizations, cmsTerms] as never);
+    umbExtensionsRegistry.registerMany([...localizations, ...agentLocalizations, cmsTerms] as never);
     await umbLocalizationRegistry.loadLanguage("en");
 });
 
@@ -74,9 +76,10 @@ const stored = (overrides: Record<string, unknown> = {}) => ({
 
 let el: UaiRememberToolElement;
 
-async function render(result: unknown, args: Record<string, unknown> = {}) {
+async function render(result: unknown, args: Record<string, unknown> = {}, readonly = false) {
     el = document.createElement("uai-remember-tool") as UaiRememberToolElement;
     el.args = args;
+    el.readonly = readonly;
     el.status = "complete";
     el.result = result;
     document.body.appendChild(el);
@@ -227,6 +230,40 @@ describe("Feature: remember tool note", () => {
         // AC7
         it("shows Keep and Discard", () => {
             expect(buttonLabels(el)).toEqual(["Keep", "Discard"]);
+        });
+    });
+
+    describe("Scenario: a held save in a chat the viewer can only read", () => {
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ error: { status: 404, message: "Memory not found" } });
+            await render({ status: "held", memory: { ...baseMemory, holdReason: "personal-in-shared" } }, {}, true);
+        });
+
+        it("says a note is held for the owner", () => {
+            expect(text(el)).toContain("A note is held for the owner to check.");
+        });
+
+        it("does not show the held text", () => {
+            expect(text(el)).not.toContain(memoryText);
+        });
+
+        it("does not read Removed", () => {
+            expect(text(el)).not.toContain("Removed");
+        });
+
+        it("shows no buttons", () => {
+            expect(buttonLabels(el)).toEqual([]);
+        });
+    });
+
+    describe("Scenario: a held save the owner finds gone", () => {
+        beforeEach(async () => {
+            repository.getById.mockResolvedValue({ error: { status: 404, message: "Memory not found" } });
+            await render({ status: "held", memory: { ...baseMemory, holdReason: "personal-in-shared" } });
+        });
+
+        it("reads Removed", () => {
+            expect(text(el)).toContain("Removed");
         });
     });
 

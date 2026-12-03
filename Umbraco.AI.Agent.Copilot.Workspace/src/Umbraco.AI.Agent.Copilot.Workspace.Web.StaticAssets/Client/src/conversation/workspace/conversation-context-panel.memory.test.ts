@@ -12,6 +12,7 @@ import { manifests as localizations } from "../../lang/manifests.js";
 const getBySpace = vi.fn();
 const getShares = vi.fn();
 const deleteMemory = vi.fn();
+const keepMemory = vi.fn();
 const openModal = vi.fn();
 const confirmModal = vi.fn();
 vi.mock("@umbraco-ai/agent", async () => {
@@ -20,10 +21,13 @@ vi.mock("@umbraco-ai/agent", async () => {
     return {
         formatMemoryDate: format.formatMemoryDate,
         escapeForLocalizedHtml: format.escapeForLocalizedHtml,
+        isMemoryLayerFull: () => false,
+        memoryHoldReasonKey: format.memoryHoldReasonKey,
         UAI_EDIT_MEMORY_MODAL: "edit-memory-modal",
         UaiMemoryRepository: class {
             getBySpace = (...args: unknown[]) => getBySpace(...args);
             delete = (...args: unknown[]) => deleteMemory(...args);
+            keep = (...args: unknown[]) => keepMemory(...args);
         },
     };
 });
@@ -136,8 +140,13 @@ beforeAll(async () => {
             meta: {
                 culture: "en",
                 localizations: {
-                    uaiMemory: { deletedUser: "A deleted user" },
-                    general: { edit: "Edit", delete: "Delete" },
+                    uaiMemory: {
+                        deletedUser: "A deleted user",
+                        statusHeld: "Held",
+                        keep: "Keep",
+                        holdPersonalInShared: "This is about a person, and everyone in this space would see it.",
+                    },
+                    general: { edit: "Edit", delete: "Delete", discard: "Discard" },
                 },
             },
         } as never,
@@ -153,6 +162,7 @@ beforeEach(() => {
     getBySpace.mockReset();
     getShares.mockReset();
     deleteMemory.mockReset();
+    keepMemory.mockReset();
     openModal.mockReset();
     confirmModal.mockReset();
     getShares.mockResolvedValue({ data: [] });
@@ -194,6 +204,59 @@ describe("Feature: shared chat memory section", () => {
         it("explains in an info tooltip who sees this memory", () => {
             const info = memorySection(panel)!.querySelector("summary uui-icon.info")!;
             expect(info.getAttribute("title")).toContain("shared with sees replies that use them");
+        });
+    });
+
+    describe("Scenario: a held memory in a shared chat, opened by the owner", () => {
+        let panel: Element;
+        beforeEach(async () => {
+            getShares.mockResolvedValue({ data: [share()] });
+            getBySpace.mockResolvedValue({
+                data: [
+                    memory({ text: "Active one" }),
+                    memory({ text: "Anna's allergy", status: "Held", holdReason: "personal-in-shared" }),
+                ],
+            });
+            panel = await mount(owned());
+        });
+
+        it("lists the held memory first", () => {
+            expect(rows(panel)[0].querySelector('[slot="name"]')?.textContent).toBe("Anna's allergy");
+        });
+
+        it("marks the held memory with a Held tag", () => {
+            expect(rows(panel)[0].querySelector('uui-tag[slot="tag"]')?.textContent?.trim()).toBe("Held");
+        });
+
+        it("gives the reason on hover", () => {
+            expect(rows(panel)[0].querySelector("uui-tag")?.getAttribute("title")).toBe(
+                "This is about a person, and everyone in this space would see it.",
+            );
+        });
+
+        it("does not tag an active memory", () => {
+            expect(rows(panel)[1].querySelector("uui-tag")).toBeNull();
+        });
+
+        it("offers Keep and Discard on the held memory", () => {
+            expect(
+                [...rows(panel)[0].querySelectorAll("uui-action-bar uui-button")].map((b) => b.textContent?.trim()),
+            ).toEqual(["Keep", "Discard"]);
+        });
+
+        it("discarding deletes the memory without asking", async () => {
+            deleteMemory.mockResolvedValue({});
+            (rows(panel)[0].querySelectorAll("uui-action-bar uui-button")[1] as HTMLElement).click();
+            await vi.waitFor(() => expect(deleteMemory).toHaveBeenCalled());
+            expect(confirmModal).not.toHaveBeenCalled();
+        });
+
+        it("keeping makes the memory active", async () => {
+            const held = (getBySpace.mock.results[0] as { value: Promise<{ data: UaiMemoryModel[] }> }).value;
+            const heldMemory = (await held).data[1];
+            keepMemory.mockResolvedValue({ data: { ...heldMemory, status: "Active", holdReason: null } });
+            (rows(panel)[0].querySelectorAll("uui-action-bar uui-button")[0] as HTMLElement).click();
+            await vi.waitFor(() => expect(rows(panel)[0].querySelector("uui-tag")).toBeNull());
         });
     });
 

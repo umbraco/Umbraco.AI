@@ -6,11 +6,14 @@ import type { UaiContextPickerElement } from "@umbraco-ai/core";
 import {
     escapeForLocalizedHtml,
     formatMemoryDate,
+    isMemoryLayerFull,
+    memoryHoldReasonKey,
     UAI_EDIT_MEMORY_MODAL,
     UaiMemoryRepository,
     type UaiMemoryModel,
 } from "@umbraco-ai/agent";
 import { umbConfirmModal, umbOpenModal } from "@umbraco-cms/backoffice/modal";
+import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import {
     UAI_CONVERSATION_WORKSPACE_CONTEXT,
     type UaiConversationWorkspaceContext,
@@ -28,6 +31,7 @@ import {
 } from "./conversation-context-panel.helpers.js";
 import type { ContextResourceModel, ConversationShareResponseModel, UaiConversationDetailModel } from "../types.js";
 import type { ProjectResponseModel } from "../../project/types.js";
+import { uaiIsHeld, uaiSortHeldFirst } from "../../project/workspace/project-memory.helpers.js";
 import { UAI_CONVERSATION_MEMORY_SPACE_TYPE, UAI_PROJECT_MEMORY_SPACE_TYPE } from "../../constants.js";
 
 /** Minimal structural type for the globally-registered (but not type-exported) `uai-resource-list`. */
@@ -77,6 +81,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
     /** Whether the chat's project holds memories (owner only), for the share picker's warning. */
     #projectHasMemory = false;
     #memoryRepository = new UaiMemoryRepository(this);
+    #notificationContext?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
     #memoryConversationId?: string;
     #memoryProjectId?: string | null;
     #memoryRequestToken = 0;
@@ -110,6 +115,10 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             })
             .onSubmit((value) => this.#onShareSubmitted(value))
             .observeRouteBuilder((routeBuilder) => (this._sharePickerPath = routeBuilder({})));
+
+        this.consumeContext(UMB_NOTIFICATION_CONTEXT, (context) => {
+            this.#notificationContext = context;
+        });
 
         this.consumeContext(UAI_CONVERSATION_WORKSPACE_CONTEXT, (store) => {
             this.#store = store;
@@ -363,10 +372,33 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         this._memories = this._memories?.filter((m) => m.id !== memory.id);
     }
 
+    #holdReasonText(reason?: string | null): string {
+        const key = memoryHoldReasonKey(reason);
+        return key ? this.localize.term(key) : "";
+    }
+
+    /** Makes a held memory active. On failure the row stays held and a toast says why. */
+    async #keepMemory(memory: UaiMemoryModel) {
+        const { data, error } = await this.#memoryRepository.keep(memory.id);
+        if (error || !data) {
+            const key = isMemoryLayerFull(error) ? "uaiMemory_layerFull" : "uaiMemory_keepFailed";
+            this.#notificationContext?.peek("danger", { data: { message: this.localize.term(key) } });
+            return;
+        }
+        this._memories = this._memories?.map((m) => (m.id === data.id ? data : m));
+    }
+
+    /** Discarding a held memory deletes it without asking: it was never in use. */
+    async #discardMemory(memory: UaiMemoryModel) {
+        const { error } = await this.#memoryRepository.delete(memory.id);
+        if (error) return;
+        this._memories = this._memories?.filter((m) => m.id !== memory.id);
+    }
+
     // One one-line row per memory. The owner gets Edit and Delete; a recipient's rows are readonly. Memory
     // text is user data, so it only ever goes into attribute bindings, never localized or HTML.
     #renderMemory() {
-        const memories = this._memories ?? [];
+        const memories = uaiSortHeldFirst(this._memories ?? []);
         if (memories.length === 0) return this.#renderEmpty("uaiCopilotWorkspace_contextNoMemory");
         const deletedUser = this.localize.term("uaiMemory_deletedUser");
         const isOwner = !this._conversation?.isShared;
@@ -377,13 +409,29 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                     (memory) => memory.id,
                     (memory) => html`
                         <uui-ref-node
-                            class=${isOwner && memory.canEdit ? "memory-row has-actions" : "memory-row"}
+                            class=${[
+                                "memory-row",
+                                isOwner && memory.canEdit ? "has-actions" : "",
+                                uaiIsHeld(memory) ? "is-held" : "",
+                            ]
+                                .filter(Boolean)
+                                .join(" ")}
                             title=${memory.text}
                             detail=${uaiMemoryRowDetail(memory, deletedUser, formatMemoryDate)}
                             ?readonly=${!isOwner}
                         >
                             <uui-icon slot="icon" name="icon-bookmark"></uui-icon>
                             <span slot="name" class="memory-text">${memory.text}</span>
+                            ${uaiIsHeld(memory)
+                                ? html`<uui-tag
+                                      slot="tag"
+                                      look="secondary"
+                                      color="warning"
+                                      title=${this.#holdReasonText(memory.holdReason)}
+                                  >
+                                      ${this.localize.term("uaiMemory_statusHeld")}
+                                  </uui-tag>`
+                                : nothing}
                             ${isOwner && memory.canEdit ? this.#renderMemoryActions(memory) : nothing}
                         </uui-ref-node>
                     `,
@@ -393,6 +441,28 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
     }
 
     #renderMemoryActions(memory: UaiMemoryModel) {
+        if (uaiIsHeld(memory)) {
+            return html`<uui-action-bar slot="actions">
+                <uui-button
+                    look="secondary"
+                    label=${`${this.localize.term("uaiMemory_keep")}: ${memory.text}`}
+                    @click=${(e: Event) => {
+                        e.stopPropagation();
+                        void this.#keepMemory(memory);
+                    }}
+                    >${this.localize.term("uaiMemory_keep")}</uui-button
+                >
+                <uui-button
+                    look="secondary"
+                    label=${`${this.localize.term("general_discard")}: ${memory.text}`}
+                    @click=${(e: Event) => {
+                        e.stopPropagation();
+                        void this.#discardMemory(memory);
+                    }}
+                    >${this.localize.term("general_discard")}</uui-button
+                >
+            </uui-action-bar>`;
+        }
         return html`<uui-action-bar slot="actions">
             <uui-button
                 look="secondary"
@@ -534,6 +604,12 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             }
             .memory-row.has-actions {
                 --memory-reserve: 10rem;
+            }
+            .memory-row.is-held {
+                --memory-reserve: 6rem;
+            }
+            .memory-row.is-held.has-actions {
+                --memory-reserve: 16rem;
             }
             .memory-text {
                 display: block;

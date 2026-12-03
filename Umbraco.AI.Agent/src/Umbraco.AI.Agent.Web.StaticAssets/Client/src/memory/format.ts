@@ -51,6 +51,22 @@ export function getProblemMessage(error: unknown): string | undefined {
     return error instanceof Error ? error.message : undefined;
 }
 
+/** The localization key for why the server held a memory, or undefined for a reason this version doesn't know. */
+export function memoryHoldReasonKey(reason?: string | null): string | undefined {
+    switch (reason) {
+        case "echoes-content":
+            return "uaiMemory_holdEchoesContent";
+        case "instruction-like":
+            return "uaiMemory_holdInstructionLike";
+        case "shared-after-content":
+            return "uaiMemory_holdSharedAfterContent";
+        case "personal-in-shared":
+            return "uaiMemory_holdPersonalInShared";
+        default:
+            return undefined;
+    }
+}
+
 /** Whether a failed call was a 404: the memory is gone (purged, expired or not visible to the user). */
 export function isMemoryNotFound(error: unknown): boolean {
     return UmbApiError.isUmbApiError(error) && error.status === 404;

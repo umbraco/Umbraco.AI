@@ -1,15 +1,16 @@
 import { isMemoryLayerFull, type UaiMemoryGroupModel, type UaiMemoryModel } from "@umbraco-ai/agent";
 
-const isHeld = (memory: UaiMemoryModel) => memory.status.toLowerCase() === "held";
+/** Whether a memory waits for its owner to keep or discard it. */
+export const uaiIsHeld = (memory: UaiMemoryModel) => memory.status.toLowerCase() === "held";
 
 /** Held memories first, otherwise in the order given (the server sends newest first). */
 export function uaiSortHeldFirst(memories: UaiMemoryModel[]): UaiMemoryModel[] {
-    return [...memories.filter(isHeld), ...memories.filter((m) => !isHeld(m))];
+    return [...memories.filter(uaiIsHeld), ...memories.filter((m) => !uaiIsHeld(m))];
 }
 
 /** How many memories wait for the owner to keep or discard them: the number on the Memory tab. */
 export function uaiCountHeld(memories: UaiMemoryModel[]): number {
-    return memories.filter(isHeld).length;
+    return memories.filter(uaiIsHeld).length;
 }
 
 /** The project's memories as the single, untitled group the shared list shows. */

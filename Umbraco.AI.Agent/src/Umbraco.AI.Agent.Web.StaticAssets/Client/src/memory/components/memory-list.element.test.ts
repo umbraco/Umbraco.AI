@@ -184,6 +184,15 @@ describe("Feature: the memory list", () => {
             await vi.waitFor(() => expect(editButton(el)).not.toBeNull());
         });
 
+        it("gives the worded hold reason on hover, not the raw code", async () => {
+            const el = await renderList({
+                groups: [{ key: "p", headline: "", memories: [{ ...held, holdReason: "instruction-like" }] }],
+            });
+            expect(el.shadowRoot!.querySelector("uui-tag")?.getAttribute("title")).toBe(
+                "This reads like an instruction to the agent.",
+            );
+        });
+
         it("Keep that fails leaves the row held and says so with an event", async () => {
             const error = new Error("full");
             keep.mockResolvedValue({ error });

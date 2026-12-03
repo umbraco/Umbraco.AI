@@ -16,7 +16,8 @@ namespace Umbraco.AI.Agent.Core.Memory;
 public interface IAIMemoryService
 {
     /// <summary>
-    /// Lists a space's active and held memories, oldest first.
+    /// Lists a space's active and held memories, oldest first. Held memories are for the saver to keep or
+    /// discard, so only a user with write access to the space gets them; a read-only user gets active rows only.
     /// </summary>
     /// <param name="space">The space.</param>
     /// <param name="userKey">The user asking.</param>
@@ -27,7 +28,8 @@ public interface IAIMemoryService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets one memory in whatever state it's in, as long as it is still within its 7 days.
+    /// Gets one memory in whatever state it's in, as long as it is still within its 7 days. A held memory is
+    /// not found for a user without write access to its space.
     /// </summary>
     /// <param name="id">The memory id.</param>
     /// <param name="userKey">The user asking.</param>

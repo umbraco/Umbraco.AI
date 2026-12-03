@@ -1,7 +1,7 @@
 import { css, html, nothing, property, state } from "@umbraco-cms/backoffice/external/lit";
 import type { TemplateResult } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
-import { getProblemMessage, isMemoryNotFound, UaiMemoryRepository } from "@umbraco-ai/agent";
+import { getProblemMessage, isMemoryNotFound, memoryHoldReasonKey, UaiMemoryRepository } from "@umbraco-ai/agent";
 import type { UaiMemoryModel } from "@umbraco-ai/agent";
 import type { UaiAgentToolElementProps, UaiAgentToolStatus } from "../../types/tool.types.js";
 
@@ -72,6 +72,10 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
     @property({ type: Object })
     result?: unknown;
 
+    /** The chat is read-only for this viewer (a recipient, or an archived chat). */
+    @property({ type: Boolean })
+    readonly = false;
+
     protected readonly repository = new UaiMemoryRepository(this);
 
     @state() protected _busy = false;
@@ -140,18 +144,8 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
     }
 
     protected holdReasonText(reason?: string | null): string | undefined {
-        switch (reason) {
-            case "echoes-content":
-                return this.localize.term("uaiMemoryNote_holdEchoesContent");
-            case "instruction-like":
-                return this.localize.term("uaiMemoryNote_holdInstructionLike");
-            case "shared-after-content":
-                return this.localize.term("uaiMemoryNote_holdSharedAfterContent");
-            case "personal-in-shared":
-                return this.localize.term("uaiMemoryNote_holdPersonalInShared");
-            default:
-                return undefined;
-        }
+        const key = memoryHoldReasonKey(reason);
+        return key ? this.localize.term(key) : undefined;
     }
 
     protected undoButton(onClick: () => void): UaiMemoryNoteButton {

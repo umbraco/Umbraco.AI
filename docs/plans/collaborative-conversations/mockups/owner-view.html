@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  collaborative-conversations: the owner's view of the same chat: each member row has the standard entity-actions menu.
+  collaborative-conversations: the owner's view of the same chat: row buttons (make owner, remove) come from entity actions; stop sharing under the list.
   Built from docs/mockups/starters/copilot-workspace.html and the shipped share-conversations
   mockups. Shared styles live in collaborative-conversations.css.
 -->
@@ -82,26 +82,20 @@
 						<details class="cw-context-block" open>
 							<summary><uui-icon name="icon-navigation-down"></uui-icon>Shared with</summary>
 							<div class="cw-context-block-body">
-								<div class="cw-row-menu-anchor">
 								<uui-ref-node name="Jo Lindqvist" detail="Can chat">
 									<uui-icon slot="icon" name="icon-user"></uui-icon>
-									<uui-action-bar slot="actions"><uui-button label="Actions" compact><uui-symbol-more></uui-symbol-more></uui-button></uui-action-bar>
+									<uui-action-bar slot="actions"><uui-button label="Make owner" compact><uui-icon name="icon-crown"></uui-icon></uui-button><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
 								</uui-ref-node>
-								<div class="cw-row-menu">
-									<uui-menu-item label="Make owner"><uui-icon slot="icon" name="icon-crown"></uui-icon></uui-menu-item>
-									<uui-menu-item label="Change access"><uui-icon slot="icon" name="icon-lock"></uui-icon></uui-menu-item>
-									<uui-menu-item label="Remove"><uui-icon slot="icon" name="icon-trash"></uui-icon></uui-menu-item>
-								</div>
-								</div>
 								<uui-ref-node name="Priya Shah" detail="Can chat">
 									<uui-icon slot="icon" name="icon-user"></uui-icon>
-									<uui-action-bar slot="actions"><uui-button label="Actions" compact><uui-symbol-more></uui-symbol-more></uui-button></uui-action-bar>
+									<uui-action-bar slot="actions"><uui-button label="Make owner" compact><uui-icon name="icon-crown"></uui-icon></uui-button><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
 								</uui-ref-node>
 								<uui-ref-node name="Anders Kristensen" detail="Can view">
 									<uui-icon slot="icon" name="icon-user"></uui-icon>
-									<uui-action-bar slot="actions"><uui-button label="Actions" compact><uui-symbol-more></uui-symbol-more></uui-button></uui-action-bar>
+									<uui-action-bar slot="actions"><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
 								</uui-ref-node>
 								<uui-button look="placeholder" label="Choose">Choose</uui-button>
+								<uui-button look="secondary" color="danger" label="Stop sharing">Stop sharing</uui-button>
 							</div>
 						</details>
 						<details class="cw-context-block" open>

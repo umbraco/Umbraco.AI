@@ -68,3 +68,17 @@
   gap, or reconnect; `Watch` returns the active run and queue.
 - **2026-12-07** — A new chat in a shared project appears for every member as soon as its first
   message is saved, with no reload.
+
+## Review round 2 (PR #854)
+
+- **2026-12-07** — `contextIds` keeps its shape everywhere (it matches agents, profiles and
+  tests); the server attributes context changes to the caller, and responses add
+  `contextAttributions`. Attribution is stored inside the existing `ContextIds` JSON. Killed:
+  context child tables and an obsolete `ContextIds` proxy (round 1).
+- **2026-12-07** — The queue lives in the senders' tabs, shared through the hub's in-memory copy;
+  closing the tab drops your queued messages. Killed: the `QueuedMessage` table and queue
+  endpoints (round 1).
+- **2026-12-07** — The owner must hand over before leaving; stop sharing is a separate action
+  that leaves the owner in place. Killed: stop sharing as a way to leave (round 1).
+- **2026-12-07** — Row buttons in "Shared with" are entity actions shown as icon buttons; Make
+  owner keeps its crown. The list has no owner-specific code. Killed: the "…" menu (round 1).

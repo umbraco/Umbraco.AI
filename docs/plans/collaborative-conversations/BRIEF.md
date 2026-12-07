@@ -26,7 +26,8 @@ two read-only ones.
   an Umbraco pink background on messages from anyone but them.
 - Members see who is typing.
 - One reply runs at a time. A message sent while another reply runs waits in a queue that
-  everyone can see, and runs when its turn comes.
+  everyone can see, and runs when its turn comes. Like Claude's queued messages, it lives in the
+  sender's open tab: closing the tab drops it.
 - Every member sees all context, resources and tools attached to the chat or project. Any member
   can attach more; each shows who added it. A member can remove what they added; the owner can
   remove anything. Project instructions stay owner-only.
@@ -36,8 +37,8 @@ two read-only ones.
 - A member can leave a chat or project. They lose access at once; their messages and
   attachments stay, with their name. The owner can add them back later. In a project, you leave
   the project, not one of its chats.
-- The owner can leave by handing ownership to a member, or stop sharing, which removes everyone
-  and keeps the chat or project as theirs.
+- The owner can only leave by handing ownership to a collaborator first. Separately, the owner
+  can stop sharing, which removes everyone and keeps the chat or project as theirs.
 - People added get the same email and "Shared with me" entry as read-only sharing.
 
 ## Must work with

@@ -39,41 +39,33 @@ cutoff.
 `Sequence` order, the order replies ran.
 
 **Changed: `POST /conversations/{id}/stream-agui`** now also for members. The request is still
-a standard AG-UI `RunAgentInput`; nothing is added to it. To run a queued message, the tab sends
-it as the new user message with the queue item's id as its AG-UI message id.
+a standard AG-UI `RunAgentInput`; nothing is added to it. A queued message is sent here like
+any other when its turn comes.
 - **200** `text/event-stream`, AG-UI events as today, run as the caller. User messages in
   `MESSAGES_SNAPSHOT` carry the sender's name in AG-UI's `name` field.
 - **403** the caller can't use the chat's agent (agent user group limit)
 - **404** not the owner or a member
-- **409** `{ activeRunUserKey, activeRunUserName }` another reply is running, or another
-  member's queued message is next
+- **409** `{ activeRunUserKey, activeRunUserName }` another reply is running
 
 **Changed: `DELETE /conversations/{id}/messages/after-last-user`** for the owner, or the member
-who sent the last user message. **403** for anyone else; **409** while a reply runs or messages
-are queued.
+who sent the last user message. **403** for anyone else; **409** while a reply runs.
 
-**New: `POST /conversations/{id}/queue`** `{ id, content, contexts, resources }`, the message the
-tab would have sent; `id` is the AG-UI message id it will run with
-- **201** `QueuedMessageResponseModel` (`id`, `senderUserKey`, `senderName`, `content`,
-  `dateQueued`)
-- **404** not the owner or a member
+**Changed: `GET /conversations/{id}`** and the project equivalent add `contextAttributions`
+(`contextId`, `addedByUserKey`, `addedByName`) and, per resource, `addedByUserKey` and
+`addedByName`. `contextIds` and `resources` are unchanged.
 
-**New: `DELETE /conversations/{id}/queue/{queuedId}`**
-- **204** removed
-- **403** not the sender of that queued message
-- **404** no such queued message (it already ran, or was removed)
-
-**New: `PUT /conversations/{id}/attachments`** `{ contexts, resources }`, the full list
+**New: `PUT /conversations/{id}/attachments`** `{ contextIds, resources }`, the full lists in
+today's shapes; the server records who added each new item
 - **200** `ConversationResponseModel`
 - **403** the change removes an item someone else added, and the caller isn't the owner
 - **404** not the owner or a member
 
 **New: `DELETE /conversations/{id}/shares/me`** leave
 - **204** left
-- **400** the caller is the owner (they hand over or stop sharing)
+- **400** the caller is the owner (they hand over first)
 - **404** no active share
 
-**New: `DELETE /conversations/{id}/shares`** stop sharing: revokes every share
+**New: `DELETE /conversations/{id}/shares`** stop sharing: revokes every share; the owner stays
 - **204** stopped
 - **404** not the owner
 
@@ -97,14 +89,17 @@ Collaborative, with `access: "Collaborator"`.
 
 Path `/umbraco/ai/copilot-workspace-hub`, SignalR, backoffice bearer token, same section policy.
 These are hub messages, not AG-UI events; the only AG-UI content on the hub is the unchanged
-event inside `aguiEvent`.
+event inside `aguiEvent`. The hub's queue is a copy of what members' tabs hold, kept in memory.
 
 ```csharp
 // browser -> server
 Task<WatchState> Watch(Guid conversationId);  // member check; this connection gets reply text
 Task Unwatch(Guid conversationId);
 Task Typing(Guid conversationId);             // member check; fans out to other members
+Task Queue(Guid conversationId, QueuedMessage item); // member check; adds to the shared queue
+Task Unqueue(Guid conversationId, Guid itemId);      // own items only
 
+// QueuedMessage: { id, senderUserKey, senderName, content, dateQueued }  (server fills sender)
 // WatchState: { activeRun: { runId, senderUserKey, senderName } | null, queue: QueuedMessage[] }
 
 // server -> browser
@@ -113,7 +108,7 @@ runStarted({ conversationId, runId, senderUserKey, senderName })
 aguiEvent({ conversationId, runId, seq, event })   // only to connections watching the chat
 runFinished({ conversationId, runId, failed })
 queueChanged({ conversationId, queue })            // the whole queue, oldest first
-yourTurn({ conversationId, queuedId })             // only to the sender's connections
+yourTurn({ conversationId, itemId })               // only to the sender's connections
 conversationChanged({ conversationId, change })    // "attachments" | "members" | "title" | "deleted"
 projectChanged({ projectId, change, conversation? }) // "conversationAdded" | "members" | "deleted"
 accessRemoved({ conversationId?, projectId? })     // you were removed, or it was deleted
@@ -133,21 +128,20 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
 - **R6** One run per chat. Sending while a reply runs, or while the queue isn't empty, puts the
   message in the queue instead; the composer never blocks. A lock older than 10 minutes counts
   as free.
-- **R7** The queue runs oldest first. When the chat is free, the oldest message whose sender has
-  the backoffice open gets `yourTurn`; that sender's tab sends it. A message whose sender is
-  away waits, and the ones behind it go first. A turn not started within 30 seconds passes on.
-- **R8** Only a queued message's sender can delete it. Nobody can edit it; to change it, delete
-  it and send again. Leaving, being removed, or stop sharing deletes that person's queued
-  messages.
+- **R7** The queue runs oldest first. When a run ends, the oldest item's sender gets `yourTurn`
+  and their tab sends it. If two tabs send at once, the run lock picks one; the other stays
+  queued for the next turn.
+- **R8** A queued message lives in its sender's tab. Only the sender can delete it; nobody can
+  edit it. Closing the tab, leaving or being removed drops it.
 - **R9** A user message stores its sender. Messages from before this feature show as the owner's.
 - **R10** Every tab ends a run with the saved messages: on `runFinished`, after a gap in `seq`,
   and after reconnecting, it refetches `…/messages` and replaces what it streamed, matched by
   message id. Opening a chat calls `Watch` first, then fetches.
 - **R11** Leaving or being removed takes effect at once: the chat leaves the user's lists, open
   tabs get `accessRemoved`, and later calls return **404**. Their messages and attachments stay.
-- **R12** The owner can't simply leave. They either hand over to an active Collaborative member
-  (and stay as a member, or leave too), or stop sharing, which removes everyone and keeps the
-  chat or project as theirs.
+- **R12** The owner can't leave without handing over to an active Collaborative member; they
+  then stay as a member or leave too. With no collaborators, the owner can only delete. Stop
+  sharing is a separate owner action: it removes everyone and the owner stays.
 - **R13** A chat started in a Collaborative project appears for every project member as soon as
   its first message is saved (`projectChanged: conversationAdded`, with the chat's summary), with
   no reload. Its owner is whoever started it. Project members can't leave one of its chats, only
@@ -193,8 +187,11 @@ Opens from "Shared with me", or from a shared project in the sidebar.
 
 [Mockup source](./mockups/owner-view.html)
 
-- Each member row in "Shared with" has the standard "…" entity-actions menu. The owner sees
-  Make owner (Collaborative members only), Change access and Remove. Members see no menu.
+- Row buttons in "Shared with" are entity actions for the `uai:share` entity type, shown as
+  icon buttons on hover. This feature registers Make owner (crown; owner only, Collaborative
+  rows only) and Remove (trash; owner only). The list itself has no button code, so other
+  extensions can add row buttons too.
+- "Stop sharing" sits under the list, for the owner only, with a confirm dialog.
 - Make owner opens a confirm dialog: "Make Jo Lindqvist the owner? You'll stay as a
   collaborator."
 - Access shows as "Can chat", "Can view" or "Can view (frozen)" for Collaborative, Live and
@@ -223,13 +220,12 @@ Opens from "Choose" in the "Shared with" section, as today.
 [Mockup source](./mockups/owner-leave-dialog.html)
 
 - Leave is also an entity action on the chat and project in the sidebar ("Leave…").
-- The owner dialog offers two choices. **Hand over…** opens core's user picker
-  (`UMB_USER_PICKER_MODAL`, `multiple: false`) with a `pickableFilter` that allows only active
-  Collaborative members, then a "Leave too" checkbox. **Stop sharing** removes everyone and
-  keeps the chat or project as the owner's.
-- With no Collaborative members, Hand over is disabled.
-- On success: toast "You left …" or "Sharing stopped", the item leaves the sidebar if you left,
-  and the section root opens if it was open.
+- The owner's Leave opens a dialog explaining they must hand over first. **Choose new owner…**
+  opens core's user picker (`UMB_USER_PICKER_MODAL`, `multiple: false`) with a
+  `pickableFilter` that allows only active Collaborative members.
+- With no Collaborative members, the owner's Leave is replaced by Delete.
+- On success: toast "You left …", the item leaves the sidebar, and the section root opens if it
+  was open.
 
 ## Project sharing
 

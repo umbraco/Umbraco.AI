@@ -62,6 +62,3 @@
 .cw-msg.queued .cw-bubble { opacity: 0.55; } /* mockup-ok: proposed, same bubble colours at reduced opacity */
 .cw-msg.queued .cw-attribution uui-button { --uui-button-height: 20px; } /* mockup-ok: proposed, compact delete in the attribution line */
 
-/* proposed: the standard entity-actions dropdown, drawn open on one member row */
-.cw-row-menu-anchor { position: relative; } /* mockup-ok: proposed, anchor for the static dropdown */
-.cw-row-menu { position: absolute; right: 0; top: calc(100% - 8px); z-index: 10; min-width: 180px; padding: var(--uui-size-space-2) 0; background: var(--uui-color-surface); border-radius: var(--uui-border-radius); box-shadow: var(--uui-shadow-depth-3); } /* mockup-ok: approximates uui-popover-container with the entity-actions menu */

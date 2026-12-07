@@ -174,17 +174,17 @@ svg { font-family: var(--font); font-size: 13px; }
 <text class="edge-label" x="300" y="374">8. same events + seq</text>
 <path class="edge new" d="M690,410 H876" marker-end="url(#arrow-new)"/>
 <text class="edge-label" x="700" y="404">9. aguiEvent</text>
-<path class="edge new return" d="M880,460 H294" marker-end="url(#arrow-new)"/>
-<text class="edge-label" x="306" y="454">10. Jo sends: POST stream-agui -> 409</text>
-<path class="edge new return" d="M880,500 H694" marker-end="url(#arrow-new)"/>
-<text class="edge-label" x="706" y="494">11. POST /queue -> queueChanged to all</text>
+<path class="edge new return" d="M880,460 H694" marker-end="url(#arrow-new)"/>
+<text class="edge-label" x="706" y="454">10. Jo sends while busy: Queue(item)</text>
+<path class="edge new" d="M690,490 H876" marker-end="url(#arrow-new)"/>
+<text class="edge-label" x="700" y="484">11. queueChanged, to all</text>
 <path class="edge new" d="M290,550 H686" marker-end="url(#arrow-new)"/>
 <text class="edge-label" x="300" y="544">12. runFinished, release lock</text>
 <path class="edge new" d="M690,580 H876" marker-end="url(#arrow-new)"/>
 <text class="edge-label" x="700" y="574">13. runFinished, yourTurn</text>
-<path class="edge new return" d="M880,630 H294" marker-end="url(#arrow-new)"/>
-<text class="edge-label" x="306" y="624">14. POST stream-agui, message id = queued id</text>
+<path class="edge return" d="M880,630 H294" marker-end="url(#arrow)"/>
+<text class="edge-label" x="306" y="624">14. POST stream-agui (Jo's queued message)</text>
 <path class="edge new" d="M290,660 H326 V684 H294" marker-end="url(#arrow-new)"/>
-<text class="edge-label" x="334" y="676">15. take lock, remove from queue</text>
+<text class="edge-label" x="334" y="676">15. take run lock, run as Jo</text>
 <g class="legend"><rect class="shape" x="20" y="710" width="44" height="18" rx="4"/><text x="42" y="723">new</text></g><text class="legend-label" x="72" y="723">added by this feature</text>
 </svg>

@@ -11,3 +11,7 @@
 - **2026-12-07** — Sharing a project shares every chat started in it automatically.
 - **2026-12-07** — Check core's SignalR server events before adding our own channel (user's ask);
   the finding that `ServerEvent` has no payload is in BRIEF.md's Unknowns for `feature-design`.
+- **2026-12-07** — Built on the existing share as a third "Collaborative" option beside Snapshot
+  and Live. Killed: a separate collaboration feature with its own member list.
+- **2026-12-07** — The brief now guesses any member can attach context and resources, each marked
+  with who added it, after the user asked how that would work. Was: owner-only attachments.

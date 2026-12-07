@@ -3,36 +3,36 @@
 Copilot Workspace chats are single-person today: the read-only share we shipped lets a colleague
 *look* at a chat, but not take part in it. Backoffice users want to work through a problem with
 the AI together, in one chat or across a whole project, and see each other's messages and the
-AI's replies as they happen.
+AI's replies as they happen. This adds a third "Collaborative" option to the existing share,
+beside Snapshot and Live.
 
 > [!IMPORTANT]
-> **2 open questions and 9 guesses need you.**
+> **1 open question and 10 guesses need you.**
 >
 > 1. **Open:** why now? Nothing given yet (a customer ask, a demo, the next step after
 >    read-only sharing?).
-> 2. **Open:** what happens to the read-only share we already shipped (Snapshot / Live,
->    "Shared with me")?\
->    *Options:* keep it beside collaboration (two ways to share) · keep Snapshot as the
->    read-only option and fold Live into collaboration · replace it entirely.
-> 3. Ships on v18 and v17 together, like read-only sharing did.\
+> 2. Ships on v18 and v17 together, like read-only sharing did.\
 >    *If not:* v18 first, v17 port decided later.
+> 3. Projects can be shared too, with the same three options. Today only conversations can.\
+>    *If not:* projects only ever share as Collaborative.
 > 4. The owner can't just leave: they hand ownership to another member, then leave. An owner
 >    with no other members "leaves" by deleting, as today.\
 >    *If not:* the owner leaves and ownership passes automatically (e.g. to the longest-standing
 >    member), or the owner can't leave at all.
-> 5. Only the owner adds or removes context, resources and project instructions. Members see
->    all of them.\
->    *If not:* any member can attach things too, and each attachment shows who added it.
-> 6. Someone who leaves loses access at once. Their messages stay in the chat with their name.
->    The owner can add them back later.\
->    *If not:* their messages are removed or anonymised.
+> 5. Any member can attach context and resources. Each one shows who added it. A member can
+>    remove what they added; the owner can remove anything. Project instructions stay
+>    owner-only.\
+>    *If not:* only the owner attaches things, and members just see them.
+> 6. Someone who leaves loses access at once. Their messages and attachments stay, with their
+>    name. The owner can add them back later.\
+>    *If not:* their attachments go when they leave, or their messages are anonymised.
 > 7. In a shared project, every member sees every chat in it, including ones other members
 >    start. Who's in a project chat is set by the project, so you leave the project, not one of
 >    its chats.\
 >    *If not:* project members can leave single chats, or each chat keeps its own member list.
 > 8. Everyone watching sees the AI's reply stream in as it's written, not only once it's done.
 >    "Sam is typing…" shows while someone is writing a message.\
->    *If not:* others see the reply when it finishes (simpler, see the first unknown).
+>    *If not:* others see the reply when it finishes.
 > 9. One reply runs at a time. While one runs, other members can type but not send.\
 >    *If not:* messages queue, or runs happen side by side.
 > 10. Tool approval prompts and tools that run in the browser go only to the person who sent
@@ -47,10 +47,10 @@ AI's replies as they happen.
 - See open question 1.
 
 ## Done when
-- The owner of a chat or project adds named backoffice users as members, and can remove them.
-  No one else can add people.
-- Any member can send messages into a shared chat. In a shared project, any member can start a
-  chat, and it's shared with every project member straight away.
+- When sharing a chat, the owner can pick Collaborative as well as Snapshot or Live. Only the
+  owner can add or remove people.
+- Any member can send messages into a collaborative chat. In a collaborative project, any member
+  can start a chat, and it's shared with every project member straight away.
 - Every member sees every message and every AI reply, with the sender's name beside each human
   message.
 - Members see who is typing.
@@ -60,31 +60,38 @@ AI's replies as they happen.
 - A member can leave a chat or project, and it disappears from their lists.
 
 ## Must work with
-- Copilot Workspace conversations and projects (`Umbraco.AI.Agent.Copilot.Workspace`) and the
-  read-only share already on `v18/dev` and `v17/dev`.
+- The read-only share already on `v18/dev` and `v17/dev` (`AIConversationShare`, Snapshot / Live,
+  "Shared with me", the context panel's "Shared with" section). Collaborative is a new option in
+  it, not a separate feature.
+- Copilot Workspace conversations and projects (`Umbraco.AI.Agent.Copilot.Workspace`).
 - SQL Server and SQLite.
-- Umbraco CMS 18 and 17 (see guess 3).
+- Umbraco CMS 18 and 17 (see guess 2).
 
 ## Unknowns
 - **How other members get live updates.** Today a reply streams back as SSE only on the
   sender's own `POST /conversations/{id}/stream-agui` request, so no one else has a connection to
-  receive it. Umbraco ships a SignalR hub on both v17 and v18 (`IServerEventRouter`, with
-  `NotifyUserAsync(serverEvent, userKey)` to reach one user's open backoffice tabs), but a
-  `ServerEvent` carries only `EventType`, `EventSource` and a `Key`, no payload. That's enough for
-  "chat X changed" or "user Y is typing", not for streaming reply text. `feature-design` has to
-  choose: signal over core SignalR and refetch, our own hub with payloads, or a second SSE
-  endpoint members subscribe to.
-- **Load-balanced backoffice.** Core tracks SignalR connections per server in memory. Check
-  whether a member on another server gets events, or whether this needs a backplane or sticky
-  sessions.
-- **Attachments vs "sender's permissions only".** Tools already run inside the sender's request.
-  But a chat's context and resources go into every run's prompt, so a member could ask the AI
-  about a page they can't open themselves. Read-only sharing accepted this with a warning to the
-  owner; check that's still acceptable when members can ask questions, not just read.
-- **Who sent a message.** `AIMessage` stores the `AgentId` but no sender user, so existing
-  messages have no author. Old messages need a sensible default (the owner).
+  receive it. The CMS already registers SignalR, so a hub of our own is cheap to add: core's
+  `BackofficeHub` is just a `Hub` with `[Authorize(Policy = BackOfficeAccess)]`, and extensions
+  get the client from `@umbraco-cms/backoffice/external/signalr`. Core's own server-events hub
+  isn't enough on its own: a `ServerEvent` carries no payload, so it can't carry reply text.
+  `feature-design` decides whether SignalR only fans out to other members or replaces SSE for
+  every chat.
+- **Load-balanced backoffice.** The sender's run happens on one server; a member's SignalR
+  connection may be on another. Check whether this needs a backplane or sticky sessions, and how
+  the CMS documents it.
+- **Who sent a message and who added an attachment.** `AIMessage` stores the `AgentId` but no
+  sender, and attachments store no contributor. Existing rows need a default (the owner).
+  Conversation `ContextIds` are a plain JSON list of ids, so they have nowhere to hold a
+  contributor yet; `Resources` are a child table and do.
+- **Attachments the sender can't see.** Content and media resources are fetched at run time with
+  the sender's own browse permission (`ContentResourceType`, `MediaResourceType`), so a member
+  never gets a page into their run that they couldn't open. Check the other resource types
+  (text, brand voice, uploaded files) and reusable contexts, which have no such check. Earlier
+  replies in the history can still quote content the sender can't open, as with read-only
+  sharing.
 - **Two people sending at once** into one conversation history (see guess 9).
 
 ## Not doing
 - **Running anything with another person's permissions.** Every run uses only the sender's
   rights, whoever owns the chat or attached the context.
+- **A separate sharing feature.** Collaborative is a mode of the existing share.

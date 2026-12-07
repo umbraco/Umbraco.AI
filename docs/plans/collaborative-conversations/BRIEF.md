@@ -7,44 +7,46 @@ AI's replies as they happen. This adds a third "Collaborative" option to the exi
 beside Snapshot and Live.
 
 > [!IMPORTANT]
-> **1 open question and 10 guesses need you.**
+> **11 guesses need your OK.**
 >
-> 1. **Open:** why now? Nothing given yet (a customer ask, a demo, the next step after
->    read-only sharing?).
-> 2. Ships on v18 and v17 together, like read-only sharing did.\
+> 1. Ships on v18 and v17 together, like read-only sharing did.\
 >    *If not:* v18 first, v17 port decided later.
-> 3. Projects can be shared too, with the same three options. Today only conversations can.\
+> 2. Projects can be shared too, with the same three options. Today only conversations can.\
 >    *If not:* projects only ever share as Collaborative.
-> 4. The owner can't just leave: they hand ownership to another member, then leave. An owner
+> 3. The owner can't just leave: they hand ownership to another member, then leave. An owner
 >    with no other members "leaves" by deleting, as today.\
 >    *If not:* the owner leaves and ownership passes automatically (e.g. to the longest-standing
 >    member), or the owner can't leave at all.
-> 5. Any member can attach context and resources. Each one shows who added it. A member can
+> 4. Any member can attach context and resources. Each one shows who added it. A member can
 >    remove what they added; the owner can remove anything. Project instructions stay
 >    owner-only.\
 >    *If not:* only the owner attaches things, and members just see them.
-> 6. Someone who leaves loses access at once. Their messages and attachments stay, with their
+> 5. Someone who leaves loses access at once. Their messages and attachments stay, with their
 >    name. The owner can add them back later.\
 >    *If not:* their attachments go when they leave, or their messages are anonymised.
-> 7. In a shared project, every member sees every chat in it, including ones other members
+> 6. In a shared project, every member sees every chat in it, including ones other members
 >    start. Who's in a project chat is set by the project, so you leave the project, not one of
 >    its chats.\
 >    *If not:* project members can leave single chats, or each chat keeps its own member list.
-> 8. Everyone watching sees the AI's reply stream in as it's written, not only once it's done.
+> 7. Everyone watching sees the AI's reply stream in as it's written, not only once it's done.
 >    "Sam is typing…" shows while someone is writing a message.\
 >    *If not:* others see the reply when it finishes.
-> 9. One reply runs at a time. While one runs, other members can type but not send.\
+> 8. One reply runs at a time. While one runs, other members can type but not send.\
 >    *If not:* messages queue, or runs happen side by side.
-> 10. Tool approval prompts and tools that run in the browser go only to the person who sent
+> 9. Tool approval prompts and tools that run in the browser go only to the person who sent
 >     the message. Others see that the run is waiting on them.\
 >     *If not:* any member can approve, which breaks the "sender's permissions only" rule.
-> 11. Your own messages keep today's look. Everyone else's get their name and a different
+> 10. Your own messages keep today's look. Everyone else's get their name and a different
 >     background colour, placed like the agent name is today. People added get the same email
 >     and "Shared with me" entry as read-only sharing.\
 >     *If not:* name only, no colour change; in-app notice only, no email.
+> 11. If the sender hasn't connected an MCP server the chat uses (or can't use it), its tools
+>     are left out of their run. They never borrow the owner's or another member's connection.\
+>     *If not:* the run is refused and the sender is asked to connect first.
 
 ## Why now
-- See open question 1.
+- Collaboration was always the plan after read-only sharing.
+- We want to show it at Codegarden 2027.
 
 ## Done when
 - When sharing a chat, the owner can pick Collaborative as well as Snapshot or Live. Only the
@@ -55,8 +57,8 @@ beside Snapshot and Live.
   message.
 - Members see who is typing.
 - Every member sees all context, resources and tools attached to the chat or project.
-- Every run, tool call and data lookup uses only the permissions of the person who sent that
-  message, never the owner's or another member's.
+- Every run, tool call, MCP tool call and data lookup uses only the permissions of the person
+  who sent that message, never the owner's or another member's.
 - A member can leave a chat or project, and it disappears from their lists.
 
 ## Must work with
@@ -65,7 +67,10 @@ beside Snapshot and Live.
   it, not a separate feature.
 - Copilot Workspace conversations and projects (`Umbraco.AI.Agent.Copilot.Workspace`).
 - SQL Server and SQLite.
-- Umbraco CMS 18 and 17 (see guess 2).
+- The MCP client support being added to Umbraco.AI (agents calling tools on external MCP
+  servers). It isn't built yet, so the two features have to agree on how an MCP call knows who
+  sent the message.
+- Umbraco CMS 18 and 17 (see guess 1).
 
 ## Unknowns
 - **How other members get live updates.** Today a reply streams back as SSE only on the
@@ -89,7 +94,13 @@ beside Snapshot and Live.
   (text, brand voice, uploaded files) and reusable contexts, which have no such check. Earlier
   replies in the history can still quote content the sender can't open, as with read-only
   sharing.
-- **Two people sending at once** into one conversation history (see guess 9).
+- **MCP calls under the sender's identity.** Our own tools and content lookups find the sender
+  from the run's request. An MCP server only knows whatever credential we send it. If that's one
+  shared key or API user per server (what `docs/ideas/mcp-server-integration.md` sketches for the
+  Umbraco Developer MCP server), every member's call looks the same to the server, which breaks
+  the rule. Check whether MCP connections need to be per user (e.g. each user's own OAuth
+  token), and what a member sees when a chat uses a server they haven't connected.
+- **Two people sending at once** into one conversation history (see guess 8).
 
 ## Not doing
 - **Running anything with another person's permissions.** Every run uses only the sender's

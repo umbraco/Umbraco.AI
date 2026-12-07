@@ -15,3 +15,7 @@
   and Live. Killed: a separate collaboration feature with its own member list.
 - **2026-12-07** — The brief now guesses any member can attach context and resources, each marked
   with who added it, after the user asked how that would work. Was: owner-only attachments.
+- **2026-12-07** — Why now: always the planned next step after read-only sharing, and we want to
+  show it at Codegarden 2027.
+- **2026-12-07** — MCP client tools follow the same rule as every other tool: they run as the
+  sender, never as the owner or another member.

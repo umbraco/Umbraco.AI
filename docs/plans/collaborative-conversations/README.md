@@ -2,7 +2,7 @@
 
 | File | In one line | Needs you |
 |---|---|---|
-| ✅ [Brief](./BRIEF.md) | New "Collaborative" share: several people chat with the AI together | 1 open question, 10 guesses |
+| ✅ [Brief](./BRIEF.md) | New "Collaborative" share: several people chat with the AI together | 11 guesses |
 | ⬜ [Architecture](./ARCHITECTURE.md) | | |
 | ⬜ [Spec](./SPEC.md) | | |
 | ⬜ [Stories](./STORIES.md) | | |

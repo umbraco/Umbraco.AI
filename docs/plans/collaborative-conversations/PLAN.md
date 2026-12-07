@@ -1,0 +1,172 @@
+# Plan: Collaborative conversations
+
+Tasks run top to bottom. Paths are under `Umbraco.AI.Agent.Copilot.Workspace/src/` unless they
+start with another product. Every server task runs `dotnet build` and `dotnet test` on the
+Workspace solution; every frontend task runs `npm run build:copilot-workspace` (and
+`build:agent-ui` when it touches the chat library) and the matching `npm run test:*`.
+
+## Core
+
+- [ ] **T1** - story: S1 (1, 2), S2 (3), S4 (7), S5 (1, 4), S7 (1). Domain and storage. Add
+  `AIConversationShareScopeMode.Collaborative = 2`; `AIMessage.SenderUserKey`;
+  `AIAttachedResource.AddedByUserKey`; `AIConversation.ContextAddedBy` and
+  `AIProject.ContextAddedBy` (context id to user key); `AIProjectShare` (same shape as
+  `AIConversationShare`, no cutoff). Entities: rename `ContextIds` to `Contexts` on the
+  conversation and project entities, unlimited length, writing `[{"id","addedBy"}]` and reading
+  both forms; `SenderUserKey`, `AddedByUserKey`, `ActiveRunUserKey`, `ActiveRunHeartbeatAt`
+  columns; `ProjectShare` table with the filtered unique index. One
+  `UmbracoAIConversations_Collaboration` migration for SQL Server and SQLite.
+  Acceptance: factory round-trip tests for both `Contexts` forms; migrations apply on SQLite in
+  the integration tests.
+  depends-on: none
+
+- [ ] **T2** - story: S2 (1, 6, 7), S7 (2). `IAIConversationAccessService` returning `Owner`,
+  `Collaborator`, `Viewer` or `None` for a chat (its own shares, then its project's shares) and
+  for a project. `AIConversationService` reads (messages, last user text, last agent) allow
+  Collaborators; writes stay owner-only except where later tasks open them. `GetConversationAsync`
+  keeps its owner-only meaning; a new `GetConversationForMemberAsync` returns the chat for owner
+  or Collaborator. Paged list includes chats in projects shared with the caller as Collaborative.
+  Acceptance: unit tests for each access level, including project-derived access and revoked
+  shares.
+  depends-on: T1
+
+- [ ] **T3** - story: S5 (1, 2, 5). Attribution on save. The conversation and project services
+  diff old and new `ContextIds` and resources: new items get the caller as `AddedBy`; removing
+  someone else's item as a non-owner throws a forbidden error. New
+  `UpdateConversationAttachmentsAsync` and `UpdateProjectAttachmentsAsync` for members (contexts
+  and resources only). Project instructions stay owner-only.
+  Acceptance: unit tests for add, own remove, other remove (member and owner), and legacy rows
+  with no attribution.
+  depends-on: T2
+
+- [ ] **T4** - story: S1 (1, 3, 4), S6 (1, 2, 3, 4, 5). Conversation share service: Collaborative
+  shares; `LeaveConversationAsync` (revokes own share; owner refused); `StopSharingConversationAsync`
+  (revokes all, owner only); `TransferConversationOwnerAsync(userKey, leave)` (target must be an
+  active Collaborator; old owner gets a Collaborative share unless leaving; target's share
+  revoked; null senders and contributors filled with the old owner's key, one transaction).
+  Each publishes a notification naming the users who lost access.
+  Acceptance: unit tests for each path, including the transfer backfill.
+  depends-on: T3
+
+- [ ] **T5** - story: S7 (1, 2, 4), S8 (2). Project shares: `IAIProjectShareRepository` (EF),
+  `IAIProjectShareService` (share Live or Collaborative, list, revoke, leave, stop, transfer),
+  `AIProjectShareCreatedNotification`. Access service reads project shares.
+  Acceptance: unit tests mirroring T4 for projects; Snapshot rejected.
+  depends-on: T4
+
+- [ ] **T6** - story: S2 (3, 4). Sender stamping. `ConversationChatHistoryProvider` stamps
+  `SenderUserKey` from the acting user on user messages it persists; the stored message mapper
+  puts the sender's name in `ChatMessage.AuthorName`, so AG-UI snapshots carry `name`.
+  Acceptance: unit tests that a member's run stores their key and a snapshot carries the name.
+  depends-on: T2
+
+- [ ] **T7** - story: S4 (3, 7). Run lock: `AIConversationRunLock` with `TryTakeAsync`,
+  `HeartbeatAsync`, `ReleaseAsync`, each one conditional `ExecuteUpdateAsync`; stale after 90
+  seconds without a heartbeat.
+  Acceptance: integration tests on SQLite: second take fails, stale lock can be taken, release
+  frees it.
+  depends-on: T1
+
+## Management API
+
+- [ ] **T8** - story: S1, S2 (4, 6), S5 (3), S6 (1, 3, 4). Conversation endpoints per SPEC:
+  `scopeMode` accepts `Collaborative`; `shared-view` adds `access` and senders; `messages`
+  open to members with `senderUserKey`/`senderName`; `PUT {id}/attachments`; `DELETE
+  {id}/shares/me`; `DELETE {id}/shares`; `PUT {id}/owner`; responses add `contextAttributions`
+  and resource `addedByUserKey`/`addedByName`; list adds `access`.
+  Acceptance: controller unit tests for each status code in SPEC.
+  depends-on: T4, T6
+
+- [ ] **T9** - story: S7, S8 (2). Project share endpoints under `/projects/{id}`: `POST/GET
+  shares`, `DELETE shares/{userKey}`, `DELETE shares`, `DELETE shares/me`, `PUT owner`, `PUT
+  attachments`, and `GET /projects/shared-with-me`; project responses add `access` and
+  attribution.
+  Acceptance: controller unit tests for each status code.
+  depends-on: T5, T8
+
+- [ ] **T10** - **wire: run lock and member access into `stream-agui`.** story: S2 (1, 6), S4 (3,
+  7). The stream controller resolves the chat through the access service, takes the run lock (409
+  with `activeRunUserKey`/`activeRunUserName` when held), heartbeats every 30 seconds while
+  streaming, and releases when the stream ends, fails or is cancelled.
+  Acceptance: unit tests for 404/409 and release on completion and on cancel.
+  depends-on: T7, T8
+
+## Hub
+
+- [ ] **T11** - story: S3 (1, 2). `CopilotWorkspaceHub` (`Watch`, `Unwatch`, `Typing`), its
+  connection map, and routes mapped through an `UmbracoPipelineFilter`, with the backoffice
+  bearer token and section policy. Every method re-checks access.
+  Acceptance: unit tests for the connection map and access checks; hub registered in DI.
+  depends-on: T2
+
+- [ ] **T12** - **wire: fan-out into `stream-agui`.** story: S3 (1, 3, 5, 6). The stream
+  controller wraps the AG-UI event stream: `runStarted`, each event as `aguiEvent` with `runId`
+  and `seq`, and `runFinished`, sent to other members' watching connections through a bounded
+  queue that never blocks the sender. Members read once per run.
+  Acceptance: unit tests that events reach watchers in order, the sender's stream is unchanged,
+  and a failing send doesn't stop the run.
+  depends-on: T10, T11
+
+- [ ] **T13** - story: S4 (1, 2, 3, 4, 6). Hub queue: `Queue` and `Unqueue`, an in-memory queue
+  per chat, `queueChanged` to members, `yourTurn` to the oldest connected sender when a run ends,
+  items dropped when their connection closes. `Watch` returns the active run and the queue.
+  Acceptance: unit tests for order, turn hand-off, disconnect and rebuild after `Queue` again.
+  depends-on: T12
+
+- [ ] **T14** - story: S3, S6 (1, 2, 3), S7 (3). List changes: `conversationChanged`,
+  `projectChanged` (with `conversationAdded` on a shared project chat's first save, from
+  `AIConversationSavedNotification`), and `accessRemoved` on revoke, leave, stop sharing and
+  delete.
+  Acceptance: unit tests for each notification handler.
+  depends-on: T13, T9
+
+## Frontend
+
+- [ ] **T15** - story: all. Regenerate the Workspace OpenAPI client for the new endpoints and
+  fields.
+  Acceptance: `npm run build:copilot-workspace` passes against the new client.
+  depends-on: T9, T10
+
+- [ ] **T16** - story: S2 (5), S3 (2, 4), S4 (1, 5). Chat library (`Umbraco.AI.Agent.UI`):
+  optional `sender` on messages with name and the other-person pink; typing indicator; queued
+  message element with edit and delete; a way to apply AG-UI events from outside a run
+  (`observeRun`).
+  Acceptance: vitest for each component and `observeRun`; `npm run build:agent-ui`.
+  depends-on: none. parallel-group: A
+
+- [ ] **T17** - **wire: hub into the Workspace chat.** story: S3, S4. Hub context (one connection
+  per tab), watch controller applying hub events to the open chat, typing signals, refetch on
+  `runFinished`, `seq` gap and reconnect; queue controller sending on 409 to `Queue`, running on
+  `yourTurn`, edit and delete.
+  Acceptance: vitest for both controllers with a fake hub; build passes.
+  depends-on: T13, T15, T16
+
+- [ ] **T18** - story: S1 (2, 5), S6 (6). Share picker: Role and Updates fields; "Shared with"
+  labels; `uai:share` entity type with Make owner and Remove entity actions rendered as row
+  buttons by the list; Stop sharing under the list.
+  Acceptance: vitest for the label helper and the action conditions; build passes.
+  depends-on: T15
+
+- [ ] **T19** - story: S6 (1, 4, 5). Leave entity actions on chats and projects; owner leave
+  dialog with Choose new owner (core user picker, `pickableFilter` to Collaborators) and Stay as a
+  collaborator; owner with no collaborators sees Delete.
+  Acceptance: vitest for the filter and dialog logic; build passes.
+  depends-on: T18
+
+- [ ] **T20** - story: S5 (1, 2, 3). Attachments in the context panel and project editor show
+  "Added by", and the remove button shows only where allowed.
+  Acceptance: vitest for the permission helper; build passes.
+  depends-on: T15
+
+- [ ] **T21** - **wire: project sharing into the editor and sidebar.** story: S7 (2, 3, 5).
+  "Shared with" property on the project editor; members get a read-only editor except contexts
+  and resources; sidebar applies `projectChanged` and `accessRemoved` live.
+  Acceptance: vitest for the sidebar handler; build passes.
+  depends-on: T17, T18, T20
+
+## Email
+
+- [ ] **T22** - story: S8. Collaborative wording in the existing share email; a project share
+  email handler for `AIProjectShareCreatedNotification`.
+  Acceptance: unit tests for both templates.
+  depends-on: T5

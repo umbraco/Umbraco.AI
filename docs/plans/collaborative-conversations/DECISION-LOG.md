@@ -103,3 +103,14 @@
   during a member's run runs as that member. Nothing to attribute per member.
 - **2026-12-07** — A tab that opens a chat mid-reply shows "reply is running…" and then the full
   reply. Last architecture guess, agreed by the user. Killed: replaying buffered events.
+
+## feature-plan
+
+- **2026-12-07** — Storage and access come first (T1, T2): every later task, server and browser,
+  needs members to read a chat, and today every read checks ownership.
+- **2026-12-07** — The run lock (T7, T10) lands before the hub (T11–T14), so two members can
+  never run at once even before live updates exist.
+- **2026-12-07** — Tests are written per task alongside the code instead of a separate pending
+  spec pass, matching the existing xUnit and vitest suites. (feature-plan, agent)
+- **2026-12-07** — No demo site in the cloud session, so smoke checks are the integration tests
+  and real builds; a click-through on a demo site is left for review. (feature-plan, agent)

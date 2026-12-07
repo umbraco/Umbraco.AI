@@ -7,14 +7,6 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
 
 ![Two members send at once: one runs, the other queues](./diagrams/collaborative-run.svg)
 
-> [!IMPORTANT]
-> **1 guess needs your OK.**
->
-> 1. A tab that opens a chat mid-reply shows "Sam's reply is running…" instead of the partial
->    text, and shows the full reply when it finishes.\
->    *If not:* the server buffers each run's events and replays them, which only works when the
->    tab and the run are on the same server.
-
 ## Decisions
 
 - **Collaborative is a new `AIConversationShareScopeMode` value (`Collaborative = 2`)** on the
@@ -73,7 +65,10 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   fetched copy match by id. Every hub `aguiEvent` carries its `runId` and a per-run `seq`. A tab
   that misses a `seq`, reconnects, or gets `runFinished` refetches the messages and replaces its
   streamed copy, by id. `Watch` returns the active run and the queue, so a tab that opens a chat
-  starts from the same state as everyone else. Messages are saved in the order their runs took
+  starts from the same state as everyone else. A tab that opens a chat mid-reply shows
+  "Sam's reply is running…" and then the full reply, rather than the partial text. Rejected:
+  buffering each run's events for replay, which only works when the tab and the run share a
+  server. Messages are saved in the order their runs took
   the lock.
 - **New chats in a shared project appear at once.** A chat exists once its first message is
   saved. `AIConversationSavedNotification` (already published) is handled by the fan-out, which

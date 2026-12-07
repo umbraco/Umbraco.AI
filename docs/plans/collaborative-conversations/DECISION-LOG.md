@@ -101,3 +101,5 @@
   (snapshot). Killed: "Can chat" / "Can view" (round 1).
 - **2026-12-07** — On v19, knowledge sets come with the agent (owner's choice); a knowledge search
   during a member's run runs as that member. Nothing to attribute per member.
+- **2026-12-07** — A tab that opens a chat mid-reply shows "reply is running…" and then the full
+  reply. Last architecture guess, agreed by the user. Killed: replaying buffered events.

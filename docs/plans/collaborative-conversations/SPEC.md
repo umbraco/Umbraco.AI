@@ -1,23 +1,5 @@
 # Spec: Collaborative conversations
 
-> [!IMPORTANT]
-> **5 guesses need your OK.**
->
-> 1. Other people's messages stay on the right like your own, with their name above.\
->    *If not:* other people's messages go on the left, beside the AI's replies.
-> 2. Only the owner renames the chat, picks its agent, and pins or archives it. Members can't
->    change the agent.\
->    *If not:* any member can switch the agent, and the next run uses it.
-> 3. Regenerate (`DELETE …/messages/after-last-user`) is allowed for the person who sent the
->    last user message, and for the owner, and only while nothing is running or queued.\
->    *If not:* owner only.
-> 4. A browser sends `Typing` at most every 3 seconds while someone types. Others hide "is
->    typing" 6 seconds after the last one.\
->    *If not:* other timings.
-> 5. A tab only gets reply text for the chat it has open (`Watch`). Every other change (new
->    chat in a shared project, queue, someone removed) reaches all of that user's tabs.\
->    *If not:* every tab gets every event for every chat the user is in.
-
 ## Endpoints
 
 Base path: `/umbraco/ai/management/api/v1`. Every route keeps today's section policy (Copilot
@@ -126,13 +108,15 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
 - **R5** Tool approval prompts and frontend tools go only to the sender's SSE response. Watching
   tabs show tool calls read-only.
 - **R6** One run per chat. Sending while a reply runs, or while the queue isn't empty, puts the
-  message in the queue instead; the composer never blocks. A lock older than 10 minutes counts
-  as free.
+  message in the queue instead; the composer never blocks. A lock whose run hasn't sent a
+  heartbeat for 90 seconds counts as free.
 - **R7** The queue runs oldest first. When a run ends, the oldest item's sender gets `yourTurn`
   and their tab sends it. If two tabs send at once, the run lock picks one; the other stays
   queued for the next turn.
-- **R8** A queued message lives in its sender's tab. Only the sender can delete it; nobody can
-  edit it. Closing the tab, leaving or being removed drops it.
+- **R8** A queued message lives in its sender's tab. Only the sender can delete or edit it.
+  Edit takes it out of the queue and puts its text back in the message box, above anything
+  already typed there; sending it again puts it at the back of the queue. Once its turn has
+  started, neither is offered. Closing the tab, leaving or being removed drops it.
 - **R9** A user message stores its sender. Messages from before this feature show as the owner's.
 - **R10** Every tab ends a run with the saved messages: on `runFinished`, after a gap in `seq`,
   and after reconnecting, it refetches `…/messages` and replaces what it streamed, matched by
@@ -164,9 +148,9 @@ Opens from "Shared with me", or from a shared project in the sidebar.
 | When | The screen |
 |---|---|
 | Another member's reply runs | Their reply streams in; "Replying to Priya Shah…"; the composer still sends |
-| You send while a reply runs | Your message shows greyed under the thread, "Queued", with a delete button |
+| You send while a reply runs | Your message shows greyed under the thread, "Queued", with edit and delete buttons |
 | Your queued message's turn comes | It runs from your tab, like a normal send; the grey goes |
-| Others have queued messages | Shown greyed with their name, "Queued", no delete button |
+| Others have queued messages | Shown greyed with their name, "Queued", no buttons |
 | Someone types | "Sam Okafor is typing…" under the thread |
 | You open the chat mid-reply | "Priya Shah's reply is running…" until it finishes, then the full reply |
 | Hub disconnects | Retries with the backoffice's reconnect policy; on reconnect, refetch messages and queue |
@@ -194,8 +178,8 @@ Opens from "Shared with me", or from a shared project in the sidebar.
 - "Stop sharing" sits under the list, for the owner only, with a confirm dialog.
 - Make owner opens a confirm dialog: "Make Jo Lindqvist the owner? You'll stay as a
   collaborator."
-- Access shows as "Can chat", "Can view" or "Can view (frozen)" for Collaborative, Live and
-  Snapshot.
+- Each row shows the person's role: "Collaborator", "Viewer" or "Viewer (snapshot)" for
+  Collaborative, Live and Snapshot shares.
 
 ## Share picker
 
@@ -205,9 +189,13 @@ Opens from "Choose" in the "Shared with" section, as today.
 
 [Mockup source](./mockups/share-picker-modal.html)
 
-- **Access:** "Can chat" (Collaborative) or "Can view". With "Can view", a second field,
-  **Includes**, offers "New messages too" (Live) or "Only messages so far" (Snapshot).
-- The same picker serves projects, without Includes: a project's "Can view" is always Live.
+- **Role:** "Collaborator" (Collaborative) or "Viewer". With "Viewer", a second field,
+  **Updates**, offers "Live: includes new messages" (Live) or "Snapshot: messages so far"
+  (Snapshot).
+- The same picker serves projects, without Updates: a project Viewer is always Live.
+- The API keeps `scopeMode` values; only the labels change.
+- **v19 only:** knowledge sets come with the agent, which only the owner picks. A knowledge
+  search during a member's run runs as that member (R3).
 
 ## Leave dialogs
 

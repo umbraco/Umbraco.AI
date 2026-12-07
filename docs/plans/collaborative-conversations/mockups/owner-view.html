@@ -67,7 +67,7 @@
 						<div class="cw-msg assistant"><div class="cw-attribution"><uui-icon name="icon-bot"></uui-icon>Support Agent</div><div class="cw-bubble">Staging has a confirmation page set on the Checkout node, so it redirects correctly. Production has none.</div></div>
 						<div class="cw-msg user other"><div class="cw-attribution"><uui-icon name="icon-user"></uui-icon>Priya Shah</div><div class="cw-bubble">I've attached the webhook handler. Can you look at line 42 and suggest a fix that doesn't depend on that setting?</div></div>
 						<div class="cw-msg assistant"><div class="cw-attribution"><uui-icon name="icon-bot"></uui-icon>Support Agent</div><div class="cw-bubble">Line 42 falls back to <code>CartUrl</code> when <code>ConfirmationPageId</code> is empty. A safer fallback is the Checkout node's own…</div></div>
-						<div class="cw-msg user queued"><div class="cw-attribution"><uui-icon name="icon-time"></uui-icon>You · Queued<uui-button compact label="Delete queued message"><uui-icon name="icon-trash"></uui-icon></uui-button></div><div class="cw-bubble">Also check the order confirmation email, it links to the same URL.</div></div>
+						<div class="cw-msg user queued"><div class="cw-attribution"><uui-icon name="icon-time"></uui-icon>You · Queued<uui-button compact label="Edit queued message"><uui-icon name="icon-edit"></uui-icon></uui-button><uui-button compact label="Delete queued message"><uui-icon name="icon-trash"></uui-icon></uui-button></div><div class="cw-bubble">Also check the order confirmation email, it links to the same URL.</div></div>
 						<div class="cw-msg user queued other"><div class="cw-attribution"><uui-icon name="icon-time"></uui-icon>Jo Lindqvist · Queued</div><div class="cw-bubble">Could the same thing happen on the gift card flow?</div></div>
 					</div>
 					<div class="cw-activity"><uui-loader-circle></uui-loader-circle>Replying to Priya Shah…</div>
@@ -82,15 +82,15 @@
 						<details class="cw-context-block" open>
 							<summary><uui-icon name="icon-navigation-down"></uui-icon>Shared with</summary>
 							<div class="cw-context-block-body">
-								<uui-ref-node name="Jo Lindqvist" detail="Can chat">
+								<uui-ref-node name="Jo Lindqvist" detail="Collaborator">
 									<uui-icon slot="icon" name="icon-user"></uui-icon>
 									<uui-action-bar slot="actions"><uui-button label="Make owner" compact><uui-icon name="icon-crown"></uui-icon></uui-button><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
 								</uui-ref-node>
-								<uui-ref-node name="Priya Shah" detail="Can chat">
+								<uui-ref-node name="Priya Shah" detail="Collaborator">
 									<uui-icon slot="icon" name="icon-user"></uui-icon>
 									<uui-action-bar slot="actions"><uui-button label="Make owner" compact><uui-icon name="icon-crown"></uui-icon></uui-button><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
 								</uui-ref-node>
-								<uui-ref-node name="Anders Kristensen" detail="Can view">
+								<uui-ref-node name="Anders Kristensen" detail="Viewer">
 									<uui-icon slot="icon" name="icon-user"></uui-icon>
 									<uui-action-bar slot="actions"><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
 								</uui-ref-node>

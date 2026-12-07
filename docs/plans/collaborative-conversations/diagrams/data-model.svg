@@ -157,7 +157,7 @@ svg { font-family: var(--font); font-size: 13px; }
 <text class="col" x="60" y="131" font-size="13">UserKey</text>
 <text class="type" x="278" y="131">Guid, owner</text>
 <text class="col" x="60" y="153" font-size="13">Contexts</text>
-<text class="type" x="278" y="153">json, was ContextIds</text>
+<text class="type" x="278" y="153">json, max, was ContextIds</text>
 </g>
 <text class="edge-label new" x="296" y="153">changed</text>
 <g class="table">
@@ -210,11 +210,11 @@ svg { font-family: var(--font); font-size: 13px; }
 <text class="type" x="278" y="373">Guid, owner</text>
 <rect x="21" y="380" width="268" height="22" class="row-alt"/>
 <text class="col" x="60" y="395" font-size="13">Contexts</text>
-<text class="type" x="278" y="395">json, was ContextIds</text>
+<text class="type" x="278" y="395">json, max, was ContextIds</text>
 <text class="col" x="60" y="417" font-size="13">ActiveRunUserKey</text>
 <text class="type" x="278" y="417">Guid?</text>
 <rect x="21" y="424" width="268" height="22" class="row-alt"/>
-<text class="col" x="60" y="439" font-size="13">ActiveRunStartedAt</text>
+<text class="col" x="60" y="439" font-size="13">ActiveRunHeartbeatAt</text>
 <text class="type" x="278" y="439">DateTime?</text>
 </g>
 <text class="edge-label new" x="296" y="395">changed</text>

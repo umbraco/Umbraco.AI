@@ -8,24 +8,20 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
 ![Two members send at once: one runs, the other queues](./diagrams/collaborative-run.svg)
 
 > [!IMPORTANT]
-> **3 guesses need your OK.**
+> **1 guess needs your OK.**
 >
 > 1. A tab that opens a chat mid-reply shows "Sam's reply is running…" instead of the partial
 >    text, and shows the full reply when it finishes.\
 >    *If not:* the server buffers each run's events and replays them, which only works when the
 >    tab and the run are on the same server.
-> 2. A run lock older than 10 minutes counts as stale.\
->    *If not:* another timeout.
-> 3. About 40 contexts per chat or project is enough: the column (renamed `Contexts`)
->    stays 4000 characters once each entry also carries who added it.\
->    *If not:* the migration widens the column to unlimited length.
 
 ## Decisions
 
 - **Collaborative is a new `AIConversationShareScopeMode` value (`Collaborative = 2`)** on the
   existing `umbracoAIConversationsShare` table, not a separate members table. One list of who
-  has access, one picker, one revoke path. The stored values don't change; the share picker only
-  relabels them (SPEC).
+  has access, one picker, one revoke path. The stored values don't change. The UI speaks in
+  roles, matching `AIConversationAccessLevel`: Owner, Collaborator (Collaborative) and Viewer
+  (Live or Snapshot), so "Live" is never offered beside "Collaborative" (SPEC).
 - **Projects get their own share table**, with Live and Collaborative only. Snapshot needs one
   cutoff message, and a project has many chats.
 - **Access goes through a new `IAIConversationAccessService`**, which returns `Owner`,
@@ -56,8 +52,12 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   order to reach members on another server. Without one, members on other servers catch up when
   they reopen the chat or reconnect, and the run lock still stops two replies running at once.
 - **One run at a time, with a lock on the conversation row** (`ActiveRunUserKey`,
-  `ActiveRunStartedAt`). `stream-agui` takes it with a conditional update, so it holds across
-  servers, and returns 409 while it's held. This is the only server state for turn-taking.
+  `ActiveRunHeartbeatAt`). `stream-agui` takes it with a conditional update, so it holds across
+  servers, and returns 409 while it's held. This is the only server state for turn-taking. The
+  lock is released when the run ends, fails or the sender disconnects. While a run streams, it
+  refreshes `ActiveRunHeartbeatAt` every 30 seconds; a lock not refreshed for 90 seconds is
+  stale and can be taken, which only happens if a server dies mid-run. Rejected: a fixed
+  timeout (too long to wait after a crash, too short for a long run with many tool calls).
 - **The queue lives in the senders' tabs; the hub keeps a copy to share it.** A tab that sends
   while a reply runs keeps the message and calls the hub's `Queue`; the hub adds it to an
   in-memory list per chat and sends `queueChanged` to the members. When a run ends, the hub sends
@@ -98,11 +98,14 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   a `Contexts` list replacing `ContextIds` (breaks consistency with the rest of the product, and
   an obsolete `IList<Guid>` proxy silently loses `ContextIds.Add(…)`).
 - **Attribution is stored with the list, in one column renamed from `ContextIds` to
-  `Contexts`.** Its JSON changes from `["id"]` to `[{"id":…,"addedBy":…}]`; the migration only
-  renames the column, and the reader accepts both forms, so no data moves. The column and the
-  entity property are internal, so the rename touches no public API, and the name now says what
-  the column holds. List and attribution are one value written together, so they can't drift. Rejected: child tables like
-  resources (a migration that moves data, plus add and remove syncing in the repository, for
+  `Contexts`.** Its JSON changes from `["id"]` to `[{"id":…,"addedBy":…}]`. The migration renames
+  the column and widens it to unlimited length; the reader accepts both forms, so no data moves.
+  The column and the entity property are internal, so the rename touches no public API, and the
+  name now says what the column holds. List and attribution are one value written together, so
+  they can't drift. The wider column matters: at 4000 characters the new form fits about 40
+  contexts, so a chat with more today would fail on its next save. Any limit on contexts is a
+  service rule with its own validation message, never the column size. Rejected: child tables
+  like resources (a migration that moves data, plus add and remove syncing in the repository, for
   data nothing queries) and a second JSON column (two values to keep in step).
 - **The sender is stored on each user message** (`SenderUserKey`); resources store
   `AddedByUserKey`. Rows from before this feature have none, and count as the owner's.
@@ -251,8 +254,9 @@ chat library's new parts only when it opts in).
 One migration, `UmbracoAIConversations_Collaboration`, for SQL Server and SQLite. Tables are
 `umbracoAIConversations<Name>`; the one new table is `ProjectShare`. All new columns allow nulls,
 so existing rows need no backfill: a missing sender or contributor means the owner. The
-`ContextIds` column on `Conversation` and `Project` is renamed to `Contexts`, keeping its type and
-length; only the JSON inside changes for new writes, and old rows are read as they are.
+`ContextIds` column on `Conversation` and `Project` is renamed to `Contexts` and widened to
+unlimited length (`nvarchar(max)` on SQL Server; SQLite has no length limit); only the JSON
+inside changes for new writes, and old rows are read as they are.
 
 SQL Server and SQLite both support the filtered unique index (`WHERE DateRevoked IS NULL`) the
 conversation share table already uses. The run lock's conditional update is a single

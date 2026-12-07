@@ -6,13 +6,6 @@ the AI together, in one chat or across a whole project, and see each other's mes
 AI's replies as they happen. This adds a Collaborative option to the existing share, beside the
 two read-only ones.
 
-> [!IMPORTANT]
-> **1 guess needs your OK.**
->
-> 1. A queued message can be deleted by its sender before it runs, but not edited. To change
->    it, they delete it and send again.\
->    *If not:* the sender can edit it in place until it starts.
-
 ## Why now
 - Collaboration was always the planned next step after read-only sharing.
 - We want to show it at Codegarden 2027.
@@ -27,7 +20,8 @@ two read-only ones.
 - Members see who is typing.
 - One reply runs at a time. A message sent while another reply runs waits in a queue that
   everyone can see, and runs when its turn comes. Like Claude's queued messages, it lives in the
-  sender's open tab: closing the tab drops it.
+  sender's open tab: closing the tab drops it. The sender can delete it, or edit it, which takes
+  it out of the queue and puts its text back in the message box.
 - Every member sees all context, resources and tools attached to the chat or project. Any member
   can attach more; each shows who added it. A member can remove what they added; the owner can
   remove anything. Project instructions stay owner-only.
@@ -62,7 +56,8 @@ two read-only ones.
 - **Attachments the sender can't see.** Content and media resources are fetched with the
   sender's own browse permission, so they're left out of a run the sender couldn't read. Other
   resource types and reusable contexts have no such check. Earlier replies can still quote
-  content the sender can't open, as with read-only sharing.
+  content the sender can't open, as with read-only sharing. On v19, knowledge sets come with the
+  agent, which only the owner picks; a search during a member's run must run as that member.
 - **MCP calls under the sender's identity.** An MCP server only knows the credential we send.
   A shared key per server would make every member look the same, which breaks the rule.
 

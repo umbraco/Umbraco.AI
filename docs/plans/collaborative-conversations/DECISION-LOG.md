@@ -85,3 +85,19 @@
 - **2026-12-07** — The stored column is renamed from `ContextIds` to `Contexts`, since it now
   holds ids with who added them. Internal only; the public `ContextIds` is unchanged. Killed: a
   second `ContextAttributions` column, and keeping the old column name.
+
+## Review round 3 (PR #854)
+
+- **2026-12-07** — Spec guesses agreed by the user.
+- **2026-12-07** — A queued message can be edited: edit takes it out of the queue and puts its text
+  back in the message box. Was: delete only.
+- **2026-12-07** — The run lock uses a heartbeat (refreshed every 30 seconds, stale after 90).
+  Killed: a fixed 10-minute timeout.
+- **2026-12-07** — The `Contexts` column is widened to unlimited length; any limit is a service
+  rule with its own message. Killed: keeping 4000 characters, which would break saves on chats
+  with more than about 40 contexts.
+- **2026-12-07** — The share picker asks for a **Role**, Collaborator or Viewer, and for Viewer
+  an **Updates** choice, Live or Snapshot. Lists show Owner, Collaborator, Viewer, Viewer
+  (snapshot). Killed: "Can chat" / "Can view" (round 1).
+- **2026-12-07** — On v19, knowledge sets come with the agent (owner's choice); a knowledge search
+  during a member's run runs as that member. Nothing to attribute per member.

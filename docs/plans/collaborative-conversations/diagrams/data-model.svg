@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="960" height="740" viewBox="0 0 960 740">
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="900" viewBox="0 0 960 900">
 <style id="theme"><![CDATA[
 /* Diagram styles: the neutral theme (colour variables, light and dark), then the shapes that use them. */
 svg {
@@ -145,7 +145,7 @@ svg { font-family: var(--font); font-size: 13px; }
 ]]></style>
 <defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="arrowhead" d="M0,0 L10,5 L0,10 z"/></marker>
 <marker id="arrow-new" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="8" markerHeight="8" orient="auto-start-reverse"><path class="arrowhead new" d="M0,0 L10,5 L0,10 z"/></marker></defs>
-<rect class="bg" width="960" height="740"/>
+<rect class="bg" width="960" height="900"/>
 <g class="table">
 <rect x="30" y="60" width="270" height="104" rx="6" class="shape"/>
 <path d="M36,60 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
@@ -156,10 +156,10 @@ svg { font-family: var(--font); font-size: 13px; }
 <rect x="31" y="116" width="268" height="22" class="row-alt"/>
 <text class="col" x="70" y="131" font-size="13">UserKey</text>
 <text class="type" x="288" y="131">Guid, owner</text>
-<text class="col" x="70" y="153" font-size="13">ContextAttributions</text>
-<text class="type" x="288" y="153">json?</text>
+<text class="col" x="70" y="153" font-size="13">ContextIds</text>
+<text class="type" x="288" y="153">json, dropped</text>
 </g>
-<text class="edge-label new" x="306" y="153">new</text>
+<text class="edge-label new" x="306" y="153">drop</text>
 <g class="table">
 <rect x="340" y="60" width="270" height="148" rx="6" class="shape"/>
 <path d="M346,60 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
@@ -196,84 +196,141 @@ svg { font-family: var(--font); font-size: 13px; }
 </g>
 <text class="edge-label new" x="926" y="153">new</text>
 <g class="table">
-<rect x="30" y="330" width="270" height="170" rx="6" class="shape"/>
-<path d="M36,330 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
-<text class="head-text" x="42" y="350">Conversation</text>
-<text class="pk" x="42" y="379">PK</text>
-<text class="col keycol" x="70" y="379" font-size="13">Id</text>
-<text class="type" x="288" y="379">Guid</text>
-<rect x="31" y="386" width="268" height="22" class="row-alt"/>
-<text class="fk" x="42" y="401">FK</text>
-<text class="col keycol" x="70" y="401" font-size="13">ProjectId</text>
-<text class="type" x="288" y="401">Guid?</text>
-<text class="col" x="70" y="423" font-size="13">UserKey</text>
-<text class="type" x="288" y="423">Guid, owner</text>
-<rect x="31" y="430" width="268" height="22" class="row-alt"/>
-<text class="col" x="70" y="445" font-size="13">ContextAttributions</text>
-<text class="type" x="288" y="445">json?</text>
-<text class="col" x="70" y="467" font-size="13">ActiveRunUserKey</text>
-<text class="type" x="288" y="467">Guid?</text>
-<rect x="31" y="474" width="268" height="22" class="row-alt"/>
-<text class="col" x="70" y="489" font-size="13">ActiveRunStartedAt</text>
-<text class="type" x="288" y="489">DateTime?</text>
+<rect x="30" y="380" width="270" height="170" rx="6" class="shape"/>
+<path d="M36,380 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
+<text class="head-text" x="42" y="400">Conversation</text>
+<text class="pk" x="42" y="429">PK</text>
+<text class="col keycol" x="70" y="429" font-size="13">Id</text>
+<text class="type" x="288" y="429">Guid</text>
+<rect x="31" y="436" width="268" height="22" class="row-alt"/>
+<text class="fk" x="42" y="451">FK</text>
+<text class="col keycol" x="70" y="451" font-size="13">ProjectId</text>
+<text class="type" x="288" y="451">Guid?</text>
+<text class="col" x="70" y="473" font-size="13">UserKey</text>
+<text class="type" x="288" y="473">Guid, owner</text>
+<rect x="31" y="480" width="268" height="22" class="row-alt"/>
+<text class="col" x="70" y="495" font-size="13">ContextIds</text>
+<text class="type" x="288" y="495">json, dropped</text>
+<text class="col" x="70" y="517" font-size="13">ActiveRunUserKey</text>
+<text class="type" x="288" y="517">Guid?</text>
+<rect x="31" y="524" width="268" height="22" class="row-alt"/>
+<text class="col" x="70" y="539" font-size="13">ActiveRunStartedAt</text>
+<text class="type" x="288" y="539">DateTime?</text>
 </g>
-<text class="edge-label new" x="306" y="445">new</text>
-<text class="edge-label new" x="306" y="467">new</text>
-<text class="edge-label new" x="306" y="489">new</text>
+<text class="edge-label new" x="306" y="495">drop</text>
+<text class="edge-label new" x="306" y="517">new</text>
+<text class="edge-label new" x="306" y="539">new</text>
 <g class="table">
-<rect x="340" y="330" width="270" height="126" rx="6" class="shape"/>
-<path d="M346,330 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
-<text class="head-text" x="352" y="350">Share</text>
-<text class="pk" x="352" y="379">PK</text>
-<text class="col keycol" x="380" y="379" font-size="13">Id</text>
-<text class="type" x="598" y="379">Guid</text>
-<rect x="341" y="386" width="268" height="22" class="row-alt"/>
-<text class="fk" x="352" y="401">FK</text>
-<text class="col keycol" x="380" y="401" font-size="13">ConversationId</text>
-<text class="type" x="598" y="401">Guid</text>
-<text class="col" x="380" y="423" font-size="13">SharedWithUserKey</text>
-<text class="type" x="598" y="423">Guid</text>
-<rect x="341" y="430" width="268" height="22" class="row-alt"/>
-<text class="col" x="380" y="445" font-size="13">ScopeMode</text>
-<text class="type" x="598" y="445">+ Collaborative</text>
+<rect x="340" y="380" width="270" height="126" rx="6" class="shape"/>
+<path d="M346,380 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
+<text class="head-text" x="352" y="400">Share</text>
+<text class="pk" x="352" y="429">PK</text>
+<text class="col keycol" x="380" y="429" font-size="13">Id</text>
+<text class="type" x="598" y="429">Guid</text>
+<rect x="341" y="436" width="268" height="22" class="row-alt"/>
+<text class="fk" x="352" y="451">FK</text>
+<text class="col keycol" x="380" y="451" font-size="13">ConversationId</text>
+<text class="type" x="598" y="451">Guid</text>
+<text class="col" x="380" y="473" font-size="13">SharedWithUserKey</text>
+<text class="type" x="598" y="473">Guid</text>
+<rect x="341" y="480" width="268" height="22" class="row-alt"/>
+<text class="col" x="380" y="495" font-size="13">ScopeMode</text>
+<text class="type" x="598" y="495">+ Collaborative</text>
 </g>
-<text class="edge-label new" x="616" y="445">changed</text>
+<text class="edge-label new" x="616" y="495">changed</text>
 <g class="table">
-<rect x="650" y="330" width="270" height="104" rx="6" class="shape"/>
-<path d="M656,330 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
-<text class="head-text" x="662" y="350">ConversationResource</text>
-<text class="pk" x="662" y="379">PK</text>
-<text class="col keycol" x="690" y="379" font-size="13">Id</text>
-<text class="type" x="908" y="379">Guid</text>
-<rect x="651" y="386" width="268" height="22" class="row-alt"/>
-<text class="fk" x="662" y="401">FK</text>
-<text class="col keycol" x="690" y="401" font-size="13">ConversationId</text>
-<text class="type" x="908" y="401">Guid</text>
-<text class="col" x="690" y="423" font-size="13">AddedByUserKey</text>
-<text class="type" x="908" y="423">Guid?</text>
+<rect x="650" y="380" width="270" height="104" rx="6" class="shape"/>
+<path d="M656,380 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
+<text class="head-text" x="662" y="400">ConversationResource</text>
+<text class="pk" x="662" y="429">PK</text>
+<text class="col keycol" x="690" y="429" font-size="13">Id</text>
+<text class="type" x="908" y="429">Guid</text>
+<rect x="651" y="436" width="268" height="22" class="row-alt"/>
+<text class="fk" x="662" y="451">FK</text>
+<text class="col keycol" x="690" y="451" font-size="13">ConversationId</text>
+<text class="type" x="908" y="451">Guid</text>
+<text class="col" x="690" y="473" font-size="13">AddedByUserKey</text>
+<text class="type" x="908" y="473">Guid?</text>
 </g>
-<text class="edge-label new" x="926" y="423">new</text>
+<text class="edge-label new" x="926" y="473">new</text>
 <g class="table">
-<rect x="30" y="600" width="270" height="104" rx="6" class="shape"/>
-<path d="M36,600 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
-<text class="head-text" x="42" y="620">Message</text>
-<text class="pk" x="42" y="649">PK</text>
-<text class="col keycol" x="70" y="649" font-size="13">Id</text>
-<text class="type" x="288" y="649">Guid</text>
-<rect x="31" y="656" width="268" height="22" class="row-alt"/>
-<text class="fk" x="42" y="671">FK</text>
-<text class="col keycol" x="70" y="671" font-size="13">ConversationId</text>
-<text class="type" x="288" y="671">Guid</text>
-<text class="col" x="70" y="693" font-size="13">SenderUserKey</text>
-<text class="type" x="288" y="693">Guid?</text>
+<rect x="30" y="680" width="270" height="104" rx="6" class="shape"/>
+<path d="M36,680 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
+<text class="head-text" x="42" y="700">Message</text>
+<text class="pk" x="42" y="729">PK</text>
+<text class="col keycol" x="70" y="729" font-size="13">Id</text>
+<text class="type" x="288" y="729">Guid</text>
+<rect x="31" y="736" width="268" height="22" class="row-alt"/>
+<text class="fk" x="42" y="751">FK</text>
+<text class="col keycol" x="70" y="751" font-size="13">ConversationId</text>
+<text class="type" x="288" y="751">Guid</text>
+<text class="col" x="70" y="773" font-size="13">SenderUserKey</text>
+<text class="type" x="288" y="773">Guid?</text>
 </g>
-<text class="edge-label new" x="306" y="693">new</text>
+<text class="edge-label new" x="306" y="773">new</text>
+<g class="table">
+<rect x="340" y="680" width="270" height="148" rx="6" class="shape"/>
+<path d="M346,680 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
+<text class="head-text" x="352" y="700">QueuedMessage</text>
+<text class="pk" x="352" y="729">PK</text>
+<text class="col keycol" x="380" y="729" font-size="13">Id</text>
+<text class="type" x="598" y="729">Guid, AG-UI id</text>
+<rect x="341" y="736" width="268" height="22" class="row-alt"/>
+<text class="fk" x="352" y="751">FK</text>
+<text class="col keycol" x="380" y="751" font-size="13">ConversationId</text>
+<text class="type" x="598" y="751">Guid</text>
+<text class="col" x="380" y="773" font-size="13">SenderUserKey</text>
+<text class="type" x="598" y="773">Guid</text>
+<rect x="341" y="780" width="268" height="22" class="row-alt"/>
+<text class="col" x="380" y="795" font-size="13">Content</text>
+<text class="type" x="598" y="795">json</text>
+<text class="col" x="380" y="817" font-size="13">DateQueued</text>
+<text class="type" x="598" y="817">DateTime</text>
+</g>
+<text class="edge-label new" x="598" y="674" text-anchor="end">new table</text>
+<g class="table">
+<rect x="650" y="680" width="270" height="126" rx="6" class="shape"/>
+<path d="M656,680 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
+<text class="head-text" x="662" y="700">ConversationContext</text>
+<text class="fk" x="662" y="729">FK</text>
+<text class="col keycol" x="690" y="729" font-size="13">ConversationId</text>
+<text class="type" x="908" y="729">Guid</text>
+<rect x="651" y="736" width="268" height="22" class="row-alt"/>
+<text class="col" x="690" y="751" font-size="13">ContextId</text>
+<text class="type" x="908" y="751">Guid</text>
+<text class="col" x="690" y="773" font-size="13">AddedByUserKey</text>
+<text class="type" x="908" y="773">Guid?</text>
+<rect x="651" y="780" width="268" height="22" class="row-alt"/>
+<text class="col" x="690" y="795" font-size="13">SortOrder</text>
+<text class="type" x="908" y="795">int</text>
+</g>
+<text class="edge-label new" x="908" y="674" text-anchor="end">new table</text>
+<g class="table">
+<rect x="650" y="190" width="270" height="126" rx="6" class="shape"/>
+<path d="M656,190 h258 a6,6 0 0 1 6,6 v24 h-270 v-24 a6,6 0 0 1 6,-6 z" class="head"/>
+<text class="head-text" x="662" y="210">ProjectContext</text>
+<text class="fk" x="662" y="239">FK</text>
+<text class="col keycol" x="690" y="239" font-size="13">ProjectId</text>
+<text class="type" x="908" y="239">Guid</text>
+<rect x="651" y="246" width="268" height="22" class="row-alt"/>
+<text class="col" x="690" y="261" font-size="13">ContextId</text>
+<text class="type" x="908" y="261">Guid</text>
+<text class="col" x="690" y="283" font-size="13">AddedByUserKey</text>
+<text class="type" x="908" y="283">Guid?</text>
+<rect x="651" y="290" width="268" height="22" class="row-alt"/>
+<text class="col" x="690" y="305" font-size="13">SortOrder</text>
+<text class="type" x="908" y="305">int</text>
+</g>
+<text class="edge-label new" x="908" y="184" text-anchor="end">new table</text>
 <path class="edge new" d="M300,116 H336" marker-end="url(#arrow-new)"/>
 <path class="edge" d="M230,60 V30 H785 V56" marker-end="url(#arrow)"/>
-<path class="edge" d="M90,164 V326" marker-end="url(#arrow)"/>
+<path class="edge" d="M90,164 V376" marker-end="url(#arrow)"/>
 <text class="edge-label" x="98" y="220">ProjectId</text>
-<path class="edge" d="M300,386 H336" marker-end="url(#arrow)"/>
-<path class="edge" d="M230,330 V306 H785 V326" marker-end="url(#arrow)"/>
-<path class="edge" d="M90,500 V596" marker-end="url(#arrow)"/>
-<g class="legend"><rect class="shape" x="340" y="704" width="44" height="18" rx="4"/><text x="362" y="717">new</text></g><text class="legend-label" x="392" y="717">added or changed by this feature. Arrows point from parent to child.</text>
+<path class="edge" d="M300,436 H336" marker-end="url(#arrow)"/>
+<path class="edge" d="M230,380 V356 H785 V376" marker-end="url(#arrow)"/>
+<path class="edge" d="M90,550 V676" marker-end="url(#arrow)"/>
+<path class="edge new" d="M250,164 V250 H646" marker-end="url(#arrow-new)"/>
+<path class="edge new" d="M250,550 V600 H785 V676" marker-end="url(#arrow-new)"/>
+<path class="edge new" d="M475,600 V676" marker-end="url(#arrow-new)"/>
+<g class="legend"><rect class="shape" x="340" y="864" width="44" height="18" rx="4"/><text x="362" y="877">new</text></g><text class="legend-label" x="392" y="877">added or changed by this feature. Arrows point from parent to child.</text>
 </svg>

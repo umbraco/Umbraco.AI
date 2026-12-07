@@ -41,3 +41,30 @@
   the old owner's key first, so old messages don't move to the new owner.
 - **2026-12-07** — Treated the brief's 11 guesses as agreed when the user said "Continue".
 - **2026-12-07** — Other members' messages use Umbraco pink (`--uui-color-current`), at the user's request. Was: neutral `--uui-color-surface-emphasis`.
+
+## Review round 1 (PR #854)
+
+- **2026-12-07** — Ships on CMS 17, 18 and 19 together. Was: 17 and 18.
+- **2026-12-07** — The owner who leaves either hands over or stops sharing, which removes
+  everyone and keeps the chat or project theirs. Was: must hand over.
+- **2026-12-07** — Sending while a reply runs queues the message, shown greyed like a pending
+  message; its sender can delete it but not edit it. Killed: blocking send with a 409 toast.
+- **2026-12-07** — A queued message runs from its sender's own tab when its turn comes
+  (`yourTurn`), sent to `stream-agui` with the queue id as its AG-UI message id. Killed: the server
+  running it on the sender's behalf (frontend tools and approvals live in their browser).
+- **2026-12-07** — Who attached a context moves to child tables (`ConversationContext`,
+  `ProjectContext`); `ContextIds` stays, obsolete, proxying to the new `Contexts`. Killed: the
+  JSON `ContextAttributions` column (two lists to keep in step).
+- **2026-12-07** — The share picker says "Can chat" or "Can view", and "Can view" asks whether it
+  includes new messages. Stored values unchanged. Killed: showing Snapshot, Live and Collaborative
+  side by side, where "Live" reads like the collaborative one.
+- **2026-12-07** — No limit on shares. Was: 20.
+- **2026-12-07** — Member rows use the standard entity-actions menu (Make owner, Change access,
+  Remove); handing over uses core's user picker with a `pickableFilter`. Killed: a crown button
+  and a custom "choose an owner" list.
+- **2026-12-07** — The stream endpoint stays plain AG-UI: no new request fields; sender name in
+  the user message's `name`; typing, queue and members are hub messages, not AG-UI events.
+- **2026-12-07** — Tabs reconcile to the saved messages by message id on `runFinished`, a `seq`
+  gap, or reconnect; `Watch` returns the active run and queue.
+- **2026-12-07** — A new chat in a shared project appears for every member as soon as its first
+  message is saved, with no reload.

@@ -2,9 +2,9 @@
 
 | File | In one line | Needs you |
 |---|---|---|
-| ✅ [Brief](./BRIEF.md) | New "Collaborative" share: several people chat with the AI together | 11 guesses |
-| ✅ [Architecture](./ARCHITECTURE.md) | New share mode; SSE for the sender, own SignalR hub fans out | 5 guesses |
-| ✅ [Spec](./SPEC.md) | Endpoints, hub events, 14 rules, 7 mockups | 7 guesses |
+| ✅ [Brief](./BRIEF.md) | New "Collaborative" share: several people chat with the AI together | 1 guess |
+| ✅ [Architecture](./ARCHITECTURE.md) | New share mode; SSE for the sender, own SignalR hub fans out; a queue, not a block | 3 guesses |
+| ✅ [Spec](./SPEC.md) | Endpoints, hub events, 17 rules, 7 mockups | 5 guesses |
 | ⬜ [Stories](./STORIES.md) | | |
 | ⬜ [Plan](./PLAN.md) | | |
 

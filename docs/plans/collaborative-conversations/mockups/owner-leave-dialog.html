@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  collaborative-conversations: the owner leaving: they must hand ownership to a collaborator first.
+  collaborative-conversations: the owner leaving: hand over to a collaborator (opens the user picker), or stop sharing.
   Built from docs/mockups/starters/copilot-workspace.html and the shipped share-conversations
   mockups. Shared styles live in collaborative-conversations.css.
 -->
@@ -34,18 +34,15 @@
 	<div class="modal-backdrop"></div>
 	<div class="modal-dialog">
 		<uui-dialog>
-			<uui-dialog-layout class="uui-text" headline="Choose a new owner">
-				<p>You own <strong>Checkout redirects to /cart after payment</strong>. Pick who takes it over before you leave. They'll be able to add and remove people.</p>
-				<uui-ref-list>
-					<uui-ref-node name="Jo Lindqvist" detail="Collaborative" selectable selected>
-						<uui-icon slot="icon" name="icon-user"></uui-icon>
-					</uui-ref-node>
-					<uui-ref-node name="Priya Shah" detail="Collaborative" selectable>
-						<uui-icon slot="icon" name="icon-user"></uui-icon>
-					</uui-ref-node>
-				</uui-ref-list>
+			<uui-dialog-layout class="uui-text" headline="Leave conversation">
+				<p>You own <strong>Checkout redirects to /cart after payment</strong>, so you can't just leave it.</p>
+				<ul>
+					<li><strong>Hand over</strong> to a collaborator. They can add and remove people, and you can stay as a collaborator or leave.</li>
+					<li><strong>Stop sharing</strong> removes Jo Lindqvist, Priya Shah and Anders Kristensen. The chat stays yours, and their messages stay in it.</li>
+				</ul>
 				<uui-button slot="actions" label="Cancel">Cancel</uui-button>
-				<uui-button slot="actions" look="primary" color="danger" label="Make owner and leave">Make owner and leave</uui-button>
+				<uui-button slot="actions" look="secondary" color="danger" label="Stop sharing">Stop sharing</uui-button>
+				<uui-button slot="actions" look="primary" label="Hand over…">Hand over…</uui-button>
 			</uui-dialog-layout>
 		</uui-dialog>
 	</div>

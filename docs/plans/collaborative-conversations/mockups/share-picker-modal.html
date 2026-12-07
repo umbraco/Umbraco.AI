@@ -1,6 +1,6 @@
 <!doctype html>
 <!--
-  collaborative-conversations: the existing share picker with the new Collaborative mode selected.
+  collaborative-conversations: the share picker with access split into "Can chat" and "Can view", and "Can view" selected.
   Built from docs/mockups/starters/copilot-workspace.html and the shipped share-conversations
   mockups. Shared styles live in collaborative-conversations.css.
 -->
@@ -47,9 +47,14 @@
 						</uui-ref-node>
 					</div>
 					<div class="share-field">
-						<uui-label>Mode</uui-label>
-						<div class="description">Collaborative: they can send messages and attach context. Everything they send runs with their own permissions.</div>
-						<uui-select id="mode-select" label="Mode"></uui-select>
+						<uui-label>Access</uui-label>
+						<div class="description">Can view: they can read the chat but not send messages or change it.</div>
+						<uui-select id="access-select" label="Access"></uui-select>
+					</div>
+					<div class="share-field">
+						<uui-label>Includes</uui-label>
+						<div class="description">New messages too: they see the chat as it carries on.</div>
+						<uui-select id="includes-select" label="Includes"></uui-select>
 					</div>
 					<div class="share-field share-disclosure">
 						<uui-icon name="icon-alert"></uui-icon>
@@ -70,10 +75,13 @@
 	</aside>
 	<script type="module">
 		customElements.whenDefined('uui-select').then(() => {
-			document.getElementById('mode-select').options = [
-				{ name: "Snapshot — frozen at today's messages", value: 'snapshot' },
-				{ name: 'Live — keeps including new messages', value: 'live' },
-				{ name: 'Collaborative — can send messages too', value: 'collaborative', selected: true },
+			document.getElementById('access-select').options = [
+				{ name: 'Can chat — send messages and attach context', value: 'collaborative' },
+				{ name: 'Can view — read only', value: 'view', selected: true },
+			];
+			document.getElementById('includes-select').options = [
+				{ name: 'New messages too', value: 'live', selected: true },
+				{ name: 'Only messages so far', value: 'snapshot' },
 			];
 		});
 	</script>

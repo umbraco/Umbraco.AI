@@ -20,7 +20,6 @@ internal static class AIMessageEntityFactory
         OutputTokens = entity.OutputTokens,
         DateCreated = entity.DateCreated,
         AgentId = entity.AgentId,
-        SenderUserKey = entity.SenderUserKey,
     };
 
     /// <summary>
@@ -41,6 +40,5 @@ internal static class AIMessageEntityFactory
         OutputTokens = domain.OutputTokens,
         DateCreated = dateCreated,
         AgentId = domain.AgentId,
-        SenderUserKey = domain.SenderUserKey,
     };
 }

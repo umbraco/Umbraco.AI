@@ -33,9 +33,6 @@ internal class AIMessageEntity
     /// </summary>
     public Guid? AgentId { get; set; }
 
-    /// <summary>The backoffice user who sent a user message, or null.</summary>
-    public Guid? SenderUserKey { get; set; }
-
     /// <summary>
     /// Serialized M.E.AI <c>ChatMessage</c> (via <c>AIJsonUtilities.DefaultOptions</c>) — the durable
     /// content record (text, attachments, reasoning, tool calls/results, approvals).

@@ -38,23 +38,10 @@ internal class AIConversationEntity
     public Guid? ProfileId { get; set; }
 
     /// <summary>
-    /// JSON-serialized array of the <c>AIContext</c> references attached to this conversation only,
-    /// each with who attached it (<c>[{"id":…,"addedBy":…}]</c>, see <see cref="AttachedContextsJson"/>).
-    /// Older rows hold a plain id array (<c>["…"]</c>), which is still read. Was <c>ContextIds</c>.
+    /// JSON-serialized array of referenced <c>AIContext</c> ids attached to this conversation only
+    /// (mirrors <c>AIProjectEntity.ContextIds</c>).
     /// </summary>
-    public string? Contexts { get; set; }
-
-    /// <summary>
-    /// The backoffice user whose run currently holds this conversation's run lock, or null when no
-    /// run is in progress. Only one run per conversation at a time.
-    /// </summary>
-    public Guid? ActiveRunUserKey { get; set; }
-
-    /// <summary>
-    /// When the running request last refreshed the run lock. A lock without a heartbeat for long
-    /// enough is stale (its server died mid-run) and can be taken by the next run.
-    /// </summary>
-    public DateTime? ActiveRunHeartbeatAt { get; set; }
+    public string? ContextIds { get; set; }
 
     /// <summary>
     /// Whether the conversation is pinned.

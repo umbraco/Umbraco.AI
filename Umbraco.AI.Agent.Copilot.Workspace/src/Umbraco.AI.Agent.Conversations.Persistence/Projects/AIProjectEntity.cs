@@ -32,11 +32,9 @@ internal class AIProjectEntity
     public Guid UserKey { get; set; }
 
     /// <summary>
-    /// JSON-serialized array of the referenced <c>AIContext</c>s, each with who attached it
-    /// (<c>[{"id":…,"addedBy":…}]</c>, see <see cref="Conversations.AttachedContextsJson"/>). Older rows
-    /// hold a plain id array, which is still read. Was <c>ContextIds</c>.
+    /// JSON-serialized array of referenced <c>AIContext</c> ids (the "attach a context" mechanism).
     /// </summary>
-    public string? Contexts { get; set; }
+    public string? ContextIds { get; set; }
 
     /// <summary>
     /// Creation timestamp.

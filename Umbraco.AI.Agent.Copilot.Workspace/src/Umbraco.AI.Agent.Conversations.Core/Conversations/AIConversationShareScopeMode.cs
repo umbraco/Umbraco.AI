@@ -8,10 +8,4 @@ public enum AIConversationShareScopeMode
 
     /// <summary>All messages, including ones added after the share was created.</summary>
     Live = 1,
-
-    /// <summary>
-    /// All messages, and the recipient can take part: send messages, which run with the
-    /// recipient's own permissions, and attach contexts and resources.
-    /// </summary>
-    Collaborative = 2,
 }

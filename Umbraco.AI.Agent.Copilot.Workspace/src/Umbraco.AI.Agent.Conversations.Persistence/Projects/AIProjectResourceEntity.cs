@@ -46,7 +46,4 @@ internal class AIProjectResourceEntity
     /// Injection mode (Always / OnDemand), stored as its integer value.
     /// </summary>
     public int InjectionMode { get; set; }
-
-    /// <summary>The backoffice user who attached the resource, or null for older rows.</summary>
-    public Guid? AddedByUserKey { get; set; }
 }

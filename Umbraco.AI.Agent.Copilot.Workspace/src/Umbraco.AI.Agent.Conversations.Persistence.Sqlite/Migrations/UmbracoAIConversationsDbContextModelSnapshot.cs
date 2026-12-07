@@ -23,17 +23,12 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<DateTime?>("ActiveRunHeartbeatAt")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid?>("ActiveRunUserKey")
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("AgentIdOrAlias")
                         .HasMaxLength(255)
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Contexts")
+                    b.Property<string>("ContextIds")
+                        .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("DateCreated")
@@ -91,9 +86,6 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Sqlite.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid?>("AddedByUserKey")
                         .HasColumnType("TEXT");
 
                     b.Property<Guid>("ConversationId")
@@ -208,9 +200,6 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Sqlite.Migrations
                         .HasColumnType("INTEGER")
                         .HasDefaultValue(1);
 
-                    b.Property<Guid?>("SenderUserKey")
-                        .HasColumnType("TEXT");
-
                     b.Property<int>("Sequence")
                         .HasColumnType("INTEGER");
 
@@ -228,7 +217,8 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<string>("Contexts")
+                    b.Property<string>("ContextIds")
+                        .HasMaxLength(4000)
                         .HasColumnType("TEXT");
 
                     b.Property<DateTime>("DateCreated")
@@ -270,9 +260,6 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Sqlite.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("TEXT");
 
-                    b.Property<Guid?>("AddedByUserKey")
-                        .HasColumnType("TEXT");
-
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("TEXT");
@@ -307,41 +294,6 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Sqlite.Migrations
                     b.HasIndex("ProjectId");
 
                     b.ToTable("umbracoAIConversationsProjectResource", (string)null);
-                });
-
-            modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Projects.AIProjectShareEntity", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime?>("DateRevoked")
-                        .HasColumnType("TEXT");
-
-                    b.Property<DateTime>("DateShared")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("ProjectId")
-                        .HasColumnType("TEXT");
-
-                    b.Property<int>("ScopeMode")
-                        .HasColumnType("INTEGER");
-
-                    b.Property<Guid>("SharedByUserKey")
-                        .HasColumnType("TEXT");
-
-                    b.Property<Guid>("SharedWithUserKey")
-                        .HasColumnType("TEXT");
-
-                    b.HasKey("Id");
-
-                    b.HasIndex("SharedWithUserKey");
-
-                    b.HasIndex("ProjectId", "SharedWithUserKey")
-                        .IsUnique()
-                        .HasFilter("DateRevoked IS NULL");
-
-                    b.ToTable("umbracoAIConversationsProjectShare", (string)null);
                 });
 
             modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Conversations.AIConversationEntity", b =>
@@ -380,15 +332,6 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Sqlite.Migrations
                 });
 
             modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Projects.AIProjectResourceEntity", b =>
-                {
-                    b.HasOne("Umbraco.AI.Agent.Conversations.Persistence.Projects.AIProjectEntity", null)
-                        .WithMany()
-                        .HasForeignKey("ProjectId")
-                        .OnDelete(DeleteBehavior.Cascade)
-                        .IsRequired();
-                });
-
-            modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Projects.AIProjectShareEntity", b =>
                 {
                     b.HasOne("Umbraco.AI.Agent.Conversations.Persistence.Projects.AIProjectEntity", null)
                         .WithMany()

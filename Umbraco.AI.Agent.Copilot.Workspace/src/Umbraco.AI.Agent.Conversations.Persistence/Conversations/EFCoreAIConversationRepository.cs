@@ -1,5 +1,4 @@
 using Microsoft.EntityFrameworkCore;
-
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
@@ -177,7 +176,7 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
             entity.ProjectId = conversation.ProjectId;
             entity.ProfileId = conversation.ProfileId;
             entity.AgentIdOrAlias = conversation.AgentIdOrAlias;
-            entity.Contexts = _factory.BuildEntity(conversation).Contexts;
+            entity.ContextIds = _factory.BuildEntity(conversation).ContextIds;
             entity.IsPinned = conversation.IsPinned;
             entity.IsArchived = conversation.IsArchived;
             entity.DateModified = DateTime.UtcNow;

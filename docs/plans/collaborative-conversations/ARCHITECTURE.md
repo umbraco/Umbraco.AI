@@ -16,8 +16,8 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
 >    tab and the run are on the same server.
 > 2. A run lock older than 10 minutes counts as stale.\
 >    *If not:* another timeout.
-> 3. About 40 contexts per chat or project is enough: the `ContextIds` column stays 4000
->    characters once each entry also carries who added it.\
+> 3. About 40 contexts per chat or project is enough: the column (renamed `Contexts`)
+>    stays 4000 characters once each entry also carries who added it.\
 >    *If not:* the migration widens the column to unlimited length.
 
 ## Decisions
@@ -97,9 +97,11 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   (`contextId`, `addedByUserKey`, `addedByName`). Nothing is renamed or made obsolete. Rejected:
   a `Contexts` list replacing `ContextIds` (breaks consistency with the rest of the product, and
   an obsolete `IList<Guid>` proxy silently loses `ContextIds.Add(…)`).
-- **Attribution is stored in the existing `ContextIds` column**, which changes from `["id"]` to
-  `[{"id":…,"addedBy":…}]`. The reader accepts both forms, so no data moves. List and
-  attribution are one value written together, so they can't drift. Rejected: child tables like
+- **Attribution is stored with the list, in one column renamed from `ContextIds` to
+  `Contexts`.** Its JSON changes from `["id"]` to `[{"id":…,"addedBy":…}]`; the migration only
+  renames the column, and the reader accepts both forms, so no data moves. The column and the
+  entity property are internal, so the rename touches no public API, and the name now says what
+  the column holds. List and attribution are one value written together, so they can't drift. Rejected: child tables like
   resources (a migration that moves data, plus add and remove syncing in the repository, for
   data nothing queries) and a second JSON column (two values to keep in step).
 - **The sender is stored on each user message** (`SenderUserKey`); resources store
@@ -158,7 +160,7 @@ Umbraco.AI.Agent.Copilot.Workspace/src/
 │   │   ├── IAIProjectShareService.cs             # share, list, revoke, leave, stop, transfer
 │   │   └── AIProjectShareCreatedNotification.cs  # new: seam for the email
 │   └── AIAttachedResource.cs                     # adds AddedByUserKey
-├── Umbraco.AI.Agent.Conversations.Persistence/   # entities, repositories; ContextIds reader
+├── Umbraco.AI.Agent.Conversations.Persistence/   # entities, repositories; Contexts column reader
 ├── Umbraco.AI.Agent.Conversations.Persistence.SqlServer/Migrations/
 │   └── UmbracoAIConversations_Collaboration      # one migration, both providers
 ├── Umbraco.AI.Agent.Conversations.Persistence.Sqlite/Migrations/
@@ -248,8 +250,9 @@ chat library's new parts only when it opts in).
 
 One migration, `UmbracoAIConversations_Collaboration`, for SQL Server and SQLite. Tables are
 `umbracoAIConversations<Name>`; the one new table is `ProjectShare`. All new columns allow nulls,
-so existing rows need no backfill: a missing sender or contributor means the owner. `ContextIds`
-keeps its type and length; only the JSON inside changes, and old rows are read as they are.
+so existing rows need no backfill: a missing sender or contributor means the owner. The
+`ContextIds` column on `Conversation` and `Project` is renamed to `Contexts`, keeping its type and
+length; only the JSON inside changes for new writes, and old rows are read as they are.
 
 SQL Server and SQLite both support the filtered unique index (`WHERE DateRevoked IS NULL`) the
 conversation share table already uses. The run lock's conditional update is a single

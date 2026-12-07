@@ -82,3 +82,6 @@
   that leaves the owner in place. Killed: stop sharing as a way to leave (round 1).
 - **2026-12-07** — Row buttons in "Shared with" are entity actions shown as icon buttons; Make
   owner keeps its crown. The list has no owner-specific code. Killed: the "…" menu (round 1).
+- **2026-12-07** — The stored column is renamed from `ContextIds` to `Contexts`, since it now
+  holds ids with who added them. Internal only; the public `ContextIds` is unchanged. Killed: a
+  second `ContextAttributions` column, and keeping the old column name.

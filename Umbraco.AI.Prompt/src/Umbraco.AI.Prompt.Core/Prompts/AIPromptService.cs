@@ -409,6 +409,14 @@ internal sealed class AIPromptService : IAIPromptService, IAIPromptUnrestrictedR
             runtimeContext.SetValue(CoreConstants.ContextKeys.ContextIdsOverride, options.ContextIdsOverride);
         }
 
+        // Knowledge sets are opt-in: only the prompt's assigned sets (or the caller's override) reach the
+        // KnowledgeSetContextResolver.
+        runtimeContext.SetValue(CoreConstants.ContextKeys.KnowledgeSetIds, prompt.KnowledgeSetIds);
+        if (options.KnowledgeSetIdsOverride is not null)
+        {
+            runtimeContext.SetValue(CoreConstants.ContextKeys.KnowledgeSetIdsOverride, options.KnowledgeSetIdsOverride);
+        }
+
         // Set guardrail IDs override in runtime context for guardrail resolvers to pick up
         if (options.GuardrailIdsOverride is not null)
         {

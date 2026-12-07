@@ -191,6 +191,41 @@ public class AIAgentVersionableEntityAdapterTests
         changes.ShouldContain(c => c.Path == "StarterPrompts");
     }
 
+    [Fact]
+    public void CompareVersions_WithConfigChanges_ReportsEachChangedSetting()
+    {
+        var from = CreateAgent([]);
+        from.Config = new AIStandardAgentConfig { KnowledgeSetIds = ["engage"], Instructions = "Be brief" };
+        var to = CreateAgent([]);
+        to.ProfileId = from.ProfileId;
+        to.Config = new AIStandardAgentConfig
+        {
+            KnowledgeSetIds = ["engage", "commerce"],
+            Instructions = "Be brief",
+            AllowedToolIds = ["content-get"],
+        };
+
+        var changes = _adapter.CompareVersions(from, to);
+
+        changes.Select(c => c.Path).ShouldBe(["Config.knowledgeSetIds", "Config.allowedToolIds"], ignoreOrder: true);
+        var knowledge = changes.Single(c => c.Path == "Config.knowledgeSetIds");
+        knowledge.OldValue.ShouldBe("engage");
+        knowledge.NewValue.ShouldBe("engage, commerce");
+        changes.Single(c => c.Path == "Config.allowedToolIds").OldValue.ShouldBe("(none)");
+    }
+
+    [Fact]
+    public void CompareVersions_WithIdenticalConfig_ReportsNoConfigChange()
+    {
+        var from = CreateAgent([]);
+        from.Config = new AIStandardAgentConfig { KnowledgeSetIds = ["engage"], Instructions = "Be brief" };
+        var to = CreateAgent([]);
+        to.ProfileId = from.ProfileId;
+        to.Config = new AIStandardAgentConfig { KnowledgeSetIds = ["engage"], Instructions = "Be brief" };
+
+        _adapter.CompareVersions(from, to).ShouldBeEmpty();
+    }
+
     private static AIAgent CreateAgent(IReadOnlyList<AIStarterPrompt> starterPrompts)
         => new()
         {

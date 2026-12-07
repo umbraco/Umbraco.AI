@@ -108,6 +108,6 @@ public class AgentTestRunUsageLimitTests
             TestFeatureConfig = JsonSerializer.SerializeToElement(new { message = "Hello" }),
         };
 
-        return feature.ExecuteAsync(test, 1, null, null, null, CancellationToken.None);
+        return feature.ExecuteAsync(test, 1, AITestRunOverrides.None, CancellationToken.None);
     }
 }

@@ -6,6 +6,7 @@ export default {
         manageDescription: "Create, edit and delete prompts, and choose which user groups can use them",
     },
     uaiPrompt: {
+        knowledgeSetsDescription: "Knowledge sets this prompt can look up when executing",
         deleteConfirm: "Are you sure you want to delete this prompt?",
         bulkDeleteConfirm: (count: number) => `Are you sure you want to delete ${count} prompt(s)?`,
         previewTitle: "Prompt Preview",

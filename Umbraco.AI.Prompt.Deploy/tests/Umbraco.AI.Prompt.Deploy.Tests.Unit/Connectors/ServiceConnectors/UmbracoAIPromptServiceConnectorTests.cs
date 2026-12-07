@@ -141,6 +141,48 @@ public class UmbracoAIPromptServiceConnectorTests
     }
 
     [Fact]
+    public async Task GetArtifactAsync_WithKnowledgeSets_CopiesThemWithoutDependencies()
+    {
+        var prompt = new AIPrompt
+        {
+            Alias = "test-prompt",
+            Name = "Test Prompt",
+            Instructions = "Test instructions",
+            KnowledgeSetIds = ["engage", "commerce"],
+        };
+
+        var artifact = await _connector.GetArtifactAsync(new GuidUdi("umbraco-ai-prompt", prompt.Id), prompt);
+
+        artifact.ShouldNotBeNull();
+        artifact.KnowledgeSetIds.ShouldBe(["engage", "commerce"]);
+        artifact.Dependencies.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ProcessAsync_WithKnowledgeSets_SavesThem()
+    {
+        var saved = CaptureSave();
+        var state = NewState([]);
+        state.Artifact.KnowledgeSetIds = ["engage"];
+
+        await _connector.ProcessAsync(state, Mock.Of<IDeployContext>(), 3);
+
+        saved().ShouldNotBeNull().KnowledgeSetIds.ShouldBe(["engage"]);
+    }
+
+    [Fact]
+    public async Task ProcessAsync_ArtifactWithoutKnowledgeSets_SavesAnEmptyList()
+    {
+        var saved = CaptureSave();
+        var state = NewState([]);
+        state.Artifact.KnowledgeSetIds = null!; // An artifact written before the property existed
+
+        await _connector.ProcessAsync(state, Mock.Of<IDeployContext>(), 3);
+
+        saved().ShouldNotBeNull().KnowledgeSetIds.ShouldBeEmpty();
+    }
+
+    [Fact]
     public async Task GetArtifactAsync_WithoutProfile_CreatesArtifactWithNullProfileUdi()
     {
         // Arrange

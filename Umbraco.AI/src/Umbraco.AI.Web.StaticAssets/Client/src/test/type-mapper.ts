@@ -22,6 +22,7 @@ export const UaiTestTypeMapper = {
             testTargetId: response.testTargetId || "",
             profileId: (response as any).profileId ?? null,
             contextIds: (response as any).contextIds ?? [],
+            knowledgeSetIds: response.knowledgeSetIds ?? [],
             testFeatureConfig: (response.testFeatureConfig as Record<string, any>) || null,
             graders: response.graders,
             variations: ((response as any).variations ?? []).map((v: any) => ({
@@ -31,6 +32,7 @@ export const UaiTestTypeMapper = {
                 profileId: v.profileId ?? null,
                 runCount: v.runCount ?? null,
                 contextIds: v.contextIds ?? null,
+                knowledgeSetIds: v.knowledgeSetIds ?? null,
                 testFeatureConfig: v.testFeatureConfig ?? null,
             } as UaiTestVariation)),
             runCount: response.runCount,
@@ -94,6 +96,7 @@ export const UaiTestTypeMapper = {
             testTargetId: model.testTargetId,
             profileId: model.profileId || undefined,
             contextIds: model.contextIds.length > 0 ? model.contextIds : undefined,
+            knowledgeSetIds: model.knowledgeSetIds.length > 0 ? model.knowledgeSetIds : undefined,
             testFeatureConfig: model.testFeatureConfig,
             graders: model.graders,
             variations: model.variations.length > 0 ? model.variations.map(v => ({
@@ -103,6 +106,7 @@ export const UaiTestTypeMapper = {
                 profileId: v.profileId || undefined,
                 runCount: v.runCount ?? undefined,
                 contextIds: v.contextIds ?? undefined,
+                knowledgeSetIds: v.knowledgeSetIds ?? undefined,
                 testFeatureConfig: v.testFeatureConfig ?? undefined,
             })) : undefined,
             runCount: model.runCount,
@@ -118,6 +122,7 @@ export const UaiTestTypeMapper = {
             testTargetId: model.testTargetId,
             profileId: model.profileId || undefined,
             contextIds: model.contextIds.length > 0 ? model.contextIds : undefined,
+            knowledgeSetIds: model.knowledgeSetIds.length > 0 ? model.knowledgeSetIds : undefined,
             testFeatureConfig: model.testFeatureConfig,
             graders: model.graders,
             variations: model.variations.length > 0 ? model.variations.map(v => ({
@@ -127,6 +132,7 @@ export const UaiTestTypeMapper = {
                 profileId: v.profileId || undefined,
                 runCount: v.runCount ?? undefined,
                 contextIds: v.contextIds ?? undefined,
+                knowledgeSetIds: v.knowledgeSetIds ?? undefined,
                 testFeatureConfig: v.testFeatureConfig ?? undefined,
             })) : undefined,
             runCount: model.runCount,

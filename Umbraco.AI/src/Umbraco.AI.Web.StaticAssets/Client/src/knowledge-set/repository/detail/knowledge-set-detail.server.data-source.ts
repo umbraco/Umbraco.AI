@@ -7,7 +7,7 @@ import type { UaiKnowledgeSetDetailModel, UaiKnowledgeSetItemContentModel } from
 /**
  * Server data source for fetching knowledge set details and item content.
  *
- * Read-only — knowledge sets are code-defined and auto-active, so there is no create/update/delete.
+ * Read-only — knowledge sets are code-defined and read-only, so there is no create/update/delete.
  */
 export class UaiKnowledgeSetDetailServerDataSource {
     #host: UmbControllerHost;

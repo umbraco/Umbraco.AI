@@ -68,11 +68,11 @@ public class PromptTestFeature : AITestFeatureBase<PromptTestFeatureConfig>
     public override async Task<AITestTranscript> ExecuteAsync(
         AITest test,
         int runNumber,
-        Guid? profileIdOverride,
-        IEnumerable<Guid>? contextIdsOverride,
-        IEnumerable<Guid>? guardrailIdsOverride,
+        AITestRunOverrides overrides,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(overrides);
+
         // Resolve test feature config (resolves $Config app-settings references and validates)
         var config = ResolveTestFeatureConfig(test);
         if (config == null)
@@ -108,9 +108,10 @@ public class PromptTestFeature : AITestFeatureBase<PromptTestFeatureConfig>
             var options = new AIPromptExecutionOptions
             {
                 ValidateScope = false,
-                ProfileIdOverride = profileIdOverride,
-                ContextIdsOverride = contextIdsOverride?.ToList(),
-                GuardrailIdsOverride = guardrailIdsOverride?.ToList()
+                ProfileIdOverride = overrides.ProfileId,
+                ContextIdsOverride = overrides.ContextIds,
+                GuardrailIdsOverride = overrides.GuardrailIds,
+                KnowledgeSetIdsOverride = overrides.KnowledgeSetIds
             };
 
             result = await _promptService.ExecutePromptAsync(promptId, request, options, cancellationToken);

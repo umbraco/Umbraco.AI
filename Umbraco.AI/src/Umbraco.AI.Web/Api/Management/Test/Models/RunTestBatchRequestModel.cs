@@ -30,4 +30,10 @@ public class RunTestBatchRequestModel
     /// Allows testing specific guardrail configurations.
     /// </summary>
     public IEnumerable<Guid>? GuardrailIdsOverride { get; set; }
+
+    /// <summary>
+    /// Optional knowledge set IDs to override for all tests in the batch.
+    /// Allows comparing answers with and without specific knowledge.
+    /// </summary>
+    public IEnumerable<string>? KnowledgeSetIdsOverride { get; set; }
 }

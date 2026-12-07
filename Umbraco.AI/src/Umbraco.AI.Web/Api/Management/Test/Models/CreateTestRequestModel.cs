@@ -48,6 +48,11 @@ public class CreateTestRequestModel
     public IReadOnlyList<Guid>? ContextIds { get; set; }
 
     /// <summary>
+    /// Optional default knowledge set IDs for test execution. Empty or null uses the target's own.
+    /// </summary>
+    public IReadOnlyList<string>? KnowledgeSetIds { get; set; }
+
+    /// <summary>
     /// Test feature configuration as JsonElement.
     /// Structure depends on the test feature's ConfigType.
     /// </summary>

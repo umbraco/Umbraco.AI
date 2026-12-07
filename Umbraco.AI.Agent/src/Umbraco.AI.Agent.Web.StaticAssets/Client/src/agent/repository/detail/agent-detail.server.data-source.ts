@@ -44,6 +44,7 @@ export class UaiAgentDetailServerDataSource implements UmbDetailDataSource<UaiAg
                     : {
                           $type: "standard",
                           contextIds: [],
+                          knowledgeSetIds: [],
                           instructions: null,
                           allowedToolIds: [],
                           allowedToolScopeIds: [],

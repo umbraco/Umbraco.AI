@@ -81,6 +81,19 @@ public class AIAgentConfigSerializerTests
     }
 
     [Fact]
+    public void Deserialize_StandardConfig_KnowledgeSetIds_RoundTrip_AndOldJsonDefaultsToEmpty()
+    {
+        var json = AIAgentConfigSerializer.Serialize(new AIStandardAgentConfig { KnowledgeSetIds = ["engage"] });
+
+        var roundTripped = (AIStandardAgentConfig)AIAgentConfigSerializer.Deserialize(AIAgentType.Standard, json)!;
+        var fromOldJson = (AIStandardAgentConfig)AIAgentConfigSerializer.Deserialize(
+            AIAgentType.Standard, """{"instructions":"x"}""")!;
+
+        roundTripped.KnowledgeSetIds.ShouldBe(["engage"]);
+        fromOldJson.KnowledgeSetIds.ShouldBeEmpty();
+    }
+
+    [Fact]
     public void Deserialize_StandardConfig_RoundTrips()
     {
         var original = new AIStandardAgentConfig

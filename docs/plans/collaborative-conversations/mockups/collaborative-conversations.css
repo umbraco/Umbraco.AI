@@ -27,8 +27,8 @@
 /* Attribution line, copied from Agent.UI message.element.ts .agent-attribution */
 .cw-attribution { font-size: 0.75rem; color: var(--uui-color-text-alt); opacity: 0.8; display: flex; align-items: center; gap: var(--uui-size-space-1); } /* mockup-ok: Agent.UI message.element.ts .agent-attribution */
 
-/* proposed: another member's message keeps the user-message shape, in a neutral emphasis colour */
-.cw-msg.user.other .cw-bubble { background: var(--uui-color-surface-emphasis); color: var(--uui-color-text); } /* mockup-ok: proposed, UUI surface-emphasis token */
+/* proposed: another member's message keeps the user-message shape, in Umbraco pink (the "current" colour) */
+.cw-msg.user.other .cw-bubble { background: var(--uui-color-current); color: var(--uui-color-current-contrast); } /* mockup-ok: proposed, UUI current (Umbraco pink) token */
 
 /* proposed: typing indicator and "someone else's reply is running" line above the composer */
 .cw-activity { flex: none; max-width: 860px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 var(--uui-size-layout-1) var(--uui-size-space-2); display: flex; align-items: center; gap: var(--uui-size-space-2); font-size: 0.75rem; color: var(--uui-color-text-alt); } /* mockup-ok: proposed, same type as .agent-attribution */

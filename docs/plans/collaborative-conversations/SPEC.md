@@ -3,8 +3,7 @@
 > [!IMPORTANT]
 > **7 guesses need your OK.**
 >
-> 1. Other people's messages stay on the right like your own, with their name above and a
->    neutral `--uui-color-surface-emphasis` background (see the chat mockup).\
+> 1. Other people's messages stay on the right like your own, with their name above.\
 >    *If not:* other people's messages go on the left, beside the AI's replies.
 > 2. Only the owner renames the chat, picks its agent, and pins or archives it. Members can't
 >    change the agent.\
@@ -144,6 +143,8 @@ Opens from "Shared with me", or from a shared project in the sidebar.
 
 - The sidebar row and the project row carry the "shared" entity sign. Its label for a member is
   "Shared by \<owner\>", for the owner "Shared".
+- Other people's messages use Umbraco pink: `--uui-color-current` background with
+  `--uui-color-current-contrast` text. Your own keep `--uui-color-selected`.
 - A member's composer, contexts and resources work as for the owner, except the agent picker,
   which is read-only.
 

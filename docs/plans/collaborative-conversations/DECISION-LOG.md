@@ -40,3 +40,4 @@
 - **2026-12-07** — A null sender or contributor means the owner; on a transfer they're filled with
   the old owner's key first, so old messages don't move to the new owner.
 - **2026-12-07** — Treated the brief's 11 guesses as agreed when the user said "Continue".
+- **2026-12-07** — Other members' messages use Umbraco pink (`--uui-color-current`), at the user's request. Was: neutral `--uui-color-surface-emphasis`.

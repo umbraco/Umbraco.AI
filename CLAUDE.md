@@ -479,14 +479,19 @@ All extension methods in `Umbraco.AI.Extensions` namespace (or product-specific:
 Never break a public API. When a new method replaces an old one, keep the old signature and have it
 **proxy to the new method**, resolving any new parameters via service locator (e.g.
 `StaticServiceProvider.Instance.GetRequiredService<T>()`). Mark the old method `[Obsolete]` with the
-message `"Will be removed in vX."`, where **X = highest stable release + 2**, the same on every
-active line (with 18 the highest stable release, that's `"Will be removed in v20."`; a pre-release
-major such as a v19 beta doesn't count). Say what replaces it first when there is something
+message `"Will be removed in vX."`, where **X = the newest stable major the obsoletion ships in,
++ 2**. A major still in pre-release counts if the change will ship in its stable release. Use the
+same X on every line the change is ported to: an obsoletion ported to 17 and 18 says
+`"Will be removed in v20."` on both, while one that ships only in v19 says
+`"Will be removed in v21."`. Say what replaces it first when there is something
 (`"Use X instead. Will be removed in v20."`), and always name a version, never "a future version".
 If a newer line has already removed the member, name that version instead (the 1.x-era members
 removed in v19 say `"Will be removed in v19."` on v17 and v18).
-This gives consumers at least two major versions to migrate, and keeps a backported obsoletion
-identical to the original.
+This gives consumers at least two major versions to migrate from the first stable release that
+warns them, and keeps a backported obsoletion identical to the original.
+
+A member that has only ever shipped in a pre-release needs no obsoletion: change or remove it
+directly, since no one can depend on it yet.
 
 ### Backoffice UI: mirror an existing editor, don't hand-roll
 

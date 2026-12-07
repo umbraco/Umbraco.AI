@@ -7,7 +7,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
 
 ## Core
 
-- [ ] **T1** - story: S1 (1, 2), S2 (3), S4 (7), S5 (1, 4), S7 (1). Domain and storage. Add
+- [x] **T1** - story: S1 (1, 2), S2 (3), S4 (7), S5 (1, 4), S7 (1). Domain and storage. Add
   `AIConversationShareScopeMode.Collaborative = 2`; `AIMessage.SenderUserKey`;
   `AIAttachedResource.AddedByUserKey`; `AIConversation.ContextAddedBy` and
   `AIProject.ContextAddedBy` (context id to user key); `AIProjectShare` (same shape as

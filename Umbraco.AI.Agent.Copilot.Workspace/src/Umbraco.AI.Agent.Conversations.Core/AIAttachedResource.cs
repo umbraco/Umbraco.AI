@@ -36,4 +36,11 @@ public sealed class AIAttachedResource
 
     /// <summary>Determines how and when this resource is included in AI operations.</summary>
     public AIContextResourceInjectionMode InjectionMode { get; set; } = AIContextResourceInjectionMode.Always;
+
+    /// <summary>
+    /// The backoffice user who attached this resource. Set by the service on save, never trusted from
+    /// a caller. Null for resources attached before collaborative sharing existed, which count as the
+    /// owner's.
+    /// </summary>
+    public Guid? AddedByUserKey { get; set; }
 }

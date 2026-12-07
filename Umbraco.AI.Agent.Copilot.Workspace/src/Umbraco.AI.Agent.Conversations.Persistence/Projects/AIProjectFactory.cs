@@ -1,6 +1,6 @@
-using System.Text.Json;
 using Umbraco.AI.Agent.Conversations.Core;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
+using Umbraco.AI.Agent.Conversations.Persistence.Conversations;
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.EditableModels;
@@ -26,22 +26,28 @@ internal sealed class AIProjectFactory
         _resourceTypes = resourceTypes;
     }
 
-    public AIProject BuildDomain(AIProjectEntity entity, IEnumerable<AIProjectResourceEntity> resources) => new()
+    public AIProject BuildDomain(AIProjectEntity entity, IEnumerable<AIProjectResourceEntity> resources)
     {
-        Id = entity.Id,
-        Name = entity.Name,
-        Description = entity.Description,
-        Instructions = entity.Instructions,
-        UserKey = entity.UserKey,
-        ContextIds = DeserializeContextIds(entity.ContextIds),
-        Resources = resources
-            .OrderBy(r => r.SortOrder)
-            .Select(BuildResourceDomain)
-            .ToList(),
-        DateCreated = entity.DateCreated,
-        DateModified = entity.DateModified,
-        Version = entity.Version,
-    };
+        (IList<Guid> contextIds, IDictionary<Guid, Guid> contextAddedBy) = AttachedContextsJson.Deserialize(entity.Contexts);
+
+        return new AIProject
+        {
+            Id = entity.Id,
+            Name = entity.Name,
+            Description = entity.Description,
+            Instructions = entity.Instructions,
+            UserKey = entity.UserKey,
+            ContextIds = contextIds,
+            ContextAddedBy = contextAddedBy,
+            Resources = resources
+                .OrderBy(r => r.SortOrder)
+                .Select(BuildResourceDomain)
+                .ToList(),
+            DateCreated = entity.DateCreated,
+            DateModified = entity.DateModified,
+            Version = entity.Version,
+        };
+    }
 
     public AIProjectEntity BuildEntity(AIProject project) => new()
     {
@@ -50,7 +56,7 @@ internal sealed class AIProjectFactory
         Description = project.Description,
         Instructions = project.Instructions,
         UserKey = project.UserKey,
-        ContextIds = SerializeContextIds(project.ContextIds),
+        Contexts = AttachedContextsJson.Serialize(project.ContextIds, project.ContextAddedBy),
         DateCreated = project.DateCreated,
         DateModified = project.DateModified,
         Version = project.Version,
@@ -61,7 +67,7 @@ internal sealed class AIProjectFactory
         entity.Name = project.Name;
         entity.Description = project.Description;
         entity.Instructions = project.Instructions;
-        entity.ContextIds = SerializeContextIds(project.ContextIds);
+        entity.Contexts = AttachedContextsJson.Serialize(project.ContextIds, project.ContextAddedBy);
         entity.DateModified = project.DateModified;
         entity.Version = project.Version;
         // UserKey and DateCreated are intentionally not updated.
@@ -77,6 +83,7 @@ internal sealed class AIProjectFactory
         SortOrder = resource.SortOrder,
         Settings = SerializeSettings(resource),
         InjectionMode = (int)resource.InjectionMode,
+        AddedByUserKey = resource.AddedByUserKey,
     };
 
     public void UpdateResourceEntity(AIProjectResourceEntity entity, AIAttachedResource resource)
@@ -87,6 +94,7 @@ internal sealed class AIProjectFactory
         entity.SortOrder = resource.SortOrder;
         entity.Settings = SerializeSettings(resource);
         entity.InjectionMode = (int)resource.InjectionMode;
+        entity.AddedByUserKey = resource.AddedByUserKey;
     }
 
     private AIAttachedResource BuildResourceDomain(AIProjectResourceEntity entity)
@@ -104,6 +112,7 @@ internal sealed class AIProjectFactory
             SortOrder = entity.SortOrder,
             Settings = settings,
             InjectionMode = (AIContextResourceInjectionMode)entity.InjectionMode,
+            AddedByUserKey = entity.AddedByUserKey,
         };
     }
 
@@ -116,25 +125,5 @@ internal sealed class AIProjectFactory
 
         AIEditableModelSchema? schema = _resourceTypes.GetById(resource.ResourceTypeId)?.GetSettingsSchema();
         return _serializer.Serialize(resource.Settings, schema) ?? string.Empty;
-    }
-
-    private static string? SerializeContextIds(IList<Guid> contextIds)
-        => contextIds.Count == 0 ? null : JsonSerializer.Serialize(contextIds);
-
-    private static IList<Guid> DeserializeContextIds(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<Guid>>(json) ?? [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
     }
 }

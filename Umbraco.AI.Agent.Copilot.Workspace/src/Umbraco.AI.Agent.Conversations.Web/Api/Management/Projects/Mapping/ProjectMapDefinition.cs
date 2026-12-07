@@ -49,7 +49,7 @@ internal sealed class ProjectMapDefinition : IMapDefinition
         target.InjectionMode = source.InjectionMode.ToString();
     }
 
-    // Umbraco.Code.MapAll -Id -UserKey -DateCreated -DateModified -Version
+    // Umbraco.Code.MapAll -Id -UserKey -DateCreated -DateModified -Version -ContextAddedBy
     private static void MapFromRequest(ProjectRequestModel source, AIProject target, MapperContext context)
     {
         target.Name = source.Name;
@@ -59,7 +59,8 @@ internal sealed class ProjectMapDefinition : IMapDefinition
         target.Resources = context.MapEnumerable<ContextResourceModel, AIAttachedResource>(source.Resources);
     }
 
-    // Umbraco.Code.MapAll
+    // AddedByUserKey is set by the service from the acting user, never taken from a caller.
+    // Umbraco.Code.MapAll -AddedByUserKey
     private static void MapFromRequest(ContextResourceModel source, AIAttachedResource target, MapperContext context)
     {
         target.Id = source.Id;

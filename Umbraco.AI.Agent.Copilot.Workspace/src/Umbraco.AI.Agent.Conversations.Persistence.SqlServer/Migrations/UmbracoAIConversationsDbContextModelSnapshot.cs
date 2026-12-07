@@ -28,13 +28,18 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<DateTime?>("ActiveRunHeartbeatAt")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("ActiveRunUserKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("AgentIdOrAlias")
                         .HasMaxLength(255)
                         .HasColumnType("nvarchar(255)");
 
-                    b.Property<string>("ContextIds")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
+                    b.Property<string>("Contexts")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("DateCreated")
                         .HasColumnType("datetime2");
@@ -91,6 +96,9 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                 {
                     b.Property<Guid>("Id")
                         .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("AddedByUserKey")
                         .HasColumnType("uniqueidentifier");
 
                     b.Property<Guid>("ConversationId")
@@ -205,6 +213,9 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                         .HasColumnType("int")
                         .HasDefaultValue(1);
 
+                    b.Property<Guid?>("SenderUserKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<int>("Sequence")
                         .HasColumnType("int");
 
@@ -222,9 +233,8 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
-                    b.Property<string>("ContextIds")
-                        .HasMaxLength(4000)
-                        .HasColumnType("nvarchar(4000)");
+                    b.Property<string>("Contexts")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<DateTime>("DateCreated")
                         .HasColumnType("datetime2");
@@ -265,6 +275,9 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uniqueidentifier");
 
+                    b.Property<Guid?>("AddedByUserKey")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<string>("Description")
                         .HasMaxLength(1000)
                         .HasColumnType("nvarchar(1000)");
@@ -299,6 +312,41 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                     b.HasIndex("ProjectId");
 
                     b.ToTable("umbracoAIConversationsProjectResource", (string)null);
+                });
+
+            modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Projects.AIProjectShareEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<DateTime?>("DateRevoked")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime>("DateShared")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid>("ProjectId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("ScopeMode")
+                        .HasColumnType("int");
+
+                    b.Property<Guid>("SharedByUserKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("SharedWithUserKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("SharedWithUserKey");
+
+                    b.HasIndex("ProjectId", "SharedWithUserKey")
+                        .IsUnique()
+                        .HasFilter("DateRevoked IS NULL");
+
+                    b.ToTable("umbracoAIConversationsProjectShare", (string)null);
                 });
 
             modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Conversations.AIConversationEntity", b =>
@@ -337,6 +385,15 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                 });
 
             modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Projects.AIProjectResourceEntity", b =>
+                {
+                    b.HasOne("Umbraco.AI.Agent.Conversations.Persistence.Projects.AIProjectEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ProjectId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Projects.AIProjectShareEntity", b =>
                 {
                     b.HasOne("Umbraco.AI.Agent.Conversations.Persistence.Projects.AIProjectEntity", null)
                         .WithMany()

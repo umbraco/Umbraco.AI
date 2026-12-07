@@ -206,4 +206,44 @@ public interface IAITestService
         return RunTestsByTagsAsync(tags, overrides.ProfileId, overrides.ContextIds, overrides.GuardrailIds, cancellationToken);
 #pragma warning restore CS0618
     }
+
+    /// <summary>
+    /// Executes a test with no overrides and returns per-variation execution results.
+    /// Same as calling <see cref="RunTestAsync(Guid, AITestRunOverrides, Guid?, CancellationToken)"/>
+    /// with <see cref="AITestRunOverrides.None"/>. The cancellation token is required so a call with no
+    /// overrides can't be confused with the obsolete overload; it becomes optional once that is removed.
+    /// </summary>
+    /// <param name="testId">The test ID to execute.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Execution result with per-variation metrics and aggregate metrics.</returns>
+    Task<AITestExecutionResult> RunTestAsync(Guid testId, CancellationToken cancellationToken)
+        => RunTestAsync(testId, AITestRunOverrides.None, null, cancellationToken);
+
+    /// <summary>
+    /// Executes multiple tests in batch with no overrides and returns execution results for each.
+    /// Same as calling <see cref="RunTestBatchAsync(IEnumerable{Guid}, AITestRunOverrides, CancellationToken)"/>
+    /// with <see cref="AITestRunOverrides.None"/>. The cancellation token is required so a call with no
+    /// overrides can't be confused with the obsolete overload; it becomes optional once that is removed.
+    /// </summary>
+    /// <param name="testIds">The test IDs to execute.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Dictionary of test ID to execution result.</returns>
+    Task<IDictionary<Guid, AITestExecutionResult>> RunTestBatchAsync(
+        IEnumerable<Guid> testIds,
+        CancellationToken cancellationToken)
+        => RunTestBatchAsync(testIds, AITestRunOverrides.None, cancellationToken);
+
+    /// <summary>
+    /// Executes all tests with the specified tags with no overrides and returns execution results for each.
+    /// Same as calling <see cref="RunTestsByTagsAsync(IEnumerable{string}, AITestRunOverrides, CancellationToken)"/>
+    /// with <see cref="AITestRunOverrides.None"/>. The cancellation token is required so a call with no
+    /// overrides can't be confused with the obsolete overload; it becomes optional once that is removed.
+    /// </summary>
+    /// <param name="tags">The tags to filter tests by. Tests must have ALL specified tags.</param>
+    /// <param name="cancellationToken">Cancellation token.</param>
+    /// <returns>Dictionary of test ID to execution result.</returns>
+    Task<IDictionary<Guid, AITestExecutionResult>> RunTestsByTagsAsync(
+        IEnumerable<string> tags,
+        CancellationToken cancellationToken)
+        => RunTestsByTagsAsync(tags, AITestRunOverrides.None, cancellationToken);
 }

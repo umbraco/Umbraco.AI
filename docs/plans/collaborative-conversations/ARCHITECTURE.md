@@ -228,7 +228,7 @@ Client/src/
 │   ├── entity-actions/leave.action.ts            # new
 │   └── message-mapper.ts                         # changed: maps senderUserKey to sender
 ├── project/
-│   ├── workspace/…                               # changed: "Shared with" property
+│   ├── workspace/…                               # changed: "Shared with" box, right column
 │   └── entity-actions/leave-project.action.ts    # new
 └── sidebar/sidebar.context.ts                    # changed: applies projectChanged live
 ```

@@ -62,3 +62,37 @@
 .cw-msg.queued .cw-bubble { opacity: 0.55; } /* mockup-ok: proposed, same bubble colours at reduced opacity */
 .cw-msg.queued .cw-attribution uui-button { --uui-button-height: 20px; } /* mockup-ok: proposed, compact delete in the attribution line */
 
+
+/* Project editor: details on the left, "Shared with" in a fixed right column, the same grid as
+   core's user group editor (umb-user-group-details-workspace-view: 1fr 350px). */
+.body-layout > .main.cw-split {
+	display: grid;
+	grid-template-columns: 1fr 350px; /* mockup-ok: core user group editor column width */
+	gap: var(--uui-size-layout-1);
+	align-items: start;
+}
+
+@media (max-width: 1100px) { /* mockup-ok: column drops below on narrow screens */
+	.body-layout > .main.cw-split {
+		grid-template-columns: 1fr;
+	}
+}
+
+.body-layout > .main.cw-split > uui-box {
+	margin-top: 0;
+}
+
+.cw-members .description {
+	color: var(--uui-color-text-alt);
+	margin-bottom: var(--uui-size-space-3);
+}
+
+.cw-members .choose {
+	width: 100%;
+}
+
+.cw-members-footer {
+	border-top: 1px solid var(--uui-color-divider);
+	margin-top: var(--uui-size-space-5);
+	padding-top: var(--uui-size-space-4);
+}

@@ -217,12 +217,18 @@ Opens from "Choose" in the "Shared with" section, as today.
 
 ## Project sharing
 
-The project editor's Details box gains "Shared with" as its first property.
+The project editor's Details view becomes two columns, like core's user group editor (Users
+box on the right): the Details box on the left, and a "Shared with" box in a 350px right
+column. On narrow screens the box drops below Details.
 
 ![Project editor with Shared with](./mockups/project-sharing.png)
 
 [Mockup source](./mockups/project-sharing.html)
 
+- The "Shared with" box holds the description line, the share rows (name, with the role as
+  the detail line), Choose, and Stop sharing at the bottom for the owner. Row buttons are the
+  same `uai:share` entity actions as on a chat.
+- Members see the box without Choose, Stop sharing or row buttons.
 - Members open the same editor read-only, except Contexts and Resources (R2, R14). The Save
   button saves attachments only.
 - A member's "…" menu on the project has Leave project. The owner's has Leave project, which

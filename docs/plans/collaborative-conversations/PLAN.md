@@ -159,7 +159,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   depends-on: T15
 
 - [ ] **T21** - **wire: project sharing into the editor and sidebar.** story: S7 (2, 3, 5).
-  "Shared with" property on the project editor; members get a read-only editor except contexts
+  "Shared with" box in a right-hand column of the project editor (core user group layout); members get a read-only editor except contexts
   and resources; sidebar applies `projectChanged` and `accessRemoved` live.
   Acceptance: vitest for the sidebar handler; build passes.
   depends-on: T17, T18, T20

@@ -1,6 +1,7 @@
 <!doctype html>
 <!--
-  collaborative-conversations: the project editor gains a "Shared with" property. Owner view.
+  collaborative-conversations: the project editor gains a "Shared with" box in a right-hand column,
+  like the members box in core's user group editor. Owner view.
   Built from docs/mockups/starters/copilot-workspace.html and the shipped share-conversations
   mockups. Shared styles live in collaborative-conversations.css.
 -->
@@ -68,31 +69,8 @@
 						</uui-tab-group>
 					</div>
 				</div>
-				<div class="main">
+				<div class="main cw-split">
 					<uui-box class="group" headline="Details">
-						<div class="property">
-							<div>
-								<uui-label>Shared with</uui-label>
-								<div class="description">Collaborators see every chat in this project and can start new ones.</div>
-							</div>
-							<div class="picker">
-								<uui-ref-list>
-										<uui-ref-node name="Jo Lindqvist" detail="Collaborator">
-											<uui-icon slot="icon" name="icon-user"></uui-icon>
-											<uui-action-bar slot="actions"><uui-button label="Make owner" compact><uui-icon name="icon-crown"></uui-icon></uui-button><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
-										</uui-ref-node>
-										<uui-ref-node name="Priya Shah" detail="Collaborator">
-											<uui-icon slot="icon" name="icon-user"></uui-icon>
-											<uui-action-bar slot="actions"><uui-button label="Make owner" compact><uui-icon name="icon-crown"></uui-icon></uui-button><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
-										</uui-ref-node>
-										<uui-ref-node name="Anders Kristensen" detail="Viewer">
-											<uui-icon slot="icon" name="icon-user"></uui-icon>
-											<uui-action-bar slot="actions"><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
-										</uui-ref-node>
-								</uui-ref-list>
-								<uui-button class="choose" look="placeholder" label="Choose">Choose</uui-button>
-							</div>
-						</div>
 						<div class="property">
 							<div><uui-label>Description</uui-label></div>
 							<div><uui-input label="Description" value="Copy and landing pages for the spring sale"></uui-input></div>
@@ -131,6 +109,27 @@
 								</uui-ref-list>
 								<uui-button class="choose" look="placeholder" label="Add">+ Add</uui-button>
 							</div>
+						</div>
+					</uui-box>
+					<uui-box class="cw-members" headline="Shared with">
+						<div class="description">Collaborators see every chat in this project and can start new ones.</div>
+						<uui-ref-list>
+										<uui-ref-node name="Jo Lindqvist" detail="Collaborator">
+											<uui-icon slot="icon" name="icon-user"></uui-icon>
+											<uui-action-bar slot="actions"><uui-button label="Make owner" compact><uui-icon name="icon-crown"></uui-icon></uui-button><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
+										</uui-ref-node>
+										<uui-ref-node name="Priya Shah" detail="Collaborator">
+											<uui-icon slot="icon" name="icon-user"></uui-icon>
+											<uui-action-bar slot="actions"><uui-button label="Make owner" compact><uui-icon name="icon-crown"></uui-icon></uui-button><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
+										</uui-ref-node>
+										<uui-ref-node name="Anders Kristensen" detail="Viewer">
+											<uui-icon slot="icon" name="icon-user"></uui-icon>
+											<uui-action-bar slot="actions"><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
+										</uui-ref-node>
+								</uui-ref-list>
+						<uui-button class="choose" look="placeholder" label="Choose">Choose</uui-button>
+						<div class="cw-members-footer">
+							<uui-button look="secondary" color="danger" label="Stop sharing">Stop sharing</uui-button>
 						</div>
 					</uui-box>
 				</div>

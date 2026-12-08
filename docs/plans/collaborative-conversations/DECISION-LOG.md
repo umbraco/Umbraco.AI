@@ -114,3 +114,7 @@
   spec pass, matching the existing xUnit and vitest suites. (feature-plan, agent)
 - **2026-12-07** — No demo site in the cloud session, so smoke checks are the integration tests
   and real builds; a click-through on a demo site is left for review. (feature-plan, agent)
+- **2026-12-08** — The project editor shows "Shared with" as its own box in a right-hand
+  column, the same layout as core's user group editor and its Users box. Killed: a "Shared
+  with" property at the top of the Details box, which made the member list read like another
+  attachment.

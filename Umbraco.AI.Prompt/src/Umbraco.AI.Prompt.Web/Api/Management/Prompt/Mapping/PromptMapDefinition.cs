@@ -60,6 +60,7 @@ internal class PromptMapDefinition(IShortStringHelper shortStringHelper) : IMapD
         target.AllowedUserGroupIds = source.AllowedUserGroupIds?.Distinct().ToList() ?? [];
         target.IsActive = true;
         target.IncludeEntityContext = source.IncludeEntityContext;
+        target.IncludePersonalContext = source.IncludePersonalContext;
         target.OptionCount = source.OptionCount;
         target.DisplayMode = source.DisplayMode;
         target.Scope = MapScopeModelToDomain(source.Scope);
@@ -88,6 +89,13 @@ internal class PromptMapDefinition(IShortStringHelper shortStringHelper) : IMapD
 
         target.IsActive = source.IsActive;
         target.IncludeEntityContext = source.IncludeEntityContext;
+
+        // Missing keeps the stored value, so a client that predates the field can't switch it off.
+        if (source.IncludePersonalContext is not null)
+        {
+            target.IncludePersonalContext = source.IncludePersonalContext.Value;
+        }
+
         target.OptionCount = source.OptionCount;
         target.DisplayMode = source.DisplayMode;
         target.Scope = MapScopeModelToDomain(source.Scope);
@@ -109,6 +117,7 @@ internal class PromptMapDefinition(IShortStringHelper shortStringHelper) : IMapD
         target.AllowedUserGroupIds = source.AllowedUserGroupIds;
         target.IsActive = source.IsActive;
         target.IncludeEntityContext = source.IncludeEntityContext;
+        target.IncludePersonalContext = source.IncludePersonalContext;
         target.OptionCount = source.OptionCount;
         target.DisplayMode = source.DisplayMode;
         target.Scope = MapScopeDomainToModel(source.Scope);

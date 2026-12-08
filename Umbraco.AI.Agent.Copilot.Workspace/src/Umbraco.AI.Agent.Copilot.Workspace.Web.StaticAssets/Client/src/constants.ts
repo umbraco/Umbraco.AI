@@ -42,3 +42,12 @@ export const UAI_SHARED_WITH_ME_MENU_ALIAS = "Uai.CopilotWorkspace.Menu.SharedWi
 
 /** Workspace alias for the project entity workspace (matches its manifests' condition + editor). */
 export const UAI_PROJECT_WORKSPACE_ALIAS = "Uai.CopilotWorkspace.Workspace.Project";
+
+/** The project workspace's Memory view. The tab badge is a hint on this alias. */
+export const UAI_PROJECT_MEMORY_VIEW_ALIAS = "Uai.CopilotWorkspace.Workspace.Project.View.Memory";
+
+/** The memory space type a project's memories live in. */
+export const UAI_PROJECT_MEMORY_SPACE_TYPE = "project";
+
+/** The memory space type a shared chat's memories live in. */
+export const UAI_CONVERSATION_MEMORY_SPACE_TYPE = "conversation";

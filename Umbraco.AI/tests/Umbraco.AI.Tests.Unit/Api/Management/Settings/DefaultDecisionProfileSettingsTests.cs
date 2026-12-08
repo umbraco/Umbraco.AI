@@ -36,6 +36,9 @@ public class DefaultDecisionProfileSettingsTests
         public GivenADecisionProfileIsPutAsTheDefault()
         {
             _settingsService
+                .Setup(x => x.GetSettingsAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new AISettings());
+            _settingsService
                 .Setup(x => x.SaveSettingsAsync(It.IsAny<AISettings>(), It.IsAny<CancellationToken>()))
                 .Callback<AISettings, CancellationToken>((s, _) => _saved = s)
                 .ReturnsAsync((AISettings s, CancellationToken _) => s);

@@ -16,16 +16,12 @@ export type {
     UaiAgentType,
     UaiAgentConfig,
     UaiStandardAgentConfig,
+    UaiAgentMemoryMode,
     UaiOrchestratedAgentConfig,
     UaiWorkflowItem,
     UaiStarterPrompt,
 } from "./types.js";
-export {
-    isStandardConfig,
-    isOrchestratedConfig,
-    isStandardAgent,
-    isOrchestratedAgent,
-} from "./types.js";
+export { isStandardConfig, isOrchestratedConfig, isStandardAgent, isOrchestratedAgent } from "./types.js";
 export type { UaiUserGroupPermissionsModel, UaiUserGroupPermissionsMap } from "./user-group-permissions.js";
 
 // Repository constants

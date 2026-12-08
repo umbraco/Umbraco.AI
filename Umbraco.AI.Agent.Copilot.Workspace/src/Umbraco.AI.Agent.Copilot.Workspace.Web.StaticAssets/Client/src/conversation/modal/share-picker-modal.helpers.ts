@@ -31,3 +31,11 @@ export function uaiBuildShareValue(
 ): UaiSharePickerModalValue {
     return { recipientUserKey, scopeMode };
 }
+
+/**
+ * The lang key for the share picker's memory warning, or undefined when there is no memory to warn about.
+ * The recipient of a Live share reads the chat's memory (and its project's), so replies they see are shaped by it.
+ */
+export function uaiShareMemoryWarningKey(hasMemory: boolean): string | undefined {
+    return hasMemory ? "uaiCopilotWorkspace_shareMemoryWarning" : undefined;
+}

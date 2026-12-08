@@ -25,7 +25,7 @@ import type { UaiSettingsEditorElement } from "./settings-editor.element.js";
 beforeAll(() => {
     if (!HTMLElement.prototype.attachInternals) {
         HTMLElement.prototype.attachInternals = function () {
-            return { setValidity: vi.fn(), form: null } as unknown as ElementInternals;
+            return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
         };
     }
 });

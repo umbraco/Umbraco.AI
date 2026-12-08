@@ -64,7 +64,7 @@ public class UpdateSettingsController : SettingsControllerBase
     /// Each default-profile slot (e.g. <see cref="UpdateSettingsRequestModel.DefaultChatProfileId"/>) is
     /// validated when set: the referenced profile must exist and must have the capability the slot
     /// requires. A null value always clears the slot without validation. Nothing is saved if any slot
-    /// fails validation.
+    /// fails validation. A missing <see cref="UpdateSettingsRequestModel.PersonalContextEnabled"/> keeps the saved value.
     /// </remarks>
     [HttpPut]
     [MapToApiVersion("1.0")]
@@ -75,6 +75,13 @@ public class UpdateSettingsController : SettingsControllerBase
         CancellationToken cancellationToken = default)
     {
         var settings = _umbracoMapper.Map<AISettings>(requestModel)!;
+
+        // PersonalContextEnabled is a kill switch: a request that omits it keeps the saved value, so an
+        // older client can never undo an admin's "off".
+        if (requestModel.PersonalContextEnabled is null)
+        {
+            settings.PersonalContextEnabled = (await _settingsService.GetSettingsAsync(cancellationToken)).PersonalContextEnabled;
+        }
 
         (string SlotName, Guid? ProfileId, AICapability RequiredCapability)[] slots =
         [
@@ -96,8 +103,15 @@ public class UpdateSettingsController : SettingsControllerBase
             }
         }
 
-        var saved = await _settingsService.SaveSettingsAsync(settings, cancellationToken);
-        return Ok(_umbracoMapper.Map<SettingsResponseModel>(saved));
+        try
+        {
+            var saved = await _settingsService.SaveSettingsAsync(settings, cancellationToken);
+            return Ok(_umbracoMapper.Map<SettingsResponseModel>(saved));
+        }
+        catch (AISettingsValidationException ex)
+        {
+            return InvalidSettings(ex.Message);
+        }
     }
 
     /// <summary>

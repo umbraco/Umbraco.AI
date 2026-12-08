@@ -14,7 +14,7 @@ public sealed class AISettings : IAIAuditableEntity
 
     /// <inheritdoc />
     public Guid Id => SettingsId;
-    
+
     /// <summary>
     /// The ID of the default profile to use for chat operations.
     /// </summary>
@@ -64,6 +64,21 @@ public sealed class AISettings : IAIAuditableEntity
     /// </summary>
     [AISetting]
     public AIDisclosureNoticeMode DisclosureNoticeMode { get; set; } = AIDisclosureNoticeMode.Always;
+
+    /// <summary>
+    /// Whether the signed-in user's personal context is added to AI runs. Switching it off leaves
+    /// the stored personal data untouched. Defaults to <c>true</c>.
+    /// </summary>
+    [AISetting]
+    public bool PersonalContextEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Values of add-on settings, keyed by the key their <see cref="AISettingDefinition"/> registers.
+    /// </summary>
+    /// <remarks>
+    /// Reads return registered keys only. Saves touch the keys present here and leave other stored settings alone.
+    /// </remarks>
+    public IDictionary<string, object?> AdditionalValues { get; set; } = new Dictionary<string, object?>();
 
     /// <inheritdoc />
     public DateTime DateCreated { get; internal set; }

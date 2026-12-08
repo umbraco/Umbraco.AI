@@ -4,6 +4,7 @@ import { UmbBasicState, UmbObjectState } from "@umbraco-cms/backoffice/observabl
 import { UmbEntityContext } from "@umbraco-cms/backoffice/entity";
 import { UmbValidationContext } from "@umbraco-cms/backoffice/validation";
 import { UaiCommandStore, type UaiCommand } from "@umbraco-ai/core";
+import { UaiProjectMemoryManager } from "./project-memory.manager.js";
 import { UaiProjectRepository } from "../repository/project.repository.js";
 import { UAI_PROJECT_WORKSPACE_ALIAS, UAI_PROJECT_ENTITY_TYPE } from "../../constants.js";
 import {
@@ -31,6 +32,9 @@ export class UaiProjectWorkspaceContext extends UmbSubmittableWorkspaceContextBa
     #repository = new UaiProjectRepository(this);
     #commandStore = new UaiCommandStore();
     #entityContext = new UmbEntityContext(this);
+
+    /** The project's memories, and the held count on the Memory tab. */
+    readonly memory = new UaiProjectMemoryManager(this, this.view.hints);
     #validationContext: UmbValidationContext;
 
     /** Default project name, injected by the shell (localized) for the create scaffold. */
@@ -54,6 +58,7 @@ export class UaiProjectWorkspaceContext extends UmbSubmittableWorkspaceContextBa
         this.#unique.setValue(undefined);
         this.#model.setValue(undefined);
         this.#commandStore.reset();
+        this.memory.clear();
     }
 
     /** Scaffolds a new (unsaved) project. */
@@ -72,6 +77,7 @@ export class UaiProjectWorkspaceContext extends UmbSubmittableWorkspaceContextBa
         this.#unique.setValue(data.id);
         this.#model.setValue(toProjectDetailModel(data));
         this.setIsNew(false);
+        void this.memory.load(data.id);
     }
 
     /** Applies a command to the model (mirrors the Context view's write path). */

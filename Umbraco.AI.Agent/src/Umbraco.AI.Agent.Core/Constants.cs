@@ -1,4 +1,4 @@
-﻿namespace Umbraco.AI.Agent.Core;
+namespace Umbraco.AI.Agent.Core;
 
 /// <summary>
 /// Constants for Umbraco AI Agent.
@@ -104,6 +104,14 @@ public static class Constants
         /// agent's own defaults and silently ignore user group permissions.
         /// </summary>
         public const string AllowedToolIds = "Umbraco.AI.Agent.AllowedToolIds";
+
+        /// <summary>
+        /// Key (<see cref="IReadOnlyCollection{T}"/> of <see cref="Guid"/>) for ids of
+        /// <c>AdditionalResources</c> the host authored itself for the run (for example a project's
+        /// framing and instructions). The memory save checks don't count these as content the run read
+        /// from outside; any other "always" resource still does.
+        /// </summary>
+        public const string OwnContentResourceIds = "Umbraco.AI.Agent.OwnContentResourceIds";
     }
 
     /// <summary>

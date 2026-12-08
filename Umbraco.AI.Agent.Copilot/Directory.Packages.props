@@ -4,7 +4,8 @@
   <Import Project="$([MSBuild]::GetPathOfFileAbove(Directory.Packages.props, $(MSBuildThisFileDirectory)..))" />
 
   <ItemGroup>
-    <!-- Copilot uses readDocumentCultures from Core 17.8.3. Agent.UI 17.4.1 pulls Agent 17.4.5 (root floor), which pulls Core 17.8.3 (root floor). Keep level when Core floors change. -->
-    <PackageVersion Update="Umbraco.AI.Agent.UI" Version="[17.4.1, 17.999.999)" />
+    <!-- Agent.UI 17.5.0 is the first release with the remember/forget memory notes Copilot renders.
+         It also covers readDocumentCultures from Core 17.8.3. Keep level with the root Agent.UI floor. -->
+    <PackageVersion Update="Umbraco.AI.Agent.UI" Version="[17.5.0, 17.999.999)" />
   </ItemGroup>
 </Project>

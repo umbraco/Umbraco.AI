@@ -1,7 +1,10 @@
 using Umbraco.AI.Agent.Conversations.Core.Projects;
+using Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Contexts.Resolvers;
 using Umbraco.AI.Core.Contexts.ResourceTypes.BuiltIn;
+
+using AgentConstants = Umbraco.AI.Agent.Core.Constants;
 using CoreConstants = Umbraco.AI.Core.Constants;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Api.Management.Stream;
@@ -35,13 +38,19 @@ internal static class ProjectRuntimeContextBuilder
 
     /// <summary>
     /// Builds the runtime-context properties for <paramref name="project"/>, or <c>null</c> when the
-    /// project contributes nothing to inject.
+    /// project has nothing to inject and no id (the id is always emitted so the memory resolver can claim the run).
     /// </summary>
     public static IReadOnlyDictionary<string, object?>? Build(AIProject project)
     {
         ArgumentNullException.ThrowIfNull(project);
 
         var properties = new Dictionary<string, object?>();
+
+        // Lets the Workspace memory resolver claim the run for the project's memory space.
+        if (project.Id != Guid.Empty)
+        {
+            properties[WorkspaceMemoryContextKeys.ProjectId] = project.Id;
+        }
 
         if (project.ContextIds.Count > 0)
         {
@@ -52,15 +61,21 @@ internal static class ProjectRuntimeContextBuilder
         // Order matters: framing first, then instructions, then the project's own resources.
         var resources = new List<AIContextResolverResource>();
 
+        // The ones the project owner wrote themselves: memory doesn't count these as outside content.
+        var ownContentIds = new List<Guid>();
+
         var framing = BuildFramingResource(project);
         if (framing is not null)
         {
             resources.Add(framing);
+            ownContentIds.Add(framing.Id);
         }
 
         if (!string.IsNullOrWhiteSpace(project.Instructions))
         {
-            resources.Add(BuildInstructionsResource(project));
+            var instructions = BuildInstructionsResource(project);
+            resources.Add(instructions);
+            ownContentIds.Add(instructions.Id);
         }
 
         // The project's directly-attached resources, in author order.
@@ -81,6 +96,7 @@ internal static class ProjectRuntimeContextBuilder
         {
             // Honoured by AdditionalResourcesContextResolver (the "attach a resource" mechanism).
             properties[CoreConstants.ContextKeys.AdditionalResources] = resources;
+            properties[AgentConstants.ContextKeys.OwnContentResourceIds] = ownContentIds;
         }
 
         return properties.Count > 0 ? properties : null;

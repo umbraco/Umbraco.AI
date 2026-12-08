@@ -41,4 +41,32 @@ public interface IAIConversationShareService
         Guid conversationId,
         Guid recipientUserKey,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Whether the conversation has ever been shared with anyone, counting revoked shares: once shared,
+    /// always shared. This is a system-use check (for example a memory space resolver running in an
+    /// agent run), so unlike the owner-side methods it performs <b>no ownership check</b> and doesn't
+    /// need a backoffice user. Returns <c>false</c> for a conversation that was never shared or doesn't
+    /// exist. A default interface member so existing implementers keep compiling; the built-in service
+    /// overrides it.
+    /// </summary>
+    Task<bool> ConversationHasEverBeenSharedAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default)
+        => throw new NotSupportedException(
+            $"{GetType().Name} does not implement {nameof(ConversationHasEverBeenSharedAsync)}.");
+
+    /// <summary>
+    /// Whether <paramref name="userKey"/> has an active (non-revoked) <see cref="AIConversationShareScopeMode.Live"/>
+    /// share on the conversation. A system-use check (for example a memory space resolver answering access for
+    /// a given user), so it performs <b>no ownership check</b>, doesn't use the acting user and loads no messages.
+    /// Snapshot and revoked shares, and a user with no share, return <c>false</c>. A default interface member so
+    /// existing implementers keep compiling; the built-in service overrides it.
+    /// </summary>
+    Task<bool> UserHasActiveLiveShareAsync(
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken = default)
+        => throw new NotSupportedException(
+            $"{GetType().Name} does not implement {nameof(UserHasActiveLiveShareAsync)}.");
 }

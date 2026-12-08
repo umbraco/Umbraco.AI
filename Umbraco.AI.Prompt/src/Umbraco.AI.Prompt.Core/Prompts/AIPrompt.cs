@@ -94,6 +94,12 @@ public sealed class AIPrompt : IAIVersionableEntity
     public bool IncludeEntityContext { get; set; } = true;
 
     /// <summary>
+    /// Whether the signed-in user's personal context (their picked AI Contexts and own resources) is added to
+    /// this prompt's runs. Defaults to <c>false</c>: prompts opt in.
+    /// </summary>
+    public bool IncludePersonalContext { get; set; }
+
+    /// <summary>
     /// The number of result options the AI should generate.
     /// - 0 = Informational only (no value insertion)
     /// - 1 = Single value (default)

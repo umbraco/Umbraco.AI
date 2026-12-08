@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { AgentAliasExistsData, AgentAliasExistsErrors, AgentAliasExistsResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, DeleteAgentData, DeleteAgentErrors, DeleteAgentResponses, GetAgentByIdOrAliasData, GetAgentByIdOrAliasErrors, GetAgentByIdOrAliasResponses, GetAgentSurfacesData, GetAgentSurfacesErrors, GetAgentSurfacesResponses, GetAgentWorkflowsData, GetAgentWorkflowsErrors, GetAgentWorkflowsResponses, GetAllAgentsData, GetAllAgentsErrors, GetAllAgentsResponses, GetFileData, GetFileErrors, GetFileResponses, GetSuggestStartersAvailabilityData, GetSuggestStartersAvailabilityErrors, GetSuggestStartersAvailabilityResponses, RunAgentData, RunAgentErrors, RunAgentResponses, StreamAgentAGUIData, StreamAgentAGUIErrors, StreamAgentAGUIResponse, StreamAgentAGUIResponses, StreamAgentData, StreamAgentErrors, StreamAgentResponse, StreamAgentResponses, SuggestStartersData, SuggestStartersErrors, SuggestStartersResponses, UpdateAgentData, UpdateAgentErrors, UpdateAgentResponses } from './types.gen';
+import type { AgentAliasExistsData, AgentAliasExistsErrors, AgentAliasExistsResponses, CreateAgentData, CreateAgentErrors, CreateAgentResponses, DeleteAgentData, DeleteAgentErrors, DeleteAgentResponses, DeleteMemoryData, DeleteMemoryErrors, DeleteMemoryResponses, GetAgentByIdOrAliasData, GetAgentByIdOrAliasErrors, GetAgentByIdOrAliasResponses, GetAgentSurfacesData, GetAgentSurfacesErrors, GetAgentSurfacesResponses, GetAgentWorkflowsData, GetAgentWorkflowsErrors, GetAgentWorkflowsResponses, GetAllAgentsData, GetAllAgentsErrors, GetAllAgentsResponses, GetFileData, GetFileErrors, GetFileResponses, GetMemoriesBySpaceData, GetMemoriesBySpaceErrors, GetMemoriesBySpaceResponses, GetMemoryByIdData, GetMemoryByIdErrors, GetMemoryByIdResponses, GetMineMemoriesData, GetMineMemoriesErrors, GetMineMemoriesResponses, GetSuggestStartersAvailabilityData, GetSuggestStartersAvailabilityErrors, GetSuggestStartersAvailabilityResponses, KeepMemoryData, KeepMemoryErrors, KeepMemoryResponses, MoveMemoryData, MoveMemoryErrors, MoveMemoryResponses, RestoreMemoryData, RestoreMemoryErrors, RestoreMemoryResponses, RunAgentData, RunAgentErrors, RunAgentResponses, StreamAgentAGUIData, StreamAgentAGUIErrors, StreamAgentAGUIResponse, StreamAgentAGUIResponses, StreamAgentData, StreamAgentErrors, StreamAgentResponse, StreamAgentResponses, SuggestStartersData, SuggestStartersErrors, SuggestStartersResponses, UpdateAgentData, UpdateAgentErrors, UpdateAgentResponses, UpdateMemoryData, UpdateMemoryErrors, UpdateMemoryResponses, UpdateMinePreferencesData, UpdateMinePreferencesErrors, UpdateMinePreferencesResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -150,6 +150,92 @@ export class FilesService {
             security: [{ scheme: 'bearer', type: 'http' }],
             url: '/umbraco/ai/management/api/v1/files/{threadId}/{fileId}',
             ...options
+        });
+    }
+}
+
+export class MemoriesService {
+    public static getMemoriesBySpace<ThrowOnError extends boolean = false>(options?: Options<GetMemoriesBySpaceData, ThrowOnError>) {
+        return (options?.client ?? client).get<GetMemoriesBySpaceResponses, GetMemoriesBySpaceErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/memories',
+            ...options
+        });
+    }
+    
+    public static deleteMemory<ThrowOnError extends boolean = false>(options: Options<DeleteMemoryData, ThrowOnError>) {
+        return (options.client ?? client).delete<DeleteMemoryResponses, DeleteMemoryErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/memories/{id}',
+            ...options
+        });
+    }
+    
+    public static getMemoryById<ThrowOnError extends boolean = false>(options: Options<GetMemoryByIdData, ThrowOnError>) {
+        return (options.client ?? client).get<GetMemoryByIdResponses, GetMemoryByIdErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/memories/{id}',
+            ...options
+        });
+    }
+    
+    public static updateMemory<ThrowOnError extends boolean = false>(options: Options<UpdateMemoryData, ThrowOnError>) {
+        return (options.client ?? client).put<UpdateMemoryResponses, UpdateMemoryErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/memories/{id}',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    public static keepMemory<ThrowOnError extends boolean = false>(options: Options<KeepMemoryData, ThrowOnError>) {
+        return (options.client ?? client).post<KeepMemoryResponses, KeepMemoryErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/memories/{id}/keep',
+            ...options
+        });
+    }
+    
+    public static moveMemory<ThrowOnError extends boolean = false>(options: Options<MoveMemoryData, ThrowOnError>) {
+        return (options.client ?? client).post<MoveMemoryResponses, MoveMemoryErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/memories/{id}/move',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    public static restoreMemory<ThrowOnError extends boolean = false>(options: Options<RestoreMemoryData, ThrowOnError>) {
+        return (options.client ?? client).post<RestoreMemoryResponses, RestoreMemoryErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/memories/{id}/restore',
+            ...options
+        });
+    }
+    
+    public static getMineMemories<ThrowOnError extends boolean = false>(options?: Options<GetMineMemoriesData, ThrowOnError>) {
+        return (options?.client ?? client).get<GetMineMemoriesResponses, GetMineMemoriesErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/memories/mine',
+            ...options
+        });
+    }
+    
+    public static updateMinePreferences<ThrowOnError extends boolean = false>(options?: Options<UpdateMinePreferencesData, ThrowOnError>) {
+        return (options?.client ?? client).put<UpdateMinePreferencesResponses, UpdateMinePreferencesErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/memories/mine/preferences',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options?.headers
+            }
         });
     }
 }

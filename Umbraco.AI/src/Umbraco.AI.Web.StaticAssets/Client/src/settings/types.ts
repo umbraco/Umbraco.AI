@@ -12,4 +12,8 @@ export interface UaiSettingsModel {
     defaultExtractionProfileId: string | null;
     classifierChatProfileId: string | null;
     disclosureNoticeMode: UaiDisclosureNoticeMode;
+    /** Site-wide switch for users' personal context. */
+    personalContextEnabled: boolean;
+    /** Values of settings registered by add-ons, by key. */
+    additional: Record<string, unknown>;
 }

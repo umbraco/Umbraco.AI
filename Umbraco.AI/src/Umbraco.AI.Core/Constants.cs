@@ -263,6 +263,21 @@ public static class Constants
         /// honour this by running statelessly, keeping the caller's store the single source of truth.
         /// </summary>
         public const string ClientManagedChatHistory = "Umbraco.AI.ClientManagedChatHistory";
+
+        /// <summary>
+        /// Key (bool) set by a feature that wants the signed-in backoffice user's personal context
+        /// (their picked contexts and own resources) added to the call. When absent or false,
+        /// <see cref="Contexts.Resolvers.PersonalContextResolver"/> contributes nothing, so features
+        /// that do not opt in are unchanged.
+        /// </summary>
+        public const string IncludePersonalContext = "Umbraco.AI.IncludePersonalContext";
+
+        /// <summary>
+        /// Key (bool) signalling that the run has no person attending it (for example an Automate
+        /// action or a test run). When true, personal context and memory are left out even if
+        /// <see cref="IncludePersonalContext"/> is set.
+        /// </summary>
+        public const string UnattendedRun = "Umbraco.AI.UnattendedRun";
     }
 
     /// <summary>

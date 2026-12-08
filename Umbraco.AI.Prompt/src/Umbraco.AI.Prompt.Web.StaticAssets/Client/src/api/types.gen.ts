@@ -19,6 +19,7 @@ export type CreatePromptRequestModel = {
     displayMode: AiPromptDisplayModeModel;
     scope?: ScopeModel | null;
     includeEntityContext: boolean;
+    includePersonalContext: boolean;
     optionCount: number;
 };
 
@@ -81,6 +82,7 @@ export type PromptResponseModel = {
     displayMode: AiPromptDisplayModeModel;
     scope?: ScopeModel | null;
     includeEntityContext: boolean;
+    includePersonalContext: boolean;
     optionCount: number;
     dateCreated: string;
     dateModified: string;
@@ -124,6 +126,7 @@ export type UpdatePromptRequestModel = {
     displayMode: AiPromptDisplayModeModel;
     scope?: ScopeModel | null;
     includeEntityContext: boolean;
+    includePersonalContext?: boolean | null;
     optionCount: number;
 };
 

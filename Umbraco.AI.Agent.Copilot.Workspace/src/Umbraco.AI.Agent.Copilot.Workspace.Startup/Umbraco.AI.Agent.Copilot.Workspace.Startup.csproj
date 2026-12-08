@@ -10,10 +10,12 @@
 
     <ItemGroup Condition="'$(UseProjectReferences)' == 'true'">
         <ProjectReference Include="..\..\..\Umbraco.AI\src\Umbraco.AI.Startup\Umbraco.AI.Startup.csproj" />
+        <ProjectReference Include="..\..\..\Umbraco.AI.Agent\src\Umbraco.AI.Agent.Startup\Umbraco.AI.Agent.Startup.csproj" />
     </ItemGroup>
 
     <ItemGroup Condition="'$(UseProjectReferences)' != 'true'">
         <PackageReference Include="Umbraco.AI.Startup" />
+        <PackageReference Include="Umbraco.AI.Agent.Startup" />
     </ItemGroup>
 
     <ItemGroup>
@@ -24,5 +26,9 @@
         <ProjectReference Include="..\Umbraco.AI.Agent.Conversations.Web\Umbraco.AI.Agent.Conversations.Web.csproj" />
         <ProjectReference Include="..\Umbraco.AI.Agent.Copilot.Workspace.Core\Umbraco.AI.Agent.Copilot.Workspace.Core.csproj" />
         <ProjectReference Include="..\Umbraco.AI.Agent.Copilot.Workspace.Web\Umbraco.AI.Agent.Copilot.Workspace.Web.csproj" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <InternalsVisibleTo Include="Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit" />
     </ItemGroup>
 </Project>

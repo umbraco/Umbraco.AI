@@ -67,6 +67,9 @@ public class UpdateSettingsProfileCapabilityValidationTests
     {
         var settingsService = new Mock<IAISettingsService>();
         settingsService
+            .Setup(x => x.GetSettingsAsync(It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AISettings());
+        settingsService
             .Setup(x => x.SaveSettingsAsync(It.IsAny<AISettings>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((AISettings s, CancellationToken _) => s);
 
@@ -192,6 +195,9 @@ public class UpdateSettingsProfileCapabilityValidationTests
         public async Task StillValidatesViaTheServiceLocatorResolvedProfileService()
         {
             var settingsService = new Mock<IAISettingsService>();
+            settingsService
+                .Setup(x => x.GetSettingsAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new AISettings());
             settingsService
                 .Setup(x => x.SaveSettingsAsync(It.IsAny<AISettings>(), It.IsAny<CancellationToken>()))
                 .ReturnsAsync((AISettings s, CancellationToken _) => s);

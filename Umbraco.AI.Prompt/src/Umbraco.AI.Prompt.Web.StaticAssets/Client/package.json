@@ -11,11 +11,11 @@
     },
     "dependencies": {
         "@umbraco-ai/core": "*",
-        "@umbraco-cms/backoffice": "^19.0.0-rc1"
+        "@umbraco-cms/backoffice": "^19.0.0-rc4"
     },
     "devDependencies": {
         "@hey-api/openapi-ts": "^0.99.0",
-        "@umbraco-ui/uui": "^2.2.0",
+        "@umbraco-ui/uui": "^2.2.1",
         "chalk": "^5.6.0",
         "cross-env": "^10.0.0",
         "happy-dom": "^20.10.6",

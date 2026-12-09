@@ -14,13 +14,13 @@
 
   <!-- Umbraco CMS -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Cms.Core" Version="[19.0.0-rc1, 19.999.999)" />
-    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="[19.0.0-rc1, 19.999.999)" />
-    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="[19.0.0-rc1, 19.999.999)" />
-    <PackageVersion Include="Umbraco.Cms.Api.Management" Version="[19.0.0-rc1, 19.999.999)" />
-    <PackageVersion Include="Umbraco.Cms.Persistence.EFCore" Version="[19.0.0-rc1, 19.999.999)" />
-    <PackageVersion Include="Umbraco.Cms.Persistence.EFCore.SqlServer" Version="[19.0.0-rc1, 19.999.999)" />
-    <PackageVersion Include="Umbraco.Cms.Persistence.EFCore.Sqlite" Version="[19.0.0-rc1, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Cms.Core" Version="[19.0.0-rc4, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Cms.Infrastructure" Version="[19.0.0-rc4, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Cms.Web.Common" Version="[19.0.0-rc4, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Cms.Api.Management" Version="[19.0.0-rc4, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Cms.Persistence.EFCore" Version="[19.0.0-rc4, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Cms.Persistence.EFCore.SqlServer" Version="[19.0.0-rc4, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Cms.Persistence.EFCore.Sqlite" Version="[19.0.0-rc4, 19.999.999)" />
   </ItemGroup>
 
   <!-- Umbraco Analytics UI: shared analytics components (nuget.org). -->
@@ -30,7 +30,7 @@
 
   <!-- Umbraco Deploy. -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="[19.0.0-rc1, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="[19.0.0-rc2, 19.999.999)" />
   </ItemGroup>
 
   <!-- Umbraco Automate -->
@@ -40,13 +40,13 @@
 
   <!-- Umbraco Search -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Cms.Search.Core" Version="[19.0.0-rc1, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Cms.Search.Core" Version="[19.0.0-rc4, 19.999.999)" />
   </ItemGroup>
 
   <!-- Microsoft.Extensions.AI -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="[11.0.0, 11.999.999)" />
-    <PackageVersion Include="Microsoft.Extensions.AI" Version="[10.7.0, 10.999.999)" />
+    <PackageVersion Include="Microsoft.Extensions.AI" Version="[11.1.0, 11.999.999)" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="[11.0.0, 11.999.999)" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="[11.0.0, 11.999.999)" />
     <!-- Base library for typed SDK exceptions (ClientResultException). Used by Core's provider
@@ -89,19 +89,19 @@
     <PackageVersion Include="Azure.AI.OpenAI" Version="[2.1.0, 2.999.999)" />
     <PackageVersion Include="Azure.Identity" Version="[1.21.0, 1.999.999)" />
     <PackageVersion Include="Google.GenAI" Version="[1.22.0, 1.999.999)" />
-    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="[10.7.0, 10.999.999)" />
+    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="[11.1.0, 11.999.999)" />
     <PackageVersion Include="Mistral.SDK" Version="[2.3.1, 2.999.999)" />
   </ItemGroup>
 
   <!-- Shared dependencies -->
   <ItemGroup>
     <PackageVersion Include="DocumentFormat.OpenXml" Version="[3.5.1, 3.999.999)" />
-    <!-- 11.0.0 floor matches the EF Core version Umbraco.Cms 19.0.0-rc1 bundles. Bumping above
+    <!-- 11.0.0 floor matches the EF Core version Umbraco.Cms 19.0.0-rc4 bundles. Bumping above
          the host CMS's transitive EF Core means our migrations DLLs reference assemblies the
          hosting app never resolves, and runtime fails with a TypeLoadException. Move this floor
          in lockstep with the host CMS, not ahead of it. -->
     <PackageVersion Include="Microsoft.EntityFrameworkCore.Design" Version="[11.0.0, 11.999.999)" />
-    <PackageVersion Include="SixLabors.ImageSharp" Version="[4.1.3, 4.999.999)" />
+    <PackageVersion Include="SixLabors.ImageSharp" Version="[4.1.4, 4.999.999)" />
     <!-- 0.11.1 floor: 0.11.0 pulls AngleSharp 1.4.0, which is vulnerable to mXSS
          (GHSA-pgww-w46g-26qg, patched in 1.5.0). 0.11.1 depends on AngleSharp 1.5.2. -->
     <PackageVersion Include="SmartReader" Version="[0.11.1, 0.999.999)" />

@@ -80,6 +80,11 @@ export function renderChatMarkdown(markdown: string, options: UaiChatMarkdownOpt
         RETURN_DOM_FRAGMENT: true,
     });
 
+    // DOMPurify 3.5 (bundled from CMS 19.0.0-rc4) types this as nullable.
+    if (!fragment) {
+        return "";
+    }
+
     // Markdown only produces checkbox inputs (task lists). Anything else, such as an image input,
     // could load a URL.
     fragment.querySelectorAll("input").forEach((input) => {

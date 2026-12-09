@@ -80,7 +80,7 @@ export function renderChatMarkdown(markdown: string, options: UaiChatMarkdownOpt
         RETURN_DOM_FRAGMENT: true,
     });
 
-    // DOMPurify 3.5 (bundled from CMS 19.0.0-rc4) types this as nullable.
+    // DOMPurify 3.5 (bundled from CMS 19.0.0) types this as nullable.
     if (!fragment) {
         return "";
     }

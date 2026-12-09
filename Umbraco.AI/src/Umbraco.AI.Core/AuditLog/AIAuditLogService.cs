@@ -102,18 +102,7 @@ internal sealed class AIAuditLogService : IAIAuditLogService
 
         CapturePromptSnapshot(audit, prompt);
 
-        if (exception is AIGuardrailBlockedException)
-        {
-            audit.Status = AIAuditLogStatus.Blocked;
-            audit.ErrorCategory = AIAuditLogErrorCategory.GuardrailBlocked;
-        }
-        else
-        {
-            audit.Status = AIAuditLogStatus.Failed;
-            audit.ErrorCategory = CategorizeError(exception);
-        }
-
-        audit.ErrorMessage = exception.Message;
+        ApplyFailureStatus(audit, exception);
 
         await _auditLogRepository.SaveAsync(audit, ct);
 
@@ -203,18 +192,7 @@ internal sealed class AIAuditLogService : IAIAuditLogService
 
         CapturePromptSnapshot(audit, prompt);
 
-        if (exception is AIGuardrailBlockedException)
-        {
-            audit.Status = AIAuditLogStatus.Blocked;
-            audit.ErrorCategory = AIAuditLogErrorCategory.GuardrailBlocked;
-        }
-        else
-        {
-            audit.Status = AIAuditLogStatus.Failed;
-            audit.ErrorCategory = CategorizeError(exception);
-        }
-
-        audit.ErrorMessage = exception.Message;
+        ApplyFailureStatus(audit, exception);
 
         // Log immediately based on options
         LogFailure(audit, exception);
@@ -306,6 +284,30 @@ internal sealed class AIAuditLogService : IAIAuditLogService
         }
     }
 
+    // For chat, an OperationCanceledException only reaches here when the caller's own token was
+    // signalled: the error-classifying chat client turns any other one (such as an HTTP timeout)
+    // into a classified provider error first.
+    private static void ApplyFailureStatus(AIAuditLog audit, Exception exception)
+    {
+        switch (exception)
+        {
+            case AIGuardrailBlockedException:
+                audit.Status = AIAuditLogStatus.Blocked;
+                audit.ErrorCategory = AIAuditLogErrorCategory.GuardrailBlocked;
+                break;
+            case OperationCanceledException:
+                audit.Status = AIAuditLogStatus.Cancelled;
+                audit.ErrorCategory = null;
+                break;
+            default:
+                audit.Status = AIAuditLogStatus.Failed;
+                audit.ErrorCategory = CategorizeError(exception);
+                break;
+        }
+
+        audit.ErrorMessage = exception.Message;
+    }
+
     private void LogFailure(AIAuditLog audit, Exception exception)
     {
         if (!_options.CurrentValue.PersistFailureDetails)
@@ -313,6 +315,15 @@ internal sealed class AIAuditLogService : IAIAuditLogService
             _logger.LogDebug(
                 "AuditLog {AuditLogId} failed with error: {ErrorMessage} (Duration: {Duration}ms)",
                 audit.Id, exception.Message, audit.Duration?.TotalMilliseconds);
+            return;
+        }
+
+        // A cancelled call (the user stopped it, or the request was aborted) is not a fault either.
+        if (exception is OperationCanceledException)
+        {
+            _logger.LogInformation(
+                "AuditLog {AuditLogId} was cancelled (Duration: {Duration}ms)",
+                audit.Id, audit.Duration?.TotalMilliseconds);
             return;
         }
 

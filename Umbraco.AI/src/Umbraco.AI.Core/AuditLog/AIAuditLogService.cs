@@ -284,9 +284,9 @@ internal sealed class AIAuditLogService : IAIAuditLogService
         }
     }
 
-    // For chat, an OperationCanceledException only reaches here when the caller's own token was
-    // signalled: the error-classifying chat client turns any other one (such as an HTTP timeout)
-    // into a classified provider error first.
+    // An OperationCanceledException only reaches here when the caller's own token was signalled:
+    // the error-classifying clients turn any other one (such as an HTTP timeout) into a classified
+    // provider error first.
     private static void ApplyFailureStatus(AIAuditLog audit, Exception exception)
     {
         switch (exception)

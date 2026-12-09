@@ -57,8 +57,9 @@ public sealed class AIAgentExecutedNotification : StatefulNotification
     public EventMessages Messages { get; }
 
     /// <summary>
-    /// Gets the final response text produced by the agent, if available.
-    /// Populated for non-streaming executions; streaming executions leave this null.
+    /// Gets the agent's final answer: the assistant text after the last tool call, as the user
+    /// sees it. Null when the run didn't succeed, stopped for an approval or frontend tool, or
+    /// produced no text.
     /// </summary>
     public string? ResponseText { get; init; }
 

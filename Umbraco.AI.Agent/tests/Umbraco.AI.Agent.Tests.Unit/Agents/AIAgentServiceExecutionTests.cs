@@ -11,6 +11,8 @@ using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Chat;
 using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Events.Lifecycle;
+using Umbraco.AI.AGUI.Events.Messages;
+using Umbraco.AI.AGUI.Events.Tools;
 using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Security;
@@ -126,6 +128,21 @@ public class AIAgentServiceExecutionTests
         // Assert
         executed.IsSuccess.ShouldBeFalse();
         executed.IsCancelled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task StreamAgentAGUIAsync_StreamEndsInRunFinished_PublishesTheFinalAnswer()
+    {
+        // Arrange
+        var executed = await StreamAndCaptureExecutedAsync(
+            new RunStartedEvent { ThreadId = "t", RunId = "r" },
+            new TextMessageChunkEvent { MessageId = "m1", Role = AGUITextMessageRole.Assistant, Delta = "Looking. " },
+            new ToolCallChunkEvent { ToolCallId = "1", ToolCallName = "search_umbraco", Delta = "{}" },
+            new TextMessageChunkEvent { MessageId = "m2", Role = AGUITextMessageRole.Assistant, Delta = "Found it." },
+            new RunFinishedEvent { ThreadId = "t", RunId = "r", Outcome = new AGUIRunOutcomeSuccess() });
+
+        // Assert
+        executed.ResponseText.ShouldBe("Found it.");
     }
 
     [Fact]

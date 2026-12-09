@@ -23,7 +23,7 @@
     <PackageVersion Include="Umbraco.Cms.Persistence.EFCore.Sqlite" Version="[19.0.0, 19.999.999)" />
   </ItemGroup>
 
-  <!-- Umbraco Analytics UI: shared analytics components (MyGet until CMS 19.0.0 is public, then nuget.org). -->
+  <!-- Umbraco Analytics UI: shared analytics components (MyGet until Analytics.UI 19.0.0 is on nuget.org). -->
   <ItemGroup>
     <PackageVersion Include="Umbraco.Analytics.UI" Version="[19.0.0, 19.999.999)" />
   </ItemGroup>

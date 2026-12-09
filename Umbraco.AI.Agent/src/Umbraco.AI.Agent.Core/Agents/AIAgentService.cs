@@ -690,7 +690,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
                 await TrySaveSessionStateAsync(context.MafAgent, session, saveState);
             }
 
-            await PublishExecutedNotificationAsync(context, streamCompleted && runError is null);
+            await PublishExecutedNotificationAsync(context, streamCompleted && runError is null, cancellationToken);
         }
     }
 
@@ -777,6 +777,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
             {
                 ResponseText = responseText,
                 Exception = capturedException,
+                IsCancelled = IsCancelledRun(isSuccess, capturedException, cancellationToken),
             }
                 .WithStateFrom(executingNotification);
 
@@ -1221,7 +1222,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
                 await TrySaveSessionStateAsync(context.MafAgent, session, saveState);
             }
 
-            await PublishExecutedNotificationAsync(context, isSuccess, responseText, capturedException);
+            await PublishExecutedNotificationAsync(context, isSuccess, cancellationToken, responseText, capturedException);
         }
     }
 
@@ -1281,7 +1282,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
                 await TrySaveSessionStateAsync(context.MafAgent, session, saveState);
             }
 
-            await PublishExecutedNotificationAsync(context, isSuccess);
+            await PublishExecutedNotificationAsync(context, isSuccess, cancellationToken);
         }
     }
 
@@ -1448,6 +1449,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
     private async Task PublishExecutedNotificationAsync(
         AgentExecutionContext context,
         bool isSuccess,
+        CancellationToken cancellationToken,
         string? responseText = null,
         Exception? exception = null)
     {
@@ -1460,12 +1462,18 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         {
             ResponseText = responseText,
             Exception = exception,
+            IsCancelled = IsCancelledRun(isSuccess, exception, cancellationToken),
             ConversationId = context.ExecutingNotification.ConversationId,
         }
             .WithStateFrom(context.ExecutingNotification);
 
         await _eventAggregator.PublishAsync(executedNotification);
     }
+
+    // A run that didn't succeed counts as cancelled when the caller's token was signalled (the user
+    // stopped it, or the request was aborted) or when it ended with a cancellation exception.
+    private static bool IsCancelledRun(bool isSuccess, Exception? exception, CancellationToken cancellationToken)
+        => !isSuccess && (cancellationToken.IsCancellationRequested || exception is OperationCanceledException);
 
     /// <summary>
     /// Emits an AG-UI error sequence: run started, then run error.

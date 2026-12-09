@@ -625,6 +625,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         AgentSession? session = null;
         bool streamCompleted = false;
         RunErrorEvent? runError = null;
+        var finalResponse = new AIAgentFinalResponseCollector();
         try
         {
             IReadOnlyDictionary<string, ToolApprovalRequestContent>? pendingApprovalCalls = null;
@@ -669,6 +670,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
                     runError = errorEvent;
                 }
 
+                finalResponse.Observe(evt);
                 yield return evt;
             }
             streamCompleted = true;
@@ -690,7 +692,9 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
                 await TrySaveSessionStateAsync(context.MafAgent, session, saveState);
             }
 
-            await PublishExecutedNotificationAsync(context, streamCompleted && runError is null, cancellationToken);
+            var succeeded = streamCompleted && runError is null;
+            await PublishExecutedNotificationAsync(
+                context, succeeded, cancellationToken, succeeded ? finalResponse.Text : null);
         }
     }
 
@@ -757,7 +761,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
                 cancellationToken);
 
             var response = await mafAgent.RunAsync(chatMessages, session: null, options: null, cancellationToken);
-            responseText = response.Text;
+            responseText = AIAgentFinalResponseCollector.FromMessages(response.Messages);
             isSuccess = true;
             return response;
         }
@@ -810,6 +814,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
 
         var stopwatch = Stopwatch.StartNew();
         bool isSuccess = false;
+        var finalResponse = new AIAgentFinalResponseCollector();
 
         try
         {
@@ -825,6 +830,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
 
             await foreach (var update in mafAgent.RunStreamingAsync(chatMessages, session: null, options: null, cancellationToken))
             {
+                finalResponse.Observe(update);
                 yield return update;
             }
 
@@ -838,6 +844,10 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
                 stopwatch.Elapsed,
                 isSuccess,
                 eventMessages)
+            {
+                ResponseText = isSuccess ? finalResponse.Text : null,
+                IsCancelled = IsCancelledRun(isSuccess, exception: null, cancellationToken),
+            }
                 .WithStateFrom(executingNotification);
 
             await _eventAggregator.PublishAsync(executedNotification, cancellationToken);
@@ -1194,7 +1204,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
             }
 
             var response = await context.MafAgent.RunAsync(runMessages, session, options: null, cancellationToken);
-            responseText = response.Text;
+            responseText = AIAgentFinalResponseCollector.FromMessages(response.Messages);
             isSuccess = true;
             return response;
         }
@@ -1250,6 +1260,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         // required, and why both live inside this try.
         AgentSession? session = null;
         bool isSuccess = false;
+        var finalResponse = new AIAgentFinalResponseCollector();
         try
         {
             var runMessages = chatMessages;
@@ -1261,6 +1272,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
 
             await foreach (var update in context.MafAgent.RunStreamingAsync(runMessages, session, options: null, cancellationToken))
             {
+                finalResponse.Observe(update);
                 yield return update;
             }
             isSuccess = true;
@@ -1273,7 +1285,8 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
                 await TrySaveSessionStateAsync(context.MafAgent, session, saveState);
             }
 
-            await PublishExecutedNotificationAsync(context, isSuccess, cancellationToken);
+            await PublishExecutedNotificationAsync(
+                context, isSuccess, cancellationToken, isSuccess ? finalResponse.Text : null);
         }
     }
 
@@ -1423,7 +1436,7 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
 
     /// <summary>
     /// Publishes the executed notification with duration, success status, and optional
-    /// response text / captured exception for non-streaming callers.
+    /// final response text and captured exception.
     /// </summary>
     private async Task PublishExecutedNotificationAsync(
         AgentExecutionContext context,

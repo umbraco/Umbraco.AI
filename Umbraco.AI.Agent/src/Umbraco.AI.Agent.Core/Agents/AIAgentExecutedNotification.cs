@@ -63,6 +63,13 @@ public sealed class AIAgentExecutedNotification : StatefulNotification
     public string? ResponseText { get; init; }
 
     /// <summary>
+    /// Gets whether the execution stopped because it was cancelled (for example, the user stopped
+    /// the run or the request was aborted) rather than because it failed.
+    /// <see cref="IsSuccess"/> is false for a cancelled execution too.
+    /// </summary>
+    public bool IsCancelled { get; init; }
+
+    /// <summary>
     /// Gets the exception that caused the execution to fail, if any.
     /// Null when <see cref="IsSuccess"/> is true or when the failure did not surface as an exception.
     /// </summary>

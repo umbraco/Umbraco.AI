@@ -16,7 +16,7 @@
         "test": "vitest run"
     },
     "dependencies": {
-        "@umbraco-cms/backoffice": "^19.0.0-rc4",
+        "@umbraco-cms/backoffice": "^19.0.0",
         "diff": "^9.0.0"
     },
     "devDependencies": {

@@ -5,6 +5,6 @@
 
   <!-- Test-only: the CMS SQLite syntax provider the migration integration tests run against. -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Cms.Persistence.Sqlite" Version="[19.0.0-rc4, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Cms.Persistence.Sqlite" Version="[19.0.0, 19.999.999)" />
   </ItemGroup>
 </Project>

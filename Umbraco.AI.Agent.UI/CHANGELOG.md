@@ -5,6 +5,18 @@ All notable changes to Umbraco.AI.Agent.UI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0-rc.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.UI@19.0.0-rc.1...Umbraco.AI.Agent.UI@19.0.0-rc.2) (2026-12-09)
+
+### fix
+
+* **agent-ui,copilot,copilot-workspace:** Send attached files with a clicked starter prompt ([f194006](https://github.com/umbraco/Umbraco.AI/commit/f1940067aa37750a8a66d688166cd8f86249657b)), closes [#769](https://github.com/umbraco/Umbraco.AI/issues/769) [#749](https://github.com/umbraco/Umbraco.AI/issues/749)
+* **agent,agent-ui,copilot-workspace:** Keep denied tool results and parallel approvals intact (#820) ([97b98d4](https://github.com/umbraco/Umbraco.AI/commit/97b98d453fc36d104e033b0bdceecaa373b02a09)), closes [#820](https://github.com/umbraco/Umbraco.AI/issues/820) [#818](https://github.com/umbraco/Umbraco.AI/issues/818)
+* **deps,core,search,agent-ui:** Move to Umbraco CMS 19.0.0-rc4 and Microsoft.Extensions.AI 11 ([da4f3ee](https://github.com/umbraco/Umbraco.AI/commit/da4f3eeb6c69fc0886598c4c1d6dd75b7966019c))
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0.
+
 ## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.UI@18.3.0...Umbraco.AI.Agent.UI@19.0.0-rc.1) (2026-11-12)
 
 ### ⚠ BREAKING CHANGES

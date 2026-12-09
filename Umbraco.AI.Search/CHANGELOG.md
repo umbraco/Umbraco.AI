@@ -5,6 +5,22 @@ All notable changes to Umbraco.AI.Search will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0-rc.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Search@19.0.0-rc.1...Umbraco.AI.Search@19.0.0-rc.2) (2026-12-09)
+
+### feat
+
+* **core,search:** Let the AI find unpublished pages (#839) ([3d4d576](https://github.com/umbraco/Umbraco.AI/commit/3d4d5764f61e9b6f3ee56b4997ad609719a140e3)), closes [#839](https://github.com/umbraco/Umbraco.AI/issues/839) [#832](https://github.com/umbraco/Umbraco.AI/issues/832) [#833](https://github.com/umbraco/Umbraco.AI/issues/833) [#821](https://github.com/umbraco/Umbraco.AI/issues/821)
+
+### fix
+
+* **core,search:** Read culture-variant content in the requested culture (#823) ([8dd3239](https://github.com/umbraco/Umbraco.AI/commit/8dd32391571d06130fdce760ef3288d7c7c08ee1)), closes [#823](https://github.com/umbraco/Umbraco.AI/issues/823) [#821](https://github.com/umbraco/Umbraco.AI/issues/821)
+* **core,search:** Record a cancelled AI call as Cancelled, not as an error ([947ea8a](https://github.com/umbraco/Umbraco.AI/commit/947ea8a1a846e2cd0cf22fbaed23d28f54016d23))
+* **deps,core,search,agent-ui:** Move to Umbraco CMS 19.0.0-rc4 and Microsoft.Extensions.AI 11 ([da4f3ee](https://github.com/umbraco/Umbraco.AI/commit/da4f3eeb6c69fc0886598c4c1d6dd75b7966019c))
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0.
+
 ## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Search@18.0.6...Umbraco.AI.Search@19.0.0-rc.1) (2026-11-12)
 
 ### ⚠ BREAKING CHANGES

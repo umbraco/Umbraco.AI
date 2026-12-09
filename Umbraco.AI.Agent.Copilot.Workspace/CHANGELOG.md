@@ -5,6 +5,28 @@ All notable changes to Umbraco.AI.Agent.Copilot.Workspace will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0-rc.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot.Workspace@19.0.0-rc.1...Umbraco.AI.Agent.Copilot.Workspace@19.0.0-rc.2) (2026-12-09)
+
+### feat
+
+* **conversations:** Add merger for a resent frontend-tool turn ([b2a51cb](https://github.com/umbraco/Umbraco.AI/commit/b2a51cb40d08ede694e7149e8f0f3f0c0e9f07d4))
+* **conversations:** Rewrite stored conversation messages in one transaction ([fbf2a0d](https://github.com/umbraco/Umbraco.AI/commit/fbf2a0d7ec35104dfd34c26553e5b0f88fecbff6))
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#805) ([d7fe168](https://github.com/umbraco/Umbraco.AI/commit/d7fe168530eb367876942d6805113655bdbe0cb1)), closes [#805](https://github.com/umbraco/Umbraco.AI/issues/805) [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+
+### fix
+
+* **agent-ui,copilot,copilot-workspace:** Send attached files with a clicked starter prompt ([f194006](https://github.com/umbraco/Umbraco.AI/commit/f1940067aa37750a8a66d688166cd8f86249657b)), closes [#769](https://github.com/umbraco/Umbraco.AI/issues/769) [#749](https://github.com/umbraco/Umbraco.AI/issues/749)
+* **agent,agent-ui,copilot-workspace:** Keep denied tool results and parallel approvals intact (#820) ([97b98d4](https://github.com/umbraco/Umbraco.AI/commit/97b98d453fc36d104e033b0bdceecaa373b02a09)), closes [#820](https://github.com/umbraco/Umbraco.AI/issues/820) [#818](https://github.com/umbraco/Umbraco.AI/issues/818)
+* **conversations:** Repair a repeated frontend-tool turn in old chats ([a3bc98b](https://github.com/umbraco/Umbraco.AI/commit/a3bc98b3cc487d5980cd191aecc264f12ab8e2aa))
+* **conversations:** Store a resent frontend-tool turn once ([341677d](https://github.com/umbraco/Umbraco.AI/commit/341677dfc0edd106cb4be2690f8666e819a074f2)), closes [#375](https://github.com/umbraco/Umbraco.AI/issues/375)
+* **conversations:** Take Moq from the CMS test package in Workspace integration tests ([1bd7f1e](https://github.com/umbraco/Umbraco.AI/commit/1bd7f1e4c7b9cffdc59c45eac9214c824ff8b3dd)), closes [#755](https://github.com/umbraco/Umbraco.AI/issues/755)
+* **copilot-workspace:** Keep attachments on later turns by using the conversation id as thread id ([0b6fc38](https://github.com/umbraco/Umbraco.AI/commit/0b6fc38cef76c0689742b9af7b5113b306c6d2dc)), closes [#750](https://github.com/umbraco/Umbraco.AI/issues/750) [#748](https://github.com/umbraco/Umbraco.AI/issues/748)
+* **copilot-workspace:** Show shared conversation badges in Umbraco blue (#786) ([604e32f](https://github.com/umbraco/Umbraco.AI/commit/604e32f2c34c708bd315286d7496a6ed91e6c699)), closes [#786](https://github.com/umbraco/Umbraco.AI/issues/786)
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0.
+
 ## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot.Workspace@18.3.0...Umbraco.AI.Agent.Copilot.Workspace@19.0.0-rc.1) (2026-11-12)
 
 ### ⚠ BREAKING CHANGES

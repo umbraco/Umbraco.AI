@@ -5,6 +5,22 @@ All notable changes to Umbraco.AI.Agent.Deploy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0-rc.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Deploy@19.0.0-rc.1...Umbraco.AI.Agent.Deploy@19.0.0-rc.2) (2026-12-09)
+
+### ⚠ BREAKING CHANGES
+
+* **deploy,agent-deploy,prompt-deploy:** Remove the UDI type registration components. Entity types are registered by the composers.
+
+### feat
+
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#805) ([d7fe168](https://github.com/umbraco/Umbraco.AI/commit/d7fe168530eb367876942d6805113655bdbe0cb1)), closes [#805](https://github.com/umbraco/Umbraco.AI/issues/805) [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+* **deploy,agent-deploy,prompt-deploy:** Add Deploy queue and export actions for the BackOfficeOnly edition ([f911400](https://github.com/umbraco/Umbraco.AI/commit/f9114001f67468949f42df63b4adc3acfbd7231d))
+* Make knowledge sets opt-in per agent and prompt (v19) (#848) ([192e4e6](https://github.com/umbraco/Umbraco.AI/commit/192e4e6d11afc6188ded79cb76a6e43869c2636c)), closes [#848](https://github.com/umbraco/Umbraco.AI/issues/848) [#849](https://github.com/umbraco/Umbraco.AI/issues/849)
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0.
+
 ## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Deploy@18.1.2...Umbraco.AI.Agent.Deploy@19.0.0-rc.1) (2026-11-12)
 
 ### ⚠ BREAKING CHANGES

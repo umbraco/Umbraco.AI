@@ -5,6 +5,28 @@ All notable changes to Umbraco.AI.Agent will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0-rc.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@19.0.0-rc.1...Umbraco.AI.Agent@19.0.0-rc.2) (2026-12-09)
+
+### ⚠ BREAKING CHANGES
+
+* Knowledge sets are opt-in per agent and prompt: installing a package no longer makes its knowledge sets available to every request. A set reaches an agent or prompt only when assigned to it (or passed as an override). On upgrade, existing standard agents and prompts are given every installed set once.
+
+### feat
+
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#805) ([d7fe168](https://github.com/umbraco/Umbraco.AI/commit/d7fe168530eb367876942d6805113655bdbe0cb1)), closes [#805](https://github.com/umbraco/Umbraco.AI/issues/805) [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+* Make knowledge sets opt-in per agent and prompt (v19) (#848) ([192e4e6](https://github.com/umbraco/Umbraco.AI/commit/192e4e6d11afc6188ded79cb76a6e43869c2636c)), closes [#848](https://github.com/umbraco/Umbraco.AI/issues/848) [#849](https://github.com/umbraco/Umbraco.AI/issues/849)
+
+### fix
+
+* **agent,agent-ui,copilot-workspace:** Keep denied tool results and parallel approvals intact (#820) ([97b98d4](https://github.com/umbraco/Umbraco.AI/commit/97b98d453fc36d104e033b0bdceecaa373b02a09)), closes [#820](https://github.com/umbraco/Umbraco.AI/issues/820) [#818](https://github.com/umbraco/Umbraco.AI/issues/818)
+* **agent,automate:** Don't fire AI Agent Run Failed when the user cancels a run ([a2e1d22](https://github.com/umbraco/Umbraco.AI/commit/a2e1d2275a7ca414e47457ca89f2d900d6b1777d))
+* **agent,automate:** Fill AI Agent Run Completed's response for chat runs (#858) ([0464f88](https://github.com/umbraco/Umbraco.AI/commit/0464f883048bd8e04a85b758514ac3b3e1545e48)), closes [#858](https://github.com/umbraco/Umbraco.AI/issues/858)
+* **deps,agent:** Move zod to 4.6.6 or later (#791) ([958f041](https://github.com/umbraco/Umbraco.AI/commit/958f041f26b1419994ec1825ff0506ac01e702a1)), closes [#791](https://github.com/umbraco/Umbraco.AI/issues/791)
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0.
+
 ## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@18.4.2...Umbraco.AI.Agent@19.0.0-rc.1) (2026-11-12)
 
 ### ⚠ BREAKING CHANGES

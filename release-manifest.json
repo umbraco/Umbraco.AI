@@ -1,8 +1,5 @@
 {
   "include": [
-    "Umbraco.AI.Automate"
-  ],
-  "exclude": [
     "Umbraco.AI",
     "Umbraco.AI.Agent",
     "Umbraco.AI.Agent.Copilot",
@@ -12,6 +9,7 @@
     "Umbraco.AI.Alibaba",
     "Umbraco.AI.Amazon",
     "Umbraco.AI.Anthropic",
+    "Umbraco.AI.Automate",
     "Umbraco.AI.Cloudflare",
     "Umbraco.AI.DeepSeek",
     "Umbraco.AI.Deploy",
@@ -29,5 +27,6 @@
     "Umbraco.AI.TogetherAI",
     "Umbraco.AI.TypeSafe",
     "Umbraco.AI.ZAI"
-  ]
+  ],
+  "exclude": []
 }

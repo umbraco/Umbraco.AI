@@ -57,10 +57,18 @@ public sealed class AIAgentExecutedNotification : StatefulNotification
     public EventMessages Messages { get; }
 
     /// <summary>
-    /// Gets the final response text produced by the agent, if available.
-    /// Populated for non-streaming executions; streaming executions leave this null.
+    /// Gets the agent's final answer: the assistant text after the last tool call, as the user
+    /// sees it. Null when the run didn't succeed, stopped for an approval or frontend tool, or
+    /// produced no text.
     /// </summary>
     public string? ResponseText { get; init; }
+
+    /// <summary>
+    /// Gets whether the execution stopped because it was cancelled (for example, the user stopped
+    /// the run or the request was aborted) rather than because it failed.
+    /// <see cref="IsSuccess"/> is false for a cancelled execution too.
+    /// </summary>
+    public bool IsCancelled { get; init; }
 
     /// <summary>
     /// Gets the exception that caused the execution to fail, if any.

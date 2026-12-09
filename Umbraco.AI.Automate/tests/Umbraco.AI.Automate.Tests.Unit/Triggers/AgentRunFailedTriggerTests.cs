@@ -50,6 +50,15 @@ public class AgentRunFailedTriggerTests
     }
 
     [Fact]
+    public void MapEvent_CancelledRun_ProducesNoEvents()
+    {
+        var trigger = CreateTrigger();
+        var notification = CreateNotification(isSuccess: false, exception: new OperationCanceledException(), isCancelled: true);
+
+        trigger.MapEvent(notification).ShouldBeEmpty();
+    }
+
+    [Fact]
     public void MapEvent_FailedRunWithoutExceptionButWithEventMessage_UsesEventMessage()
     {
         var trigger = CreateTrigger();
@@ -146,7 +155,8 @@ public class AgentRunFailedTriggerTests
         string prompt = "Hello",
         TimeSpan? duration = null,
         Exception? exception = null,
-        EventMessages? eventMessages = null)
+        EventMessages? eventMessages = null,
+        bool isCancelled = false)
     {
         var agent = new AIAgent(TestAgentId) { Alias = "test-agent", Name = "Test Agent" };
 
@@ -163,6 +173,7 @@ public class AgentRunFailedTriggerTests
             eventMessages ?? new EventMessages())
         {
             Exception = exception,
+            IsCancelled = isCancelled,
         };
     }
 }

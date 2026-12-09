@@ -46,6 +46,11 @@ public class CreatePromptRequestModel
     public IEnumerable<Guid>? ContextIds { get; init; }
 
     /// <summary>
+    /// Optional knowledge set IDs the prompt can look up. Knowledge sets are opt-in.
+    /// </summary>
+    public IEnumerable<string>? KnowledgeSetIds { get; init; }
+
+    /// <summary>
     /// Optional guardrail IDs for safety and compliance checks.
     /// </summary>
     public IEnumerable<Guid>? GuardrailIds { get; init; }
@@ -54,6 +59,11 @@ public class CreatePromptRequestModel
     /// Optional tags for categorization.
     /// </summary>
     public IEnumerable<string>? Tags { get; init; }
+
+    /// <summary>
+    /// Keys of the user groups allowed to use this prompt. Empty or missing means everyone.
+    /// </summary>
+    public IEnumerable<Guid>? AllowedUserGroupIds { get; init; }
 
     /// <summary>
     /// Determines where this prompt is displayed: as a property action or as a TipTap toolbar tool.

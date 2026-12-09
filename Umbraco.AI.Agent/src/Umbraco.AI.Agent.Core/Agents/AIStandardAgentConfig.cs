@@ -13,6 +13,12 @@ public sealed class AIStandardAgentConfig : IAIAgentConfig
     public IReadOnlyList<Guid> ContextIds { get; set; } = [];
 
     /// <summary>
+    /// IDs of the knowledge sets this agent can look up. Knowledge sets are opt-in: an agent with an
+    /// empty list gets no knowledge set content.
+    /// </summary>
+    public IReadOnlyList<string> KnowledgeSetIds { get; set; } = [];
+
+    /// <summary>
     /// Instructions that define how the agent behaves.
     /// </summary>
     public string? Instructions { get; set; }

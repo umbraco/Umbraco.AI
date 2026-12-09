@@ -59,6 +59,8 @@ public sealed class AIInlineAgentBuilder
     private JsonElement? _workflowSettings;
     private IEnumerable<AIRequestContextItem>? _contextItems;
     private readonly AIContextBuilderState _aiContexts = new();
+    private readonly List<string> _knowledgeSetIds = [];
+    private IReadOnlyList<string>? _knowledgeSetIdsOverride;
     private readonly AIGuardrailBuilderState _aiGuardrails = new();
     private IReadOnlyDictionary<string, object?>? _additionalProperties;
     private ChatOptions? _chatOptions;
@@ -238,6 +240,38 @@ public sealed class AIInlineAgentBuilder
     }
 
     /// <summary>
+    /// Adds knowledge sets the agent can look up (additive). Knowledge sets are opt-in, so an inline agent
+    /// gets no knowledge set content unless it adds some here. Use <see cref="SetKnowledgeSets"/> to fully
+    /// replace.
+    /// </summary>
+    /// <param name="knowledgeSetIds">The knowledge set IDs (e.g. "umbraco-engage").</param>
+    public AIInlineAgentBuilder WithKnowledgeSets(params string[] knowledgeSetIds)
+    {
+        ArgumentNullException.ThrowIfNull(knowledgeSetIds);
+        foreach (var id in knowledgeSetIds)
+        {
+            if (!_knowledgeSetIds.Contains(id, StringComparer.OrdinalIgnoreCase))
+            {
+                _knowledgeSetIds.Add(id);
+            }
+        }
+
+        return this;
+    }
+
+    /// <summary>
+    /// Replaces the knowledge sets for this run with this set (replace). Pass an empty array to explicitly
+    /// use no knowledge sets.
+    /// </summary>
+    /// <param name="knowledgeSetIds">The knowledge set IDs (e.g. "umbraco-engage").</param>
+    public AIInlineAgentBuilder SetKnowledgeSets(params string[] knowledgeSetIds)
+    {
+        ArgumentNullException.ThrowIfNull(knowledgeSetIds);
+        _knowledgeSetIdsOverride = knowledgeSetIds.ToList();
+        return this;
+    }
+
+    /// <summary>
     /// Adds guardrails on top of the profile's configured guardrails (additive). Use
     /// <see cref="SetGuardrails(Guid[])"/> to fully replace.
     /// </summary>
@@ -324,6 +358,9 @@ public sealed class AIInlineAgentBuilder
     internal IReadOnlyList<string>? ContextAliases => _aiContexts.Aliases;
     internal IReadOnlyList<Guid> AdditionalContextIds => _aiContexts.AdditionalIds;
     internal IReadOnlyList<string>? AdditionalContextAliases => _aiContexts.AdditionalAliases;
+
+    internal IReadOnlyList<string> KnowledgeSetIds => _knowledgeSetIds;
+    internal IReadOnlyList<string>? KnowledgeSetIdsOverride => _knowledgeSetIdsOverride;
 
     /// <summary>
     /// Gets whether all tools should be included.
@@ -431,6 +468,7 @@ public sealed class AIInlineAgentBuilder
                 AllowedToolIds = _toolIds,
                 AllowedToolScopeIds = _toolScopeIds,
                 ContextIds = _aiContexts.AdditionalIds,
+                KnowledgeSetIds = _knowledgeSetIds.ToList(),
                 OutputSchema = _outputSchema,
             };
         }

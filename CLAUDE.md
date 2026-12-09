@@ -505,14 +505,19 @@ All extension methods in `Umbraco.AI.Extensions` namespace (or product-specific:
 Never break a public API. When a new method replaces an old one, keep the old signature and have it
 **proxy to the new method**, resolving any new parameters via service locator (e.g.
 `StaticServiceProvider.Instance.GetRequiredService<T>()`). Mark the old method `[Obsolete]` with the
-message `"Will be removed in vX."`, where **X = highest stable release + 2**, the same on every
-active line (with 18 the highest stable release, that's `"Will be removed in v20."`; a pre-release
-major such as a v19 beta doesn't count). Say what replaces it first when there is something
+message `"Will be removed in vX."`, where **X = the newest stable major the obsoletion ships in,
++ 2**. A major still in pre-release counts if the change will ship in its stable release. Use the
+same X on every line the change is ported to: an obsoletion ported to 17 and 18 says
+`"Will be removed in v20."` on both, while one that ships only in v19 says
+`"Will be removed in v21."`. Say what replaces it first when there is something
 (`"Use X instead. Will be removed in v20."`), and always name a version, never "a future version".
 If a newer line has already removed the member, name that version instead (the 1.x-era members
 removed in v19 say `"Will be removed in v19."` on v17 and v18).
-This gives consumers at least two major versions to migrate, and keeps a backported obsoletion
-identical to the original.
+This gives consumers at least two major versions to migrate from the first stable release that
+warns them, and keeps a backported obsoletion identical to the original.
+
+A member that has only ever shipped in a pre-release needs no obsoletion: change or remove it
+directly, since no one can depend on it yet.
 
 ### Backoffice UI: mirror an existing editor, don't hand-roll
 
@@ -540,6 +545,20 @@ Before saying a task is done, actually run the relevant build/test command and l
 - Avoid god objects
 - Provider packages are named after the *company* (e.g. `Umbraco.AI.ZAI`, `Umbraco.AI.Alibaba`), never after the specific model they happen to ship first (e.g. not `Umbraco.AI.Qwen`) — see the `add-provider` skill
 - Worktrees pile up because cleanup is easy to forget — `ExitWorktree` alone does not delete anything. See CLAUDE.local.md's "Finishing a worktree" section, and actually run `/worktree-cleanup` or `/worktree-merge` before considering a worktree task done
+
+## Security process
+
+How `advisory-fix` handles a reported vulnerability in this package.
+
+- Report a vulnerability to: security@umbraco.dk
+- Reports arrive as: a work item in the InfoSec project on Azure DevOps, which names the GitHub security advisory when there is one
+- Read with: the Azure DevOps MCP server
+- Updates go to: a private Slack channel per advisory, named dxp-security-{ticket}
+- Security team needs: affected and fixed version ranges for each package, and everything gathered for the advisory before release (description and impact, affected and patched versions, workarounds, severity, anything else known); InfoSec uses what they need, including to request the CVE
+- Approves release: the release date is approved in advance; the dev team pushes the release on that date
+- Release timing: InfoSec decides the severity (CVSS 3.1), sometimes asking the team for a view. Critical or High: fix every supported version as soon as possible; a blog post goes out on the Thursday and the release on the following Tuesday, or at once if the issue is under active exploitation. Moderate: fix every supported version within a reasonable time, with a blog post on release day. Low: decide whether to fix; if so, it ships in the next minor, with LTS versions patched the same day, and a short note in the release blog post. If, on a Cloud site with the product installed, the issue could affect Cloud's infrastructure or other sites on the same shared resources, InfoSec invites the Cloud team, who need to know before 14:00 CEST on the Thursday before release.
+- Advisory published by: InfoSec, once the release is out
+- Private fork: GitHub advisory fork
 
 ## Issue tracker
 

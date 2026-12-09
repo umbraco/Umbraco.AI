@@ -22,6 +22,13 @@ public class AIAgentExecutionOptions
     public IReadOnlyList<Guid>? ContextIdsOverride { get; init; }
 
     /// <summary>
+    /// Optional knowledge set IDs to override the agent's configured
+    /// <see cref="AIStandardAgentConfig.KnowledgeSetIds"/> (full replace; an empty list means no knowledge).
+    /// Used for knowledge set comparison testing.
+    /// </summary>
+    public IReadOnlyList<string>? KnowledgeSetIdsOverride { get; init; }
+
+    /// <summary>
     /// Optional guardrail IDs to override for testing guardrail behavior.
     /// When set, this value is stored in the runtime context for guardrail resolvers to pick up.
     /// </summary>
@@ -36,6 +43,9 @@ public class AIAgentExecutionOptions
     /// <summary>
     /// Optional user group IDs for permission resolution in headless contexts where
     /// no BackOffice user is available. When null, falls back to the current BackOffice user's groups.
+    /// The same groups decide whether the caller may run an agent that is limited to user groups: a run by
+    /// someone outside them throws <see cref="AIAgentNotAvailableException"/>, and no groups at all means
+    /// only unlimited agents can run.
     /// </summary>
     public IEnumerable<Guid>? UserGroupIds { get; init; }
 

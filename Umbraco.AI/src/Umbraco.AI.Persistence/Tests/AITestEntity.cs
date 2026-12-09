@@ -46,6 +46,11 @@ internal class AITestEntity
     public string? ContextIds { get; set; }
 
     /// <summary>
+    /// Knowledge set IDs, serialized as a JSON array of strings. Null when empty.
+    /// </summary>
+    public string? KnowledgeSetIds { get; set; }
+
+    /// <summary>
     /// Test feature configuration as JSON.
     /// </summary>
     public string TestFeatureConfigJson { get; set; } = string.Empty;

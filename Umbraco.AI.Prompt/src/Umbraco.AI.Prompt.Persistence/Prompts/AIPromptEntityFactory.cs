@@ -20,8 +20,9 @@ internal static class AIPromptEntityFactory
     {
         var tags = DeserializeTags(entity.Tags);
         var scope = DeserializeScope(entity.Scope);
-        var contextIds = DeserializeContextIds(entity.ContextIds);
-        var guardrailIds = DeserializeGuardrailIds(entity.GuardrailIds);
+        var contextIds = DeserializeGuidList(entity.ContextIds);
+        var guardrailIds = DeserializeGuidList(entity.GuardrailIds);
+        var allowedUserGroupIds = DeserializeGuidList(entity.AllowedUserGroupIds);
 
         return new Core.Prompts.AIPrompt
         {
@@ -32,7 +33,9 @@ internal static class AIPromptEntityFactory
             Instructions = entity.Instructions,
             ProfileId = entity.ProfileId,
             ContextIds = contextIds,
+            KnowledgeSetIds = DeserializeStringList(entity.KnowledgeSetIds),
             GuardrailIds = guardrailIds,
+            AllowedUserGroupIds = allowedUserGroupIds,
             Tags = tags,
             IsActive = entity.IsActive,
             IncludeEntityContext = entity.IncludeEntityContext,
@@ -60,8 +63,10 @@ internal static class AIPromptEntityFactory
             Description = aiPrompt.Description,
             Instructions = aiPrompt.Instructions,
             ProfileId = aiPrompt.ProfileId,
-            ContextIds = SerializeContextIds(aiPrompt.ContextIds),
-            GuardrailIds = SerializeGuardrailIds(aiPrompt.GuardrailIds),
+            ContextIds = SerializeGuidList(aiPrompt.ContextIds),
+            KnowledgeSetIds = SerializeStringList(aiPrompt.KnowledgeSetIds),
+            GuardrailIds = SerializeGuidList(aiPrompt.GuardrailIds),
+            AllowedUserGroupIds = SerializeGuidList(aiPrompt.AllowedUserGroupIds),
             Tags = SerializeTags(aiPrompt.Tags),
             IsActive = aiPrompt.IsActive,
             IncludeEntityContext = aiPrompt.IncludeEntityContext,
@@ -86,8 +91,10 @@ internal static class AIPromptEntityFactory
         entity.Description = aiPrompt.Description;
         entity.Instructions = aiPrompt.Instructions;
         entity.ProfileId = aiPrompt.ProfileId;
-        entity.ContextIds = SerializeContextIds(aiPrompt.ContextIds);
-        entity.GuardrailIds = SerializeGuardrailIds(aiPrompt.GuardrailIds);
+        entity.ContextIds = SerializeGuidList(aiPrompt.ContextIds);
+        entity.KnowledgeSetIds = SerializeStringList(aiPrompt.KnowledgeSetIds);
+        entity.GuardrailIds = SerializeGuidList(aiPrompt.GuardrailIds);
+        entity.AllowedUserGroupIds = SerializeGuidList(aiPrompt.AllowedUserGroupIds);
         entity.Tags = SerializeTags(aiPrompt.Tags);
         entity.IsActive = aiPrompt.IsActive;
         entity.IncludeEntityContext = aiPrompt.IncludeEntityContext;
@@ -143,12 +150,12 @@ internal static class AIPromptEntityFactory
         }
     }
 
-    private static string? SerializeContextIds(IReadOnlyList<Guid> contextIds)
+    private static string? SerializeStringList(IReadOnlyList<string> values)
     {
-        return contextIds.Count == 0 ? null : JsonSerializer.Serialize(contextIds, JsonOptions);
+        return values.Count == 0 ? null : JsonSerializer.Serialize(values, JsonOptions);
     }
 
-    private static IReadOnlyList<Guid> DeserializeContextIds(string? json)
+    private static IReadOnlyList<string> DeserializeStringList(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
         {
@@ -157,20 +164,20 @@ internal static class AIPromptEntityFactory
 
         try
         {
-            return JsonSerializer.Deserialize<List<Guid>>(json, JsonOptions) ?? [];
+            return JsonSerializer.Deserialize<List<string>>(json, JsonOptions) ?? [];
         }
-        catch
+        catch (JsonException)
         {
             return [];
         }
     }
 
-    private static string? SerializeGuardrailIds(IReadOnlyList<Guid> guardrailIds)
+    private static string? SerializeGuidList(IReadOnlyList<Guid> ids)
     {
-        return guardrailIds.Count == 0 ? null : JsonSerializer.Serialize(guardrailIds, JsonOptions);
+        return ids.Count == 0 ? null : JsonSerializer.Serialize(ids, JsonOptions);
     }
 
-    private static IReadOnlyList<Guid> DeserializeGuardrailIds(string? json)
+    private static IReadOnlyList<Guid> DeserializeGuidList(string? json)
     {
         if (string.IsNullOrWhiteSpace(json))
         {

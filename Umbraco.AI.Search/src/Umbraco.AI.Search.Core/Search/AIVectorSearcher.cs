@@ -49,7 +49,8 @@ public sealed class AIVectorSearcher : ISearcher
         AccessContext? accessContext,
         int skip,
         int take,
-        int maxSuggestions)
+        int maxSuggestions,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(query))
         {
@@ -58,7 +59,7 @@ public sealed class AIVectorSearcher : ISearcher
 
         try
         {
-            List<AIVectorSearchResult> deduplicated = await SearchByQueryAsync(indexAlias, query, culture);
+            List<AIVectorSearchResult> deduplicated = await SearchByQueryAsync(indexAlias, query, culture, cancellationToken);
 
             // Filter by access protection — mirrors CMS Search Examine provider behaviour.
             // Public content (no accessIds) is always included.
@@ -89,7 +90,7 @@ public sealed class AIVectorSearcher : ISearcher
 
             return new SearchResult(accessible.Count, documents, [], null);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Vector search failed for index {IndexAlias}", indexAlias);
             return new SearchResult(0, [], [], null);

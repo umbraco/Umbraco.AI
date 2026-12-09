@@ -1,18 +1,27 @@
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
+
 using Moq;
+
 using Shouldly;
-using Umbraco.AI.AGUI.Events.Lifecycle;
+
 using Umbraco.AI.Agent.Core;
-using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Chat;
 using Umbraco.AI.AGUI.Events;
+using Umbraco.AI.AGUI.Events.Lifecycle;
+using Umbraco.AI.AGUI.Events.Messages;
+using Umbraco.AI.AGUI.Events.Tools;
 using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.Core.RuntimeContext;
+using Umbraco.AI.Core.Security;
 using Umbraco.AI.Core.Tools;
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Security;
+
 using Xunit;
+
 using AIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
 using MsAIAgent = Microsoft.Agents.AI.AIAgent;
 
@@ -100,7 +109,60 @@ public class AIAgentServiceExecutionTests
         executed.Messages.Count.ShouldBe(0);
     }
 
-    private static async Task<AIAgentExecutedNotification> StreamAndCaptureExecutedAsync(params IAGUIEvent[] events)
+    [Fact]
+    public async Task StreamAgentAGUIAsync_CancelledMidStream_PublishesCancelledExecutedNotification()
+    {
+        // Arrange
+        using var cts = new CancellationTokenSource();
+
+        async IAsyncEnumerable<IAGUIEvent> CancelledStream()
+        {
+            yield return new RunStartedEvent { ThreadId = "t", RunId = "r" };
+            await cts.CancelAsync();
+            cts.Token.ThrowIfCancellationRequested();
+        }
+
+        // Act
+        var executed = await StreamAndCaptureExecutedAsync(CancelledStream(), cts.Token);
+
+        // Assert
+        executed.IsSuccess.ShouldBeFalse();
+        executed.IsCancelled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task StreamAgentAGUIAsync_StreamEndsInRunFinished_PublishesTheFinalAnswer()
+    {
+        // Arrange
+        var executed = await StreamAndCaptureExecutedAsync(
+            new RunStartedEvent { ThreadId = "t", RunId = "r" },
+            new TextMessageChunkEvent { MessageId = "m1", Role = AGUITextMessageRole.Assistant, Delta = "Looking. " },
+            new ToolCallChunkEvent { ToolCallId = "1", ToolCallName = "search_umbraco", Delta = "{}" },
+            new TextMessageChunkEvent { MessageId = "m2", Role = AGUITextMessageRole.Assistant, Delta = "Found it." },
+            new RunFinishedEvent { ThreadId = "t", RunId = "r", Outcome = new AGUIRunOutcomeSuccess() });
+
+        // Assert
+        executed.ResponseText.ShouldBe("Found it.");
+    }
+
+    [Fact]
+    public async Task StreamAgentAGUIAsync_StreamEndsInRunError_IsNotCancelled()
+    {
+        // Arrange
+        var executed = await StreamAndCaptureExecutedAsync(
+            new RunStartedEvent { ThreadId = "t", RunId = "r" },
+            new RunErrorEvent { Message = "The AI provider is unavailable.", Code = "Unavailable" });
+
+        // Assert
+        executed.IsCancelled.ShouldBeFalse();
+    }
+
+    private static Task<AIAgentExecutedNotification> StreamAndCaptureExecutedAsync(params IAGUIEvent[] events)
+        => StreamAndCaptureExecutedAsync(events.ToAsyncEnumerable(), CancellationToken.None);
+
+    private static async Task<AIAgentExecutedNotification> StreamAndCaptureExecutedAsync(
+        IAsyncEnumerable<IAGUIEvent> events,
+        CancellationToken cancellationToken)
     {
         var agent = CreateAgent(TestAgentId);
         var repositoryMock = new Mock<IAIAgentRepository>();
@@ -140,7 +202,7 @@ public class AIAgentServiceExecutionTests
                 It.IsAny<IReadOnlyList<ToolApprovalRequestContent>?>(),
                 It.IsAny<AIConversationPersistenceSync?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(events.ToAsyncEnumerable());
+            .Returns(events);
 
         var messageConverterMock = new Mock<IAGUIMessageConverter>();
         messageConverterMock
@@ -161,12 +223,19 @@ public class AIAgentServiceExecutionTests
             messageConverterMock.Object);
 
         // Act
-        await foreach (var _ in service.StreamAgentAGUIAsync(
-            TestAgentId,
-            new AGUIRunRequest { ThreadId = "t", RunId = "r" },
-            frontendTools: null,
-            CancellationToken.None))
+        try
         {
+            await foreach (var _ in service.StreamAgentAGUIAsync(
+                TestAgentId,
+                new AGUIRunRequest { ThreadId = "t", RunId = "r" },
+                frontendTools: null,
+                cancellationToken))
+            {
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The caller stopped the run; the executed notification is still published.
         }
 
         executed.ShouldNotBeNull();
@@ -192,7 +261,58 @@ public class AIAgentServiceExecutionTests
             null!, // IAIGuardrailService
             null!, // IAIContextService
             eventAggregator,
+            new AIPermissionService(Mock.Of<IBackOfficeSecurityAccessor>()),
             null); // IBackOfficeSecurityAccessor
+
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task RunAgentAsync_PutsKnowledgeSetKeysOnTheRun(bool withOverride)
+    {
+        // Arrange
+        var agent = CreateAgent(TestAgentId);
+        ((AIStandardAgentConfig)agent.Config!).KnowledgeSetIds = ["engage"];
+        var repositoryMock = new Mock<IAIAgentRepository>();
+        repositoryMock
+            .Setup(x => x.GetByIdAsync(TestAgentId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(agent);
+
+        IReadOnlyDictionary<string, object?>? captured = null;
+        var agentFactoryMock = new Mock<IAIAgentFactory>();
+        agentFactoryMock
+            .Setup(x => x.CreateAgentAsync(
+                agent,
+                It.IsAny<IEnumerable<AIRequestContextItem>?>(),
+                It.IsAny<IEnumerable<AITool>?>(),
+                It.IsAny<IReadOnlyDictionary<string, object?>?>(),
+                It.IsAny<AIApprovalPolicy>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<AIAgent, IEnumerable<AIRequestContextItem>?, IEnumerable<AITool>?, IReadOnlyDictionary<string, object?>?, AIApprovalPolicy, CancellationToken>(
+                (_, _, _, properties, _, _) => captured = properties)
+            .ReturnsAsync(CreateRespondingAgent());
+
+        var eventAggregatorMock = new Mock<IEventAggregator>();
+        var service = CreateService(repositoryMock.Object, agentFactoryMock.Object, eventAggregatorMock.Object);
+
+        // Act
+        await service.RunAgentAsync(
+            TestAgentId,
+            [new ChatMessage(ChatRole.User, "Hello")],
+            new AIAgentExecutionOptions { KnowledgeSetIdsOverride = withOverride ? ["commerce"] : null },
+            CancellationToken.None);
+
+        // Assert — the agent's own list is always on the run; the override only when given.
+        captured.ShouldNotBeNull();
+        captured![AI.Core.Constants.ContextKeys.KnowledgeSetIds].ShouldBe(new[] { "engage" });
+        if (withOverride)
+        {
+            captured[AI.Core.Constants.ContextKeys.KnowledgeSetIdsOverride].ShouldBe(new[] { "commerce" });
+        }
+        else
+        {
+            captured.ContainsKey(AI.Core.Constants.ContextKeys.KnowledgeSetIdsOverride).ShouldBeFalse();
+        }
+    }
 
     [Fact]
     public async Task StreamAgentAGUIAsync_ForwardsOptionsAdditionalPropertiesToAgentFactory()

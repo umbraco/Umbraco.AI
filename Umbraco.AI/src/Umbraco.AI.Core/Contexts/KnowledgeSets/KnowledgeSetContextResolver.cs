@@ -1,15 +1,22 @@
+using Microsoft.Extensions.Logging;
 using Umbraco.AI.Core.Contexts.Resolvers;
+using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Utilities;
 
 namespace Umbraco.AI.Core.Contexts.KnowledgeSets;
 
 /// <summary>
-/// Resolves context from installed <see cref="IAIKnowledgeSet"/>s.
+/// Resolves context from the <see cref="IAIKnowledgeSet"/>s assigned to the agent or prompt being run.
 /// </summary>
 /// <remarks>
 /// <para>
-/// In v1 every discovered knowledge set is auto-active: this resolver iterates all of them, asks each
-/// for its items, and maps each item into a sealed <see cref="AIContextResource"/> shape carrying the
+/// Knowledge sets are opt-in: this resolver reads the assigned set IDs from the runtime context
+/// (<see cref="Constants.ContextKeys.KnowledgeSetIdsOverride"/> when set, otherwise
+/// <see cref="Constants.ContextKeys.KnowledgeSetIds"/>) and emits only those sets. When neither key is
+/// set, nothing is emitted. IDs that match no installed set (e.g. the package was removed) are skipped.
+/// </para>
+/// <para>
+/// For each assigned set it asks for the items and maps each item into a sealed <see cref="AIContextResource"/> shape carrying the
 /// Core-internal <see cref="KnowledgeContentResourceType"/> and
 /// <see cref="AIContextResourceInjectionMode.OnDemand"/>. It emits a <see cref="KnowledgeContentRef"/>
 /// (a reference to the item, never its content), so content stays lazy — it is materialised only at
@@ -31,24 +38,52 @@ internal sealed class KnowledgeSetContextResolver : IAIContextResolver
     private static readonly Guid KnowledgeSetNamespace = new("7d4f2c6e-9b1a-4c8e-8f3d-2a5b6c7d8e9f");
 
     private readonly AIKnowledgeSetCollection _knowledgeSets;
+    private readonly IAIRuntimeContextAccessor _runtimeContextAccessor;
+    private readonly ILogger<KnowledgeSetContextResolver> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="KnowledgeSetContextResolver"/> class.
     /// </summary>
     /// <param name="knowledgeSets">The collection of discovered knowledge sets.</param>
-    public KnowledgeSetContextResolver(AIKnowledgeSetCollection knowledgeSets)
+    /// <param name="runtimeContextAccessor">The runtime context accessor.</param>
+    /// <param name="logger">The logger.</param>
+    public KnowledgeSetContextResolver(
+        AIKnowledgeSetCollection knowledgeSets,
+        IAIRuntimeContextAccessor runtimeContextAccessor,
+        ILogger<KnowledgeSetContextResolver> logger)
     {
         _knowledgeSets = knowledgeSets;
+        _runtimeContextAccessor = runtimeContextAccessor;
+        _logger = logger;
     }
 
     /// <inheritdoc />
     public async Task<AIContextResolverResult> ResolveAsync(CancellationToken cancellationToken = default)
     {
+        var runtimeContext = _runtimeContextAccessor.Context;
+        var knowledgeSetIds =
+            runtimeContext?.GetValue<IReadOnlyList<string>>(Constants.ContextKeys.KnowledgeSetIdsOverride)
+            ?? runtimeContext?.GetValue<IReadOnlyList<string>>(Constants.ContextKeys.KnowledgeSetIds);
+
+        if (knowledgeSetIds is null || knowledgeSetIds.Count == 0)
+        {
+            return AIContextResolverResult.Empty;
+        }
+
         var resources = new List<AIContextResolverResource>();
         var sources = new List<AIContextResolverSource>();
 
-        foreach (var knowledgeSet in _knowledgeSets)
+        foreach (var knowledgeSetId in knowledgeSetIds.Distinct(StringComparer.OrdinalIgnoreCase))
         {
+            var knowledgeSet = _knowledgeSets.GetById(knowledgeSetId);
+            if (knowledgeSet is null)
+            {
+                _logger.LogDebug(
+                    "Knowledge set '{KnowledgeSetId}' is assigned but not installed; skipping it.",
+                    knowledgeSetId);
+                continue;
+            }
+
             var items = await knowledgeSet.GetItemsAsync(cancellationToken);
             if (items.Count == 0)
             {

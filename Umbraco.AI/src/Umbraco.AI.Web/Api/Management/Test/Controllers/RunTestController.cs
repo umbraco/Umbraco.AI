@@ -13,7 +13,7 @@ namespace Umbraco.AI.Web.Api.Management.Test.Controllers;
 /// Controller to run a test.
 /// </summary>
 [ApiVersion("1.0")]
-[Authorize(Policy = AIAuthorizationPolicies.SectionAccessAI)]
+[Authorize(Policy = AIAuthorizationPolicies.ManageTestsAI)]
 public class RunTestController : TestControllerBase
 {
     private readonly IAITestService _testService;
@@ -65,9 +65,13 @@ public class RunTestController : TestControllerBase
         // Execute the test and get execution results
         var result = await _testService.RunTestAsync(
             existing.Id,
-            requestModel?.ProfileIdOverride,
-            requestModel?.ContextIdsOverride,
-            requestModel?.GuardrailIdsOverride,
+            new AITestRunOverrides
+            {
+                ProfileId = requestModel?.ProfileIdOverride,
+                ContextIds = requestModel?.ContextIdsOverride?.ToList(),
+                GuardrailIds = requestModel?.GuardrailIdsOverride?.ToList(),
+                KnowledgeSetIds = requestModel?.KnowledgeSetIdsOverride?.ToList(),
+            },
             batchId: null,
             cancellationToken);
 

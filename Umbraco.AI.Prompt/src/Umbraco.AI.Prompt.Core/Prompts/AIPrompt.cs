@@ -66,10 +66,21 @@ public sealed class AIPrompt : IAIVersionableEntity
     public IReadOnlyList<Guid> ContextIds { get; set; } = [];
 
     /// <summary>
+    /// IDs of the knowledge sets this prompt can look up. Knowledge sets are opt-in: a prompt with an
+    /// empty list gets no knowledge set content.
+    /// </summary>
+    public IReadOnlyList<string> KnowledgeSetIds { get; set; } = [];
+
+    /// <summary>
     /// Guardrail IDs assigned to this prompt for safety and compliance checks.
     /// These guardrails are applied in addition to any profile-level guardrails during prompt execution.
     /// </summary>
     public IReadOnlyList<Guid> GuardrailIds { get; set; } = [];
+
+    /// <summary>
+    /// Keys of the user groups allowed to use this prompt. Empty means everyone can use it.
+    /// </summary>
+    public IReadOnlyList<Guid> AllowedUserGroupIds { get; set; } = [];
 
     /// <summary>
     /// Tags for categorization and filtering.

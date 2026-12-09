@@ -86,6 +86,8 @@ internal sealed class AIAgentFactory : IAIAgentFactory
     {
         ArgumentNullException.ThrowIfNull(agent);
 
+        additionalProperties = WithAssignedKnowledgeSets(agent, additionalProperties);
+
         MsAIAgent innerAgent = agent.AgentType switch
         {
             AIAgentType.Standard => await CreateStandardAgentAsync(agent, chatHistoryProvider, contextItems, additionalTools, additionalProperties, approvalPolicy, cancellationToken),
@@ -313,6 +315,28 @@ internal sealed class AIAgentFactory : IAIAgentFactory
             return false;
 
         return _surfaceCollection.GetById(surfaceId)?.RestrictsDestructiveBackendTools ?? false;
+    }
+
+    /// <summary>
+    /// Adds a standard agent's assigned knowledge sets to the properties when the caller did not supply
+    /// them, so agents created straight from the factory (e.g. inside a workflow) still get their own
+    /// knowledge. Each scoped run starts a fresh runtime context, so nothing else would set the key.
+    /// </summary>
+    private static IReadOnlyDictionary<string, object?>? WithAssignedKnowledgeSets(
+        UmbracoAIAgent agent,
+        IReadOnlyDictionary<string, object?>? additionalProperties)
+    {
+        if (agent.GetStandardConfig() is not { } config
+            || additionalProperties?.ContainsKey(CoreConstants.ContextKeys.KnowledgeSetIds) == true)
+        {
+            return additionalProperties;
+        }
+
+        var properties = additionalProperties is null
+            ? new Dictionary<string, object?>()
+            : new Dictionary<string, object?>(additionalProperties);
+        properties[CoreConstants.ContextKeys.KnowledgeSetIds] = config.KnowledgeSetIds;
+        return properties;
     }
 
     /// <summary>

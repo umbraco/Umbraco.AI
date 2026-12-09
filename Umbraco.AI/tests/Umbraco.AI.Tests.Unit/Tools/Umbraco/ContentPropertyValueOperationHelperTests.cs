@@ -2,7 +2,9 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core;
@@ -25,6 +27,7 @@ public class ContentPropertyValueOperationHelperTests
     private readonly Mock<IDataValueEditor> _valueEditorMock = new();
     private readonly Mock<IJsonSerializer> _jsonSerializerMock = new();
     private readonly Mock<ITemplateService> _templateServiceMock = new();
+    private readonly Mock<ILanguageService> _languageServiceMock = new();
     private readonly List<IDataEditor> _editors = [];
 
     public ContentPropertyValueOperationHelperTests()
@@ -51,6 +54,7 @@ public class ContentPropertyValueOperationHelperTests
         var contentMock = new Mock<IContent>();
         contentMock.Setup(x => x.ContentType).Returns(contentTypeMock.Object);
         contentMock.Setup(x => x.Name).Returns("Home");
+        contentMock.Setup(x => x.AvailableCultures).Returns(["nl-NL"]);
 
         // The root value is read from the root property itself; add one unless the test supplies its own.
         var properties = (otherProperties ?? []).ToList();
@@ -106,6 +110,7 @@ public class ContentPropertyValueOperationHelperTests
                 new PropertyEditorCollection(new DataEditorCollection(() => _editors)),
                 _jsonSerializerMock.Object),
             _templateServiceMock.Object,
+            _languageServiceMock.Object,
             key,
             path,
             operation,
@@ -524,6 +529,9 @@ public class ContentPropertyValueOperationHelperTests
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
 
         var rootPropertyMock = CreatePropertyMock("contentBlocks", null);
         var contentMock = CreateContentMock(
@@ -569,6 +577,9 @@ public class ContentPropertyValueOperationHelperTests
         var userKey = Guid.NewGuid();
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
         return (key, userKey, Guid.NewGuid());
     }
@@ -691,6 +702,33 @@ public class ContentPropertyValueOperationHelperTests
         result.Message.ShouldContain("previous value has been kept");
         savedModels.Count.ShouldBe(2);
         savedModels[1].ShouldBe("Old intro");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SetValueSavedAsEmptyButValueUnchanged_BlamesUmbracoNotEditorAndDoesNotRestore()
+    {
+        // The CMS kept the previous value, so nothing changed and there is nothing to restore.
+        var (key, userKey, contentTypeKey) = AllowAuthorization();
+        _contentEditingServiceMock
+            .Setup(x => x.GetAsync(key))
+            .ReturnsAsync(CreateContentMock(contentTypeKey, "Old intro").Object);
+        _dispatcherMock
+            .Setup(x => x.DispatchAsync(It.IsAny<AIPropertyValueDispatchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIPropertyValueDispatchResult.Ok(JsonValue.Create("New intro")));
+        JsonNode? ignored = null;
+        _dispatcherMock.As<IAIPropertyValueReader>()
+            .Setup(x => x.TryReadValue(It.IsAny<AIPropertyValueDispatchRequest>(), out ignored))
+            .Returns(true);
+        AllowUpdate(key, userKey, savedContent: CreateContentMock(contentTypeKey, "Old intro").Object);
+
+        var result = await ExecuteAsync(key, [RootSegment], args: new JsonObject { ["value"] = "New intro" });
+
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldContain("Umbraco kept the previous value");
+        result.Message.ShouldNotContain("could not read");
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(key, It.IsAny<ContentUpdateModel>(), userKey),
+            Times.Once);
     }
 
     [Fact]
@@ -838,12 +876,17 @@ public class ContentPropertyValueOperationHelperTests
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey, hasAccess));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey, true));
 
-        // The root property is shared (invariant) on culture-variant content.
+        // The root property is shared (invariant) on culture-variant content that has an en-US version.
         var root = CreatePropertyMock(RootSegment.Alias!, null, editorAlias: MergeEditorAlias);
+        var content = CreateContentMock(Guid.NewGuid(), null, ContentVariation.Culture, [root.Object]);
+        content.Setup(x => x.AvailableCultures).Returns(["en-US"]);
         _contentEditingServiceMock
             .Setup(x => x.GetAsync(key))
-            .ReturnsAsync(CreateContentMock(Guid.NewGuid(), null, ContentVariation.Culture, [root.Object]).Object);
+            .ReturnsAsync(content.Object);
 
         var mergeEditor = new Mock<IDataEditor>();
         mergeEditor.Setup(x => x.Alias).Returns(MergeEditorAlias);
@@ -994,4 +1037,85 @@ public class ContentPropertyValueOperationHelperTests
     }
 
     #endregion
+
+    [Fact]
+    public async Task ExecuteAsync_UserMayNotEditTheWrittenCulture_RefusesWithoutSaving()
+    {
+        var key = Guid.NewGuid();
+        var contentTypeKey = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(Guid.NewGuid()));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "sv-SE")))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no access to sv-SE"));
+        var contentMock = CreateContentMock(contentTypeKey, null, ContentVariation.Culture);
+        contentMock.Setup(x => x.AvailableCultures).Returns(["sv-SE"]);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+
+        // The culture is left out, so it is resolved from the item's only culture first.
+        var result = await ExecuteAsync(key, [RootSegment]);
+
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldBe("no access to sv-SE");
+        _dispatcherMock.Verify(
+            x => x.DispatchAsync(It.IsAny<AIPropertyValueDispatchRequest>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UserMayNotEditTheGivenCulture_RefusesWithoutSaving()
+    {
+        var key = Guid.NewGuid();
+        var contentTypeKey = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(Guid.NewGuid()));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "sv-SE")))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no access to sv-SE"));
+        var contentMock = CreateContentMock(contentTypeKey, null, ContentVariation.Culture);
+        contentMock.Setup(x => x.AvailableCultures).Returns(["en-US", "sv-SE"]);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+
+        var result = await ExecuteAsync(key, [RootSegment], culture: "sv-SE");
+
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldBe("no access to sv-SE");
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CultureTheItemLacks_IsRefusedForAnyPropertyOperation()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.IsAny<IEnumerable<string>?>()))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        var language = new Mock<ILanguage>();
+        language.Setup(x => x.IsoCode).Returns("en-US");
+        var swedish = new Mock<ILanguage>();
+        swedish.Setup(x => x.IsoCode).Returns("nl-NL");
+        _languageServiceMock.Setup(x => x.GetAllAsync()).ReturnsAsync([swedish.Object, language.Object]);
+        var contentMock = CreateContentMock(Guid.NewGuid(), null, ContentVariation.Culture);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+
+        var result = await ExecuteAsync(key, [RootSegment], culture: "en-US");
+
+        result.Success.ShouldBeFalse();
+        result.Message.ShouldContain("Its cultures: nl-NL.", Case.Sensitive);
+        result.Message.ShouldContain("Cultures you may add: en-US.", Case.Sensitive);
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+        _dispatcherMock.Verify(
+            x => x.DispatchAsync(It.IsAny<AIPropertyValueDispatchRequest>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
 }

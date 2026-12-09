@@ -13,7 +13,7 @@ namespace Umbraco.AI.Web.Api.Management.Test.Controllers;
 /// Controller to execute multiple tests in batch.
 /// </summary>
 [ApiVersion("1.0")]
-[Authorize(Policy = AIAuthorizationPolicies.SectionAccessAI)]
+[Authorize(Policy = AIAuthorizationPolicies.ManageTestsAI)]
 public class RunTestBatchController : TestControllerBase
 {
     private readonly IAITestService _testService;
@@ -52,9 +52,13 @@ public class RunTestBatchController : TestControllerBase
 
         var results = await _testService.RunTestBatchAsync(
             requestModel.TestIds,
-            requestModel.ProfileIdOverride,
-            requestModel.ContextIdsOverride,
-            requestModel.GuardrailIdsOverride,
+            new AITestRunOverrides
+            {
+                ProfileId = requestModel.ProfileIdOverride,
+                ContextIds = requestModel.ContextIdsOverride?.ToList(),
+                GuardrailIds = requestModel.GuardrailIdsOverride?.ToList(),
+                KnowledgeSetIds = requestModel.KnowledgeSetIdsOverride?.ToList(),
+            },
             cancellationToken);
 
         var responseModel = new TestBatchResultsResponseModel

@@ -49,6 +49,11 @@ public class PromptResponseModel
     public IEnumerable<Guid> ContextIds { get; set; } = [];
 
     /// <summary>
+    /// Knowledge set IDs the prompt can look up.
+    /// </summary>
+    public IEnumerable<string> KnowledgeSetIds { get; set; } = [];
+
+    /// <summary>
     /// Guardrail IDs for safety and compliance checks.
     /// </summary>
     public IEnumerable<Guid> GuardrailIds { get; set; } = [];
@@ -57,6 +62,11 @@ public class PromptResponseModel
     /// Tags for categorization.
     /// </summary>
     public IEnumerable<string> Tags { get; set; } = [];
+
+    /// <summary>
+    /// Keys of the user groups allowed to use this prompt. Empty means everyone.
+    /// </summary>
+    public IEnumerable<Guid> AllowedUserGroupIds { get; set; } = [];
 
     /// <summary>
     /// Whether the prompt is active.

@@ -3,7 +3,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { umbBindToValidation } from "@umbraco-cms/backoffice/validation";
-import { UaiPartialUpdateCommand } from "@umbraco-ai/core";
+import { UaiPartialUpdateCommand, uaiHasInstalledKnowledgeSets } from "@umbraco-ai/core";
 import "@umbraco-ai/core";
 import "@umbraco-cms/backoffice/markdown-editor";
 import type { UaiPromptDetailModel } from "../../../types.js";
@@ -17,11 +17,16 @@ import { UAI_PROMPT_WORKSPACE_CONTEXT } from "../prompt-workspace.context-token.
 export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
     #workspaceContext?: typeof UAI_PROMPT_WORKSPACE_CONTEXT.TYPE;
 
+    /** Whether any knowledge set is installed; the Knowledge field is hidden when none are. */
+    @state()
+    private _knowledgeSetsInstalled = false;
+
     @state()
     private _model?: UaiPromptDetailModel;
 
     constructor() {
         super();
+        uaiHasInstalledKnowledgeSets().then((installed) => (this._knowledgeSetsInstalled = installed));
         this.consumeContext(UAI_PROMPT_WORKSPACE_CONTEXT, (context) => {
             if (context) {
                 this.#workspaceContext = context;
@@ -62,6 +67,14 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
         const picker = event.target as HTMLElement & { value: string[] | undefined };
         this.#workspaceContext?.handleCommand(
             new UaiPartialUpdateCommand<UaiPromptDetailModel>({ contextIds: picker.value ?? [] }, "contextIds"),
+        );
+    }
+
+    #onKnowledgeSetIdsChange(event: UmbChangeEvent) {
+        event.stopPropagation();
+        const picker = event.target as HTMLElement & { value: string[] | undefined };
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiPromptDetailModel>({ knowledgeSetIds: picker.value ?? [] }, "knowledgeSetIds"),
         );
     }
 
@@ -193,6 +206,21 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                     ></uai-context-picker>
                 </umb-property-layout>
 
+                ${this._knowledgeSetsInstalled || (this._model.knowledgeSetIds?.length ?? 0) > 0
+                    ? html`
+                    <umb-property-layout
+                        label=${this.localize.term("uaiKnowledgeSet_fieldLabel")}
+                        description=${this.localize.term("uaiPrompt_knowledgeSetsDescription")}
+                    >
+                        <uai-knowledge-set-picker
+                            slot="editor"
+                            .value=${this._model.knowledgeSetIds}
+                            @change=${this.#onKnowledgeSetIdsChange}
+                        ></uai-knowledge-set-picker>
+                    </umb-property-layout>
+                    `
+                    : nothing}
+
                 <umb-property-layout
                     label="Include Entity Context"
                     description="When enabled, all entity properties are formatted as markdown and injected as a system message. Variable replacement ({{property}}) works regardless of this setting."
@@ -250,7 +278,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                                   @change=${this.#onOptionCountChange}
                               ></uui-input>
                           </umb-property-layout>
-                      `
+                    `
                     : nothing}
 
                 <umb-property-layout
@@ -280,7 +308,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                               ${this._model.tags.map((tag) => html`<uui-tag>${tag}</uui-tag>`)}
                           </div>
                       </uui-box>
-                  `
+                `
                 : nothing}
         `;
     }

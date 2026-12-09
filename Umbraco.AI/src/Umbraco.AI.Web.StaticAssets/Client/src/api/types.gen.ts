@@ -276,6 +276,7 @@ export type CreateTestRequestModel = {
     testTargetId: string;
     profileId?: null | string;
     contextIds?: null | Array<string>;
+    knowledgeSetIds?: null | Array<string>;
     testFeatureConfig?: null | JsonElement;
     graders: Array<TestGraderModel>;
     variations?: null | Array<TestVariationModel>;
@@ -762,12 +763,14 @@ export type RunTestBatchRequestModel = {
     profileIdOverride?: null | string;
     contextIdsOverride?: null | Array<string>;
     guardrailIdsOverride?: null | Array<string>;
+    knowledgeSetIdsOverride?: null | Array<string>;
 };
 
 export type RunTestRequestModel = {
     profileIdOverride?: null | string;
     contextIdsOverride?: null | Array<string>;
     guardrailIdsOverride?: null | Array<string>;
+    knowledgeSetIdsOverride?: null | Array<string>;
 };
 
 export type RunTestsByTagsRequestModel = {
@@ -775,6 +778,7 @@ export type RunTestsByTagsRequestModel = {
     profileIdOverride?: null | string;
     contextIdsOverride?: null | Array<string>;
     guardrailIdsOverride?: null | Array<string>;
+    knowledgeSetIdsOverride?: null | Array<string>;
 };
 
 export type ScoreDecisionQuestionModel = {
@@ -949,6 +953,7 @@ export type TestResponseModel = {
     testTargetId: string;
     profileId?: null | string;
     contextIds: Array<string>;
+    knowledgeSetIds: Array<string>;
     testFeatureConfig?: null | JsonElement;
     graders: Array<TestGraderModel>;
     variations: Array<TestVariationModel>;
@@ -983,6 +988,7 @@ export type TestRunResponseModel = {
     runNumber: number;
     profileId?: null | string;
     contextIds: Array<string>;
+    knowledgeSetIds: Array<string>;
     executedAt: string;
     executedByUserId?: null | string;
     status: string;
@@ -1098,6 +1104,7 @@ export type TestVariationModel = {
     profileId?: null | string;
     runCount?: null | number;
     contextIds?: null | Array<string>;
+    knowledgeSetIds?: null | Array<string>;
     testFeatureConfig?: null | JsonElement;
 };
 
@@ -1200,6 +1207,7 @@ export type UpdateTestRequestModel = {
     testTargetId: string;
     profileId?: null | string;
     contextIds?: null | Array<string>;
+    knowledgeSetIds?: null | Array<string>;
     testFeatureConfig?: null | JsonElement;
     graders: Array<TestGraderModel>;
     variations?: null | Array<TestVariationModel>;
@@ -3831,6 +3839,10 @@ export type GetVersionHistoryErrors = {
      */
     401: unknown;
     /**
+     * The authenticated user does not have access to this resource
+     */
+    403: unknown;
+    /**
      * Not Found
      */
     404: ProblemDetails;
@@ -3867,6 +3879,10 @@ export type GetVersionErrors = {
      * The resource is protected and requires an authentication token
      */
     401: unknown;
+    /**
+     * The authenticated user does not have access to this resource
+     */
+    403: unknown;
     /**
      * Not Found
      */
@@ -3905,6 +3921,10 @@ export type RollbackToVersionErrors = {
      */
     401: unknown;
     /**
+     * The authenticated user does not have access to this resource
+     */
+    403: unknown;
+    /**
      * Not Found
      */
     404: ProblemDetails;
@@ -3941,6 +3961,10 @@ export type CompareVersionsErrors = {
      */
     401: unknown;
     /**
+     * The authenticated user does not have access to this resource
+     */
+    403: unknown;
+    /**
      * Not Found
      */
     404: ProblemDetails;
@@ -3969,6 +3993,10 @@ export type GetSupportedEntityTypesErrors = {
      * The resource is protected and requires an authentication token
      */
     401: unknown;
+    /**
+     * The authenticated user does not have access to this resource
+     */
+    403: unknown;
 };
 
 export type GetSupportedEntityTypesResponses = {

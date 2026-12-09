@@ -75,11 +75,11 @@ public class AgentTestFeature : AITestFeatureBase<AgentTestFeatureConfig>
     public override async Task<AITestTranscript> ExecuteAsync(
         AITest test,
         int runNumber,
-        Guid? profileIdOverride,
-        IEnumerable<Guid>? contextIdsOverride,
-        IEnumerable<Guid>? guardrailIdsOverride,
+        AITestRunOverrides overrides,
         CancellationToken cancellationToken)
     {
+        ArgumentNullException.ThrowIfNull(overrides);
+
         // Get strongly-typed config (resolves $Config app-settings references and validates)
         var config = ResolveTestFeatureConfig(test);
         if (config == null)
@@ -161,9 +161,10 @@ public class AgentTestFeature : AITestFeatureBase<AgentTestFeatureConfig>
         {
             var options = new AIAgentExecutionOptions
             {
-                ProfileIdOverride = profileIdOverride,
-                ContextIdsOverride = contextIdsOverride?.ToList(),
-                GuardrailIdsOverride = guardrailIdsOverride?.ToList()
+                ProfileIdOverride = overrides.ProfileId,
+                ContextIdsOverride = overrides.ContextIds,
+                GuardrailIdsOverride = overrides.GuardrailIds,
+                KnowledgeSetIdsOverride = overrides.KnowledgeSetIds
             };
 
             await foreach (var evt in _agentService.StreamAgentAGUIAsync(agentId, request, null, options, cancellationToken))

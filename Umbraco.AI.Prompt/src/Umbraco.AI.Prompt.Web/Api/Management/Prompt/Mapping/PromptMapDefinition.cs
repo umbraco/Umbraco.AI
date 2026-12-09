@@ -55,8 +55,10 @@ internal class PromptMapDefinition(IShortStringHelper shortStringHelper) : IMapD
         target.Description = source.Description;
         target.ProfileId = source.ProfileId;
         target.ContextIds = source.ContextIds?.ToList() ?? [];
+        target.KnowledgeSetIds = source.KnowledgeSetIds?.ToList() ?? [];
         target.GuardrailIds = source.GuardrailIds?.ToList() ?? [];
         target.Tags = source.Tags?.ToList() ?? [];
+        target.AllowedUserGroupIds = source.AllowedUserGroupIds?.Distinct().ToList() ?? [];
         target.IsActive = true;
         target.IncludeEntityContext = source.IncludeEntityContext;
         target.OptionCount = source.OptionCount;
@@ -76,8 +78,16 @@ internal class PromptMapDefinition(IShortStringHelper shortStringHelper) : IMapD
         target.Description = source.Description;
         target.ProfileId = source.ProfileId;
         target.ContextIds = source.ContextIds?.ToList() ?? [];
+        target.KnowledgeSetIds = source.KnowledgeSetIds?.ToList() ?? [];
         target.GuardrailIds = source.GuardrailIds?.ToList() ?? [];
         target.Tags = source.Tags?.ToList() ?? [];
+
+        // Missing keeps the stored list; an empty array opens the prompt to everyone.
+        if (source.AllowedUserGroupIds is not null)
+        {
+            target.AllowedUserGroupIds = source.AllowedUserGroupIds.Distinct().ToList();
+        }
+
         target.IsActive = source.IsActive;
         target.IncludeEntityContext = source.IncludeEntityContext;
         target.OptionCount = source.OptionCount;
@@ -96,8 +106,10 @@ internal class PromptMapDefinition(IShortStringHelper shortStringHelper) : IMapD
         target.RequiresSelection = AITemplateExpression.ReferencesSelection(source.Instructions);
         target.ProfileId = source.ProfileId;
         target.ContextIds = source.ContextIds;
+        target.KnowledgeSetIds = source.KnowledgeSetIds;
         target.GuardrailIds = source.GuardrailIds;
         target.Tags = source.Tags;
+        target.AllowedUserGroupIds = source.AllowedUserGroupIds;
         target.IsActive = source.IsActive;
         target.IncludeEntityContext = source.IncludeEntityContext;
         target.OptionCount = source.OptionCount;
@@ -108,7 +120,7 @@ internal class PromptMapDefinition(IShortStringHelper shortStringHelper) : IMapD
         target.Version = source.Version;
     }
 
-    // Umbraco.Code.MapAll -Version -CreatedByUserId -ModifiedByUserId
+    // Umbraco.Code.MapAll -Version -CreatedByUserId -ModifiedByUserId -AllowedUserGroupIds
     private static void MapToItemResponse(AIPrompt source, PromptItemResponseModel target, MapperContext context)
     {
         target.Id = source.Id;

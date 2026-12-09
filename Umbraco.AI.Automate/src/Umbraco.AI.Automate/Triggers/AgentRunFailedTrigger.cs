@@ -7,7 +7,8 @@ namespace Umbraco.AI.Automate.Triggers;
 
 /// <summary>
 /// Fires when an AI agent run fails. Observes <see cref="AIAgentExecutedNotification"/>
-/// and ignores successful runs (those are dispatched by <see cref="AgentRunCompletedTrigger"/>).
+/// and ignores successful runs (those are dispatched by <see cref="AgentRunCompletedTrigger"/>)
+/// and cancelled ones.
 /// </summary>
 [Trigger(UmbracoAIAutomateConstants.TriggerTypes.AgentRunFailed, "AI Agent Run Failed",
     Description = "Fires when an AI agent run fails.",
@@ -28,7 +29,8 @@ public sealed class AgentRunFailedTrigger
     /// <inheritdoc />
     public override IEnumerable<TriggerEvent> MapEvent(AIAgentExecutedNotification notification)
     {
-        if (notification.IsSuccess)
+        // A cancelled run (the user stopped it) isn't a failure.
+        if (notification.IsSuccess || notification.IsCancelled)
         {
             yield break;
         }

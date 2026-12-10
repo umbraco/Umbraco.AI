@@ -19,7 +19,13 @@ import type {
 import { resolveAndPrepareValue } from "../value-preparers/resolver.js";
 import { resolveEditorSchemaAlias } from "../resolve-editor-schema-alias.js";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
+import { getExistingCultures } from "../existing-cultures.js";
 import { pickValueForVariant, type ActiveVariantInfo } from "./variant-selection.js";
+import {
+    getPropertyWriteRefusal,
+    type PropertyWriteGuardLike,
+    type ReadOnlyGuardLike,
+} from "./property-write-guard.js";
 
 // Supported text-based property editors for initial implementation
 // const SUPPORTED_EDITOR_ALIASES = ["Umbraco.TextBox", "Umbraco.TextArea"];
@@ -28,7 +34,10 @@ import { pickValueForVariant, type ActiveVariantInfo } from "./variant-selection
  * Property structure from content type.
  */
 interface PropertyStructure {
+    unique?: string;
     alias: string;
+    variesByCulture?: boolean;
+    variesBySegment?: boolean;
     name: string;
     description?: string | null;
     dataType: { unique: string };
@@ -55,7 +64,7 @@ interface DocumentWorkspaceContextLike {
     // name() is a METHOD that returns Observable<string> (not a property!)
     name?(variantId?: unknown): Observable<string>;
     // variants observable - contains name for each variant
-    variants?: Observable<Array<{ name?: string; culture?: string | null }>>;
+    variants?: Observable<Array<{ name?: string; culture?: string | null; state?: string | null }>>;
     // Split-view manager exposing the variants currently focused in the editor.
     // For a single-pane edit there is one entry; in split view there can be more.
     splitView?: {
@@ -68,6 +77,10 @@ interface DocumentWorkspaceContextLike {
         getPropertyStructureByAlias?(alias: string): Promise<PropertyStructure | undefined>;
         getContentTypeProperties?(): Promise<PropertyStructure[]>;
     };
+    // Decides which properties are writable in which variant (makes a field read-only in the editor).
+    propertyWriteGuard?: PropertyWriteGuardLike;
+    // Makes a whole variant read-only (for example a language the user can't edit).
+    readOnlyGuard?: ReadOnlyGuardLike;
     // Property mutation - sets value in workspace (staged, not persisted)
     setPropertyValue?<T>(alias: string, value: T, variantId?: UmbVariantId): Promise<void>;
     // Persists staged changes (clicking the workspace Save button). Throws on validation failure.
@@ -290,6 +303,9 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
             }
         }
 
+        // Tell the model which languages the page has, so it doesn't guess one.
+        const cultures = await getExistingCultures(ctx.variants);
+
         return {
             entityType: "document",
             unique: unique ?? "new",
@@ -300,6 +316,7 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
             data: {
                 contentType: contentType ?? undefined,
                 properties,
+                ...(cultures.length > 0 ? { cultures, activeCulture: active?.culture ?? null } : {}),
             },
         };
     }
@@ -333,6 +350,26 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
             };
         }
 
+        // Ask the workspace's write guard, so a field the editor shows as read-only (for example a shared
+        // field when the user lacks the invariant-for-variant permission) is refused instead of staged.
+        const active = getActiveVariant(ctx);
+        const datasetVariantId = new UmbVariantId(
+            active ? active.culture : (change.culture ?? null),
+            active ? active.segment : (change.segment ?? null),
+        );
+        // CMS 19 locks a language the user can't edit with write rules keyed on that language as the
+        // dataset (not the readOnlyGuard) when the user may edit shared data, so a write to a culture
+        // other than the one in view is also checked with that culture as the dataset.
+        const targetDatasetVariantId = new UmbVariantId(change.culture ?? null, change.segment ?? null);
+        const refusal =
+            getPropertyWriteRefusal(ctx, property, datasetVariantId, change) ??
+            (active && !targetDatasetVariantId.equal(datasetVariantId)
+                ? getPropertyWriteRefusal(ctx, property, targetDatasetVariantId, change)
+                : undefined);
+        if (refusal) {
+            return { success: false, error: refusal };
+        }
+
         // Get the current values to check the editor type
         const values = ctx.getValues() ?? [];
         const existingValue = values.find((v) => v.alias === propertyAlias);
@@ -343,7 +380,10 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
         // Prepare value for the target editor type. Resolve the editor alias (falling back to the
         // data type when the field is empty and has no existing value entry) so preparers still run.
         const editorAlias = await resolveEditorSchemaAlias(
-            ctx as unknown as UmbControllerHost, existingValue?.editorAlias, property?.dataType?.unique);
+            ctx as unknown as UmbControllerHost,
+            existingValue?.editorAlias,
+            property?.dataType?.unique,
+        );
         const valueToSet = await resolveAndPrepareValue(change.value, editorAlias, existingValue?.value);
 
         try {
@@ -412,7 +452,10 @@ export class UaiDocumentAdapter implements UaiEntityAdapterApi {
         } catch (error) {
             return {
                 success: false,
-                error: error instanceof Error ? error.message : "Publish failed (publishing context rejected the request).",
+                error:
+                    error instanceof Error
+                        ? error.message
+                        : "Publish failed (publishing context rejected the request).",
             };
         }
     }

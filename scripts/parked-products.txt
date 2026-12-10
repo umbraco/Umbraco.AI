@@ -1,0 +1,4 @@
+# Products parked on this version line: their folders stay, but release tooling skips them.
+# One folder name per line. Nothing is parked on the v19 line at the moment. To park a product,
+# add its folder name here and comment out its block in the solutions, azure-pipelines.yml
+# and install-demo-site.*.

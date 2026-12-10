@@ -17,7 +17,10 @@ import type {
     UaiStarterPrompt,
 } from "./types.js";
 
-function mapConfigFromResponse(agentType: string, config: StandardAgentConfigModel | OrchestratedAgentConfigModel | null | undefined): UaiAgentConfig {
+function mapConfigFromResponse(
+    agentType: string,
+    config: StandardAgentConfigModel | OrchestratedAgentConfigModel | null | undefined,
+): UaiAgentConfig {
     if (agentType === "orchestrated") {
         const orchestrated = config as { $type?: string; workflowId?: string; settings?: unknown } | null;
         return {
@@ -31,6 +34,7 @@ function mapConfigFromResponse(agentType: string, config: StandardAgentConfigMod
     const standard = config as {
         $type?: string;
         contextIds?: string[];
+        knowledgeSetIds?: string[];
         instructions?: string;
         allowedToolIds?: string[];
         allowedToolScopeIds?: string[];
@@ -40,6 +44,7 @@ function mapConfigFromResponse(agentType: string, config: StandardAgentConfigMod
     return {
         $type: "standard",
         contextIds: standard?.contextIds ?? [],
+        knowledgeSetIds: standard?.knowledgeSetIds ?? [],
         instructions: standard?.instructions ?? null,
         allowedToolIds: standard?.allowedToolIds ?? [],
         allowedToolScopeIds: standard?.allowedToolScopeIds ?? [],
@@ -60,6 +65,7 @@ function mapConfigToRequest(config: UaiAgentConfig): StandardAgentConfigModel | 
     return {
         $type: "standard",
         contextIds: config.contextIds,
+        knowledgeSetIds: config.knowledgeSetIds,
         instructions: config.instructions,
         allowedToolIds: config.allowedToolIds,
         allowedToolScopeIds: config.allowedToolScopeIds,
@@ -84,6 +90,7 @@ export const UaiAgentTypeMapper = {
             agentType,
             profileId: response.profileId ?? null,
             surfaceIds: response.surfaceIds ?? [],
+            allowedUserGroupIds: response.allowedUserGroupIds ?? [],
             scope: (response as any).scope ?? null,
             config: mapConfigFromResponse(agentType, response.config),
             guardrailIds: response.guardrailIds ?? [],
@@ -122,6 +129,7 @@ export const UaiAgentTypeMapper = {
             description: model.description,
             profileId: model.profileId,
             surfaceIds: model.surfaceIds,
+            allowedUserGroupIds: model.allowedUserGroupIds,
             scope: model.scope,
             config: mapConfigToRequest(model.config),
             guardrailIds: model.guardrailIds,
@@ -136,6 +144,7 @@ export const UaiAgentTypeMapper = {
             description: model.description,
             profileId: model.profileId,
             surfaceIds: model.surfaceIds,
+            allowedUserGroupIds: model.allowedUserGroupIds,
             scope: model.scope,
             config: mapConfigToRequest(model.config),
             guardrailIds: model.guardrailIds,

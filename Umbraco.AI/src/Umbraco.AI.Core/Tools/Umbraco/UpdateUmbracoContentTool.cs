@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.Cms.Core.Actions;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -27,7 +28,7 @@ public record UpdateUmbracoContentArgs(
     [property: Description("Optional simple/scalar property values to patch, keyed by property alias. Only the aliases listed here are changed — every other property on the content item keeps its current value. NOT suitable for Block List, Block Grid, or other structured properties — use set_umbraco_content_value/add_umbraco_content_item for those instead. Call get_content_type_schema first to see each property's expected value shape.")]
     Dictionary<string, JsonElement>? PropertyValues,
 
-    [property: Description("Optional culture code for variant content (e.g., 'en-US', 'da-DK'). Omit for invariant content.")]
+    [property: Description("Optional culture code, as listed in the item's cultures. Omit for invariant content. To add a translation the item doesn't have yet, pass a configured language you may edit together with Name.")]
     string? Culture = null);
 
 /// <summary>
@@ -41,10 +42,54 @@ public class UpdateUmbracoContentTool(
     IUmbracoWriteAuthorizer authorizer,
     PropertyEditorCollection propertyEditors,
     IJsonSerializer jsonSerializer,
-    ITemplateService templateService)
+    ITemplateService templateService,
+    IAIPropertyValueDispatcher dispatcher,
+    ILanguageService languageService)
     : AIToolBase<UpdateUmbracoContentArgs>
 {
     private readonly ContentEditorValueReader _valueReader = new(propertyEditors, jsonSerializer);
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateUmbracoContentTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an ILanguageService. Will be removed in v20.")]
+    public UpdateUmbracoContentTool(
+        IContentEditingService contentEditingService,
+        IUmbracoWriteAuthorizer authorizer,
+        PropertyEditorCollection propertyEditors,
+        IJsonSerializer jsonSerializer,
+        ITemplateService templateService,
+        IAIPropertyValueDispatcher dispatcher)
+        : this(
+            contentEditingService,
+            authorizer,
+            propertyEditors,
+            jsonSerializer,
+            templateService,
+            dispatcher,
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UpdateUmbracoContentTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an IAIPropertyValueDispatcher. Will be removed in v20")]
+    public UpdateUmbracoContentTool(
+        IContentEditingService contentEditingService,
+        IUmbracoWriteAuthorizer authorizer,
+        PropertyEditorCollection propertyEditors,
+        IJsonSerializer jsonSerializer,
+        ITemplateService templateService)
+        : this(
+            contentEditingService,
+            authorizer,
+            propertyEditors,
+            jsonSerializer,
+            templateService,
+            StaticServiceProvider.Instance.GetRequiredService<IAIPropertyValueDispatcher>())
+    {
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="UpdateUmbracoContentTool"/> class.
@@ -109,19 +154,45 @@ public class UpdateUmbracoContentTool(
             return new UpdateUmbracoContentResult(false, null, $"Content with key '{args.Key}' was not found.");
         }
 
-        if (!ContentPropertyValueOperationHelper.TryResolveCulture(existing, args.Culture, out var culture, out var cultureError))
+        // Adding a translation is the one way to bring a new language version into being, and it needs a
+        // Name for it. Everything else for a language the item lacks is refused.
+        var cultureResolution = await ContentCultureResolver.ResolveAsync(
+            existing, args.Key, args.Culture, allowNewCulture: !string.IsNullOrWhiteSpace(args.Name), authorizer, languageService);
+        if (!cultureResolution.Success)
         {
-            return new UpdateUmbracoContentResult(false, null, cultureError);
+            return new UpdateUmbracoContentResult(false, null, cultureResolution.Error);
+        }
+
+        var culture = cultureResolution.Culture;
+
+        var validationError = await ContentPropertyValueOperationHelper.ValidatePropertyValuesAsync(
+            dispatcher, existing.ContentType.Key, existing.ContentType.Variations, culture, args.PropertyValues, cancellationToken);
+        if (validationError is not null)
+        {
+            return new UpdateUmbracoContentResult(false, null, validationError);
         }
 
         var explicitAliases = (args.PropertyValues ?? []).Keys.ToHashSet();
+
+        if (InvariantForVariantGuard.GetDenialMessage(
+                authResult, existing.ContentType.VariesByCulture(), existing.Properties.Select(p => p.PropertyType), explicitAliases) is { } invariantDenial)
+        {
+            return new UpdateUmbracoContentResult(false, null, invariantDenial);
+        }
+
+        // A shared property (one that doesn't vary by culture) is sent with no culture, like the backoffice
+        // does; tagging it with the page's culture makes the CMS treat it as a culture-variant write.
+        var sharedAliases = existing.Properties
+            .Where(p => !p.PropertyType.VariesByCulture())
+            .Select(p => p.Alias)
+            .ToHashSet();
 
         var properties = (args.PropertyValues ?? [])
             .Select(kvp => new PropertyValueModel
             {
                 Alias = kvp.Key,
                 Value = ContentPropertyValueOperationHelper.NormalizeIncomingValue(kvp.Value),
-                Culture = culture,
+                Culture = sharedAliases.Contains(kvp.Key) ? null : culture,
             })
             .ToList();
 
@@ -133,7 +204,10 @@ public class UpdateUmbracoContentTool(
         // matching the content type's own variance regardless of what Properties contains — an invariant
         // type demands one with Culture/Segment both null, otherwise the whole update fails with
         // ContentTypeCultureVarianceMismatch even when Name isn't changing.
-        var variantName = args.Name ?? ContentToolHelpers.GetCurrentName(existing, culture);
+        // A new language version takes the Name given for it, never another language's name.
+        var variantName = cultureResolution.IsNewCulture
+            ? args.Name!
+            : args.Name ?? ContentToolHelpers.GetCurrentName(existing, culture);
 
         var updateModel = new ContentUpdateModel
         {
@@ -150,7 +224,7 @@ public class UpdateUmbracoContentTool(
 
         return new UpdateUmbracoContentResult(
             true,
-            ContentToolHelpers.BuildContentItem(attempt.Result.Content, culture),
+            ContentToolHelpers.BuildContentItem(attempt.Result.Content, culture, await languageService.GetDefaultIsoCodeAsync()),
             null);
     }
 

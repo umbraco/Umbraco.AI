@@ -1,7 +1,9 @@
 using System.ComponentModel;
 using System.Numerics.Tensors;
+
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.AI.Core.Tools.Umbraco;
@@ -62,6 +64,7 @@ public class SemanticSearchTool : AIToolBase<SemanticSearchArgs>
     private readonly IUmbracoContextAccessor _umbracoContextAccessor;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly IUmbracoReadAuthorizer _readAuthorizer;
+    private readonly IVariationContextAccessor _variationContextAccessor;
     private readonly ILogger<SemanticSearchTool> _logger;
 
     /// <summary>
@@ -87,6 +90,7 @@ public class SemanticSearchTool : AIToolBase<SemanticSearchArgs>
     /// <summary>
     /// Initializes a new instance of <see cref="SemanticSearchTool"/>.
     /// </summary>
+    [Obsolete("Use the constructor that accepts an IVariationContextAccessor. Will be removed in v20.")]
     public SemanticSearchTool(
         AIVectorSearcher searcher,
         IAIVectorStore vectorStore,
@@ -94,12 +98,35 @@ public class SemanticSearchTool : AIToolBase<SemanticSearchArgs>
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         IUmbracoReadAuthorizer readAuthorizer,
         ILogger<SemanticSearchTool> logger)
+        : this(
+            searcher,
+            vectorStore,
+            umbracoContextAccessor,
+            backOfficeSecurityAccessor,
+            readAuthorizer,
+            StaticServiceProvider.Instance.GetRequiredService<IVariationContextAccessor>(),
+            logger)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of <see cref="SemanticSearchTool"/>.
+    /// </summary>
+    public SemanticSearchTool(
+        AIVectorSearcher searcher,
+        IAIVectorStore vectorStore,
+        IUmbracoContextAccessor umbracoContextAccessor,
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
+        IUmbracoReadAuthorizer readAuthorizer,
+        IVariationContextAccessor variationContextAccessor,
+        ILogger<SemanticSearchTool> logger)
     {
         _searcher = searcher;
         _vectorStore = vectorStore;
         _umbracoContextAccessor = umbracoContextAccessor;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _readAuthorizer = readAuthorizer;
+        _variationContextAccessor = variationContextAccessor;
         _logger = logger;
     }
 
@@ -108,6 +135,7 @@ public class SemanticSearchTool : AIToolBase<SemanticSearchArgs>
         "Searches Umbraco content using semantic similarity (meaning-based search). " +
         "Two modes: (1) provide a text Query to find content about that topic, or " +
         "(2) provide a DocumentId to find content similar to an existing page — perfect for discovering related content from the current content item in context. " +
+        "Only published pages are covered: unpublished (draft) pages are not found here, so use search_umbraco to find those. " +
         "Returns matching content items with name, type, URL, and similarity score. " +
         "**IMPORTANT** Use the Key from results to reference content items in other tools like get_umbraco_content.";
 
@@ -141,11 +169,11 @@ public class SemanticSearchTool : AIToolBase<SemanticSearchArgs>
                 deduplicated = await _searcher.SearchByQueryAsync(IndexName, args.Query!, args.Culture, cancellationToken);
             }
 
-            List<SemanticSearchResultItem> results = await EnrichResultsAsync(deduplicated, maxResults);
+            List<SemanticSearchResultItem> results = await EnrichResultsAsync(deduplicated, maxResults, args.Culture);
 
             return new SemanticSearchResult(true, results, null);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Semantic search failed for query: {Query}, documentId: {DocumentId}", args.Query, args.DocumentId);
             return new SemanticSearchResult(false, [], $"Semantic search failed: {ex.Message}");
@@ -174,7 +202,8 @@ public class SemanticSearchTool : AIToolBase<SemanticSearchArgs>
 
     private async Task<List<SemanticSearchResultItem>> EnrichResultsAsync(
         List<AIVectorSearchResult> vectorResults,
-        int maxResults)
+        int maxResults,
+        string? culture)
     {
         // Every result is checked against the published item, so without an Umbraco context nothing
         // can be verified and nothing is returned.
@@ -221,14 +250,33 @@ public class SemanticSearchTool : AIToolBase<SemanticSearchArgs>
                 continue;
             }
 
-            results.Add(new SemanticSearchResultItem(
-                r.DocumentId,
-                content.Name ?? r.DocumentId,
-                content.ContentType.Alias,
-                isMedia ? "media" : "content",
-                content.Url(),
-                GetContentPath(content),
-                r.Score));
+            // Name, URL and the breadcrumb read the culture from the ambient variation context, so it
+            // is set to the requested culture while they are read.
+            var original = _variationContextAccessor.VariationContext;
+            var setCulture = !string.IsNullOrWhiteSpace(culture);
+            if (setCulture)
+            {
+                _variationContextAccessor.VariationContext = new VariationContext(culture!, original?.Segment);
+            }
+
+            try
+            {
+                results.Add(new SemanticSearchResultItem(
+                    r.DocumentId,
+                    content.Name ?? r.DocumentId,
+                    content.ContentType.Alias,
+                    isMedia ? "media" : "content",
+                    content.Url(),
+                    GetContentPath(content),
+                    r.Score));
+            }
+            finally
+            {
+                if (setCulture)
+                {
+                    _variationContextAccessor.VariationContext = original;
+                }
+            }
         }
 
         return results;

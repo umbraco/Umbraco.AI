@@ -5,6 +5,37 @@ All notable changes to Umbraco.AI.Prompt will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Prompt@19.0.0-rc.1...Umbraco.AI.Prompt@19.0.0) (2026-12-10)
+
+### ⚠ BREAKING CHANGES
+
+* Knowledge sets are opt-in per agent and prompt: installing a package no longer makes its knowledge sets available to every request. A set reaches an agent or prompt only when assigned to it (or passed as an override). On upgrade, existing standard agents and prompts are given every installed set once.
+
+### feat
+
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#805) ([d7fe168](https://github.com/umbraco/Umbraco.AI/commit/d7fe168530eb367876942d6805113655bdbe0cb1)), closes [#805](https://github.com/umbraco/Umbraco.AI/issues/805) [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+* Make knowledge sets opt-in per agent and prompt (v19) (#848) ([192e4e6](https://github.com/umbraco/Umbraco.AI/commit/192e4e6d11afc6188ded79cb76a6e43869c2636c)), closes [#848](https://github.com/umbraco/Umbraco.AI/issues/848) [#849](https://github.com/umbraco/Umbraco.AI/issues/849)
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0.
+
+## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Prompt@18.4.1...Umbraco.AI.Prompt@19.0.0-rc.1) (2026-11-12)
+
+### ⚠ BREAKING CHANGES
+
+* Requires Umbraco CMS 19 and .NET 11.
+
+### feat
+
+* **core,agent,prompt,copilot-workspace:** Place entity actions in CMS 19 action groups ([b15e020](https://github.com/umbraco/Umbraco.AI/commit/b15e0203b57af7fe308cfe0009f44ba2a12988eb))
+* **core,agent,prompt:** Group AI property actions under an AI action group ([03d6306](https://github.com/umbraco/Umbraco.AI/commit/03d6306230651949ae067ede736f670180a04bea))
+
+### fix
+
+* **core,prompt,agent,conversations,search:** Run database migrations before other packages start ([72f391b](https://github.com/umbraco/Umbraco.AI/commit/72f391ba1e3a6f133b16d673bc487661e6818275))
+* **prompt:** Keep pre-19 scope rules matching migrated property editors ([6f983ee](https://github.com/umbraco/Umbraco.AI/commit/6f983ee98ed5c2e4fba97858d0d5a20ac76c9816))
+
 ## [18.4.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Prompt@18.4.0...Umbraco.AI.Prompt@18.4.1) (2026-11-03)
 
 ### Internal

@@ -28,15 +28,29 @@ internal sealed class AITestRunner : IAITestRunner
     }
 
     /// <inheritdoc />
-    public async Task<AITestExecutionResult> ExecuteTestAsync(
+    [Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v21.")]
+    public Task<AITestExecutionResult> ExecuteTestAsync(
         AITest test,
         Guid? profileIdOverride = null,
         IEnumerable<Guid>? contextIdsOverride = null,
         IEnumerable<Guid>? guardrailIdsOverride = null,
         Guid? batchId = null,
         CancellationToken cancellationToken = default)
+        => ExecuteTestAsync(
+            test,
+            AITestRunOverrides.FromParameters(profileIdOverride, contextIdsOverride, guardrailIdsOverride),
+            batchId,
+            cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<AITestExecutionResult> ExecuteTestAsync(
+        AITest test,
+        AITestRunOverrides overrides,
+        Guid? batchId = null,
+        CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(test);
+        ArgumentNullException.ThrowIfNull(overrides);
 
         // Get the test feature
         var testFeature = _testFeatures.FirstOrDefault(f => f.Id == test.TestFeatureId)
@@ -47,19 +61,21 @@ internal sealed class AITestRunner : IAITestRunner
         var effectiveBatchId = batchId ?? Guid.NewGuid();
 
         // 1. Execute default configuration runs
-        // Only treat ContextIds as an override when something was actually requested:
+        // Only treat ContextIds / KnowledgeSetIds as an override when something was actually requested:
         // a caller-supplied list, or a non-empty test-level list. An empty list would otherwise
-        // reach the resolvers as "replace profile contexts with nothing" and suppress them.
-        var effectiveProfile = profileIdOverride ?? test.ProfileId;
-        var effectiveContextIds = (IReadOnlyList<Guid>?)contextIdsOverride?.ToList() ?? test.ContextIds.NullIfEmpty();
+        // reach the resolvers as "replace the target's contexts / knowledge sets with nothing".
+        var defaultOverrides = overrides with
+        {
+            ProfileId = overrides.ProfileId ?? test.ProfileId,
+            ContextIds = overrides.ContextIds ?? test.ContextIds.NullIfEmpty(),
+            KnowledgeSetIds = overrides.KnowledgeSetIds ?? test.KnowledgeSetIds.NullIfEmpty(),
+        };
 
         var defaultRuns = await ExecuteRunsAsync(
             test,
             testFeature,
             test.RunCount,
-            effectiveProfile,
-            effectiveContextIds,
-            guardrailIdsOverride,
+            defaultOverrides,
             effectiveBatchId,
             executionId,
             variationId: null,
@@ -72,10 +88,15 @@ internal sealed class AITestRunner : IAITestRunner
 
         foreach (var variation in test.Variations)
         {
-            var varProfile = variation.ProfileId ?? test.ProfileId;
-            // variation.ContextIds is nullable: null = no variation-level override, list = explicit override
-            // (including []). When falling back to the test's stored ContextIds, treat empty as "no override".
-            var varContextIds = (IReadOnlyList<Guid>?)variation.ContextIds?.ToList() ?? test.ContextIds.NullIfEmpty();
+            // variation.ContextIds / KnowledgeSetIds are nullable: null = no variation-level override,
+            // list = explicit override (including []). When falling back to the test's stored lists,
+            // treat empty as "no override". Only the guardrail override carries over from the caller.
+            var varOverrides = overrides with
+            {
+                ProfileId = variation.ProfileId ?? test.ProfileId,
+                ContextIds = variation.ContextIds ?? test.ContextIds.NullIfEmpty(),
+                KnowledgeSetIds = variation.KnowledgeSetIds ?? test.KnowledgeSetIds.NullIfEmpty(),
+            };
             var varRunCount = variation.RunCount ?? test.RunCount;
 
             // Deep merge feature config if variation provides overrides
@@ -87,9 +108,7 @@ internal sealed class AITestRunner : IAITestRunner
                 test,
                 testFeature,
                 varRunCount,
-                varProfile,
-                varContextIds,
-                guardrailIdsOverride,
+                varOverrides,
                 effectiveBatchId,
                 executionId,
                 variation.Id,
@@ -159,9 +178,7 @@ internal sealed class AITestRunner : IAITestRunner
         AITest test,
         IAITestFeature testFeature,
         int runCount,
-        Guid? profileId,
-        IReadOnlyList<Guid>? contextIds,
-        IEnumerable<Guid>? guardrailIdsOverride,
+        AITestRunOverrides overrides,
         Guid batchId,
         Guid executionId,
         Guid? variationId,
@@ -181,9 +198,7 @@ internal sealed class AITestRunner : IAITestRunner
                 effectiveTest,
                 testFeature,
                 runNumber,
-                profileId,
-                contextIds,
-                guardrailIdsOverride,
+                overrides,
                 batchId,
                 executionId,
                 variationId,
@@ -214,6 +229,7 @@ internal sealed class AITestRunner : IAITestRunner
             TestTargetId = original.TestTargetId,
             ProfileId = original.ProfileId,
             ContextIds = original.ContextIds,
+            KnowledgeSetIds = original.KnowledgeSetIds,
             TestFeatureConfig = featureConfig,
             Graders = original.Graders,
             Variations = original.Variations,
@@ -232,9 +248,7 @@ internal sealed class AITestRunner : IAITestRunner
         AITest test,
         IAITestFeature testFeature,
         int runNumber,
-        Guid? profileId,
-        IReadOnlyList<Guid>? contextIds,
-        IEnumerable<Guid>? guardrailIdsOverride,
+        AITestRunOverrides overrides,
         Guid batchId,
         Guid executionId,
         Guid? variationId,
@@ -250,8 +264,9 @@ internal sealed class AITestRunner : IAITestRunner
             TestId = test.Id,
             TestVersion = test.Version,
             RunNumber = runNumber,
-            ProfileId = profileId,
-            ContextIds = contextIds?.ToList() ?? [],
+            ProfileId = overrides.ProfileId,
+            ContextIds = overrides.ContextIds?.ToList() ?? [],
+            KnowledgeSetIds = overrides.KnowledgeSetIds?.ToList() ?? [],
             ExecutedAt = startTime,
             Status = AITestRunStatus.Running,
             BatchId = batchId,
@@ -270,13 +285,7 @@ internal sealed class AITestRunner : IAITestRunner
             using (var usageScope = AIUsageCollectionScope.Begin())
             {
                 // Pass the nullable slot to the feature so null ("no override") stays null all the way to the resolver.
-                transcript = await testFeature.ExecuteAsync(
-                    test,
-                    runNumber,
-                    testRun.ProfileId,
-                    contextIds,
-                    guardrailIdsOverride,
-                    cancellationToken);
+                transcript = await testFeature.ExecuteAsync(test, runNumber, overrides, cancellationToken);
 
                 usage = usageScope.Collector.GetSnapshot();
             }

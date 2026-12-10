@@ -265,6 +265,42 @@ public class AIInlineAgentBuilderTests
     }
 
     [Fact]
+    public void Build_WithKnowledgeSets_WritesToConfig_AdditiveAndDistinct()
+    {
+        var builder = new AIInlineAgentBuilder();
+        builder.WithAlias("test-agent")
+            .WithKnowledgeSets("engage")
+            .WithKnowledgeSets("commerce", "ENGAGE");
+
+        var config = (AIStandardAgentConfig)builder.Build().Config!;
+
+        config.KnowledgeSetIds.ShouldBe(["engage", "commerce"]);
+        builder.KnowledgeSetIdsOverride.ShouldBeNull();
+    }
+
+    [Fact]
+    public void Build_WithoutKnowledgeSets_HasNoKnowledgeSets()
+    {
+        var builder = new AIInlineAgentBuilder();
+        builder.WithAlias("test-agent");
+
+        var config = (AIStandardAgentConfig)builder.Build().Config!;
+
+        config.KnowledgeSetIds.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public void SetKnowledgeSets_StoresOverride_EmptyMeansNone()
+    {
+        var builder = new AIInlineAgentBuilder();
+        builder.WithAlias("test-agent").WithKnowledgeSets("engage").SetKnowledgeSets();
+
+        builder.KnowledgeSetIdsOverride.ShouldNotBeNull();
+        builder.KnowledgeSetIdsOverride!.ShouldBeEmpty();
+        ((AIStandardAgentConfig)builder.Build().Config!).KnowledgeSetIds.ShouldBe(["engage"]);
+    }
+
+    [Fact]
     public void WithContexts_ByAlias_ExposesAdditionalAliases()
     {
         // Arrange

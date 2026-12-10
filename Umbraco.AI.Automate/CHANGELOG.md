@@ -5,6 +5,33 @@ All notable changes to Umbraco.AI.Automate will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Automate@19.0.0-rc.1...Umbraco.AI.Automate@19.0.0) (2026-12-10)
+
+### feat
+
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#805) ([d7fe168](https://github.com/umbraco/Umbraco.AI/commit/d7fe168530eb367876942d6805113655bdbe0cb1)), closes [#805](https://github.com/umbraco/Umbraco.AI/issues/805) [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+
+### fix
+
+* **agent,automate:** Don't fire AI Agent Run Failed when the user cancels a run ([a2e1d22](https://github.com/umbraco/Umbraco.AI/commit/a2e1d2275a7ca414e47457ca89f2d900d6b1777d))
+* **agent,automate:** Fill AI Agent Run Completed's response for chat runs (#858) ([0464f88](https://github.com/umbraco/Umbraco.AI/commit/0464f883048bd8e04a85b758514ac3b3e1545e48)), closes [#858](https://github.com/umbraco/Umbraco.AI/issues/858)
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0 and Umbraco Automate 19.0.0.
+
+## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Automate@18.2.0...Umbraco.AI.Automate@19.0.0-rc.1) (2026-11-12)
+
+### ⚠ BREAKING CHANGES
+
+* Requires Umbraco CMS 19, Umbraco.Automate 19 and .NET 11.
+* **automate:** Run AI Agent's "Tool permissions" setting uses the single-choice dropdown (`Umb.PropertyEditorUi.Dropdown.Single`), since the CMS 19 dropdown is always multi-select. Values saved on 18 still load.
+
+### fix
+
+* **automate:** Stop retrying a step when the OpenAI account is out of credit ([8298449](https://github.com/umbraco/Umbraco.AI/commit/8298449f1faecf11e956093784627f52349cff49))
+* **core,automate:** Recognise OpenAI's credit_balance_exhausted reply as out of credit ([54fc0eb](https://github.com/umbraco/Umbraco.AI/commit/54fc0ebe7e7eaaa9477e525077f1c63573cb4e8e)), closes [#702](https://github.com/umbraco/Umbraco.AI/issues/702) [#709](https://github.com/umbraco/Umbraco.AI/issues/709) [#720](https://github.com/umbraco/Umbraco.AI/issues/720)
+
 ## [18.2.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Automate@18.1.0...Umbraco.AI.Automate@18.2.0) (2026-11-03)
 
 ### feat

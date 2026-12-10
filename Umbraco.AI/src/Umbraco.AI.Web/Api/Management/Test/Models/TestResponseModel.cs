@@ -54,6 +54,11 @@ public class TestResponseModel
     public IReadOnlyList<Guid> ContextIds { get; set; } = [];
 
     /// <summary>
+    /// Default knowledge set IDs for test execution. Empty uses the target's own.
+    /// </summary>
+    public IReadOnlyList<string> KnowledgeSetIds { get; set; } = [];
+
+    /// <summary>
     /// Test feature configuration as JsonElement.
     /// Structure depends on the test feature's ConfigType.
     /// </summary>

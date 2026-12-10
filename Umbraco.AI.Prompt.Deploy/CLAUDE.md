@@ -36,6 +36,7 @@ Single-project structure (consistent with Deploy pattern):
 - Tags array for categorization
 - Scope as JsonElement (serialized AIPromptScope)
 - Settings (IsActive, IncludeEntityContext, OptionCount)
+- AllowedUserGroups: user group aliases the prompt is limited to (empty means everyone). Travels by alias because group keys differ per environment; a missing alias always fails the import, before saving. Older artifacts without it read as empty
 
 **Service Connector** - `UmbracoAIPromptServiceConnector`:
 - Extends `UmbracoAIProfileDependentEntityServiceConnectorBase`
@@ -108,17 +109,17 @@ public class AIPromptScopeRule
 
 ## Target Framework
 
-- .NET 10.0 (`net10.0`)
+- .NET 11.0 (`net11.0`)
 - Uses Central Package Management (`Directory.Packages.props`)
 - Nullable reference types enabled
 
 ## Dependencies
 
-- Umbraco CMS 18.x
-- Umbraco.AI 18.x
-- Umbraco.AI.Prompt 18.x
-- Umbraco.AI.Deploy 18.x
-- Umbraco Deploy 18.x
+- Umbraco CMS 19.x
+- Umbraco.AI 19.x
+- Umbraco.AI.Prompt 19.x
+- Umbraco.AI.Deploy 19.x
+- Umbraco Deploy 19.x
 
 ## Testing Focus
 

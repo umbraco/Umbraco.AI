@@ -11,7 +11,7 @@ using Umbraco.AI.Search.Core.Configuration;
 using Umbraco.AI.Search.Core.Search;
 using Umbraco.AI.Search.Core.VectorStore;
 using Umbraco.Cms.Core.Models;
-using Umbraco.Cms.Search.Core.Models.Indexing;
+using Umbraco.Cms.Core.Search.Indexing;
 using Xunit;
 
 namespace Umbraco.AI.Search.Tests.Unit.Search;
@@ -73,7 +73,8 @@ public class AIVectorIndexerTests
             IndexAlias, docId, UmbracoObjectTypes.Document,
             [new Variation(null, null)],
             [CreateField("title", "Hello World", culture: null)],
-            null);
+            null,
+            CancellationToken.None);
 
         (await _store.GetDocumentCountAsync(IndexAlias)).ShouldBe(1);
 
@@ -85,7 +86,8 @@ public class AIVectorIndexerTests
                 CreateField("title", "Hello World", culture: "en"),
                 CreateField("title", "Hej Verden", culture: "da"),
             ],
-            null);
+            null,
+            CancellationToken.None);
 
         // Should have 2 entries (en + da), not 3 (old invariant should be gone)
         (await _store.GetDocumentCountAsync(IndexAlias)).ShouldBe(2);
@@ -105,7 +107,8 @@ public class AIVectorIndexerTests
             IndexAlias, docId, UmbracoObjectTypes.Document,
             [new Variation(null, null)],
             [CreateField("title", "Original text", culture: null)],
-            null);
+            null,
+            CancellationToken.None);
 
         (await _store.GetDocumentCountAsync(IndexAlias)).ShouldBe(1);
 
@@ -114,7 +117,8 @@ public class AIVectorIndexerTests
             IndexAlias, docId, UmbracoObjectTypes.Document,
             [new Variation(null, null)],
             [CreateField("title", "Updated text", culture: null)],
-            null);
+            null,
+            CancellationToken.None);
 
         // Should still be 1 entry, not 2
         (await _store.GetDocumentCountAsync(IndexAlias)).ShouldBe(1);
@@ -132,7 +136,8 @@ public class AIVectorIndexerTests
                 CreateField("title", "English title", culture: "en"),
                 CreateField("title", "Dansk titel", culture: "da"),
             ],
-            null);
+            null,
+            CancellationToken.None);
 
         (await _store.GetDocumentCountAsync(IndexAlias)).ShouldBe(2);
 
@@ -154,7 +159,8 @@ public class AIVectorIndexerTests
             IndexAlias, docId, UmbracoObjectTypes.Document,
             [new Variation(null, null)],
             [CreateField("title", "Protected content", culture: null)],
-            protection);
+            protection,
+            CancellationToken.None);
 
         var entries = await _store.GetVectorsByDocumentAsync(IndexAlias, docId.ToString("D"));
         entries.Count.ShouldBe(1);

@@ -1,4 +1,5 @@
 using System.Text.Json;
+
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Deploy;
 using Umbraco.Deploy.Infrastructure.Artifacts;
@@ -32,9 +33,23 @@ public class AIPromptArtifact(GuidUdi udi, IEnumerable<ArtifactDependency>? depe
     public IEnumerable<Guid> ContextIds { get; set; } = [];
 
     /// <summary>
+    /// Knowledge set IDs the prompt can look up. Knowledge sets are code-defined, so these carry no
+    /// dependency; an ID not installed on the target is skipped at run time. Older artifacts
+    /// without it read as empty.
+    /// </summary>
+    public IEnumerable<string> KnowledgeSetIds { get; set; } = [];
+
+    /// <summary>
     /// Guardrail IDs assigned to this prompt for input/output safety enforcement.
     /// </summary>
     public IEnumerable<Guid> GuardrailIds { get; set; } = [];
+
+    /// <summary>
+    /// Aliases of the user groups allowed to use the prompt. Aliases, not keys, because a custom user
+    /// group has a different key on each environment. Empty means everyone; artifacts written before
+    /// this property existed read as empty.
+    /// </summary>
+    public IEnumerable<string> AllowedUserGroups { get; set; } = [];
 
     /// <summary>
     /// Tags for categorizing the prompt.

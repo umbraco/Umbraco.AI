@@ -6,11 +6,11 @@ using Umbraco.AI.Core.Embeddings;
 using Umbraco.AI.Search.Core.Configuration;
 using Umbraco.AI.Search.Core.VectorStore;
 using Umbraco.Cms.Core.Models;
-using Umbraco.Cms.Search.Core.Models.Searching;
-using Umbraco.Cms.Search.Core.Models.Searching.Faceting;
-using Umbraco.Cms.Search.Core.Models.Searching.Filtering;
-using Umbraco.Cms.Search.Core.Models.Searching.Sorting;
-using Umbraco.Cms.Search.Core.Services;
+using Umbraco.Cms.Core.Search.Querying;
+using Umbraco.Cms.Core.Search.Querying.Faceting;
+using Umbraco.Cms.Core.Search.Querying.Filtering;
+using Umbraco.Cms.Core.Search.Querying.Sorting;
+using Umbraco.Cms.Core.Search;
 
 namespace Umbraco.AI.Search.Core.Search;
 
@@ -49,7 +49,8 @@ public sealed class AIVectorSearcher : ISearcher
         AccessContext? accessContext,
         int skip,
         int take,
-        int maxSuggestions)
+        int maxSuggestions,
+        CancellationToken cancellationToken)
     {
         if (string.IsNullOrWhiteSpace(query))
         {
@@ -58,7 +59,7 @@ public sealed class AIVectorSearcher : ISearcher
 
         try
         {
-            List<AIVectorSearchResult> deduplicated = await SearchByQueryAsync(indexAlias, query, culture);
+            List<AIVectorSearchResult> deduplicated = await SearchByQueryAsync(indexAlias, query, culture, cancellationToken);
 
             // Filter by access protection — mirrors CMS Search Examine provider behaviour.
             // Public content (no accessIds) is always included.
@@ -89,7 +90,7 @@ public sealed class AIVectorSearcher : ISearcher
 
             return new SearchResult(accessible.Count, documents, [], null);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Vector search failed for index {IndexAlias}", indexAlias);
             return new SearchResult(0, [], [], null);

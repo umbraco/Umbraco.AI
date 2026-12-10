@@ -1,4 +1,5 @@
 using System.Text.Json;
+
 using Umbraco.AI.Core.Contexts;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PropertyEditors;
@@ -122,14 +123,20 @@ public class AIContextPickerPropertyValueConverter : PropertyValueConverterBase
 
         var isMultiple = IsMultipleSelection(propertyType);
 
-        // Look up contexts synchronously (required by IPropertyValueConverter interface)
-        var contexts = new List<AIContext>();
+        // Look up all picked contexts in one query, synchronously (required by IPropertyValueConverter interface)
+        var contextsById = new Dictionary<Guid, AIContext>();
+        foreach (var context in _contextService.GetContextsByIdsAsync(ids).GetAwaiter().GetResult())
+        {
+            contextsById.TryAdd(context.Id, context);
+        }
+
+        // Keep the editor's selection order (and any duplicates), skipping contexts that no longer exist
+        var contexts = new List<AIContext>(ids.Length);
         foreach (var id in ids)
         {
-            var context = _contextService.GetContextAsync(id).GetAwaiter().GetResult();
-            if (context != null)
+            if (contextsById.TryGetValue(id, out var picked))
             {
-                contexts.Add(context);
+                contexts.Add(picked);
             }
         }
 
@@ -138,21 +145,7 @@ public class AIContextPickerPropertyValueConverter : PropertyValueConverterBase
             : contexts.FirstOrDefault();
     }
 
+    // The data type's configuration editor turns the stored configuration into this typed object
     private static bool IsMultipleSelection(IPublishedPropertyType propertyType)
-    {
-        // Check the "multiple" configuration value from the data type configuration
-        var configObject = propertyType.DataType.ConfigurationObject;
-        if (configObject is Dictionary<string, object> config
-            && config.TryGetValue("multiple", out var multipleValue))
-        {
-            return multipleValue switch
-            {
-                bool b => b,
-                string s => bool.TryParse(s, out var result) && result,
-                _ => false
-            };
-        }
-
-        return false;
-    }
+        => propertyType.DataType.ConfigurationObject is AIContextPickerConfiguration { Multiple: true };
 }

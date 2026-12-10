@@ -18,26 +18,31 @@
         "watch": "tsc && vite build --watch",
         "build": "npm run build:api && npm run build:app",
         "build:app": "tsc -p tsconfig.json && vite build",
+        "test": "vitest run",
         "build:api": "tsc -p tsconfig.api.json && (api-extractor run -c api-extractor.json --verbose || exit 0)",
         "generate-client": "node --no-warnings ../../../../scripts/build/generate-openapi.js ai-agent-management"
     },
     "dependencies": {
-        "@ag-ui/client": "^0.0.57",
+        "@ag-ui/client": "^1.0.4",
+        "@ag-ui/core": "^1.0.4",
         "@umbraco-ai/core": "*",
-        "@umbraco-cms/backoffice": "^18.0.0",
-        "rxjs": "^7.8.2"
+        "@umbraco-cms/backoffice": "^19.0.0",
+        "rxjs": "^7.8.2",
+        "zod": "^4.6.6"
     },
     "overrides": {
         "rxjs": "^7.8.2"
     },
     "devDependencies": {
-        "@hey-api/openapi-ts": "^0.97.0",
+        "@hey-api/openapi-ts": "^0.99.0",
         "@microsoft/api-extractor": "^7.55.1",
-        "@umbraco-ui/uui": "^2.0.0-rc.2",
+        "@umbraco-ui/uui": "^2.2.1",
         "chalk": "^5.6.0",
         "cross-env": "^10.0.0",
+        "happy-dom": "^20.10.6",
         "typescript": "^5.9.2",
         "vite": "^8.0.16",
+        "vitest": "^4.1.10",
         "worktree-dev-port": "^0.4.0"
     }
 }

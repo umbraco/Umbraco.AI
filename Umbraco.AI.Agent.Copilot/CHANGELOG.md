@@ -5,6 +5,27 @@ All notable changes to Umbraco.AI.Agent.Copilot will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot@19.0.0-rc.1...Umbraco.AI.Agent.Copilot@19.0.0) (2026-12-10)
+
+### fix
+
+* **agent-ui,copilot,copilot-workspace:** Send attached files with a clicked starter prompt ([f194006](https://github.com/umbraco/Umbraco.AI/commit/f1940067aa37750a8a66d688166cd8f86249657b)), closes [#769](https://github.com/umbraco/Umbraco.AI/issues/769) [#749](https://github.com/umbraco/Umbraco.AI/issues/749)
+* **core,copilot:** Refuse AI writes to a language a page doesn't have (#829) ([b410bc4](https://github.com/umbraco/Umbraco.AI/commit/b410bc403e0347f28e923404d264b0a24cbb37d8)), closes [#829](https://github.com/umbraco/Umbraco.AI/issues/829) [#827](https://github.com/umbraco/Umbraco.AI/issues/827)
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0.
+
+## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot@18.2.0...Umbraco.AI.Agent.Copilot@19.0.0-rc.1) (2026-11-12)
+
+### ⚠ BREAKING CHANGES
+
+* Requires Umbraco CMS 19 and .NET 11.
+
+### fix
+
+* **agent-ui,copilot:** Refresh request context before each follow-up run ([7266705](https://github.com/umbraco/Umbraco.AI/commit/72667058ea8b15ff1e292a40a2e637d0b27ae379)), closes [#688](https://github.com/umbraco/Umbraco.AI/issues/688)
+
 ## [18.2.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot@18.1.1...Umbraco.AI.Agent.Copilot@18.2.0) (2026-10-19)
 
 ### feat

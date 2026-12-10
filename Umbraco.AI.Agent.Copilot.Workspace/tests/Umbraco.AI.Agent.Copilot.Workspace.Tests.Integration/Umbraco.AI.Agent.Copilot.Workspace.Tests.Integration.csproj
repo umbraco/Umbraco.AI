@@ -1,7 +1,7 @@
 <Project Sdk="Microsoft.NET.Sdk">
 
     <PropertyGroup>
-        <TargetFramework>net10.0</TargetFramework>
+        <TargetFramework>net11.0</TargetFramework>
         <ImplicitUsings>enable</ImplicitUsings>
         <Nullable>enable</Nullable>
         <IsPackable>false</IsPackable>
@@ -22,6 +22,11 @@
         <PackageReference Include="NUnit3TestAdapter" />
         <PackageReference Include="Shouldly" />
         <PackageReference Include="Umbraco.Cms.Tests.Integration" />
+    </ItemGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\..\src\Umbraco.AI.Agent.Conversations.Persistence\Umbraco.AI.Agent.Conversations.Persistence.csproj" />
+        <ProjectReference Include="..\..\src\Umbraco.AI.Agent.Conversations.Persistence.Sqlite\Umbraco.AI.Agent.Conversations.Persistence.Sqlite.csproj" />
     </ItemGroup>
 
 </Project>

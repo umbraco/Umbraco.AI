@@ -19,6 +19,7 @@ import {
     UaiStarterPromptsController,
     type UaiChatContextApi,
     type UaiStarterPromptEntry,
+    type UaiInputContent,
 } from "@umbraco-ai/agent-ui";
 import { UaiCopilotAgentRepository } from "./repository";
 import type { UaiCopilotAgentItem } from "./types.js";
@@ -120,8 +121,8 @@ export class UaiCopilotContext extends UmbControllerBase implements UaiChatConte
         return this.#starterPrompts.starterPrompts$;
     }
 
-    sendStarterPrompt(entry: UaiStarterPromptEntry): void {
-        this.#starterPrompts.sendStarterPrompt(entry);
+    sendStarterPrompt(entry: UaiStarterPromptEntry, contentParts?: UaiInputContent[]): void {
+        this.#starterPrompts.sendStarterPrompt(entry, contentParts);
     }
 
     // ─── Tool Management ───────────────────────────────────────────────────────
@@ -198,6 +199,9 @@ export class UaiCopilotContext extends UmbControllerBase implements UaiChatConte
                 () => this.#activeHistoryKey,
                 () => this.#selectedAgent.getValue()?.id,
             ),
+            // Re-collected before each follow-up run, so the entity context reflects edits the
+            // frontend tools just made rather than the values from when the user sent the message.
+            collectContext: () => this.#collectRequestContext(),
         });
 
         this.#starterPrompts = new UaiStarterPromptsController(host, {
@@ -207,7 +211,7 @@ export class UaiCopilotContext extends UmbControllerBase implements UaiChatConte
             // real agent selected" check and the Auto-mode merge source. No new availability logic.
             availableAgents$: this.#agentRepository.agentItems$,
             selectAgent: (agentId) => this.selectAgent(agentId),
-            sendUserMessage: (content) => this.sendUserMessage(content),
+            sendUserMessage: (content, contentParts) => this.sendUserMessage(content, contentParts),
         });
 
         this.observe(this.#agentRepository.agentItems$, (agents) => {
@@ -506,12 +510,16 @@ export class UaiCopilotContext extends UmbControllerBase implements UaiChatConte
         content: string,
         contentParts?: import("@umbraco-ai/agent-ui").UaiInputContent[],
     ): Promise<void> {
+        const context = await this.#collectRequestContext();
+        this.#runController.sendUserMessage(content, context, contentParts);
+    }
+
+    async #collectRequestContext(): Promise<Array<{ description: string; value: string }>> {
         const items = await this.#requestContextCollector.collect();
-        const context = items.map((item) => ({
+        return items.map((item) => ({
             description: item.description,
             value: item.value ?? "",
         }));
-        this.#runController.sendUserMessage(content, context, contentParts);
     }
 
     abortRun(): void {

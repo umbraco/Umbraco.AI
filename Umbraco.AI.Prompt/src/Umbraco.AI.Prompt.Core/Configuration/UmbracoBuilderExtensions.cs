@@ -1,4 +1,5 @@
 using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Extensions;
@@ -9,6 +10,7 @@ using Umbraco.AI.Prompt.Core.Prompts;
 using Umbraco.AI.Prompt.Core.Telemetry;
 using Umbraco.AI.Prompt.Core.Templates.Processors;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Infrastructure.Telemetry.Interfaces;
 
 namespace Umbraco.AI.Prompt.Core.Configuration;
@@ -52,10 +54,18 @@ public static class UmbracoBuilderExtensions
         builder.Services.AddSingleton<IAIPromptPropertyValueSchemaResolver, AIPromptPropertyValueSchemaResolver>();
 
         // Register service (Singleton to match IAIProfileService pattern and allow use in context resolvers)
-        builder.Services.AddSingleton<IAIPromptService, AIPromptService>();
+        // One instance behind both: the limited IAIPromptService for request paths, and the internal
+        // unrestricted reader for server-side code that runs after an execution was already authorized.
+        builder.Services.AddSingleton<AIPromptService>();
+        builder.Services.AddSingleton<IAIPromptService>(sp => sp.GetRequiredService<AIPromptService>());
+        builder.Services.AddSingleton<IAIPromptUnrestrictedReader>(sp => sp.GetRequiredService<AIPromptService>());
+        builder.Services.AddSingleton<IAIPromptUnrestrictedWriter>(sp => sp.GetRequiredService<AIPromptService>());
 
         // Prevent deletion of profiles referenced by prompts
         builder.AddNotificationAsyncHandler<AIProfileDeletingNotification, AIProfileDeletingPromptNotificationHandler>();
+
+        // Give prompts that existed before knowledge sets became opt-in every installed set, once
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, AIPromptKnowledgeSetSeedNotificationHandler>();
 
         // Register prompt context resolver
         builder.AIContextResolvers().Append<PromptContextResolver>();

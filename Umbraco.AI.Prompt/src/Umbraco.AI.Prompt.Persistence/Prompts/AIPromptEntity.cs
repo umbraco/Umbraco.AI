@@ -41,9 +41,19 @@ internal class AIPromptEntity
     public string? ContextIds { get; set; }
 
     /// <summary>
+    /// JSON-serialized array of knowledge set IDs.
+    /// </summary>
+    public string? KnowledgeSetIds { get; set; }
+
+    /// <summary>
     /// JSON-serialized array of guardrail IDs.
     /// </summary>
     public string? GuardrailIds { get; set; }
+
+    /// <summary>
+    /// JSON-serialized array of the user group keys allowed to use the prompt. Null or empty means everyone.
+    /// </summary>
+    public string? AllowedUserGroupIds { get; set; }
 
     /// <summary>
     /// Tags array serialized as a comma-separated string.

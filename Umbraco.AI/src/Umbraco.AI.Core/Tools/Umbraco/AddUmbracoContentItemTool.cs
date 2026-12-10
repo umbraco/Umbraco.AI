@@ -29,13 +29,13 @@ public record AddUmbracoContentItemArgs(
     [property: Description("Initial values for the new item's own properties, keyed by property alias. Call get_content_type_schema with the element type to see valid aliases and value shapes. Properties not supplied are left empty (there is currently no automatic default-value filling).")]
     Dictionary<string, JsonElement>? Values,
 
-    [property: Description("Initial values for the new item's settings element (Block List/Block Grid only), keyed by property alias.")]
+    [property: Description("Initial values for the new item's settings element (Block List/Block Grid only), keyed by property alias. Only allowed when the block has a settings element type configured on this property; omit it otherwise.")]
     Dictionary<string, JsonElement>? SettingsValues,
 
     [property: Description("Optional zero-based insertion position. Omit to append to the end of the collection.")]
     int? Position,
 
-    [property: Description("Optional culture code (e.g., 'en-US') when the content item varies by culture.")]
+    [property: Description("Optional culture code, as listed in the item's cultures. Omit for invariant content.")]
     string? Culture = null,
 
     [property: Description("Optional segment identifier when the content item is segmented.")]
@@ -54,10 +54,33 @@ public class AddUmbracoContentItemTool(
     IUmbracoWriteAuthorizer authorizer,
     PropertyEditorCollection propertyEditors,
     IJsonSerializer jsonSerializer,
-    ITemplateService templateService)
+    ITemplateService templateService,
+    ILanguageService languageService)
     : AIToolBase<AddUmbracoContentItemArgs>
 {
     private readonly ContentEditorValueReader _valueReader = new(propertyEditors, jsonSerializer);
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AddUmbracoContentItemTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an ILanguageService. Will be removed in v20.")]
+    public AddUmbracoContentItemTool(
+        IContentEditingService contentEditingService,
+        IAIPropertyValueDispatcher dispatcher,
+        IUmbracoWriteAuthorizer authorizer,
+        PropertyEditorCollection propertyEditors,
+        IJsonSerializer jsonSerializer,
+        ITemplateService templateService)
+        : this(
+            contentEditingService,
+            dispatcher,
+            authorizer,
+            propertyEditors,
+            jsonSerializer,
+            templateService,
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+    {
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AddUmbracoContentItemTool"/> class.
@@ -126,6 +149,7 @@ public class AddUmbracoContentItemTool(
             dispatcher,
             _valueReader,
             templateService,
+            languageService,
             args.Key,
             args.Path,
             AIPropertyOperation.AddItem,

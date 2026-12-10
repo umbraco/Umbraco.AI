@@ -252,7 +252,10 @@ export interface AgentClientCallbacks {
  */
 export interface RunFinishedEvent {
     outcome: "success" | "interrupt" | "error";
+    /** The first interrupt. Kept for consumers that handle one at a time; see {@link interrupts}. */
     interrupt?: UaiInterruptInfo;
+    /** Every interrupt the run paused with, in order (parallel tool calls each ask for approval). */
+    interrupts?: UaiInterruptInfo[];
     error?: string;
 }
 
@@ -276,11 +279,8 @@ export {
 } from "@ag-ui/client";
 
 // `outcome` (success | interrupt) and the per-interrupt shape are modelled
-// natively by the SDK as of @ag-ui/client 0.0.57 — we previously carried local
-// extension types (RunFinishedAGUIEvent / AGUIRunOutcome / AGUIInterrupt) to
-// compensate for the older schema that only exposed `result?: any`. The SDK's
-// RunFinishedEvent is re-exported aliased (AGUIRunFinishedEvent) to avoid
-// colliding with the local UI-facing RunFinishedEvent callback type below.
+// natively by the SDK. The SDK's RunFinishedEvent is re-exported aliased
+// (AGUIRunFinishedEvent) to avoid colliding with the local UI-facing RunFinishedEvent callback type below.
 export { type RunFinishedEvent as AGUIRunFinishedEvent } from "@ag-ui/client";
 export { type Interrupt, type RunFinishedOutcome } from "@ag-ui/core";
 
@@ -288,9 +288,11 @@ import type { RunErrorEvent as _AGUIRunErrorEvent } from "@ag-ui/client";
 
 /**
  * Normalised error category sent by the backend on RUN_ERROR.
- * Values are produced by `AIProviderErrorCategory.ToString()` server-side.
+ * Values are produced by `AIProviderErrorCategory.ToString()` server-side, plus
+ * `GuardrailBlocked` when a guardrail blocked the input or the response.
  */
 export type UaiErrorCategory =
+    | "GuardrailBlocked"
     | "Unknown"
     | "Transient"
     | "RateLimited"

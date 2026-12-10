@@ -5,6 +5,7 @@
 // Client
 export { UaiAgentClient, type UaiAgentClientConfig } from "./uai-agent-client.js";
 export { UaiHttpAgent, type UaiHttpAgentConfig, type AGUIStreamRunner } from "./uai-http-agent.js";
+export type { UaiStreamRequestOptions } from "./stream-request-options.js";
 
 // Stored file access. The file endpoint is authenticated, so consumers resolve bytes through the
 // configured API client rather than pointing an element at the URL directly.
@@ -39,7 +40,7 @@ export type { AgentTransport, AgentClientCallbacks, RunFinishedEvent } from "./t
 export { EventType, type AGUITool, type ToolMessage } from "./types.js";
 
 // AG-UI typed events: re-exports of @ag-ui/client's discriminated union members
-// (incl. RunFinishedEvent's native outcome + Interrupt as of 0.0.57). RunErrorEvent
+// (incl. RunFinishedEvent's native outcome + Interrupt). RunErrorEvent
 // remains a local extension that narrows `code` to UaiErrorCategory.
 export type {
     AGUIEvent,

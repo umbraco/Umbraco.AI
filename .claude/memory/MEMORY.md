@@ -15,3 +15,8 @@ One line per file in this folder, newest relevant first. See `README.md` for the
 - [Polymorphic response DeclaredType](polymorphic-response-declared-type.md) — Ok(derived) drops "$type" on root polymorphic responses; set DeclaredType to the base
 - [Inter-Product Ranges Stay Paired](inter-product-ranges-stay-paired.md) — `Directory.Packages.props` (.NET) and root `package.json`'s `peerDependencyVersions` (npm) are parallel structures; a version floor change outside `/release-prepare` must update both
 - [Consumers don't copy Core validation](consumers-dont-copy-core-validation.md) — add-ons map Core's ArgumentException instead of re-implementing its bounds
+- [EF atomicity test fails last statement](ef-atomicity-test-fail-last-statement.md) — EF sends deletes before updates; a rollback test must fail the statement sent last
+- [AI permissions model](ai-permissions-model.md) — area rights are CMS fallback permissions `Uai.<Area>.<Action>`; agent/prompt group limits stored on the item; one internal `AIPermissionService`
+- [Knowledge sets are opt-in](knowledge-sets-opt-in.md) — from v19 a set reaches a run only when assigned to the agent, prompt or test (or passed from code); attaches where contexts do
+- [Seed data after startup, not in migrations](seed-data-after-startup-not-in-migrations.md) — a package migration records a cutoff; a startup handler saves through the services so Deploy sees it
+- [Test run overrides record](test-run-overrides-record.md) — a new test run override is a property on `AITestRunOverrides`, never another overload

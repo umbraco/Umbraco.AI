@@ -5,6 +5,34 @@ export default {
         notice: "Responses are AI-generated and may be inaccurate.",
         dismiss: "Dismiss",
     },
+    actionCategories: {
+        uaiConfiguration: "Configuration",
+        uaiMonitoring: "Monitoring",
+        uaiAddOns: "Add-ons",
+    },
+    user: {
+        "permissionsEntityGroup_uai-permission": "AI",
+    },
+    uaiPermissions: {
+        connectionManageLabel: "Manage connections",
+        connectionManageDescription: "Create, edit and delete connections to AI providers",
+        profileManageLabel: "Manage profiles",
+        profileManageDescription: "Create, edit and delete profiles",
+        contextManageLabel: "Manage contexts",
+        contextManageDescription: "Create, edit and delete contexts",
+        knowledgeSetManageLabel: "Manage knowledge sets",
+        knowledgeSetManageDescription: "Create, edit and delete knowledge sets",
+        guardrailManageLabel: "Manage guardrails",
+        guardrailManageDescription: "Create, edit and delete guardrails",
+        settingsManageLabel: "Manage settings",
+        settingsManageDescription: "Change the settings of the AI section",
+        auditLogViewLabel: "View logs",
+        auditLogViewDescription: "See the AI audit log, including prompts and responses",
+        analyticsViewLabel: "View analytics",
+        analyticsViewDescription: "See AI usage and token analytics",
+        testManageLabel: "Manage tests",
+        testManageDescription: "Create, edit, delete and run tests",
+    },
     uaiGeneral: {
         select: "Select",
         close: "Close",
@@ -18,6 +46,10 @@ export default {
         deny: "Deny",
         toolCount: (count: number) => (count === 1 ? "1 tool" : `${count} tools`),
         noResults: "No results found",
+    },
+    uaiActionGroups: {
+        results: "Results",
+        ai: "AI",
     },
     uaiLabels: {
         name: "Name",
@@ -94,8 +126,14 @@ export default {
     uaiKnowledgeSet: {
         label: "Knowledge Sets",
         description:
-            "Background knowledge shipped by installed packages that the AI can draw on. Installed sets are automatically available to every request — there is nothing to configure here.",
-        emptyList: "No knowledge sets are currently installed.",
+            "Background knowledge shipped by installed packages that the AI can draw on. A set is only used by the agents and prompts it is assigned to.",
+        selectKnowledgeSet: "Select knowledge sets",
+        addKnowledgeSet: "Add knowledge set",
+        noKnowledgeSetsAvailable: "No knowledge sets are installed. Packages add them.",
+        missingKnowledgeSet: (id: string) => `Missing knowledge set (${id})`,
+        missingKnowledgeSetDetail: "Not installed. It is skipped until a package provides it again.",
+        fieldLabel: "Knowledge",
+        loadFailedDetail: "Couldn't load the installed knowledge sets.",
         itemCount: (count: number) => (count === 1 ? "1 item" : `${count} items`),
         surfacedOnDemand:
             "Surfaced to the AI on demand — items are retrieved by the model only when relevant to a request.",
@@ -208,6 +246,31 @@ export default {
         entityPublishLabel: "Publish Entity",
         entityPublishDescription: "Save and publish content to the public site",
     },
+    uaiAnalytics: {
+        title: "Analytics",
+    },
+    uaiUsage: {
+        requests: "Requests",
+        inputTokens: "Input tokens",
+        outputTokens: "Output tokens",
+        totalTokens: "Total tokens",
+        successRate: "Success rate",
+        averageDuration: "Avg duration",
+        tokens: "Tokens",
+        cachedInput: "Cached input",
+        cachedInputDetail: "{0} cached",
+        seriesSucceeded: "Succeeded",
+        seriesFailed: "Failed",
+        seriesInput: "Input",
+        seriesOutput: "Output",
+        overTime: "{0} over time",
+        breakdown: "Breakdown",
+        breakdownBy: "Break down by",
+        dimensionProvider: "Provider",
+        dimensionModel: "Model",
+        dimensionProfile: "Profile",
+        anonymous: "Anonymous",
+    },
     uaiAuditLog: {
         bulkDeleteConfirm: (count: number) => `Are you sure you want to delete ${count} log entry(ies)?`,
     },
@@ -291,7 +354,18 @@ export default {
     uaiUserGroupPermissions: {
         headline: "User Group Permissions",
     },
+    uaiUserGroupAccess: {
+        headline: "Access",
+        description: "Only members of these groups can use this. Leave empty to let every backoffice user use it.",
+        readonlyDescription:
+            "Only members of these groups can use this. You aren't in any of them, so you can't change this list.",
+        deletedUserGroup: "Deleted user group",
+        deletedUserGroupDetail: "This group was deleted, so it matches no one.",
+    },
     uaiTest: {
+        knowledgeSetsDescription:
+            "Override the target's knowledge sets for this test run (optional - leave empty to use the target's own knowledge sets)",
+        variationKnowledgeSetsDescription: "Override the knowledge sets for this variation",
         graderInput: "Input",
         testConfiguration: "Test Configuration",
         testFeatureType: "Test Feature Type",
@@ -343,6 +417,8 @@ export default {
         ruleNamePlaceholder: "Enter rule name",
         rulePhaseDescription: "When to evaluate this rule (before or after AI generation)",
         ruleActionDescription: "Action to take when the rule is triggered",
+        streamedResponseNote:
+            "In streamed chats, such as the Copilot, the response appears while it is written and this rule checks it once it is complete. If the rule blocks it, the response is removed and replaced with the block message. To stop content before anyone sees it, use a Contains or Regex rule.",
     },
     uaiKeyValueList: {
         keyLabel: "Key",

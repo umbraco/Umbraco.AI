@@ -1,10 +1,15 @@
 using System.ComponentModel;
 using System.Text.Json;
 
+using Microsoft.Extensions.DependencyInjection;
+
+using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.Cms.Core.Actions;
+using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models.ContentEditing;
 using Umbraco.Cms.Core.Services;
+using Umbraco.Extensions;
 
 namespace Umbraco.AI.Core.Tools.Umbraco;
 
@@ -24,7 +29,7 @@ public record CreateUmbracoContentArgs(
     [property: Description("Optional simple/scalar property values, keyed by property alias (e.g., text, number, date, toggle, dropdown, single pickers). NOT suitable for Block List, Block Grid, or other structured properties — use add_umbraco_content_item after creation for those instead. Call get_content_type_schema first to see each property's expected value shape.")]
     Dictionary<string, JsonElement>? PropertyValues,
 
-    [property: Description("Optional culture code for variant content (e.g., 'en-US', 'da-DK'). Omit for invariant content.")]
+    [property: Description("Optional culture code of a configured site language. Omit for invariant content.")]
     string? Culture = null);
 
 /// <summary>
@@ -35,9 +40,46 @@ public record CreateUmbracoContentArgs(
 public class CreateUmbracoContentTool(
     IContentEditingService contentEditingService,
     IContentTypeService contentTypeService,
-    IUmbracoWriteAuthorizer authorizer)
+    IUmbracoWriteAuthorizer authorizer,
+    IAIPropertyValueDispatcher dispatcher,
+    ILanguageService languageService)
     : AIToolBase<CreateUmbracoContentArgs>
 {
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateUmbracoContentTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an ILanguageService. Will be removed in v20.")]
+    public CreateUmbracoContentTool(
+        IContentEditingService contentEditingService,
+        IContentTypeService contentTypeService,
+        IUmbracoWriteAuthorizer authorizer,
+        IAIPropertyValueDispatcher dispatcher)
+        : this(
+            contentEditingService,
+            contentTypeService,
+            authorizer,
+            dispatcher,
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="CreateUmbracoContentTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an IAIPropertyValueDispatcher. Will be removed in v20")]
+    public CreateUmbracoContentTool(
+        IContentEditingService contentEditingService,
+        IContentTypeService contentTypeService,
+        IUmbracoWriteAuthorizer authorizer)
+        : this(
+            contentEditingService,
+            contentTypeService,
+            authorizer,
+            StaticServiceProvider.Instance.GetRequiredService<IAIPropertyValueDispatcher>(),
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+    {
+    }
+
     /// <inheritdoc />
     public override string Description =>
         "Creates a new Umbraco content item as a draft (not published). Returns the created item's key, " +
@@ -60,7 +102,10 @@ public class CreateUmbracoContentTool(
             return new CreateUmbracoContentResult(false, null, "Name cannot be empty.");
         }
 
-        var authResult = await authorizer.AuthorizeContentAsync(ActionNew.ActionLetter, args.ParentKey);
+        var authResult = await authorizer.AuthorizeContentAsync(
+            ActionNew.ActionLetter,
+            args.ParentKey,
+            string.IsNullOrWhiteSpace(args.Culture) ? null : [args.Culture]);
         if (!authResult.IsAuthorized)
         {
             return new CreateUmbracoContentResult(false, null, authResult.Message);
@@ -70,6 +115,19 @@ public class CreateUmbracoContentTool(
         if (contentType is null)
         {
             return new CreateUmbracoContentResult(false, null, $"Content type '{args.ContentTypeAlias}' was not found.");
+        }
+
+        if (InvariantForVariantGuard.GetDenialMessage(
+                authResult, contentType.VariesByCulture(), contentType.CompositionPropertyTypes, (args.PropertyValues ?? []).Keys) is { } invariantDenial)
+        {
+            return new CreateUmbracoContentResult(false, null, invariantDenial);
+        }
+
+        var validationError = await ContentPropertyValueOperationHelper.ValidatePropertyValuesAsync(
+            dispatcher, contentType.Key, contentType.Variations, args.Culture, args.PropertyValues, cancellationToken);
+        if (validationError is not null)
+        {
+            return new CreateUmbracoContentResult(false, null, validationError);
         }
 
         var properties = (args.PropertyValues ?? [])
@@ -94,7 +152,7 @@ public class CreateUmbracoContentTool(
 
         return new CreateUmbracoContentResult(
             true,
-            ContentToolHelpers.BuildContentItem(attempt.Result.Content, args.Culture),
+            ContentToolHelpers.BuildContentItem(attempt.Result.Content, args.Culture, await languageService.GetDefaultIsoCodeAsync()),
             null);
     }
 

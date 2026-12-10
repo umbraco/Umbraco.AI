@@ -12,7 +12,7 @@ import { UaiKnowledgeSetWorkspaceEditorElement } from "./knowledge-set-workspace
 /**
  * Read-only workspace context for auditing a single installed knowledge set.
  *
- * Knowledge sets are code-defined and auto-active, so this context only loads a set by id and exposes
+ * Knowledge sets are code-defined and read-only, so this context only loads a set by id and exposes
  * its model. Unlike `UaiContextWorkspaceContext` there is no scaffold, no command tracking, and no
  * meaningful submit — `submit` is a no-op and no save action is registered.
  */

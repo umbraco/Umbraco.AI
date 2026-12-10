@@ -9,8 +9,8 @@ using Umbraco.AI.Search.Core.Chunking;
 using Umbraco.AI.Search.Core.Configuration;
 using Umbraco.AI.Search.Core.VectorStore;
 using Umbraco.Cms.Core.Models;
-using Umbraco.Cms.Search.Core.Models.Indexing;
-using Umbraco.Cms.Search.Core.Services;
+using Umbraco.Cms.Core.Search.Indexing;
+using Umbraco.Cms.Core.Search;
 
 namespace Umbraco.AI.Search.Core.Search;
 
@@ -54,11 +54,12 @@ public sealed class AIVectorIndexer : IIndexer
         UmbracoObjectTypes objectType,
         IEnumerable<Variation> variations,
         IEnumerable<IndexField> fields,
-        ContentProtection? protection)
+        ContentProtection? protection,
+        CancellationToken cancellationToken)
     {
         // On a fresh install, no embedding profile exists yet — skip indexing
         // until the administrator configures one.
-        if (!await _profileService.HasDefaultProfileAsync(AICapability.Embedding))
+        if (!await _profileService.HasDefaultProfileAsync(AICapability.Embedding, cancellationToken))
         {
             _logger.LogDebug("No default embedding profile configured, skipping vector indexing for {IndexAlias}", indexAlias);
             return;
@@ -88,7 +89,7 @@ public sealed class AIVectorIndexer : IIndexer
         // This handles the case where content switches between invariant and
         // variant — old invariant entries (culture=null) would otherwise be
         // orphaned when the document is re-indexed with culture-specific fields.
-        await _vectorStore.DeleteDocumentAsync(indexAlias, documentId);
+        await _vectorStore.DeleteDocumentAsync(indexAlias, documentId, cancellationToken);
 
         foreach (var cultureGroup in fieldsByCulture)
         {
@@ -110,7 +111,8 @@ public sealed class AIVectorIndexer : IIndexer
                 GeneratedEmbeddings<Embedding<float>> embeddings =
                     await _embeddingService.GenerateEmbeddingsAsync(
                         emb => emb.WithAlias("ai-search-indexer").AsPassThrough(),
-                        chunkTexts);
+                        chunkTexts,
+                        cancellationToken);
 
                 for (var i = 0; i < chunks.Count; i++)
                 {
@@ -126,12 +128,12 @@ public sealed class AIVectorIndexer : IIndexer
                         metadata["accessIds"] = string.Join(",", protection.AccessIds);
                     }
 
-                    await _vectorStore.UpsertAsync(indexAlias, documentId, culture, i, embeddings[i].Vector, metadata);
+                    await _vectorStore.UpsertAsync(indexAlias, documentId, culture, i, embeddings[i].Vector, metadata, cancellationToken);
                 }
 
                 _logger.LogDebug("Indexed document {DocumentId} culture {Culture} in {IndexAlias} ({ChunkCount} chunks)", id, culture ?? "invariant", indexAlias, chunks.Count);
             }
-            catch (Exception ex)
+            catch (Exception ex) when (ex is not OperationCanceledException)
             {
                 _logger.LogError(ex, "Failed to generate embeddings for document {DocumentId} culture {Culture} in {IndexAlias}", id, culture ?? "invariant", indexAlias);
             }
@@ -139,25 +141,25 @@ public sealed class AIVectorIndexer : IIndexer
     }
 
     /// <inheritdoc />
-    public async Task DeleteAsync(string indexAlias, IEnumerable<Guid> ids)
+    public async Task DeleteAsync(string indexAlias, IEnumerable<Guid> ids, CancellationToken cancellationToken)
     {
         foreach (Guid id in ids)
         {
-            await _vectorStore.DeleteDocumentAsync(indexAlias, id.ToString("D"));
+            await _vectorStore.DeleteDocumentAsync(indexAlias, id.ToString("D"), cancellationToken);
         }
     }
 
     /// <inheritdoc />
-    public async Task ResetAsync(string indexAlias)
+    public async Task ResetAsync(string indexAlias, CancellationToken cancellationToken)
     {
-        await _vectorStore.ResetAsync(indexAlias);
+        await _vectorStore.ResetAsync(indexAlias, cancellationToken);
         _logger.LogInformation("Reset vector index {IndexAlias}", indexAlias);
     }
 
     /// <inheritdoc />
-    public async Task<IndexMetadata> GetMetadataAsync(string indexAlias)
+    public async Task<IndexMetadata> GetMetadataAsync(string indexAlias, CancellationToken cancellationToken)
     {
-        var count = await _vectorStore.GetDocumentCountAsync(indexAlias);
+        var count = await _vectorStore.GetDocumentCountAsync(indexAlias, cancellationToken);
         return new IndexMetadata(count, HealthStatus.Healthy, AISearchConstants.Provider.Name);
     }
 

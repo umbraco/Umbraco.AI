@@ -1,7 +1,10 @@
 using System.Text.Json;
 
 using Moq;
+
 using Shouldly;
+
+using Umbraco.AI.Core.PropertyValueOperations;
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core;
@@ -18,6 +21,7 @@ public class CreateUmbracoContentToolTests
     private readonly Mock<IContentEditingService> _contentEditingServiceMock;
     private readonly Mock<IContentTypeService> _contentTypeServiceMock;
     private readonly Mock<IUmbracoWriteAuthorizer> _authorizerMock;
+    private readonly Mock<IAIPropertyValueDispatcher> _dispatcherMock;
     private readonly IAITool _tool;
 
     public CreateUmbracoContentToolTests()
@@ -25,10 +29,16 @@ public class CreateUmbracoContentToolTests
         _contentEditingServiceMock = new Mock<IContentEditingService>();
         _contentTypeServiceMock = new Mock<IContentTypeService>();
         _authorizerMock = new Mock<IUmbracoWriteAuthorizer>();
+        _dispatcherMock = new Mock<IAIPropertyValueDispatcher>();
+        _dispatcherMock
+            .Setup(x => x.DispatchAsync(It.IsAny<AIPropertyValueDispatchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIPropertyValueDispatchResult.Ok(null));
         _tool = new CreateUmbracoContentTool(
             _contentEditingServiceMock.Object,
             _contentTypeServiceMock.Object,
-            _authorizerMock.Object);
+            _authorizerMock.Object,
+            _dispatcherMock.Object,
+            Mock.Of<ILanguageService>());
     }
 
     private static Mock<IContent> CreateContentMock(Guid key, string name, string contentTypeAlias)
@@ -111,6 +121,34 @@ public class CreateUmbracoContentToolTests
     }
 
     [Fact]
+    public async Task ExecuteAsync_PropertyValueRejectedByItsHandler_ReturnsErrorWithoutCreating()
+    {
+        // umbraco/Umbraco.AI#767: values passed to create skipped the set_value check.
+        var args = new CreateUmbracoContentArgs(null, "blogPost", "Home", new Dictionary<string, JsonElement>
+        {
+            ["links"] = JsonDocument.Parse("""[{"type":"document","name":"Features"}]""").RootElement,
+        });
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionNew.ActionLetter, null, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(Guid.NewGuid()));
+        var contentTypeMock = new Mock<IContentType>();
+        contentTypeMock.Setup(x => x.Key).Returns(Guid.NewGuid());
+        _contentTypeServiceMock.Setup(x => x.Get("blogPost")).Returns(contentTypeMock.Object);
+        _dispatcherMock
+            .Setup(x => x.DispatchAsync(It.IsAny<AIPropertyValueDispatchRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIPropertyValueDispatchResult.Fail(new AIPropertyValueOperationError(
+                AIPropertyValueOperationError.Codes.SchemaMismatch, "Link 0 is a document link without 'unique'.")));
+
+        var result = await _tool.ExecuteAsync(args, CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<CreateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message!.ShouldContain("'links'");
+        _contentEditingServiceMock.Verify(
+            x => x.CreateAsync(It.IsAny<ContentCreateModel>(), It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
     public async Task ExecuteAsync_CreateFails_ReturnsMappedMessage()
     {
         var userKey = Guid.NewGuid();
@@ -148,7 +186,7 @@ public class CreateUmbracoContentToolTests
         var args = new CreateUmbracoContentArgs(parentKey, "blogPost", "Home", propertyValues, "en-US");
 
         _authorizerMock
-            .Setup(x => x.AuthorizeContentAsync(ActionNew.ActionLetter, parentKey, null))
+            .Setup(x => x.AuthorizeContentAsync(ActionNew.ActionLetter, parentKey, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "en-US")))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
 
         var contentTypeMock = new Mock<IContentType>();
@@ -253,5 +291,48 @@ public class CreateUmbracoContentToolTests
         var description = await _tool.DescribeInvocationAsync(args);
 
         description.ShouldBe($"Create a new 'blogPost' content item named 'Home' under parent {parentKey}.");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SharedPropertyOnVariantContentType_WithoutInvariantAccess_RefusesWithoutCreating()
+    {
+        var userKey = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionNew.ActionLetter, null, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "en-US")))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey, false));
+        var sharedType = new Mock<IPropertyType>();
+        sharedType.Setup(x => x.Alias).Returns("shared");
+        sharedType.Setup(x => x.Variations).Returns(ContentVariation.Nothing);
+        var contentType = new Mock<IContentType>();
+        contentType.Setup(x => x.Key).Returns(Guid.NewGuid());
+        contentType.Setup(x => x.Variations).Returns(ContentVariation.Culture);
+        contentType.Setup(x => x.CompositionPropertyTypes).Returns([sharedType.Object]);
+        _contentTypeServiceMock.Setup(x => x.Get("blogPost")).Returns(contentType.Object);
+        var values = new Dictionary<string, JsonElement> { ["shared"] = JsonSerializer.SerializeToElement("x") };
+
+        var result = await _tool.ExecuteAsync(new CreateUmbracoContentArgs(null, "blogPost", "Home", values, "en-US"), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<CreateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldContain("retry without");
+        _contentEditingServiceMock.Verify(x => x.CreateAsync(It.IsAny<ContentCreateModel>(), It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UserMayNotEditTheCulture_RefusesWithoutCreating()
+    {
+        var parentKey = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionNew.ActionLetter, parentKey, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "sv-SE")))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no access to sv-SE"));
+
+        var result = await _tool.ExecuteAsync(
+            new CreateUmbracoContentArgs(parentKey, "blogPost", "Hem", null, "sv-SE"),
+            CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<CreateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldBe("no access to sv-SE");
+        _contentEditingServiceMock.Verify(x => x.CreateAsync(It.IsAny<ContentCreateModel>(), It.IsAny<Guid>()), Times.Never);
     }
 }

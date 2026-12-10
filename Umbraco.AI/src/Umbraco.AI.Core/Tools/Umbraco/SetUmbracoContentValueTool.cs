@@ -20,13 +20,13 @@ public record SetUmbracoContentValueArgs(
     [property: Description("The unique key (GUID) of the content item to update.")]
     Guid Key,
 
-    [property: Description("Path identifying the property to set, potentially nested inside a block. An array alternating property-alias segments and block-key segments, e.g. [{\"alias\":\"heroImage\"}] for a root property, or [{\"alias\":\"contentBlocks\"},{\"blockKey\":\"<guid>\"},{\"alias\":\"innerText\"}] for a property inside a block. Must start and end with an alias segment.")]
+    [property: Description("Path identifying the property to set, potentially nested inside a block. An array alternating property-alias segments and block-key segments, e.g. [{\"alias\":\"heroImage\"}] for a root property, or [{\"alias\":\"contentBlocks\"},{\"blockKey\":\"<guid>\"},{\"alias\":\"innerText\"}] for a property inside a block. To set a block's settings property, use the block's settingsKey (from get_umbraco_content) as the block-key segment. Must start and end with an alias segment.")]
     IReadOnlyList<UmbracoPropertyPathSegmentArg> Path,
 
     [property: Description("The value to set, in the shape get_content_type_schema/get_property_value_schema describes for this property.")]
     JsonElement Value,
 
-    [property: Description("Optional culture code (e.g., 'en-US') when the content item varies by culture.")]
+    [property: Description("Optional culture code, as listed in the item's cultures. Omit for invariant content.")]
     string? Culture = null,
 
     [property: Description("Optional segment identifier when the content item is segmented.")]
@@ -45,10 +45,33 @@ public class SetUmbracoContentValueTool(
     IUmbracoWriteAuthorizer authorizer,
     PropertyEditorCollection propertyEditors,
     IJsonSerializer jsonSerializer,
-    ITemplateService templateService)
+    ITemplateService templateService,
+    ILanguageService languageService)
     : AIToolBase<SetUmbracoContentValueArgs>
 {
     private readonly ContentEditorValueReader _valueReader = new(propertyEditors, jsonSerializer);
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="SetUmbracoContentValueTool"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an ILanguageService. Will be removed in v20.")]
+    public SetUmbracoContentValueTool(
+        IContentEditingService contentEditingService,
+        IAIPropertyValueDispatcher dispatcher,
+        IUmbracoWriteAuthorizer authorizer,
+        PropertyEditorCollection propertyEditors,
+        IJsonSerializer jsonSerializer,
+        ITemplateService templateService)
+        : this(
+            contentEditingService,
+            dispatcher,
+            authorizer,
+            propertyEditors,
+            jsonSerializer,
+            templateService,
+            StaticServiceProvider.Instance.GetRequiredService<ILanguageService>())
+    {
+    }
 
     /// <summary>
     /// Initializes a new instance of the <see cref="SetUmbracoContentValueTool"/> class.
@@ -107,6 +130,7 @@ public class SetUmbracoContentValueTool(
             dispatcher,
             _valueReader,
             templateService,
+            languageService,
             args.Key,
             args.Path,
             AIPropertyOperation.SetValue,

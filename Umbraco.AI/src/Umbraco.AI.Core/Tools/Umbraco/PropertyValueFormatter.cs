@@ -1,11 +1,17 @@
 using System.Net;
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization;
 using System.Text.RegularExpressions;
 
 using Microsoft.AspNetCore.Html;
 
 using Umbraco.Cms.Core.Models.Blocks;
 using Umbraco.Cms.Core.Models.PublishedContent;
+using Umbraco.Cms.Core.Strings;
 using Umbraco.Extensions;
+
+using CmsConstants = Umbraco.Cms.Core.Constants;
 
 namespace Umbraco.AI.Core.Tools.Umbraco;
 
@@ -25,6 +31,23 @@ internal static partial class PropertyValueFormatter
     /// metadata but a defensive cap keeps an unexpected new wrapper type from blowing the stack.
     /// </summary>
     private const int MaxElementDepth = 8;
+
+    /// <summary>
+    /// Options for copying an unrecognised property value to JSON: cycles are written as null and
+    /// deep graphs fail fast instead of producing a huge payload for the model.
+    /// </summary>
+    private static readonly JsonSerializerOptions SafeValueSerializerOptions = new(Constants.DefaultJsonSerializerOptions)
+    {
+        ReferenceHandler = ReferenceHandler.IgnoreCycles,
+        MaxDepth = 16,
+        Converters = { new PublishedModelReferenceConverter() },
+    };
+
+    /// <summary>
+    /// Caps the JSON copied from an unrecognised property value; anything longer is sent as
+    /// truncated text so one property can't flood the model's context.
+    /// </summary>
+    private const int MaxJsonLength = MaxStringLength * 4;
 
     /// <summary>
     /// Extracts properties from a published content item in an LLM-friendly format.
@@ -61,16 +84,20 @@ internal static partial class PropertyValueFormatter
 
         return editorAlias switch
         {
-            "Umbraco.RichText" or "Umbraco.TinyMCE" => FormatRichText(value),
-            "Umbraco.MediaPicker3" => FormatMediaPicker(value),
-            "Umbraco.MultiNodeTreePicker" => FormatContentPicker(value),
+            "Umbraco.RichText" or "Umbraco.TinyMCE"
+                or CmsConstants.PropertyEditors.Aliases.MarkdownEditor => FormatRichText(value),
+            CmsConstants.PropertyEditors.Aliases.MediaPicker3
+                or CmsConstants.PropertyEditors.Aliases.SingleMediaPicker => FormatMediaPicker(value),
+            CmsConstants.PropertyEditors.Aliases.MultiNodeTreePicker
+                or CmsConstants.PropertyEditors.Aliases.MultipleDocumentPicker
+                or CmsConstants.PropertyEditors.Aliases.MultipleMemberPicker => FormatContentPicker(value),
             _ => FormatElementOrDefault(value, culture, depth),
         };
     }
 
     private static object? FormatRichText(object? value)
     {
-        // RichText values can be IHtmlContent, string with HTML, or complex objects
+        // RichText and Markdown values can be IHtmlContent, IHtmlEncodedString, string with HTML, or complex objects
         string? html = null;
 
         if (value is IHtmlContent htmlContent)
@@ -78,6 +105,11 @@ internal static partial class PropertyValueFormatter
             using var writer = new System.IO.StringWriter();
             htmlContent.WriteTo(writer, System.Text.Encodings.Web.HtmlEncoder.Default);
             html = writer.ToString();
+        }
+        else if (value is IHtmlEncodedString encodedString)
+        {
+            // Published rich text and Markdown (rendered to HTML) are IHtmlEncodedString, which is not IHtmlContent
+            html = encodedString.ToHtmlString();
         }
         else if (value is string str)
         {
@@ -103,15 +135,15 @@ internal static partial class PropertyValueFormatter
 
     private static object? FormatMediaPicker(object? value)
     {
-        // MediaPicker3 typically resolves to IPublishedContent or IEnumerable<IPublishedContent>
+        // MediaPicker3 (and the single media picker) typically resolve to IPublishedContent or IEnumerable<IPublishedContent>
         if (value is IPublishedContent media)
         {
-            return new { name = media.Name, url = media.Url(), mediaType = media.ContentType.Alias };
+            return new { name = media.Name, url = UrlOrNull(media), mediaType = media.ContentType.Alias };
         }
 
         if (value is IEnumerable<IPublishedContent> mediaItems)
         {
-            return mediaItems.Select(m => new { name = m.Name, url = m.Url(), mediaType = m.ContentType.Alias }).ToArray();
+            return mediaItems.Select(m => new { name = m.Name, url = UrlOrNull(m), mediaType = m.ContentType.Alias }).ToArray();
         }
 
         return FormatDefault(value);
@@ -121,16 +153,23 @@ internal static partial class PropertyValueFormatter
     {
         if (value is IPublishedContent content)
         {
-            return new { key = content.Key, name = content.Name, url = content.Url() };
+            return new { key = content.Key, name = content.Name, url = UrlOrNull(content) };
         }
 
         if (value is IEnumerable<IPublishedContent> contentItems)
         {
-            return contentItems.Select(c => new { key = c.Key, name = c.Name, url = c.Url() }).ToArray();
+            return contentItems.Select(c => new { key = c.Key, name = c.Name, url = UrlOrNull(c) }).ToArray();
         }
 
         return FormatDefault(value);
     }
+
+    // The CMS's Url() extension throws for items that aren't content or media, which is what every
+    // item of a member picker is.
+    private static string? UrlOrNull(IPublishedContent item)
+        => item.ContentType.ItemType is PublishedItemType.Content or PublishedItemType.Media
+            ? item.Url()
+            : null;
 
     private static object FormatElement(IPublishedElement element, string? culture, int depth)
     {
@@ -210,12 +249,12 @@ internal static partial class PropertyValueFormatter
         // IPublishedElement = embedded data owned by this property (extract nested properties).
         if (value is IEnumerable<IPublishedContent> contentItems)
         {
-            return contentItems.Select(c => new { key = c.Key, name = c.Name, url = c.Url() }).ToArray();
+            return contentItems.Select(c => new { key = c.Key, name = c.Name, url = UrlOrNull(c) }).ToArray();
         }
 
         if (value is IPublishedContent content)
         {
-            return new { key = content.Key, name = content.Name, url = content.Url() };
+            return new { key = content.Key, name = content.Name, url = UrlOrNull(content) };
         }
 
         // BlockListModel / BlockGridModel / RichTextBlockModel are all collections of items
@@ -246,12 +285,98 @@ internal static partial class PropertyValueFormatter
 
     private static object? FormatDefault(object? value)
     {
-        if (value is string str)
+        switch (value)
         {
-            return Truncate(str);
+            case null:
+                return null;
+            case string str:
+                return Truncate(str);
+            case JsonElement or JsonNode:
+                return value;
+            case Enum:
+                return value.ToString();
         }
 
-        return value;
+        Type type = value.GetType();
+        if (type.IsPrimitive || value is decimal or DateTime or DateTimeOffset or DateOnly or TimeOnly or TimeSpan or Guid)
+        {
+            return value;
+        }
+
+        // Anything else is a property value converter's own model (a link, a colour, or a package's
+        // type such as Commerce variants). Some of those hold published model graphs that refer back
+        // to themselves, which fail serialization for the AI provider and take the whole tool call
+        // down. Copy it to JSON here: published elements and content types are written as short
+        // references, cycles are dropped, and depth and size are capped.
+        try
+        {
+            JsonElement json = JsonSerializer.SerializeToElement(value, type, SafeValueSerializerOptions);
+            var rawJson = json.GetRawText();
+            return rawJson.Length <= MaxJsonLength ? json : Truncate(rawJson);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            // Deliberate: one value that can't be serialized (or whose getters throw) must not fail
+            // the whole tool call, so the model gets its text form instead.
+            return FormatFallbackText(value, type);
+        }
+    }
+
+    private static string FormatFallbackText(object value, Type type)
+    {
+        try
+        {
+            return Truncate(value.ToString() ?? type.Name);
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return type.Name;
+        }
+    }
+
+    /// <summary>
+    /// Writes published model types found inside an unrecognised value as short references. Their
+    /// full graphs (content type schema, property types, data type configuration) carry no
+    /// property values and would repeat for every item, so they only cost tokens.
+    /// </summary>
+    private sealed class PublishedModelReferenceConverter : JsonConverterFactory
+    {
+        public override bool CanConvert(Type typeToConvert) =>
+            typeof(IPublishedElement).IsAssignableFrom(typeToConvert)
+            || typeof(IPublishedContentType).IsAssignableFrom(typeToConvert)
+            || typeof(IPublishedPropertyType).IsAssignableFrom(typeToConvert);
+
+        public override JsonConverter CreateConverter(Type typeToConvert, JsonSerializerOptions options) =>
+            (JsonConverter)Activator.CreateInstance(typeof(Writer<>).MakeGenericType(typeToConvert))!;
+
+        private sealed class Writer<T> : JsonConverter<T>
+        {
+            public override T Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+                throw new NotSupportedException();
+
+            public override void Write(Utf8JsonWriter writer, T value, JsonSerializerOptions options)
+            {
+                switch (value)
+                {
+                    case IPublishedElement element:
+                        writer.WriteStartObject();
+                        writer.WriteString("key", element.Key);
+                        writer.WriteString("name", element.Name);
+                        writer.WriteString("contentType", element.ContentType.Alias);
+                        writer.WriteEndObject();
+                        break;
+                    case IPublishedContentType contentType:
+                        writer.WriteStringValue(contentType.Alias);
+                        break;
+                    case IPublishedPropertyType propertyType:
+                        writer.WriteStringValue(propertyType.Alias);
+                        break;
+                    default:
+                        writer.WriteNullValue();
+                        break;
+                }
+            }
+        }
     }
 
     private static string Truncate(string value)

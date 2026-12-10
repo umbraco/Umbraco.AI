@@ -1,11 +1,12 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Agents.Selection;
 using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Chat;
-using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Agent.Core.Context;
+using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Agent.Core.Guardrails;
 using Umbraco.AI.Agent.Core.Models;
 using Umbraco.AI.Agent.Core.RuntimeContext;
@@ -14,12 +15,14 @@ using Umbraco.AI.Agent.Core.Telemetry;
 using Umbraco.AI.Agent.Core.Workflows;
 using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Core.Chat.Middleware;
-using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.AI.Core.Profiles;
+using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Extensions;
 using Umbraco.Cms.Core.Hosting;
 using Umbraco.Cms.Core.IO;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Infrastructure.Telemetry.Interfaces;
 using Umbraco.Extensions;
@@ -55,13 +58,20 @@ public static class UmbracoBuilderExtensions
         builder.Services.AddSingleton<AIAgentScopeValidator>();
 
         // Register services
-        builder.Services.AddSingleton<IAIAgentService, AIAgentService>();
+        // One instance behind both: the limited IAIAgentService for request paths, and the internal
+        // unrestricted reader for server-side code that runs after a run was already authorized.
+        builder.Services.AddSingleton<AIAgentService>();
+        builder.Services.AddSingleton<IAIAgentService>(sp => sp.GetRequiredService<AIAgentService>());
+        builder.Services.AddSingleton<IAIAgentUnrestrictedReader>(sp => sp.GetRequiredService<AIAgentService>());
+        builder.Services.AddSingleton<IAIAgentUnrestrictedWriter>(sp => sp.GetRequiredService<AIAgentService>());
         // Owns the selector chain so AIAgentService doesn't grow further. Depends on IAIAgentService
         // itself (for GetAgentsBySurfaceAsync) - the obsolete SelectAgentForPromptAsync proxy resolves
         // this via the static service provider instead of a constructor parameter, to avoid a cycle.
         builder.Services.AddSingleton<IAIAgentSelectionService, AIAgentSelectionService>();
         // Prevent deletion of profiles referenced by agents
         builder.AddNotificationAsyncHandler<AIProfileDeletingNotification, AIProfileDeletingAgentNotificationHandler>();
+        // Give agents that existed before knowledge sets became opt-in every installed set, once
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, AIAgentKnowledgeSetSeedNotificationHandler>();
 
         // Register agent factory (scoped - depends on scoped IAIChatService)
         builder.Services.AddSingleton<IAIAgentFactory, AIAgentFactory>();
@@ -84,11 +94,9 @@ public static class UmbracoBuilderExtensions
             var ioHelper = factory.GetRequiredService<IIOHelper>();
             var hostingEnvironment = factory.GetRequiredService<IHostingEnvironment>();
 
-            // The path is content-root-relative and tilde-prefixed, so it needs Umbraco's mapper. The
-            // suggested IHostEnvironment replacement does not exist in the CMS version we target.
-#pragma warning disable CS0618 // MapPathContentRoot - no replacement available on this CMS version
-            var rootPath = hostingEnvironment.MapPathContentRoot(Constants.SystemDirectories.ConversationFiles);
-#pragma warning restore CS0618
+            // The path is content-root-relative and tilde-prefixed, so it needs Umbraco's content-root mapper.
+            var rootPath = factory.GetRequiredService<Microsoft.Extensions.Hosting.IHostEnvironment>()
+                .MapPathContentRoot(Constants.SystemDirectories.ConversationFiles);
 
             // PhysicalFileSystem requires a non-empty root URL, but this file system is deliberately
             // not addressable and the store never asks it for a URL.
@@ -138,6 +146,10 @@ public static class UmbracoBuilderExtensions
         // Auto-discover agent surfaces via [AIAgentSurface] attribute
         builder.AIAgentSurfaces()
             .Add(() => builder.TypeLoader.GetTypesWithAttribute<IAIAgentSurface, AIAgentSurfaceAttribute>(cache: true));
+
+        // onBehalfOf resolvers: empty by default, add-ons (e.g. Automate) add one per kind.
+        builder.AIAgentUserGroupResolvers();
+        builder.Services.AddSingleton<IAIAgentUserGroupResolutionService, AIAgentUserGroupResolutionService>();
 
         // Register the agent selector collection. See AddDefaultAIAgentSelectors for the order.
         AddDefaultAIAgentSelectors(builder.AIAgentSelectors());

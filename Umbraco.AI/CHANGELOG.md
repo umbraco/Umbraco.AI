@@ -5,6 +5,82 @@ All notable changes to Umbraco.AI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@19.0.0-rc.1...Umbraco.AI@19.0.0) (2026-12-10)
+
+### ⚠ BREAKING CHANGES
+
+* Knowledge sets are opt-in per agent and prompt: installing a package no longer makes its knowledge sets available to every request. A set reaches an agent or prompt only when assigned to it (or passed as an override). On upgrade, existing standard agents and prompts are given every installed set once.
+
+### feat
+
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#805) ([d7fe168](https://github.com/umbraco/Umbraco.AI/commit/d7fe168530eb367876942d6805113655bdbe0cb1)), closes [#805](https://github.com/umbraco/Umbraco.AI/issues/805) [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+* **core,search:** Let the AI find unpublished pages (#839) ([3d4d576](https://github.com/umbraco/Umbraco.AI/commit/3d4d5764f61e9b6f3ee56b4997ad609719a140e3)), closes [#839](https://github.com/umbraco/Umbraco.AI/issues/839) [#832](https://github.com/umbraco/Umbraco.AI/issues/832) [#833](https://github.com/umbraco/Umbraco.AI/issues/833) [#821](https://github.com/umbraco/Umbraco.AI/issues/821)
+* **core:** Expose where usage statistics switch from daily to hourly rows ([29a5b84](https://github.com/umbraco/Umbraco.AI/commit/29a5b840c5ccf33c89d60269c096899b9ca65bc0))
+* Make knowledge sets opt-in per agent and prompt (v19) (#848) ([192e4e6](https://github.com/umbraco/Umbraco.AI/commit/192e4e6d11afc6188ded79cb76a6e43869c2636c)), closes [#848](https://github.com/umbraco/Umbraco.AI/issues/848) [#849](https://github.com/umbraco/Umbraco.AI/issues/849)
+
+### fix
+
+* **core,copilot:** Refuse AI writes to a language a page doesn't have (#829) ([b410bc4](https://github.com/umbraco/Umbraco.AI/commit/b410bc403e0347f28e923404d264b0a24cbb37d8)), closes [#829](https://github.com/umbraco/Umbraco.AI/issues/829) [#827](https://github.com/umbraco/Umbraco.AI/issues/827)
+* **core,search:** Read culture-variant content in the requested culture (#823) ([8dd3239](https://github.com/umbraco/Umbraco.AI/commit/8dd32391571d06130fdce760ef3288d7c7c08ee1)), closes [#823](https://github.com/umbraco/Umbraco.AI/issues/823) [#821](https://github.com/umbraco/Umbraco.AI/issues/821)
+* **core,search:** Record a cancelled AI call as Cancelled, not as an error ([947ea8a](https://github.com/umbraco/Umbraco.AI/commit/947ea8a1a846e2cd0cf22fbaed23d28f54016d23))
+* **core:** Check every address the web fetch tool connects to (v19) (#794) ([1db6339](https://github.com/umbraco/Umbraco.AI/commit/1db6339fe7c39b2a35aa61fe950a05963c07867b)), closes [#794](https://github.com/umbraco/Umbraco.AI/issues/794) [#783](https://github.com/umbraco/Umbraco.AI/issues/783)
+* **core:** Check language access when publishing all languages (#837) ([c9a11fd](https://github.com/umbraco/Umbraco.AI/commit/c9a11fd1d55d1bba3a5c0f53855ba667a77ea25d)), closes [#837](https://github.com/umbraco/Umbraco.AI/issues/837) [#835](https://github.com/umbraco/Umbraco.AI/issues/835)
+* **core:** Check property values in content and media create/update tools ([c01c2ac](https://github.com/umbraco/Umbraco.AI/commit/c01c2ac1c5aab93c156ba0b9304974d8458d6640)), closes [#768](https://github.com/umbraco/Umbraco.AI/issues/768) [#767](https://github.com/umbraco/Umbraco.AI/issues/767)
+* **core:** Keep the Analytics date range picker right-aligned when views add tabs ([810cbeb](https://github.com/umbraco/Umbraco.AI/commit/810cbeb1629dcd0dbc64e169957b474f3bbad5d9))
+* **core:** Refuse AI writes to shared fields a user can't edit (#841) ([5d8b59a](https://github.com/umbraco/Umbraco.AI/commit/5d8b59aa68ca9dac7832d0aa2cf2b8bc33507dc2)), closes [#841](https://github.com/umbraco/Umbraco.AI/issues/841) [#834](https://github.com/umbraco/Umbraco.AI/issues/834)
+* **core:** Reject Multi URL Picker links without a target in set_value ([4e42ad3](https://github.com/umbraco/Umbraco.AI/commit/4e42ad356ef568b228cd29468c882504c9c01861)), closes [#763](https://github.com/umbraco/Umbraco.AI/issues/763) [#764](https://github.com/umbraco/Umbraco.AI/issues/764) [#746](https://github.com/umbraco/Umbraco.AI/issues/746)
+* **core:** Return every picked context when the AI Context Picker allows multiple (#817) ([9557729](https://github.com/umbraco/Umbraco.AI/commit/95577292a05c2e45192a389267140eb22c7fdb85)), closes [#817](https://github.com/umbraco/Umbraco.AI/issues/817) [#815](https://github.com/umbraco/Umbraco.AI/issues/815) [#802](https://github.com/umbraco/Umbraco.AI/issues/802)
+* **core:** Save AI-added Multi URL Picker links with their target ([3014fd5](https://github.com/umbraco/Umbraco.AI/commit/3014fd5b96c4c87bad19e71579ae41c4fcd91299)), closes [#746](https://github.com/umbraco/Umbraco.AI/issues/746)
+* **core:** Save block settings with the configured settings element type ([cfe24e3](https://github.com/umbraco/Umbraco.AI/commit/cfe24e324c1d8fb9c22af8c695386d654f1c8923)), closes [#747](https://github.com/umbraco/Umbraco.AI/issues/747)
+* **core:** Stop unrecognised property values failing content tools with an object cycle ([ab74fd5](https://github.com/umbraco/Umbraco.AI/commit/ab74fd5ae9b98db9454abe4f87eedfb94f86b5ef)), closes [#754](https://github.com/umbraco/Umbraco.AI/issues/754) [#760](https://github.com/umbraco/Umbraco.AI/issues/760)
+* **core:** Tell agents the search tool only finds published content ([9be8b9d](https://github.com/umbraco/Umbraco.AI/commit/9be8b9d54c15528c45c31d6d7e4567a5692c963c))
+* **deps,core,search,agent-ui:** Move to Umbraco CMS 19.0.0-rc4 and Microsoft.Extensions.AI 11 ([da4f3ee](https://github.com/umbraco/Umbraco.AI/commit/da4f3eeb6c69fc0886598c4c1d6dd75b7966019c))
+
+### perf
+
+* **core:** Load picked AI contexts in one query (#799) ([94e9746](https://github.com/umbraco/Umbraco.AI/commit/94e97465afdff8d1c41f24f0a5cb276b9781c003)), closes [#799](https://github.com/umbraco/Umbraco.AI/issues/799)
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0 and Umbraco Analytics UI 19.0.0.
+
+## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@18.7.0...Umbraco.AI@19.0.0-rc.1) (2026-11-12)
+
+### ⚠ BREAKING CHANGES
+
+* Requires Umbraco CMS 19 and .NET 11.
+* **core:** Removed the chat, embedding and speech-to-text members marked "Will be removed in v3". Use the builder overloads instead (`GetChatResponseAsync(configure, messages)`, `StreamChatResponseAsync`, `CreateChatClientAsync`, `GenerateEmbeddingAsync(configure, value)`, `GenerateEmbeddingsAsync(configure, values)`, `CreateEmbeddingGeneratorAsync`, `TranscribeAsync(configure, audioStream)`, `CreateSpeechToTextClientAsync`). `WithAlias` is required; pass `"chat"`, `"embedding"` or `"speech-to-text"` to keep the old log and audit names.
+* **core:** Removed `AISerializedProperty` (unused since 1.2.0; entity data lives in `AISerializedEntity.Data`).
+* **core:** The usage analytics GET endpoints are obsolete (removal in v20). Use `usage-overview` in place of `usage-summary` and `usage-time-series`, and `usage-breakdown` in place of the four `usage-by-*` endpoints.
+* **core:** `SearchUmbracoTool` no longer takes `IExamineManager`. Ranking and word matching now come from CMS core search, so results differ from v18.
+* **core:** Moves to ImageSharp 4. A fully opaque RGBA PNG image input is now re-encoded as JPEG before it is sent.
+
+### feat
+
+* **core,agent,prompt,copilot-workspace:** Place entity actions in CMS 19 action groups ([b15e020](https://github.com/umbraco/Umbraco.AI/commit/b15e0203b57af7fe308cfe0009f44ba2a12988eb))
+* **core,agent,prompt:** Group AI property actions under an AI action group ([03d6306](https://github.com/umbraco/Umbraco.AI/commit/03d6306230651949ae067ede736f670180a04bea))
+* **core:** Add AIClientRetryPolicy that doesn't retry an out-of-credit reply ([6ac9bba](https://github.com/umbraco/Umbraco.AI/commit/6ac9bbaa8f38a754e5bf3da12d89de26b19281de)), closes [#709](https://github.com/umbraco/Umbraco.AI/issues/709)
+* **core:** Add the usage dashboard adapter for Analytics.UI ([dc4cf8c](https://github.com/umbraco/Umbraco.AI/commit/dc4cf8cb4618a9a1de43c5a6f3cec55bec3316d3))
+* **core:** Add usage overview and breakdown endpoints for the Analytics.UI dashboard ([5925124](https://github.com/umbraco/Umbraco.AI/commit/5925124d7c68b234bdebada40f195b1a651132a5))
+* **core:** Put the usage date range in the header and make every tile a chart metric ([cf7bc85](https://github.com/umbraco/Umbraco.AI/commit/cf7bc853f88f8c73a31c590af69c183159be728b)), closes [umbraco/Umbraco.Analytics.UI#42](https://github.com/umbraco/Umbraco.Analytics.UI/issues/42)
+* **core:** Rebuild the usage dashboard on Umbraco.Analytics.UI ([6e4238b](https://github.com/umbraco/Umbraco.AI/commit/6e4238b66675bf9c349b27be7fb4feb1bd6a77ec))
+* **core:** Show cached input under the Input tokens tile and keep empty periods on the chart ([b8d1ef5](https://github.com/umbraco/Umbraco.AI/commit/b8d1ef5da62117e5d4c1488cbde7194849213621))
+
+### fix
+
+* **agent,agent-ui,core:** Remove a guardrail-blocked answer and keep it out of history ([5074e51](https://github.com/umbraco/Umbraco.AI/commit/5074e512620d317bbd5f4b5115b8cf2c55a8e1c0)), closes [#712](https://github.com/umbraco/Umbraco.AI/issues/712) [#717](https://github.com/umbraco/Umbraco.AI/issues/717)
+* **core,automate:** Recognise OpenAI's credit_balance_exhausted reply as out of credit ([54fc0eb](https://github.com/umbraco/Umbraco.AI/commit/54fc0ebe7e7eaaa9477e525077f1c63573cb4e8e)), closes [#702](https://github.com/umbraco/Umbraco.AI/issues/702) [#709](https://github.com/umbraco/Umbraco.AI/issues/709) [#720](https://github.com/umbraco/Umbraco.AI/issues/720)
+* **core,openai,anthropic:** Use single-select dropdowns for single-choice settings ([a03e1a1](https://github.com/umbraco/Umbraco.AI/commit/a03e1a131ef99735593c81c82728ed7f2f4f79c5))
+* **core,prompt,agent,conversations,search:** Run database migrations before other packages start ([72f391b](https://github.com/umbraco/Umbraco.AI/commit/72f391ba1e3a6f133b16d673bc487661e6818275))
+* **core:** Don't fail get-content on pages with member pickers ([e6ee0cf](https://github.com/umbraco/Umbraco.AI/commit/e6ee0cf1597ecdb90aed32bde7190e9be9bcabd0))
+* **core:** Fill hourly usage on the oldest day that has hourly rows ([d8c8c0a](https://github.com/umbraco/Umbraco.AI/commit/d8c8c0a951990b9bd8442b04753b4bde5955128c))
+* **core:** Handle CMS 19 reusable blocks and per-culture segments in block operations ([a7a5d42](https://github.com/umbraco/Umbraco.AI/commit/a7a5d42ca332cc1bc2cde516d68d9d303a0f7092))
+* **core:** Handle CMS 19's single media and URL pickers and new multi pickers ([25cdfcf](https://github.com/umbraco/Umbraco.AI/commit/25cdfcf9e2f2bfe9998513ae461cba32cba7101e))
+* **core:** Read Markdown editor properties as text in get_umbraco_content ([eba9fd5](https://github.com/umbraco/Umbraco.AI/commit/eba9fd54d8a77e6feb7044eed48ba1b08d428039))
+* **core:** Read rich text properties as text in get_umbraco_content ([c941b21](https://github.com/umbraco/Umbraco.AI/commit/c941b2106029259901d4da6d340db7b314f235da))
+* **core:** Refuse content writes CMS 19 would silently drop without invariant-for-variant access ([a3d1b3c](https://github.com/umbraco/Umbraco.AI/commit/a3d1b3cf3613941bc9e608aa44d29ff42f0cea2d))
+* **core:** Say the account is out of credit instead of "rate limit reached" ([32c042b](https://github.com/umbraco/Umbraco.AI/commit/32c042b76ab95f5420607976deb44b23ff6f9635)), closes [#702](https://github.com/umbraco/Umbraco.AI/issues/702)
+
 ## [18.7.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@18.6.1...Umbraco.AI@18.7.0) (2026-11-03)
 
 ### feat

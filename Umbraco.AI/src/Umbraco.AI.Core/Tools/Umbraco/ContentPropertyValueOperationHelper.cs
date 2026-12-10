@@ -1,5 +1,4 @@
 using System.ComponentModel;
-using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 
@@ -28,7 +27,7 @@ public record UmbracoPropertyPathSegmentArg(
     [property: Description("Set this when the segment identifies a property by alias (e.g. 'contentBlocks'). Leave null when BlockKey is set instead.")]
     string? Alias,
 
-    [property: Description("Set this when the segment identifies a block within a collection property, by its key (from a prior add_umbraco_content_item call). Leave null when Alias is set instead.")]
+    [property: Description("Set this when the segment identifies a block within a collection property, by its key (a contentKey from get_umbraco_content or a prior add_umbraco_content_item call). Use the block's settingsKey instead to reach its settings properties. Leave null when Alias is set instead.")]
     Guid? BlockKey);
 
 /// <summary>
@@ -57,6 +56,7 @@ internal static class ContentPropertyValueOperationHelper
         IAIPropertyValueDispatcher dispatcher,
         ContentEditorValueReader valueReader,
         ITemplateService templateService,
+        ILanguageService languageService,
         Guid contentKey,
         IReadOnlyList<UmbracoPropertyPathSegmentArg>? path,
         AIPropertyOperation operation,
@@ -102,10 +102,14 @@ internal static class ContentPropertyValueOperationHelper
             return ContentPropertyValueOperationOutcome.Fail($"Content with key '{contentKey}' was not found.");
         }
 
-        if (!TryResolveCulture(content, culture, out culture, out var cultureError))
+        // Only update_umbraco_content may add a language the item doesn't have; here it is refused.
+        var cultureResolution = await ContentCultureResolver.ResolveAsync(content, contentKey, culture, allowNewCulture: false, authorizer, languageService);
+        if (!cultureResolution.Success)
         {
-            return ContentPropertyValueOperationOutcome.Fail(cultureError);
+            return ContentPropertyValueOperationOutcome.Fail(cultureResolution.Error!);
         }
+
+        culture = cultureResolution.Culture;
 
         var documentMetadata = new AIDocumentMetadata(
             content.ContentType.Key,
@@ -135,6 +139,23 @@ internal static class ContentPropertyValueOperationHelper
             return ContentPropertyValueOperationOutcome.Fail(dispatchResult.Error!.Message);
         }
 
+        // Shared data on culture-variant content: the CMS reverts such edits without an error unless the user's
+        // group has the invariant-for-variant permission, so refuse here. Block and rich text editors are
+        // merged by the CMS instead, keeping culture-variant values inside blocks.
+        if (!authResult.HasInvariantForVariantAccess
+            && content.ContentType.VariesByCulture()
+            && rootProperty is { } sharedRoot
+            && !sharedRoot.PropertyType.VariesByCulture())
+        {
+            var invariantDenial = valueReader.CanMergePartialValues(sharedRoot)
+                ? InvariantForVariantGuard.GetMergeDenialMessage(rootAlias, dispatchResult.NestedVariesByCulture)
+                : InvariantForVariantGuard.GetDenialMessage(authResult, true, [sharedRoot.PropertyType], [rootAlias]);
+            if (invariantDenial is not null)
+            {
+                return ContentPropertyValueOperationOutcome.Fail(invariantDenial);
+            }
+        }
+
         var properties = new List<PropertyValueModel>
         {
             new()
@@ -157,9 +178,9 @@ internal static class ContentPropertyValueOperationHelper
             Properties = properties,
             // ContentEditingServiceBase.TryGetAndValidateContentType requires at least one Variants entry
             // matching the content type's own variance — an invariant type demands one with
-            // Culture/Segment both null, otherwise it fails with ContentTypeCultureVarianceMismatch even
+            // Culture null, otherwise it fails with ContentTypeCultureVarianceMismatch even
             // though nothing here is actually changing the name. Reuse the current name unchanged.
-            Variants = [new VariantModel { Name = ContentToolHelpers.GetCurrentName(content, culture), Culture = culture, Segment = segment }],
+            Variants = [new VariantModel { Name = ContentToolHelpers.GetCurrentName(content, culture), Culture = culture }],
             TemplateKey = await ContentToolHelpers.GetTemplateKeyAsync(templateService, content),
         };
 
@@ -185,6 +206,16 @@ internal static class ContentPropertyValueOperationHelper
 
             if (reader.TryReadValue(savedRequest, out var savedValue) && !HasContent(savedValue))
             {
+                // Nothing changed: the CMS kept the previous value (e.g. a read-only or rejected property),
+                // so the editor isn't at fault and there is nothing to restore.
+                if (JsonNode.DeepEquals(savedRequest.RootValue, rootValue))
+                {
+                    return ContentPropertyValueOperationOutcome.Fail(
+                        $"The value for '{path[^1].Alias}' was not saved because Umbraco kept the previous value. " +
+                        "The property may be read-only for this user, or Umbraco rejected the change. " +
+                        "If the value's shape might be wrong, call get_property_value_schema to check it.");
+                }
+
                 properties[0].Value = rootValue is null ? null : NormalizeIncomingValue(rootValue.Deserialize<JsonElement>());
                 var restoreAttempt = await contentEditingService.UpdateAsync(contentKey, updateModel, authResult.UserKey!.Value);
 
@@ -196,35 +227,6 @@ internal static class ContentPropertyValueOperationHelper
         }
 
         return ContentPropertyValueOperationOutcome.Ok(dispatchResult.BlockKey);
-    }
-
-    /// <summary>
-    /// Fills in the culture when the caller left it out. On a culture-variant item, a missing culture
-    /// reads every culture-variant property as empty, which surfaces as misleading errors further down
-    /// (e.g. "Block was not found") — so use the item's only culture when there is one, and otherwise
-    /// ask for it, listing the options.
-    /// </summary>
-    internal static bool TryResolveCulture(IContent content, string? culture, out string? resolvedCulture, [NotNullWhen(false)] out string? error)
-    {
-        resolvedCulture = string.IsNullOrWhiteSpace(culture) ? null : culture;
-        error = null;
-
-        if (resolvedCulture is not null || !content.ContentType.Variations.HasFlag(ContentVariation.Culture))
-        {
-            return true;
-        }
-
-        var cultures = content.AvailableCultures.ToArray();
-        if (cultures.Length == 1)
-        {
-            resolvedCulture = cultures[0];
-            return true;
-        }
-
-        error = cultures.Length == 0
-            ? "This content item varies by culture, so a Culture is required."
-            : $"This content item varies by culture, so a Culture is required. Available cultures: {string.Join(", ", cultures)}.";
-        return false;
     }
 
     /// <summary>
@@ -275,6 +277,53 @@ internal static class ContentPropertyValueOperationHelper
             default:
                 return JsonSerializer.SerializeToNode(value);
         }
+    }
+
+    /// <summary>
+    /// Checks whole property values the way <c>set_umbraco_content_value</c> does, for tools that save
+    /// them straight to <see cref="IContentEditingService"/>. Each value goes through the dispatcher as a
+    /// set_value, so the property's handler can reject a value the CMS would otherwise save broken
+    /// (e.g. a Multi URL Picker link with no target). An alias the content type doesn't have is left
+    /// for the CMS to report, as before. Handlers are given no current value (<c>null</c>): this checks
+    /// the new value on its own, as a whole-value replacement.
+    /// </summary>
+    /// <returns>The first problem found, or <c>null</c> when every value can be saved.</returns>
+    internal static async Task<string?> ValidatePropertyValuesAsync(
+        IAIPropertyValueDispatcher dispatcher,
+        Guid contentTypeKey,
+        ContentVariation contentTypeVariations,
+        string? culture,
+        IReadOnlyDictionary<string, JsonElement>? propertyValues,
+        CancellationToken cancellationToken)
+    {
+        if (propertyValues is null || propertyValues.Count == 0)
+        {
+            return null;
+        }
+
+        var documentMetadata = new AIDocumentMetadata(
+            contentTypeKey,
+            [culture is not null ? new AIVariantId(culture, null) : AIVariantId.Invariant],
+            contentTypeVariations.HasFlag(ContentVariation.Culture),
+            contentTypeVariations.HasFlag(ContentVariation.Segment));
+
+        foreach (var (alias, value) in propertyValues)
+        {
+            var request = new AIPropertyValueDispatchRequest(
+                [new AIPropertyPathSegment.PropertyAliasSegment(alias)],
+                AIPropertyOperation.SetValue,
+                new JsonObject { ["value"] = JsonSerializer.SerializeToNode(value) },
+                RootValue: null,
+                documentMetadata);
+
+            var result = await dispatcher.DispatchAsync(request, cancellationToken);
+            if (!result.Success && result.Error!.Code != AIPropertyValueOperationError.Codes.PropertyNotFound)
+            {
+                return $"The value for '{alias}' was not saved: {result.Error.Message}";
+            }
+        }
+
+        return null;
     }
 
     /// <summary>

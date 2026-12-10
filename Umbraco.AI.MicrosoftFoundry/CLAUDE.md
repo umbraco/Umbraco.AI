@@ -62,6 +62,7 @@ Authentication is determined at runtime based on which settings fields are popul
 - Extends `AIChatCapabilityBase<MicrosoftFoundryProviderSettings>`
 - Default: Creates `IChatClient` using `AzureOpenAIClient.GetChatClient().AsIChatClient()` (Chat Completions API)
 - Opt-in: When `UseResponsesApi` is enabled, uses `OpenAIClient.GetResponsesClient().AsIChatClient()` (Responses API)
+  - Wrapped in `ClientManagedHistoryChatClient` (sends `store: false` when `ContextKeys.ClientManagedChatHistory` is set) and `MicrosoftFoundryIncompleteResponseChatClient` (reports a cut-off stream as `ChatFinishReason.Length`). Both are copies of the OpenAI provider's wrappers, so a fix to one needs the same edit in the other
 - Lists chat models from the models/deployments API
 - Default model: `gpt-4o`
 
@@ -184,15 +185,15 @@ Values prefixed with `$` are resolved from `IConfiguration` (e.g., `"$Umbraco:AI
 
 ## Dependencies
 
-- Umbraco CMS 18.x
-- Umbraco.AI 18.x
+- Umbraco CMS 19.x
+- Umbraco.AI 19.x
 - Azure.AI.OpenAI
 - Azure.Identity
 - Microsoft.Extensions.AI.OpenAI
 
 ## Target Framework
 
-- .NET 10.0 (`net10.0`)
+- .NET 11.0 (`net11.0`)
 - Uses Central Package Management (`Directory.Packages.props`)
 - Nullable reference types enabled
 

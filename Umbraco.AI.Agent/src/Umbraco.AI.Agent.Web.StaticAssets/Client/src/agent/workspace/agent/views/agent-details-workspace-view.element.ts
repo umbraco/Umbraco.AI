@@ -3,7 +3,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { umbBindToValidation } from "@umbraco-cms/backoffice/validation";
-import { UaiPartialUpdateCommand } from "@umbraco-ai/core";
+import { UaiPartialUpdateCommand, uaiHasInstalledKnowledgeSets } from "@umbraco-ai/core";
 import type { UaiModelEditorChangeEventDetail } from "@umbraco-ai/core";
 import type { UaiAgentDetailModel, UaiStandardAgentConfig, UaiOrchestratedAgentConfig, UaiWorkflowItem, UaiStarterPrompt } from "../../../types.js";
 import { isStandardConfig, isOrchestratedConfig } from "../../../types.js";
@@ -24,6 +24,10 @@ import "@umbraco-cms/backoffice/property-action";
 export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
     #workspaceContext?: typeof UAI_AGENT_WORKSPACE_CONTEXT.TYPE;
 
+    /** Whether any knowledge set is installed; the Knowledge field is hidden when none are. */
+    @state()
+    private _knowledgeSetsInstalled = false;
+
     @state()
     private _model?: UaiAgentDetailModel;
 
@@ -35,6 +39,7 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
 
     constructor() {
         super();
+        uaiHasInstalledKnowledgeSets().then((installed) => (this._knowledgeSetsInstalled = installed));
         this.consumeContext(UAI_AGENT_WORKSPACE_CONTEXT, (context) => {
             if (context) {
                 this.#workspaceContext = context;
@@ -98,6 +103,19 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
         };
         this.#workspaceContext?.handleCommand(
             new UaiPartialUpdateCommand<UaiAgentDetailModel>({ config }, "config.contextIds"),
+        );
+    }
+
+    #onKnowledgeSetIdsChange(event: UmbChangeEvent) {
+        event.stopPropagation();
+        const picker = event.target as HTMLElement & { value: string[] | undefined };
+        if (!this._model || !isStandardConfig(this._model.config)) return;
+        const config: UaiStandardAgentConfig = {
+            ...this._model.config,
+            knowledgeSetIds: picker.value ?? [],
+        };
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiAgentDetailModel>({ config }, "config.knowledgeSetIds"),
         );
     }
 
@@ -269,6 +287,21 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                     ></uai-context-picker>
                 </umb-property-layout>
 
+                ${this._knowledgeSetsInstalled || (config.knowledgeSetIds?.length ?? 0) > 0
+                    ? html`
+                    <umb-property-layout
+                        label=${this.localize.term("uaiKnowledgeSet_fieldLabel")}
+                        description=${this.localize.term("uaiAgent_knowledgeSetsDescription")}
+                    >
+                        <uai-knowledge-set-picker
+                            slot="editor"
+                            .value=${config.knowledgeSetIds}
+                            @change=${this.#onKnowledgeSetIdsChange}
+                        ></uai-knowledge-set-picker>
+                    </umb-property-layout>
+                    `
+                    : nothing}
+
                 <umb-property-layout label="Instructions" description="Instructions that define how this agent behaves" mandatory>
                     <umb-input-markdown
                         slot="editor"
@@ -315,7 +348,7 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                                   @input=${this.#onOutputSchemaChange}
                               ></umb-code-editor>
                           </umb-property-layout>
-                      `
+                    `
                     : nothing}
             </uui-box>
         `;

@@ -5,6 +5,47 @@ All notable changes to Umbraco.AI.Agent will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@19.0.0-rc.1...Umbraco.AI.Agent@19.0.0) (2026-12-10)
+
+### ⚠ BREAKING CHANGES
+
+* Knowledge sets are opt-in per agent and prompt: installing a package no longer makes its knowledge sets available to every request. A set reaches an agent or prompt only when assigned to it (or passed as an override). On upgrade, existing standard agents and prompts are given every installed set once.
+
+### feat
+
+* **core,agent,prompt,automate,agent-deploy,prompt-deploy,copilot-workspace:** Granular permissions (#805) ([d7fe168](https://github.com/umbraco/Umbraco.AI/commit/d7fe168530eb367876942d6805113655bdbe0cb1)), closes [#805](https://github.com/umbraco/Umbraco.AI/issues/805) [#779](https://github.com/umbraco/Umbraco.AI/issues/779)
+* Make knowledge sets opt-in per agent and prompt (v19) (#848) ([192e4e6](https://github.com/umbraco/Umbraco.AI/commit/192e4e6d11afc6188ded79cb76a6e43869c2636c)), closes [#848](https://github.com/umbraco/Umbraco.AI/issues/848) [#849](https://github.com/umbraco/Umbraco.AI/issues/849)
+
+### fix
+
+* **agent,agent-ui,copilot-workspace:** Keep denied tool results and parallel approvals intact (#820) ([97b98d4](https://github.com/umbraco/Umbraco.AI/commit/97b98d453fc36d104e033b0bdceecaa373b02a09)), closes [#820](https://github.com/umbraco/Umbraco.AI/issues/820) [#818](https://github.com/umbraco/Umbraco.AI/issues/818)
+* **agent,automate:** Don't fire AI Agent Run Failed when the user cancels a run ([a2e1d22](https://github.com/umbraco/Umbraco.AI/commit/a2e1d2275a7ca414e47457ca89f2d900d6b1777d))
+* **agent,automate:** Fill AI Agent Run Completed's response for chat runs (#858) ([0464f88](https://github.com/umbraco/Umbraco.AI/commit/0464f883048bd8e04a85b758514ac3b3e1545e48)), closes [#858](https://github.com/umbraco/Umbraco.AI/issues/858)
+* **deps,agent:** Move zod to 4.6.6 or later (#791) ([958f041](https://github.com/umbraco/Umbraco.AI/commit/958f041f26b1419994ec1825ff0506ac01e702a1)), closes [#791](https://github.com/umbraco/Umbraco.AI/issues/791)
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0.
+
+## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@18.4.2...Umbraco.AI.Agent@19.0.0-rc.1) (2026-11-12)
+
+### ⚠ BREAKING CHANGES
+
+* Requires Umbraco CMS 19 and .NET 11.
+* **agent:** `@umbraco-ai/agent` moves to `@ag-ui/client` and `@ag-ui/core` 1.x. Approval resume entries now travel in `RunAgentInput.resume`, not `forwardedProps.resume`, so a custom `AgentTransport` or a direct `UaiHttpAgent.run` call must set `input.resume`. `EventType` drops the `THINKING_*` events and gains `SUBAGENT_*`; `ToolMessage.content` and `ToolCallResultEvent.content` are `string | ContentPart[]`; `RunFinishedOutcome` gains `cancelled`; `zod` is now a declared dependency.
+
+### feat
+
+* **core,agent,prompt,copilot-workspace:** Place entity actions in CMS 19 action groups ([b15e020](https://github.com/umbraco/Umbraco.AI/commit/b15e0203b57af7fe308cfe0009f44ba2a12988eb))
+* **core,agent,prompt:** Group AI property actions under an AI action group ([03d6306](https://github.com/umbraco/Umbraco.AI/commit/03d6306230651949ae067ede736f670180a04bea))
+
+### fix
+
+* **agent,agent-ui,core:** Remove a guardrail-blocked answer and keep it out of history ([5074e51](https://github.com/umbraco/Umbraco.AI/commit/5074e512620d317bbd5f4b5115b8cf2c55a8e1c0)), closes [#712](https://github.com/umbraco/Umbraco.AI/issues/712) [#717](https://github.com/umbraco/Umbraco.AI/issues/717)
+* **agent,agent-ui:** Cancel the whole turn with an abort signal ([d0ba4ad](https://github.com/umbraco/Umbraco.AI/commit/d0ba4ad0de293b161f8d9614afcaff82b8906eb4)), closes [#692](https://github.com/umbraco/Umbraco.AI/issues/692)
+* **agent,agent-ui:** Stop the run when Cancel is pressed ([cf79ee4](https://github.com/umbraco/Umbraco.AI/commit/cf79ee4781c65c4339f5fc38d444a34bfe86ce81)), closes [#692](https://github.com/umbraco/Umbraco.AI/issues/692)
+* **core,prompt,agent,conversations,search:** Run database migrations before other packages start ([72f391b](https://github.com/umbraco/Umbraco.AI/commit/72f391ba1e3a6f133b16d673bc487661e6818275))
+
 ## [18.4.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@18.4.1...Umbraco.AI.Agent@18.4.2) (2026-11-03)
 
 ### Internal

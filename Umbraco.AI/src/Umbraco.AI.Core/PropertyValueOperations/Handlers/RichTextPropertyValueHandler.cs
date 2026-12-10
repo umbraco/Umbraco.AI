@@ -1,5 +1,7 @@
 using System.Text.Json.Nodes;
+
 using Umbraco.Cms.Core.Services;
+
 using CmsConstants = Umbraco.Cms.Core.Constants;
 
 namespace Umbraco.AI.Core.PropertyValueOperations.Handlers;
@@ -49,6 +51,16 @@ public sealed class RichTextPropertyValueHandler : IAIPropertyValueHandler
             "Cannot add a block to a rich-text property: blocks are anchored by markup placeholders. " +
             "Edit the markup via set_value to insert a placeholder, then use set_value with a path " +
             "into the embedded block to populate its properties."));
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// The same Library element can sit in the inner layout more than once; a bare <c>contentKey</c>
+    /// then cannot name one block, so it is rejected (address the block by its layout <c>key</c>).
+    /// </remarks>
+    public AIValidationResult ValidateRemoveItem(JsonNode? value, Guid blockKey, AIPropertyValueOperationContext context)
+        => value is JsonObject rte && rte[BlocksPropertyName] is JsonObject blocks
+            ? BlockEnvelopeOps.ValidateRemovable(blocks, InnerBlocksLayoutKey, blockKey)
+            : AIValidationResult.Valid;
 
     /// <inheritdoc />
     public Task<AIAddItemHandlerResult> AddItemAsync(
@@ -117,7 +129,7 @@ public sealed class RichTextPropertyValueHandler : IAIPropertyValueHandler
             return null;
         }
 
-        return BlockEnvelopeOps.FindContentTypeKey(blocks, blockKey);
+        return BlockEnvelopeOps.FindBlockContentTypeKey(blocks, blockKey);
     }
 
     /// <inheritdoc />
@@ -133,7 +145,7 @@ public sealed class RichTextPropertyValueHandler : IAIPropertyValueHandler
             return null;
         }
 
-        var entry = BlockEnvelopeOps.FindContentDataEntry(blocks, blockKey);
+        var entry = BlockEnvelopeOps.FindBlockDataEntry(blocks, blockKey);
         return entry is null ? null : BlockEnvelopeOps.GetPropertyValue(entry, propertyAlias, variantId);
     }
 
@@ -155,13 +167,13 @@ public sealed class RichTextPropertyValueHandler : IAIPropertyValueHandler
         var rteClone = (JsonObject)rte.DeepClone();
         var blocks = EnsureInnerBlocks(rteClone);
 
-        var entry = BlockEnvelopeOps.FindContentDataEntry(blocks, blockKey);
+        var entry = BlockEnvelopeOps.FindBlockDataEntry(blocks, blockKey);
         if (entry is null)
         {
             return Task.FromResult<JsonNode?>(rteClone);
         }
 
-        var contentTypeKey = BlockEnvelopeOps.FindContentTypeKey(blocks, blockKey);
+        var contentTypeKey = BlockEnvelopeOps.FindBlockContentTypeKey(blocks, blockKey);
         var editorAlias = contentTypeKey is null ? null : ResolvePropertyEditorAlias(contentTypeKey.Value, propertyAlias);
 
         BlockEnvelopeOps.SetPropertyValue(entry, propertyAlias, newPropertyValue, variantId, editorAlias);

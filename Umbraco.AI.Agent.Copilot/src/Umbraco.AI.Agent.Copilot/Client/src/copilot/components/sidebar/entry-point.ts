@@ -1,9 +1,11 @@
 import type { UmbEntryPointOnInit, UmbEntryPointOnUnload } from "@umbraco-cms/backoffice/extension-api";
 import { UaiCopilotContext } from "../../copilot.context.js";
 import { UaiCopilotFabController } from "../copilot-fab/copilot-fab.controller.js";
+import { UaiCopilotModalHostController } from "../copilot-fab/copilot-modal-host.controller.js";
 
 let sidebarElement: HTMLElement | null = null;
 let fabElement: HTMLElement | null = null;
+let modalHostController: UaiCopilotModalHostController | null = null;
 
 export const onInit: UmbEntryPointOnInit = (host, _extensionRegistry) => {
     // Provide the copilot context globally from the host
@@ -19,9 +21,16 @@ export const onInit: UmbEntryPointOnInit = (host, _extensionRegistry) => {
     fabElement = document.createElement("uai-copilot-fab");
     host.shadowRoot?.appendChild(fabElement);
     new UaiCopilotFabController(host, copilot, fabElement);
+
+    if (host.shadowRoot) {
+        modalHostController = new UaiCopilotModalHostController(host, copilot, host.shadowRoot, [sidebarElement, fabElement]);
+    }
 };
 
 export const onUnload: UmbEntryPointOnUnload = (_host, _extensionRegistry) => {
+    modalHostController?.destroy();
+    modalHostController = null;
+
     // Remove the sidebar and floating button on unload
     if (sidebarElement) {
         sidebarElement.remove();

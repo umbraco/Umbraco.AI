@@ -5,6 +5,18 @@ All notable changes to Umbraco.AI.Amazon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Amazon@19.0.0-rc.1...Umbraco.AI.Amazon@19.0.0) (2026-12-10)
+
+### Internal
+
+* Built on Umbraco CMS 19.0.0.
+
+## [19.0.0-rc.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Amazon@18.1.2...Umbraco.AI.Amazon@19.0.0-rc.1) (2026-11-12)
+
+### ⚠ BREAKING CHANGES
+
+* Requires Umbraco CMS 19 and .NET 11.
+
 ## [18.1.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Amazon@18.1.1...Umbraco.AI.Amazon@18.1.2) (2026-11-03)
 
 ### Internal

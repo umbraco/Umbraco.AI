@@ -23,19 +23,19 @@
     <PackageVersion Include="Umbraco.Cms.Persistence.EFCore.Sqlite" Version="[19.0.0, 19.999.999)" />
   </ItemGroup>
 
-  <!-- Umbraco Analytics UI: shared analytics components (nuget.org). -->
+  <!-- Umbraco Analytics UI: shared analytics components (MyGet until Analytics.UI 19.0.0 is on nuget.org). -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Analytics.UI" Version="[19.0.0-rc.1, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Analytics.UI" Version="[19.0.0, 19.999.999)" />
   </ItemGroup>
 
   <!-- Umbraco Deploy. -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="[19.0.0-rc2, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="[19.0.0, 19.999.999)" />
   </ItemGroup>
 
   <!-- Umbraco Automate -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Automate.Core" Version="[19.0.0-rc1, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Automate.Core" Version="[19.0.0, 19.999.999)" />
   </ItemGroup>
 
   <!-- Umbraco Search -->

@@ -30,7 +30,7 @@
 
   <!-- Umbraco Deploy. -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="[19.0.0-rc2, 19.999.999)" />
+    <PackageVersion Include="Umbraco.Deploy.Infrastructure" Version="[19.0.0, 19.999.999)" />
   </ItemGroup>
 
   <!-- Umbraco Automate -->

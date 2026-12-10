@@ -16,7 +16,7 @@
         "test": "vitest run"
     },
     "dependencies": {
-        "@umbraco-ai/agent": "^19.0.0-rc.2",
+        "@umbraco-ai/agent": "^19.0.0",
         "@umbraco-cms/backoffice": "^19.0.0",
         "rxjs": "^7.8.2"
     },

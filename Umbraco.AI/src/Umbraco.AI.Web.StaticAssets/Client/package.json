@@ -21,7 +21,7 @@
     },
     "devDependencies": {
         "@hey-api/openapi-ts": "^0.99.0",
-        "@microsoft/api-extractor": "^7.55.1",
+        "@microsoft/api-extractor": "^7.61.0",
         "@umbraco-ui/uui": "^2.2.1",
         "@umbraco/analytics-ui": "19.0.0",
         "chalk": "^5.6.0",

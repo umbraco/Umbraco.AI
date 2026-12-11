@@ -1,0 +1,98 @@
+/* Copilot Workspace surface, copied from docs/mockups/starters/copilot-workspace.html (commit
+   c6643b80), which copies the section shell, sidebar and context-panel layout elements. New
+   rules for this feature are marked "proposed". */
+
+.cw-sidebar { display: flex; flex-direction: column; height: 100%; } /* mockup-ok: starters/copilot-workspace.html */
+.cw-sidebar-header { display: flex; flex-direction: column; gap: var(--uui-size-space-3); padding: var(--uui-size-space-4) var(--uui-size-space-5); border-bottom: 1px solid var(--uui-color-border); } /* mockup-ok: starters/copilot-workspace.html */
+.cw-sidebar-header uui-button-group, .cw-sidebar-header uui-button-group uui-button:first-child, .cw-sidebar-header > uui-button, .cw-sidebar-header uui-input { width: 100%; } /* mockup-ok: starters/copilot-workspace.html */
+.cw-sidebar-groups { flex: 1; overflow: auto; padding: var(--uui-size-space-3) 0; } /* mockup-ok: starters/copilot-workspace.html */
+.cw-group-label { margin: 0; padding: var(--uui-size-space-4) var(--uui-size-space-5) var(--uui-size-space-2); font-size: 12px !important; font-weight: 700 !important; text-transform: uppercase; letter-spacing: 0.04em; color: var(--uui-color-text-alt); } /* mockup-ok: starters/copilot-workspace.html */
+
+/* Entity-sign badge, same approximation as share-conversations/mockups/sidebar-shared-indicator.html */
+.cw-icon-badge { position: relative; display: inline-flex; width: 1em; height: 1em; } /* mockup-ok: share-conversations sidebar-shared-indicator.html */
+.cw-icon-badge > uui-icon:first-child { width: 1em; height: 1em; } /* mockup-ok: share-conversations sidebar-shared-indicator.html */
+.cw-entity-sign { position: absolute; bottom: -4px; right: -5px; width: 11px; height: 11px; border-radius: 50%; background: var(--uui-color-surface); border: 1.5px solid var(--uui-color-surface); display: flex; align-items: center; justify-content: center; box-shadow: 0 0 0 1px var(--uui-color-border); } /* mockup-ok: share-conversations sidebar-shared-indicator.html */
+.cw-entity-sign uui-icon { width: 8px; height: 8px; color: var(--uui-color-positive); } /* mockup-ok: share-conversations sidebar-shared-indicator.html */
+
+.cw-main-area { display: grid; grid-template-columns: minmax(0, 1fr) 340px; height: 100%; } /* mockup-ok: context-panel-layout.element.ts */
+.cw-chat { display: flex; flex-direction: column; height: 100%; min-width: 0; } /* mockup-ok: starters/copilot-workspace.html */
+.cw-chat-messages { flex: 1; overflow: auto; padding: var(--uui-size-layout-1); display: flex; flex-direction: column; gap: var(--uui-size-space-5); max-width: 860px; margin: 0 auto; width: 100%; box-sizing: border-box; } /* mockup-ok: starters/copilot-workspace.html */
+.cw-msg { display: flex; flex-direction: column; gap: var(--uui-size-space-2); } /* mockup-ok: starters/copilot-workspace.html */
+.cw-msg.user { align-items: flex-end; } /* mockup-ok: Agent.UI message.element.ts .message.user */
+.cw-msg.assistant { align-items: flex-start; } /* mockup-ok: Agent.UI message.element.ts */
+.cw-bubble { max-width: 70%; padding: var(--uui-size-space-4) var(--uui-size-space-5); border-radius: var(--uui-border-radius); line-height: 1.5; } /* mockup-ok: starters/copilot-workspace.html */
+.cw-msg.user .cw-bubble { background: var(--uui-color-selected); color: var(--uui-color-selected-contrast); } /* mockup-ok: Agent.UI message.element.ts .message.user p */
+.cw-msg.assistant .cw-bubble { background: var(--uai-chat-surface-alt, var(--uui-color-surface-alt)); } /* mockup-ok: Agent.UI message.element.ts .markdown-content */
+
+/* Attribution line, copied from Agent.UI message.element.ts .agent-attribution */
+.cw-attribution { font-size: 0.75rem; color: var(--uui-color-text-alt); opacity: 0.8; display: flex; align-items: center; gap: var(--uui-size-space-1); } /* mockup-ok: Agent.UI message.element.ts .agent-attribution */
+
+/* proposed: another member's message keeps the user-message shape, in Umbraco pink (the "current" colour) */
+.cw-msg.user.other .cw-bubble { background: var(--uui-color-current); color: var(--uui-color-current-contrast); } /* mockup-ok: proposed, UUI current (Umbraco pink) token */
+
+/* proposed: typing indicator and "someone else's reply is running" line above the composer */
+.cw-activity { flex: none; max-width: 860px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 0 var(--uui-size-layout-1) var(--uui-size-space-2); display: flex; align-items: center; gap: var(--uui-size-space-2); font-size: 0.75rem; color: var(--uui-color-text-alt); } /* mockup-ok: proposed, same type as .agent-attribution */
+
+.cw-composer { flex: none; display: flex; gap: var(--uui-size-space-3); align-items: flex-end; padding: var(--uui-size-space-5) var(--uui-size-layout-1); border-top: 1px solid var(--uui-color-border); max-width: 860px; margin: 0 auto; width: 100%; box-sizing: border-box; } /* mockup-ok: starters/copilot-workspace.html */
+.cw-composer uui-textarea { flex: 1; } /* mockup-ok: starters/copilot-workspace.html */
+
+.cw-context-panel { height: 100%; border-left: 1px solid var(--uui-color-border); background: var(--uui-color-surface); display: flex; flex-direction: column; } /* mockup-ok: context-panel-layout.element.ts */
+.cw-context-panel .header { flex: none; box-sizing: border-box; height: 70px; display: flex; align-items: center; padding: 0 2.5rem 0 var(--uui-size-space-4); border-bottom: 1px solid var(--uui-color-border); } /* mockup-ok: starters/copilot-workspace.html */
+.cw-context-panel .header h3 { margin: 0; font-size: 16px; font-weight: 700; line-height: 1.3; } /* mockup-ok: starters/copilot-workspace.html */
+.cw-context-panel .main { flex: 1; overflow: auto; } /* mockup-ok: starters/copilot-workspace.html */
+.cw-context-block { border-bottom: 1px solid var(--uui-color-divider); } /* mockup-ok: conversation-context-panel.element.ts */
+.cw-context-block > summary { display: flex; align-items: center; gap: var(--uui-size-space-2); padding: var(--uui-size-space-3) var(--uui-size-space-4); list-style: none; font-weight: 700; color: var(--uui-color-text-alt); text-transform: uppercase; font-size: 0.75rem; letter-spacing: 0.04em; } /* mockup-ok: conversation-context-panel.element.ts */
+.cw-context-block-body { padding: 0 var(--uui-size-space-4) var(--uui-size-space-4); display: flex; flex-direction: column; gap: var(--uui-size-space-2); } /* mockup-ok: conversation-context-panel.element.ts */
+.cw-context-block-body uui-button[look="placeholder"] { width: 100%; } /* mockup-ok: resource-list.element.ts add button */
+.cw-panel-footer { flex: none; padding: var(--uui-size-space-4); border-top: 1px solid var(--uui-color-border); } /* mockup-ok: proposed, same border as .header */
+.cw-panel-footer uui-button { width: 100%; } /* mockup-ok: proposed */
+
+/* Modal fields, copied from share-conversations/mockups/share-picker-modal.html (approved, shipped) */
+.main > uui-box + uui-box { margin-top: var(--uui-size-layout-1); } /* mockup-ok: share-conversations share-picker-modal.html */
+.headline, .main h3 { font-size: 16px; font-weight: 700; line-height: 1.3; } /* mockup-ok: share-conversations share-picker-modal.html */
+.main > uui-box.group { --uui-box-default-padding: var(--uui-size-layout-1) var(--uui-size-space-5); } /* mockup-ok: share-conversations share-picker-modal.html */
+.share-field + .share-field { margin-top: var(--uui-size-layout-1); } /* mockup-ok: share-conversations share-picker-modal.html */
+.share-field > uui-label { display: block; margin-bottom: var(--uui-size-space-2); } /* mockup-ok: share-conversations share-picker-modal.html */
+.share-field .description { color: var(--uui-color-text-alt); margin-bottom: var(--uui-size-space-4); } /* mockup-ok: share-conversations share-picker-modal.html */
+.share-field uui-select { width: 100%; } /* mockup-ok: share-conversations share-picker-modal.html */
+.share-disclosure { display: flex; gap: var(--uui-size-space-3); padding: var(--uui-size-space-4); background: var(--uui-color-warning-emphasis, #fbe065); border-radius: var(--uui-border-radius); } /* mockup-ok: share-conversations share-picker-modal.html */
+.share-disclosure uui-icon { flex: none; color: var(--uui-color-warning-standalone, #a17700); margin-top: 2px; } /* mockup-ok: share-conversations share-picker-modal.html */
+
+/* proposed: a queued message, greyed until its turn; the sender's own has a delete button */
+.cw-msg.queued .cw-bubble { opacity: 0.55; } /* mockup-ok: proposed, same bubble colours at reduced opacity */
+.cw-msg.queued .cw-attribution uui-button { --uui-button-height: 20px; } /* mockup-ok: proposed, compact delete in the attribution line */
+
+
+/* Project editor: details on the left, "Shared with" in a fixed right column, the same grid as
+   core's user group editor (umb-user-group-details-workspace-view: 1fr 350px). */
+.body-layout > .main.cw-split {
+	display: grid;
+	grid-template-columns: 1fr 350px; /* mockup-ok: core user group editor column width */
+	gap: var(--uui-size-layout-1);
+	align-items: start;
+}
+
+@media (max-width: 1100px) { /* mockup-ok: column drops below on narrow screens */
+	.body-layout > .main.cw-split {
+		grid-template-columns: 1fr;
+	}
+}
+
+.body-layout > .main.cw-split > uui-box {
+	margin-top: 0;
+}
+
+.cw-members .description {
+	color: var(--uui-color-text-alt);
+	margin-bottom: var(--uui-size-space-3);
+}
+
+.cw-members .choose {
+	width: 100%;
+}
+
+.cw-members-footer {
+	border-top: 1px solid var(--uui-color-divider);
+	margin-top: var(--uui-size-space-5);
+	padding-top: var(--uui-size-space-4);
+}

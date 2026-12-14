@@ -50,7 +50,7 @@ minimum `Umbraco.AI.Core` version is raised.
 
 ## Tasks
 
-- [ ] Core: add the default-model member to the capability bases and bind `modelId ?? default`
+- [x] Core: add the default-model member to the capability bases and bind `modelId ?? default`
       in every `DeclaredSettings*` wrapper that uses a model (chat, embedding, speech to text,
       image). Unit test: no model ID → the default's unsupported settings are removed.
 - [ ] Providers: every capability with a `Default*Model` const overrides the member and uses it
@@ -66,8 +66,12 @@ minimum `Umbraco.AI.Core` version is raised.
 
 Choices made during the build that this file left open. Dated, with who decided.
 
+- 14-12-2026: Also bound modelId ?? DefaultModelId in the six CapabilitySettings* wrapper sites so ApplyCapabilitySettings sees the default model; no effect until a provider overrides DefaultModelId (change-build, task 1, agent)
+
 ## Follow-ups
 
 ## Log
 
 Demo site: not used. No backoffice path creates a client without a model.
+
+- Task 1: `7783fe700`. dotnet test Umbraco.AI.slnx: 2617 unit + 42 integration passed; 8 new tests red without the binds (6 fail) and green with; reviewer PASS round 1; no demo-site smoke (no backoffice path creates a client without a model)

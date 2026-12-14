@@ -295,6 +295,36 @@ public class UmbracoAIAgentServiceConnectorTests
     }
 
     [Fact]
+    public async Task ProcessAsync_WithKnowledgeSets_RoundTripsThem()
+    {
+        var agent = new AIAgent
+        {
+            Alias = "test-agent",
+            Name = "Test Agent",
+            AgentType = AIAgentType.Standard,
+            Config = new AIStandardAgentConfig { KnowledgeSetIds = ["engage", "commerce"] },
+        };
+
+        var artifact = await _connector.GetArtifactAsync(new GuidUdi("umbraco-ai-agent", agent.Id), agent);
+        artifact.ShouldNotBeNull();
+        artifact.Dependencies.ShouldNotContain(d => d.Udi.EntityType.Contains("knowledge"));
+
+        AIAgent? savedAgent = null;
+        _agentServiceMock
+            .Setup(x => x.SaveAgentUnrestrictedAsync(It.IsAny<AIAgent>(), It.IsAny<CancellationToken>()))
+            .Callback<AIAgent, CancellationToken>((a, _) => savedAgent = a)
+            .ReturnsAsync((AIAgent a, CancellationToken _) => a);
+
+        await _connector.ProcessAsync(
+            new ArtifactDeployState<AIAgentArtifact, AIAgent>(artifact, null, _connector, 3),
+            Mock.Of<IDeployContext>(),
+            3);
+
+        savedAgent.ShouldNotBeNull();
+        savedAgent.Config.ShouldBeOfType<AIStandardAgentConfig>().KnowledgeSetIds.ShouldBe(["engage", "commerce"]);
+    }
+
+    [Fact]
     public async Task ProcessAsync_WithStarterPrompts_RoundTripsThem()
     {
         // Arrange

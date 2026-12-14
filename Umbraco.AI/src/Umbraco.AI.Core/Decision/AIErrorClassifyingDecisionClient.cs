@@ -14,8 +14,9 @@ namespace Umbraco.AI.Core.Decision;
 /// <remarks>
 /// Applied innermost by <see cref="AIDecisionClientFactory"/> — around the provider's client
 /// and beneath the middleware pipeline, mirroring <c>AIErrorClassifyingSpeechToTextClient</c>.
-/// Cancellation propagates untouched; an already-classified <see cref="AIProviderException"/> passes
-/// through unchanged.
+/// The caller's own cancellation propagates untouched (any other cancellation, such as an HTTP
+/// timeout, is classified); an already-classified <see cref="AIProviderException"/> passes through
+/// unchanged.
 /// </remarks>
 /// <remarks>
 /// Unlike <see cref="ValidatingDecisionClient"/>, this class does not sit in front of every provider
@@ -56,7 +57,7 @@ internal sealed class AIErrorClassifyingDecisionClient : IAIDecisionClient
         {
             response = await _innerClient.GetResponseAsync(request, options, cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

@@ -52,9 +52,13 @@ public class RunTestBatchController : TestControllerBase
 
         var results = await _testService.RunTestBatchAsync(
             requestModel.TestIds,
-            requestModel.ProfileIdOverride,
-            requestModel.ContextIdsOverride,
-            requestModel.GuardrailIdsOverride,
+            new AITestRunOverrides
+            {
+                ProfileId = requestModel.ProfileIdOverride,
+                ContextIds = requestModel.ContextIdsOverride?.ToList(),
+                GuardrailIds = requestModel.GuardrailIdsOverride?.ToList(),
+                KnowledgeSetIds = requestModel.KnowledgeSetIdsOverride?.ToList(),
+            },
             cancellationToken);
 
         var responseModel = new TestBatchResultsResponseModel

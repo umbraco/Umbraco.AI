@@ -1,6 +1,7 @@
-import { css, html, customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
+import { uaiHasInstalledKnowledgeSets } from "../../../knowledge-set/knowledge-sets-installed.js";
 import type {
     UaiTestVariationConfigEditorModalData,
     UaiTestVariationConfigEditorModalValue,
@@ -16,6 +17,10 @@ export class UaiTestVariationConfigEditorModalElement extends UmbModalBaseElemen
     UaiTestVariationConfigEditorModalData,
     UaiTestVariationConfigEditorModalValue
 > {
+    /** Whether any knowledge set is installed; the Knowledge field is hidden when none are. */
+    @state()
+    private _knowledgeSetsInstalled = false;
+
     @state()
     private _variation: UaiTestVariation = createEmptyVariation();
 
@@ -27,6 +32,11 @@ export class UaiTestVariationConfigEditorModalElement extends UmbModalBaseElemen
 
     @state()
     private _configModel: Record<string, unknown> = {};
+
+    constructor() {
+        super();
+        uaiHasInstalledKnowledgeSets().then((installed) => (this._knowledgeSetsInstalled = installed));
+    }
 
     override async firstUpdated() {
         if (this.data?.existingVariation) {
@@ -84,6 +94,13 @@ export class UaiTestVariationConfigEditorModalElement extends UmbModalBaseElemen
         const value = picker.value;
         const contextIds = Array.isArray(value) ? value : value ? [value] : null;
         this._variation = { ...this._variation, contextIds: contextIds?.length ? contextIds : null };
+    }
+
+    #onKnowledgeSetIdsChange(e: Event) {
+        e.stopPropagation();
+        const picker = e.target as HTMLElement & { value?: string[] };
+        const knowledgeSetIds = picker.value ?? null;
+        this._variation = { ...this._variation, knowledgeSetIds: knowledgeSetIds?.length ? knowledgeSetIds : null };
     }
 
     #onRunCountChange(e: Event) {
@@ -184,6 +201,19 @@ export class UaiTestVariationConfigEditorModalElement extends UmbModalBaseElemen
                                 ></uai-context-picker>
                             </div>
                         </umb-property-layout>
+
+                        ${this._knowledgeSetsInstalled || (this._variation.knowledgeSetIds?.length ?? 0) > 0
+                            ? html`
+                            <umb-property-layout label=${this.localize.term("uaiKnowledgeSet_fieldLabel")} description=${this.localize.term("uaiTest_variationKnowledgeSetsDescription")}>
+                                <div slot="editor">
+                                    <uai-knowledge-set-picker
+                                        .value=${this._variation.knowledgeSetIds?.length ? this._variation.knowledgeSetIds : undefined}
+                                        @change=${this.#onKnowledgeSetIdsChange}
+                                    ></uai-knowledge-set-picker>
+                                </div>
+                            </umb-property-layout>
+                            `
+                            : nothing}
 
                         <umb-property-layout label="Run Count" description="Override the number of runs for this variation">
                             <div slot="editor">

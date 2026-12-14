@@ -1,4 +1,4 @@
-import { css, html, customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, customElement, state, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { UmbFormControlMixin } from "@umbraco-cms/backoffice/validation";
@@ -9,12 +9,17 @@ import type { UaiModelEditorChangeEventDetail } from "../../../../core";
 import type { TestFeatureResponseModel } from "../../../../api";
 import { UaiTestFeatureItemRepository } from "../../../repository/test-feature/test-feature-item.repository.ts";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
+import { uaiHasInstalledKnowledgeSets } from "../../../../knowledge-set/knowledge-sets-installed.js";
 
 @customElement("umbraco-ai-test-details-workspace-view")
 export class UmbracoAITestDetailsWorkspaceViewElement extends UmbFormControlMixin(UmbLitElement) {
 	#workspaceContext?: typeof UAI_TEST_WORKSPACE_CONTEXT.TYPE;
     #notificationContext?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
     #repository!: UaiTestFeatureItemRepository;
+
+	/** Whether any knowledge set is installed; the Knowledge field is hidden when none are. */
+	@state()
+	private _knowledgeSetsInstalled = false;
 
 	@state()
 	private _model?: UaiTestDetailModel;
@@ -24,6 +29,7 @@ export class UmbracoAITestDetailsWorkspaceViewElement extends UmbFormControlMixi
 
 	constructor() {
 		super();
+		uaiHasInstalledKnowledgeSets().then((installed) => (this._knowledgeSetsInstalled = installed));
 
         this.#repository = new UaiTestFeatureItemRepository(this);
 
@@ -94,6 +100,14 @@ export class UmbracoAITestDetailsWorkspaceViewElement extends UmbFormControlMixi
         );
     }
 
+    #onKnowledgeSetIdsChange(event: Event) {
+        event.stopPropagation();
+        const picker = event.target as HTMLElement & { value?: string[] };
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiTestDetailModel>({ knowledgeSetIds: picker.value ?? [] }, "knowledgeSetIds"),
+        );
+    }
+
     #onRunCountChange(event: Event) {
         const target = event.target as HTMLInputElement;
         const runCount = parseInt(target.value) || 1;
@@ -152,6 +166,19 @@ export class UmbracoAITestDetailsWorkspaceViewElement extends UmbFormControlMixi
                         ></uai-context-picker>
                     </div>
                 </umb-property-layout>
+
+                ${this._knowledgeSetsInstalled || (this._model.knowledgeSetIds?.length ?? 0) > 0
+                    ? html`
+                    <umb-property-layout label=${this.localize.term("uaiKnowledgeSet_fieldLabel")} description=${this.localize.term("uaiTest_knowledgeSetsDescription")}>
+                        <div slot="editor">
+                            <uai-knowledge-set-picker
+                                .value=${this._model.knowledgeSetIds.length > 0 ? this._model.knowledgeSetIds : undefined}
+                                @change=${this.#onKnowledgeSetIdsChange}
+                            ></uai-knowledge-set-picker>
+                        </div>
+                    </umb-property-layout>
+                    `
+                    : nothing}
 
                 <umb-property-layout label="Run Count" description="Number of times to run this test (for pass@k calculation)">
                     <uui-input

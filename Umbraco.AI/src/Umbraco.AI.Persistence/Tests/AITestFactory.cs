@@ -72,6 +72,7 @@ internal sealed class AITestFactory : IAITestFactory
             TestTargetId = entity.TestTargetId,
             ProfileId = entity.ProfileId,
             ContextIds = contextIds,
+            KnowledgeSetIds = KnowledgeSetIdsSerializer.Deserialize(entity.KnowledgeSetIds),
             TestFeatureConfig = testFeatureConfig,
             Graders = graders,
             Variations = variations,
@@ -100,6 +101,7 @@ internal sealed class AITestFactory : IAITestFactory
             TestTargetId = test.TestTargetId,
             ProfileId = test.ProfileId,
             ContextIds = test.ContextIds.Count > 0 ? string.Join(',', test.ContextIds) : null,
+            KnowledgeSetIds = KnowledgeSetIdsSerializer.Serialize(test.KnowledgeSetIds),
             TestFeatureConfigJson = SerializeTestFeatureConfig(test),
             GradersJson = SerializeGraders(test.Graders, test),
             VariationsJson = SerializeVariations(test.Variations),
@@ -125,6 +127,7 @@ internal sealed class AITestFactory : IAITestFactory
         entity.TestTargetId = test.TestTargetId;
         entity.ProfileId = test.ProfileId;
         entity.ContextIds = test.ContextIds.Count > 0 ? string.Join(',', test.ContextIds) : null;
+        entity.KnowledgeSetIds = KnowledgeSetIdsSerializer.Serialize(test.KnowledgeSetIds);
         entity.TestFeatureConfigJson = SerializeTestFeatureConfig(test);
         entity.GradersJson = SerializeGraders(test.Graders, test);
         entity.VariationsJson = SerializeVariations(test.Variations);
@@ -286,6 +289,21 @@ internal sealed class AITestFactory : IAITestFactory
                 obj[nameof(AITestVariation.ContextIds)] = null;
             }
 
+            // null = inherit from the test, an array (including []) = override
+            if (variation.KnowledgeSetIds is { } knowledgeSetIds)
+            {
+                var knowledgeArray = new JsonArray();
+                foreach (var knowledgeSetId in knowledgeSetIds)
+                {
+                    knowledgeArray.Add(knowledgeSetId);
+                }
+                obj[nameof(AITestVariation.KnowledgeSetIds)] = knowledgeArray;
+            }
+            else
+            {
+                obj[nameof(AITestVariation.KnowledgeSetIds)] = null;
+            }
+
             if (variation.TestFeatureConfig is { } config)
             {
                 obj["TestFeatureConfigJson"] = config.GetRawText();
@@ -325,6 +343,15 @@ internal sealed class AITestFactory : IAITestFactory
                     .ToList();
             }
 
+            IReadOnlyList<string>? knowledgeSetIds = null;
+            if (element.TryGetProperty(nameof(AITestVariation.KnowledgeSetIds), out var knowledgeSetIdsProp) &&
+                knowledgeSetIdsProp.ValueKind == JsonValueKind.Array)
+            {
+                knowledgeSetIds = knowledgeSetIdsProp.EnumerateArray()
+                    .Select(e => e.GetString()!)
+                    .ToList();
+            }
+
             JsonElement? testFeatureConfig = null;
             if (element.TryGetProperty("TestFeatureConfigJson", out var configProp) &&
                 configProp.ValueKind == JsonValueKind.String)
@@ -350,6 +377,7 @@ internal sealed class AITestFactory : IAITestFactory
                     ? runCountProp.GetInt32()
                     : null,
                 ContextIds = contextIds,
+                KnowledgeSetIds = knowledgeSetIds,
                 TestFeatureConfig = testFeatureConfig
             };
 

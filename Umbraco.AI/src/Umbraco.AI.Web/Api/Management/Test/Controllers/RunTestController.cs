@@ -65,9 +65,13 @@ public class RunTestController : TestControllerBase
         // Execute the test and get execution results
         var result = await _testService.RunTestAsync(
             existing.Id,
-            requestModel?.ProfileIdOverride,
-            requestModel?.ContextIdsOverride,
-            requestModel?.GuardrailIdsOverride,
+            new AITestRunOverrides
+            {
+                ProfileId = requestModel?.ProfileIdOverride,
+                ContextIds = requestModel?.ContextIdsOverride?.ToList(),
+                GuardrailIds = requestModel?.GuardrailIdsOverride?.ToList(),
+                KnowledgeSetIds = requestModel?.KnowledgeSetIdsOverride?.ToList(),
+            },
             batchId: null,
             cancellationToken);
 

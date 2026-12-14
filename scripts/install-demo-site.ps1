@@ -3,7 +3,9 @@
 
 param(
     [switch]$SkipTemplateInstall,
-    [switch]$Force
+    [switch]$Force,
+    # Add Umbraco Deploy and the three AI Deploy add-ons to the site
+    [switch]$WithDeploy
 )
 
 $ErrorActionPreference = "Stop"
@@ -198,6 +200,10 @@ if ($skipClean) {
     dotnet add package Clean
 }
 dotnet add package Umbraco.Automate --version "$VersionMajor.*-*"
+if ($WithDeploy) {
+    Write-Host "Installing Umbraco Deploy (OnPrem)..." -ForegroundColor Green
+    dotnet add package Umbraco.Deploy.OnPrem --version "$VersionMajor.*-*"
+}
 Pop-Location
 
 # Step 3.3: Set fixed port for consistent development
@@ -463,6 +469,15 @@ if (Test-Path "Umbraco.AI.Agent.Copilot.Workspace\src\Umbraco.AI.Agent.Copilot.W
 # Automate add-on (single project — no Startup separation)
 if (Test-Path "Umbraco.AI.Automate\src\Umbraco.AI.Automate\Umbraco.AI.Automate.csproj") {
     dotnet add $demoProject reference "Umbraco.AI.Automate\src\Umbraco.AI.Automate\Umbraco.AI.Automate.csproj"
+}
+
+# Deploy add-ons (opt-in with -WithDeploy: they need the Umbraco.Deploy.OnPrem package added above)
+if ($WithDeploy) {
+    foreach ($product in @("Umbraco.AI.Deploy", "Umbraco.AI.Prompt.Deploy", "Umbraco.AI.Agent.Deploy")) {
+        if (Test-Path "$product\src\$product\$product.csproj") {
+            dotnet add $demoProject reference "$product\src\$product\$product.csproj"
+        }
+    }
 }
 
 Write-Host ""

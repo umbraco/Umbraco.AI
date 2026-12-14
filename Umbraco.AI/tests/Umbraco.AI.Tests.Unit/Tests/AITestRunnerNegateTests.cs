@@ -45,7 +45,7 @@ public class AITestRunnerNegateTests
 
     private async Task<AITestRun> RunAsync(AITest test, params IAITestGrader[] graders)
     {
-        await CreateRunner(graders).ExecuteTestAsync(test);
+        await CreateRunner(graders).ExecuteTestAsync(test, AITestRunOverrides.None);
         return _savedRuns.ShouldHaveSingleItem();
     }
 

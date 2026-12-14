@@ -31,6 +31,7 @@ export class UaiTestDetailServerDataSource implements UmbDetailDataSource<UaiTes
             testTargetId: preset?.testTargetId ?? "",
             profileId: null,
             contextIds: [],
+            knowledgeSetIds: [],
             testFeatureConfig: null,
             graders: [],
             variations: [],

@@ -22,4 +22,10 @@ public class RunTestRequestModel
     /// Allows testing specific guardrail configurations.
     /// </summary>
     public IEnumerable<Guid>? GuardrailIdsOverride { get; set; }
+
+    /// <summary>
+    /// Optional knowledge set IDs to override for this test run.
+    /// Allows comparing answers with and without specific knowledge.
+    /// </summary>
+    public IEnumerable<string>? KnowledgeSetIdsOverride { get; set; }
 }

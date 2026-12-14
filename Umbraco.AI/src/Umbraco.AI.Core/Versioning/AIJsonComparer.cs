@@ -114,7 +114,7 @@ internal static class AIJsonComparer
                 break;
 
             case JsonValueKind.Array:
-                CompareArrays(from, to, path, changes);
+                CompareArrays(from, to, path, changes, isSensitive);
                 break;
 
             default:
@@ -176,7 +176,8 @@ internal static class AIJsonComparer
         JsonElement from,
         JsonElement to,
         string path,
-        List<AIValueChange> changes)
+        List<AIValueChange> changes,
+        Func<string, bool>? isSensitive)
     {
         var fromArray = from.EnumerateArray().ToList();
         var toArray = to.EnumerateArray().ToList();
@@ -185,11 +186,33 @@ internal static class AIJsonComparer
         if (fromArray.Count != toArray.Count ||
             from.GetRawText() != to.GetRawText())
         {
-            changes.Add(new AIValueChange(
-                path,
-                $"[{fromArray.Count} items]",
-                $"[{toArray.Count} items]"));
+            if (isSensitive?.Invoke(path) ?? false)
+            {
+                changes.Add(new AIValueChange(path, "********", "********"));
+                return;
+            }
+
+            changes.Add(new AIValueChange(path, FormatArray(fromArray), FormatArray(toArray)));
         }
+    }
+
+    /// <summary>
+    /// Formats an array for change output: a list of plain values (e.g. IDs) reads as those values,
+    /// anything else as its item count.
+    /// </summary>
+    private static string FormatArray(List<JsonElement> items)
+    {
+        if (items.Count == 0)
+        {
+            return "(none)";
+        }
+
+        var isPlain = items.All(i => i.ValueKind is JsonValueKind.String or JsonValueKind.Number
+            or JsonValueKind.True or JsonValueKind.False);
+
+        return isPlain
+            ? TruncateValue(string.Join(", ", items.Select(i => FormatValue(i))))!
+            : $"[{items.Count} items]";
     }
 
     /// <summary>

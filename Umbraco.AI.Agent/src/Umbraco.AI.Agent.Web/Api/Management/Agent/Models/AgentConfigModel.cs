@@ -22,6 +22,11 @@ public sealed class StandardAgentConfigModel : AgentConfigModel
     public List<Guid>? ContextIds { get; set; }
 
     /// <summary>
+    /// Optional knowledge set IDs the agent can look up while answering.
+    /// </summary>
+    public List<string>? KnowledgeSetIds { get; set; }
+
+    /// <summary>
     /// Instructions that define how the agent behaves.
     /// </summary>
     public string? Instructions { get; set; }

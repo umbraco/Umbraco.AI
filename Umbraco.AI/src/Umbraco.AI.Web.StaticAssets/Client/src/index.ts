@@ -3,6 +3,7 @@ export * from "./core/index.js";
 export * from "./connection/index.js";
 export * from "./context/index.js";
 export * from "./context-resource-type/index.js";
+export * from "./knowledge-set/index.js";
 export * from "./entity-adapter/index.js";
 export * from "./profile/index.js";
 export * from "./property-editors/index.js";

@@ -40,6 +40,11 @@ public class TestVariationModel
     public IReadOnlyList<Guid>? ContextIds { get; set; }
 
     /// <summary>
+    /// Optional knowledge set IDs override. Null means inherit from test.
+    /// </summary>
+    public IReadOnlyList<string>? KnowledgeSetIds { get; set; }
+
+    /// <summary>
     /// Optional feature config overrides (deep-merged with test's config).
     /// Null means inherit the test's TestFeatureConfig as-is.
     /// </summary>

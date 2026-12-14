@@ -60,6 +60,11 @@ public sealed class AITestVariation
     public IReadOnlyList<Guid>? ContextIds { get; set; }
 
     /// <summary>
+    /// Optional knowledge set IDs override. When null, inherits from the test's KnowledgeSetIds.
+    /// </summary>
+    public IReadOnlyList<string>? KnowledgeSetIds { get; set; }
+
+    /// <summary>
     /// Optional feature config overrides as JsonElement.
     /// When provided, deep-merged with the test's TestFeatureConfig
     /// (object properties are recursively merged; arrays and primitives are replaced).

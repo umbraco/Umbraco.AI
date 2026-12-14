@@ -24,6 +24,12 @@ public class AIPromptExecutionOptions
     public IReadOnlyList<Guid>? ContextIdsOverride { get; init; }
 
     /// <summary>
+    /// Optional knowledge set IDs to override the prompt's configured <see cref="AIPrompt.KnowledgeSetIds"/>
+    /// (full replace; an empty list means no knowledge). Used for knowledge set comparison testing.
+    /// </summary>
+    public IReadOnlyList<string>? KnowledgeSetIdsOverride { get; init; }
+
+    /// <summary>
     /// Optional guardrail IDs to override for testing guardrail behavior.
     /// When set, this value is stored in the runtime context for guardrail resolvers to pick up.
     /// </summary>

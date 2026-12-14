@@ -31,6 +31,7 @@ public class TestMapDefinition : IMapDefinition
             TestTargetId = source.TestTargetId,
             ProfileId = source.ProfileId,
             ContextIds = source.ContextIds,
+            KnowledgeSetIds = source.KnowledgeSetIds,
             TestFeatureConfig = source.TestFeatureConfig,
             Graders = source.Graders.Select(g => new TestGraderModel
             {
@@ -51,6 +52,7 @@ public class TestMapDefinition : IMapDefinition
                 ProfileId = v.ProfileId,
                 RunCount = v.RunCount,
                 ContextIds = v.ContextIds,
+                KnowledgeSetIds = v.KnowledgeSetIds,
                 TestFeatureConfig = v.TestFeatureConfig
             }).ToList(),
             RunCount = source.RunCount,
@@ -86,6 +88,7 @@ public class TestMapDefinition : IMapDefinition
             TestTargetId = source.TestTargetId,
             ProfileId = source.ProfileId,
             ContextIds = source.ContextIds?.ToList() ?? [],
+            KnowledgeSetIds = source.KnowledgeSetIds?.ToList() ?? [],
             TestFeatureConfig = source.TestFeatureConfig,
             Graders = source.Graders.Select(g => new AITestGraderConfig
             {
@@ -106,6 +109,7 @@ public class TestMapDefinition : IMapDefinition
                 ProfileId = v.ProfileId,
                 RunCount = v.RunCount,
                 ContextIds = v.ContextIds,
+                KnowledgeSetIds = v.KnowledgeSetIds,
                 TestFeatureConfig = v.TestFeatureConfig
             }).ToList() ?? [],
             RunCount = source.RunCount,
@@ -144,6 +148,7 @@ public class TestMapDefinition : IMapDefinition
                 RunNumber = source.RunNumber,
                 ProfileId = source.ProfileId,
                 ContextIds = source.ContextIds,
+                KnowledgeSetIds = source.KnowledgeSetIds,
                 ExecutedAt = source.ExecutedAt,
                 ExecutedByUserId = source.ExecutedByUserId,
                 Status = source.Status.ToString(),
@@ -372,6 +377,7 @@ public class TestMapDefinition : IMapDefinition
         target.TestTargetId = source.TestTargetId;
         target.ProfileId = source.ProfileId;
         target.ContextIds = source.ContextIds?.ToList() ?? [];
+        target.KnowledgeSetIds = source.KnowledgeSetIds?.ToList() ?? [];
         target.TestFeatureConfig = source.TestFeatureConfig;
         target.Graders = source.Graders.Select(g => new AITestGraderConfig
         {
@@ -392,6 +398,7 @@ public class TestMapDefinition : IMapDefinition
             ProfileId = v.ProfileId,
             RunCount = v.RunCount,
             ContextIds = v.ContextIds,
+            KnowledgeSetIds = v.KnowledgeSetIds,
             TestFeatureConfig = v.TestFeatureConfig
         }).ToList() ?? [];
         target.RunCount = source.RunCount;

@@ -15,7 +15,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
     </PackageReference>
     <!-- Umbraco.Cms.Tests.Integration requires a newer Test SDK than the repo-wide floor; scoped to this project only. -->
-    <PackageReference Include="Microsoft.NET.Test.Sdk" VersionOverride="18.11.0" />
+    <PackageReference Include="Microsoft.NET.Test.Sdk" VersionOverride="18.11.1" />
     <PackageReference Include="NUnit" />
     <PackageReference Include="NUnit3TestAdapter" />
     <PackageReference Include="Shouldly" />

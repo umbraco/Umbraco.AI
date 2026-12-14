@@ -54,6 +54,7 @@ function agent(memoryMode: UaiAgentMemoryMode): UaiAgentDetailModel {
         config: {
             $type: "standard",
             contextIds: [],
+            knowledgeSetIds: [],
             instructions: "Be helpful",
             allowedToolIds: [],
             allowedToolScopeIds: [],

@@ -127,13 +127,56 @@ public abstract class AITestFeatureBase<TConfig> : IAITestFeature
     }
 
     /// <inheritdoc />
-    public abstract Task<AITestTranscript> ExecuteAsync(
+    /// <remarks>
+    /// No longer abstract: override <see cref="ExecuteAsync(AITest, int, AITestRunOverrides, CancellationToken)"/>
+    /// instead. This forwards to it, so callers of this overload still reach the feature.
+    /// </remarks>
+    [Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v21.")]
+    public virtual Task<AITestTranscript> ExecuteAsync(
         AITest test,
         int runNumber,
         Guid? profileIdOverride,
         IEnumerable<Guid>? contextIdsOverride,
         IEnumerable<Guid>? guardrailIdsOverride,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken)
+        => ExecuteAsync(
+            test,
+            runNumber,
+            AITestRunOverrides.FromParameters(profileIdOverride, contextIdsOverride, guardrailIdsOverride),
+            cancellationToken);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Override this in derived features. A feature written against the obsolete overload (and
+    /// overriding only that one) keeps working: this forwards to it, without knowledge set overrides.
+    /// </remarks>
+    public virtual Task<AITestTranscript> ExecuteAsync(
+        AITest test,
+        int runNumber,
+        AITestRunOverrides overrides,
+        CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+
+        if (!OverridesObsoleteExecute())
+        {
+            throw new NotImplementedException(
+                $"{GetType().Name} must override {nameof(ExecuteAsync)}(AITest, int, {nameof(AITestRunOverrides)}, CancellationToken).");
+        }
+
+#pragma warning disable CS0618 // Forwarding to the obsolete overload keeps existing features working.
+        return ExecuteAsync(test, runNumber, overrides.ProfileId, overrides.ContextIds, overrides.GuardrailIds, cancellationToken);
+#pragma warning restore CS0618
+    }
+
+    // TODO (V21): remove with the obsolete ExecuteAsync overload.
+    private bool OverridesObsoleteExecute()
+    {
+        var method = GetType().GetMethod(
+            nameof(ExecuteAsync),
+            [typeof(AITest), typeof(int), typeof(Guid?), typeof(IEnumerable<Guid>), typeof(IEnumerable<Guid>), typeof(CancellationToken)]);
+        return method is not null && method.DeclaringType != method.GetBaseDefinition().DeclaringType;
+    }
 
     /// <summary>
     /// Deserializes the entity context from the config.

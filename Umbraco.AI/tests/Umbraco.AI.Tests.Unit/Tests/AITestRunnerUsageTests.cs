@@ -159,7 +159,7 @@ public class AITestRunnerUsageTests
                 Graders = [new AITestGraderConfig { GraderTypeId = GraderTypeId, Name = "g" }],
             };
 
-            runner.ExecuteTestAsync(test).GetAwaiter().GetResult();
+            runner.ExecuteTestAsync(test, AITestRunOverrides.None).GetAwaiter().GetResult();
         }
     }
 

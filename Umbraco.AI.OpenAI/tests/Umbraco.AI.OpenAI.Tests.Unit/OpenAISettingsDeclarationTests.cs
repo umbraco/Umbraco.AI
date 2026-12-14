@@ -1,10 +1,15 @@
 using System.Reflection;
 using System.Text.Json;
+
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Caching.Memory;
+
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.Models;
+using Umbraco.AI.Core.Providers;
 using Umbraco.AI.OpenAI.Tests.Unit.Fakes;
 
+#pragma warning disable MEAI001 // IImageGenerator is experimental in M.E.AI
 #pragma warning disable UMBRACOAI_IMAGEGEN // Covers the experimental image capability's declarations
 
 namespace Umbraco.AI.OpenAI.Tests.Unit;
@@ -130,6 +135,18 @@ public class OpenAISettingsDeclarationTests
         => new(
             new OpenAIProvider(new FakeProviderInfrastructure(), new MemoryCache(new MemoryCacheOptions())),
             logger: null);
+
+    [Fact]
+    public async Task ImageCreateGenerator_NoModelId_UsesALiveDefaultModel()
+    {
+        // A direct caller that omits the model gets the default. gpt-image-1 was the default until OpenAI
+        // shut it down, which left those callers on a model that no longer answers.
+        IAIImageGeneratorCapability capability = CreateImageCapability();
+
+        var generator = await capability.CreateGeneratorAsync(new OpenAIProviderSettings { ApiKey = "test-key" });
+
+        generator.GetService<ImageGeneratorMetadata>().ShouldNotBeNull().DefaultModelId.ShouldBe("gpt-image-2.6-sunburst");
+    }
 
     private static OpenAIImageGeneratorCapability CreateImageCapability()
         => new(

@@ -191,7 +191,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
                 args.Query,
                 take,
                 maxResults,
-                ContentCultureNames.ResolveCulture(args.Culture, _variationContextAccessor));
+                ContentCultureNames.ResolveCulture(args.Culture, _variationContextAccessor),
+                cancellationToken);
 
             return new SearchUmbracoResult(
                 true,
@@ -278,7 +279,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
         string query,
         int take,
         int maxResults,
-        string? culture)
+        string? culture,
+        CancellationToken cancellationToken)
     {
         // Ensure UmbracoContext exists — not automatically created for backoffice API requests, and
         // never created at all when this tool is invoked from Umbraco.Automate's background dispatcher.
@@ -290,7 +292,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
         var results = new List<VisibleHit>();
         var examined = new HashSet<Guid>();
 
-        var candidates = MergeByRank(await SearchAsync(plan, [query], take), examined, MaxCandidates);
+        var candidates = MergeByRank(await SearchAsync(plan, [query], take, cancellationToken), examined, MaxCandidates);
         await EnrichResultsAsync(umbracoContext, candidates, examined, results, maxResults);
 
         var words = query
@@ -301,7 +303,7 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
         var candidateBudget = MaxCandidates - examined.Count;
         if (results.Count < maxResults && words.Length > 1 && candidateBudget > 0)
         {
-            var fallback = MergeByRank(await SearchAsync(plan, words.Take(MaxFallbackWords), take), examined, candidateBudget);
+            var fallback = MergeByRank(await SearchAsync(plan, words.Take(MaxFallbackWords), take, cancellationToken), examined, candidateBudget);
             await EnrichResultsAsync(umbracoContext, fallback, examined, results, maxResults);
         }
 
@@ -325,7 +327,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
     private static async Task<IReadOnlyList<IReadOnlyList<SearchHit>>> SearchAsync(
         SearchPlan plan,
         IEnumerable<string> queries,
-        int take)
+        int take,
+        CancellationToken cancellationToken)
     {
         var rankedLists = new List<IReadOnlyList<SearchHit>>();
         foreach (var query in queries)
@@ -344,7 +347,8 @@ public class SearchUmbracoTool : AIToolBase<SearchUmbracoArgs>
                         culture: culture.Length == 0 ? null : culture,
                         accessContext: null,
                         skip: 0,
-                        take: take);
+                        take: take,
+                        cancellationToken: cancellationToken);
 
                     rankedLists.Add(result.Documents.Select(d => new SearchHit(d.Id, index.IsMedia)).ToList());
                 }

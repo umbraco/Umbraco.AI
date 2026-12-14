@@ -73,6 +73,12 @@ public sealed class AITest : IAIVersionableEntity
     public IReadOnlyList<Guid> ContextIds { get; set; } = Array.Empty<Guid>();
 
     /// <summary>
+    /// Default knowledge set IDs for test execution. When empty, the test target's own knowledge
+    /// sets are used.
+    /// </summary>
+    public IReadOnlyList<string> KnowledgeSetIds { get; set; } = Array.Empty<string>();
+
+    /// <summary>
     /// Test feature configuration data as JsonElement.
     /// Stored as JSON in database, deserialized on demand by test features.
     /// </summary>

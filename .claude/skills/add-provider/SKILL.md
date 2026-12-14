@@ -120,7 +120,7 @@ public class <ProviderName>ProviderSettings
 }
 ```
 
-**Capability class** — primary constructor taking provider, inherit `AIChatCapabilityBase<TSettings>`, define `DefaultXModel` const, include/exclude regex arrays, override `GetModelsAsync` (filter cached model list + map through `<ProviderName>ModelUtilities.FormatDisplayName`), override `CreateClient` (or `CreateClientAsync` if model resolution needs the API).
+**Capability class** — primary constructor taking provider, inherit `AIChatCapabilityBase<TSettings>`, define `DefaultXModel` const and override `DefaultModelId => DefaultXModel` (Core uses it to drop settings the default model rejects when a caller names no model; without it they are sent anyway), include/exclude regex arrays, override `GetModelsAsync` (filter cached model list + map through `<ProviderName>ModelUtilities.FormatDisplayName`), override `CreateClient` (or `CreateClientAsync` if model resolution needs the API).
 
 **Creating the `IChatClient`** — depends on the SDK:
 

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Core.Providers;
 using Umbraco.AI.Core.Providers.Errors;
 
@@ -14,7 +15,8 @@ namespace Umbraco.AI.Core.ImageGeneration;
 /// </summary>
 /// <remarks>
 /// Applied innermost by <see cref="AIImageGeneratorFactory"/> — around the provider's generator
-/// and beneath the middleware pipeline. Cancellation propagates untouched; an already-classified
+/// and beneath the middleware pipeline. The caller's own cancellation propagates untouched (any other
+/// cancellation, such as an HTTP timeout, is classified); an already-classified
 /// <see cref="AIProviderException"/> passes through unchanged.
 /// </remarks>
 internal sealed class AIErrorClassifyingImageGenerator : AIBoundImageGeneratorBase
@@ -37,7 +39,7 @@ internal sealed class AIErrorClassifyingImageGenerator : AIBoundImageGeneratorBa
         {
             return await base.GenerateAsync(request, options, cancellationToken);
         }
-        catch (OperationCanceledException)
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
         {
             throw;
         }

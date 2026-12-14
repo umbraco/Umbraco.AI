@@ -247,6 +247,22 @@ public static class Constants
         public const string AdditionalContextIds = "Umbraco.AI.AdditionalContextIds";
 
         /// <summary>
+        /// Key for the knowledge set IDs assigned to the entity being run, in runtime context.
+        /// Set by the agent and prompt services from the agent's or prompt's configured knowledge sets.
+        /// <see cref="Contexts.KnowledgeSets.KnowledgeSetContextResolver"/> emits only these sets; when
+        /// neither this key nor <see cref="KnowledgeSetIdsOverride"/> is set, no knowledge is emitted.
+        /// </summary>
+        public const string KnowledgeSetIds = "Umbraco.AI.KnowledgeSetIds";
+
+        /// <summary>
+        /// Key for knowledge set IDs override in runtime context.
+        /// When set, <see cref="Contexts.KnowledgeSets.KnowledgeSetContextResolver"/> uses these IDs instead
+        /// of <see cref="KnowledgeSetIds"/> (full replace; an empty list means no knowledge). Set from
+        /// execution options and the inline agent builder's <c>SetKnowledgeSets</c>.
+        /// </summary>
+        public const string KnowledgeSetIdsOverride = "Umbraco.AI.KnowledgeSetIdsOverride";
+
+        /// <summary>
         /// Key for ad-hoc resolved resources in runtime context.
         /// When set to an <see cref="System.Collections.Generic.IReadOnlyList{T}"/> of
         /// <see cref="Contexts.Resolvers.AIContextResolverResource"/>, the

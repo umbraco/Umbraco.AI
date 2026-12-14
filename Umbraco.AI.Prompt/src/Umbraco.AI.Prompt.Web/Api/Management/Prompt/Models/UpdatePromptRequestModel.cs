@@ -46,6 +46,11 @@ public class UpdatePromptRequestModel
     public IEnumerable<Guid>? ContextIds { get; init; }
 
     /// <summary>
+    /// Optional knowledge set IDs the prompt can look up. Knowledge sets are opt-in.
+    /// </summary>
+    public IEnumerable<string>? KnowledgeSetIds { get; init; }
+
+    /// <summary>
     /// Optional guardrail IDs for safety and compliance checks.
     /// </summary>
     public IEnumerable<Guid>? GuardrailIds { get; init; }

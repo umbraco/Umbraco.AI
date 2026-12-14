@@ -15,6 +15,7 @@ export interface UaiTestDetailModel extends UmbEntityModel {
     testTargetId: string; // ID or alias of the target entity (prompt, agent, etc.)
     profileId?: string | null;
     contextIds: string[];
+    knowledgeSetIds: string[];
     testFeatureConfig: Record<string, any> | null;
     graders: TestGraderModel[];
     variations: UaiTestVariation[];
@@ -37,6 +38,7 @@ export interface UaiTestVariation {
     profileId?: string | null;
     runCount?: number | null;
     contextIds?: string[] | null;
+    knowledgeSetIds?: string[] | null;
     testFeatureConfig?: Record<string, any> | null;
 }
 
@@ -147,6 +149,7 @@ export function createEmptyVariation(): UaiTestVariation {
         profileId: null,
         runCount: null,
         contextIds: null,
+        knowledgeSetIds: null,
         testFeatureConfig: null,
     };
 }
@@ -159,6 +162,7 @@ export function getVariationSummary(variation: UaiTestVariation): string {
     const overrides: string[] = [];
     if (variation.profileId) overrides.push("Profile");
     if (variation.contextIds?.length) overrides.push("Contexts");
+    if (variation.knowledgeSetIds?.length) overrides.push("Knowledge");
     if (variation.runCount != null) overrides.push(`Run Count: ${variation.runCount}`);
     if (variation.testFeatureConfig) overrides.push("Feature Config");
     return overrides.length > 0 ? `Overrides: ${overrides.join(", ")}` : "No overrides (inherits all defaults)";

@@ -26,6 +26,7 @@ public class UmbracoAIPromptMigrationPlan : PackageMigrationPlan
     protected override void DefinePlan()
     {
         From(InitialStateId)
-            .To<GrantAIPromptPermissions>("49282B99-1F53-4CE1-9DDA-71C832E52577");
+            .To<GrantAIPromptPermissions>("49282B99-1F53-4CE1-9DDA-71C832E52577")
+            .To<RecordPromptKnowledgeSetSeed>("8E2B5D71-3A6C-4F09-B4D8-6C1E9A7F2B50");
     }
 }

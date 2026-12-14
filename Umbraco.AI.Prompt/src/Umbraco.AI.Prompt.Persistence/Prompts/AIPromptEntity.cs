@@ -41,6 +41,11 @@ internal class AIPromptEntity
     public string? ContextIds { get; set; }
 
     /// <summary>
+    /// JSON-serialized array of knowledge set IDs.
+    /// </summary>
+    public string? KnowledgeSetIds { get; set; }
+
+    /// <summary>
     /// JSON-serialized array of guardrail IDs.
     /// </summary>
     public string? GuardrailIds { get; set; }

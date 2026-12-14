@@ -46,6 +46,11 @@ public class TestRunResponseModel
     public IReadOnlyList<Guid> ContextIds { get; set; } = [];
 
     /// <summary>
+    /// The knowledge set IDs overridden for this run. Empty when the target's own were used.
+    /// </summary>
+    public IReadOnlyList<string> KnowledgeSetIds { get; set; } = [];
+
+    /// <summary>
     /// The date and time (in UTC) when the run was executed.
     /// </summary>
     public DateTime ExecutedAt { get; set; }

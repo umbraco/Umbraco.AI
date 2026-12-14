@@ -6,3 +6,6 @@ export * from "./workspace/constants.js";
 export * from "./collection/constants.js";
 
 export const UAI_KNOWLEDGE_SET_ICON = "icon-books";
+
+/** Condition that is permitted only when at least one knowledge set is installed. */
+export const UAI_KNOWLEDGE_SETS_INSTALLED_CONDITION_ALIAS = "Uai.Condition.KnowledgeSetsInstalled";

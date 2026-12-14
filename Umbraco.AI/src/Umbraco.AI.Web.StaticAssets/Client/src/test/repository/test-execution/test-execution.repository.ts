@@ -36,11 +36,13 @@ export class UaiTestExecutionRepository extends UmbControllerBase {
         testIds: string[],
         profileIdOverride?: string,
         contextIdsOverride?: string[],
+        knowledgeSetIdsOverride?: string[],
     ): Promise<{ data?: TestBatchResultsResponseModel; error?: unknown }> {
         return this.#dataSource.runBatch({
             testIds,
             profileIdOverride,
             contextIdsOverride,
+            knowledgeSetIdsOverride,
         });
     }
 

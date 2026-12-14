@@ -51,7 +51,8 @@ public class SearchUmbracoToolTests
                 It.IsAny<AccessContext?>(),
                 It.IsAny<int>(),
                 It.IsAny<int>(),
-                It.IsAny<int>()))
+                It.IsAny<int>(),
+                It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SearchResult(0, [], []));
 
         SetLanguages("en-US");
@@ -178,7 +179,7 @@ public class SearchUmbracoToolTests
 
         // Assert
         _searcherMock.Verify(
-            x => x.SearchAsync(ContentIndex, "contact form", It.IsAny<IEnumerable<Filter>?>(), null, null, It.IsAny<string?>(), null, It.IsAny<AccessContext?>(), 0, It.IsAny<int>(), 0),
+            x => x.SearchAsync(ContentIndex, "contact form", It.IsAny<IEnumerable<Filter>?>(), null, null, It.IsAny<string?>(), null, It.IsAny<AccessContext?>(), 0, It.IsAny<int>(), 0, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -199,9 +200,10 @@ public class SearchUmbracoToolTests
                 It.IsAny<AccessContext?>(),
                 It.IsAny<int>(),
                 It.IsAny<int>(),
-                It.IsAny<int>()))
-            .Callback<string, string?, IEnumerable<Filter>?, IEnumerable<Facet>?, IEnumerable<global::Umbraco.Cms.Core.Search.Querying.Sorting.Sorter>?, string?, string?, AccessContext?, int, int, int>(
-                (_, _, filters, _, _, _, _, _, _, _, _) => captured = filters)
+                It.IsAny<int>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<string, string?, IEnumerable<Filter>?, IEnumerable<Facet>?, IEnumerable<global::Umbraco.Cms.Core.Search.Querying.Sorting.Sorter>?, string?, string?, AccessContext?, int, int, int, CancellationToken>(
+                (_, _, filters, _, _, _, _, _, _, _, _, _) => captured = filters)
             .ReturnsAsync(new SearchResult(0, [], []));
 
         // Act
@@ -226,7 +228,7 @@ public class SearchUmbracoToolTests
 
         // Assert
         _searcherMock.Verify(
-            x => x.SearchAsync(ContentIndex, It.IsAny<string?>(), It.IsAny<IEnumerable<Filter>?>(), It.IsAny<IEnumerable<Facet>?>(), It.IsAny<IEnumerable<global::Umbraco.Cms.Core.Search.Querying.Sorting.Sorter>?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<AccessContext?>(), 0, expectedTake, 0),
+            x => x.SearchAsync(ContentIndex, It.IsAny<string?>(), It.IsAny<IEnumerable<Filter>?>(), It.IsAny<IEnumerable<Facet>?>(), It.IsAny<IEnumerable<global::Umbraco.Cms.Core.Search.Querying.Sorting.Sorter>?>(), It.IsAny<string?>(), It.IsAny<string?>(), It.IsAny<AccessContext?>(), 0, expectedTake, 0, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -243,7 +245,7 @@ public class SearchUmbracoToolTests
         foreach (var culture in new[] { "en-US", "da-DK" })
         {
             _searcherMock.Verify(
-                x => x.SearchAsync(ContentIndex, It.IsAny<string?>(), It.IsAny<IEnumerable<Filter>?>(), It.IsAny<IEnumerable<Facet>?>(), It.IsAny<IEnumerable<global::Umbraco.Cms.Core.Search.Querying.Sorting.Sorter>?>(), culture, It.IsAny<string?>(), It.IsAny<AccessContext?>(), 0, It.IsAny<int>(), 0),
+                x => x.SearchAsync(ContentIndex, It.IsAny<string?>(), It.IsAny<IEnumerable<Filter>?>(), It.IsAny<IEnumerable<Facet>?>(), It.IsAny<IEnumerable<global::Umbraco.Cms.Core.Search.Querying.Sorting.Sorter>?>(), culture, It.IsAny<string?>(), It.IsAny<AccessContext?>(), 0, It.IsAny<int>(), 0, It.IsAny<CancellationToken>()),
                 Times.Once);
         }
     }
@@ -267,9 +269,10 @@ public class SearchUmbracoToolTests
                 It.IsAny<AccessContext?>(),
                 It.IsAny<int>(),
                 It.IsAny<int>(),
-                It.IsAny<int>()))
-            .Callback<string, string?, IEnumerable<Filter>?, IEnumerable<Facet>?, IEnumerable<global::Umbraco.Cms.Core.Search.Querying.Sorting.Sorter>?, string?, string?, AccessContext?, int, int, int>(
-                (_, _, filters, _, _, _, _, _, _, _, _) => captured = filters)
+                It.IsAny<int>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<string, string?, IEnumerable<Filter>?, IEnumerable<Facet>?, IEnumerable<global::Umbraco.Cms.Core.Search.Querying.Sorting.Sorter>?, string?, string?, AccessContext?, int, int, int, CancellationToken>(
+                (_, _, filters, _, _, _, _, _, _, _, _, _) => captured = filters)
             .ReturnsAsync(new SearchResult(0, [], []));
 
         // Act
@@ -464,7 +467,8 @@ public class SearchUmbracoToolTests
                 It.IsAny<AccessContext?>(),
                 It.IsAny<int>(),
                 It.IsAny<int>(),
-                It.IsAny<int>()))
+                It.IsAny<int>(),
+                It.IsAny<CancellationToken>()))
             .ReturnsAsync(new SearchResult(documents.Length, documents, []));
     }
 

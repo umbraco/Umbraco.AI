@@ -394,7 +394,8 @@ public class SearchUmbracoToolMergeTests : IDisposable
             AccessContext? accessContext = null,
             int skip = 0,
             int take = 10,
-            int maxSuggestions = 0)
+            int maxSuggestions = 0,
+            CancellationToken cancellationToken = default)
         {
             Calls.Add((indexAlias, query, culture, accessContext, take));
 

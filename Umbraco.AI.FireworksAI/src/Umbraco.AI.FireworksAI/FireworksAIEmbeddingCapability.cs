@@ -13,6 +13,9 @@ public class FireworksAIEmbeddingCapability(FireworksAIProvider provider)
 {
     private const string DefaultEmbeddingModel = "accounts/fireworks/models/qwen3-embedding-8b";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultEmbeddingModel;
+
     private new FireworksAIProvider Provider => (FireworksAIProvider)base.Provider;
 
     /// <inheritdoc />

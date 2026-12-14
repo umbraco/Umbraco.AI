@@ -18,7 +18,7 @@ export class UaiKnowledgeSetCollectionServerDataSource implements UmbCollectionD
     /**
      * Gets all installed knowledge sets as collection items.
      *
-     * Knowledge sets are code-defined and auto-active — there is no create/update/delete. The endpoint
+     * Knowledge sets are code-defined and read-only — there is no create/update/delete. The endpoint
      * returns the full (typically small) set of installed sets every time, so filtering is applied
      * client-side.
      */

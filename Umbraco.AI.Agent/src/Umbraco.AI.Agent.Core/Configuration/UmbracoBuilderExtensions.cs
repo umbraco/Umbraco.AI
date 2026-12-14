@@ -73,6 +73,8 @@ public static class UmbracoBuilderExtensions
         builder.Services.AddSingleton<IAIAgentSelectionService, AIAgentSelectionService>();
         // Prevent deletion of profiles referenced by agents
         builder.AddNotificationAsyncHandler<AIProfileDeletingNotification, AIProfileDeletingAgentNotificationHandler>();
+        // Give agents that existed before knowledge sets became opt-in every installed set, once
+        builder.AddNotificationAsyncHandler<UmbracoApplicationStartedNotification, AIAgentKnowledgeSetSeedNotificationHandler>();
 
         // Register agent factory (scoped - depends on scoped IAIChatService)
         builder.Services.AddSingleton<IAIAgentFactory, AIAgentFactory>();

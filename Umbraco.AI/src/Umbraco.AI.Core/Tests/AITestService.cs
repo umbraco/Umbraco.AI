@@ -261,6 +261,7 @@ internal sealed class AITestService : IAITestService
             TestTargetId = snapshot.TestTargetId,
             ProfileId = snapshot.ProfileId,
             ContextIds = snapshot.ContextIds,
+            KnowledgeSetIds = snapshot.KnowledgeSetIds,
             TestFeatureConfig = snapshot.TestFeatureConfig,
             Graders = snapshot.Graders,
             Variations = snapshot.Variations,
@@ -283,30 +284,71 @@ internal sealed class AITestService : IAITestService
     }
 
     /// <inheritdoc />
-    public async Task<AITestExecutionResult> RunTestAsync(
+    [Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v21.")]
+    public Task<AITestExecutionResult> RunTestAsync(
         Guid testId,
         Guid? profileIdOverride = null,
         IEnumerable<Guid>? contextIdsOverride = null,
         IEnumerable<Guid>? guardrailIdsOverride = null,
         Guid? batchId = null,
         CancellationToken cancellationToken = default)
-    {
-        // Get the test
-        var test = await GetTestAsync(testId, cancellationToken)
-            ?? throw new InvalidOperationException($"Test {testId} not found");
-
-        // Delegate to test runner
-        return await _testRunner.ExecuteTestAsync(test, profileIdOverride, contextIdsOverride, guardrailIdsOverride, batchId, cancellationToken);
-    }
+        => RunTestAsync(
+            testId,
+            AITestRunOverrides.FromParameters(profileIdOverride, contextIdsOverride, guardrailIdsOverride),
+            batchId,
+            cancellationToken);
 
     /// <inheritdoc />
-    public async Task<IDictionary<Guid, AITestExecutionResult>> RunTestBatchAsync(
+    [Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v21.")]
+    public Task<IDictionary<Guid, AITestExecutionResult>> RunTestBatchAsync(
         IEnumerable<Guid> testIds,
         Guid? profileIdOverride = null,
         IEnumerable<Guid>? contextIdsOverride = null,
         IEnumerable<Guid>? guardrailIdsOverride = null,
         CancellationToken cancellationToken = default)
+        => RunTestBatchAsync(
+            testIds,
+            AITestRunOverrides.FromParameters(profileIdOverride, contextIdsOverride, guardrailIdsOverride),
+            cancellationToken);
+
+    /// <inheritdoc />
+    [Obsolete("Use the overload taking AITestRunOverrides instead. Will be removed in v21.")]
+    public Task<IDictionary<Guid, AITestExecutionResult>> RunTestsByTagsAsync(
+        IEnumerable<string> tags,
+        Guid? profileIdOverride = null,
+        IEnumerable<Guid>? contextIdsOverride = null,
+        IEnumerable<Guid>? guardrailIdsOverride = null,
+        CancellationToken cancellationToken = default)
+        => RunTestsByTagsAsync(
+            tags,
+            AITestRunOverrides.FromParameters(profileIdOverride, contextIdsOverride, guardrailIdsOverride),
+            cancellationToken);
+
+    /// <inheritdoc />
+    public async Task<AITestExecutionResult> RunTestAsync(
+        Guid testId,
+        AITestRunOverrides overrides,
+        Guid? batchId = null,
+        CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(overrides);
+
+        // Get the test
+        var test = await GetTestAsync(testId, cancellationToken)
+            ?? throw new InvalidOperationException($"Test {testId} not found");
+
+        // Delegate to test runner
+        return await _testRunner.ExecuteTestAsync(test, overrides, batchId, cancellationToken);
+    }
+
+    /// <inheritdoc />
+    public async Task<IDictionary<Guid, AITestExecutionResult>> RunTestBatchAsync(
+        IEnumerable<Guid> testIds,
+        AITestRunOverrides overrides,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(overrides);
+
         var testIdsList = testIds.ToList();
         if (testIdsList.Count == 0)
         {
@@ -322,7 +364,7 @@ internal sealed class AITestService : IAITestService
         {
             try
             {
-                var result = await RunTestAsync(testId, profileIdOverride, contextIdsOverride, guardrailIdsOverride, batchId, cancellationToken);
+                var result = await RunTestAsync(testId, overrides, batchId, cancellationToken);
                 results[testId] = result;
             }
             catch (InvalidOperationException)
@@ -338,11 +380,11 @@ internal sealed class AITestService : IAITestService
     /// <inheritdoc />
     public async Task<IDictionary<Guid, AITestExecutionResult>> RunTestsByTagsAsync(
         IEnumerable<string> tags,
-        Guid? profileIdOverride = null,
-        IEnumerable<Guid>? contextIdsOverride = null,
-        IEnumerable<Guid>? guardrailIdsOverride = null,
+        AITestRunOverrides overrides,
         CancellationToken cancellationToken = default)
     {
+        ArgumentNullException.ThrowIfNull(overrides);
+
         var tagsList = tags.ToList();
         if (tagsList.Count == 0)
         {
@@ -358,6 +400,6 @@ internal sealed class AITestService : IAITestService
 
         // Execute the matching tests as a batch
         var testIds = matchingTests.Select(t => t.Id);
-        return await RunTestBatchAsync(testIds, profileIdOverride, contextIdsOverride, guardrailIdsOverride, cancellationToken);
+        return await RunTestBatchAsync(testIds, overrides, cancellationToken);
     }
 }

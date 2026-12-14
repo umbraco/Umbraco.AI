@@ -11,7 +11,10 @@ namespace Umbraco.AI.DeepSeek;
 /// </summary>
 public class DeepSeekChatCapability(DeepSeekProvider provider) : AIChatCapabilityBase<DeepSeekProviderSettings>(provider)
 {
-    private const string DefaultChatModel = "deepseek-chat";
+    private const string DefaultChatModel = "deepseek-flash";
+
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
 
     private new DeepSeekProvider Provider => (DeepSeekProvider)base.Provider;
 

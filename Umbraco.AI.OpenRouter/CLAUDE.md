@@ -57,7 +57,7 @@ per-model lookup is warm by the time the base enforces the declaration.
 
 **Chat** (`OpenRouterChatCapability`)
 - `OpenAIClient.GetChatClient(modelId).AsIChatClient()` against the OpenRouter endpoint
-- Default model: `openai/gpt-4o-mini`
+- Default model: `openai/gpt-6-luna`
 
 No embedding capability — see "Not yet supported" below.
 

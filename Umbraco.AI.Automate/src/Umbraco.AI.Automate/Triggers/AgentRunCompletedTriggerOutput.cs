@@ -32,9 +32,9 @@ public sealed class AgentRunCompletedTriggerOutput
     public string Prompt { get; init; } = string.Empty;
 
     /// <summary>
-    /// Gets the agent's final response text. Empty for streaming executions.
+    /// Gets the agent's final answer, the reply after its last tool call. Empty when the run stopped for an approval.
     /// </summary>
-    [Field(Label = "Response", Description = "The agent's final response text. Empty for streaming executions.")]
+    [Field(Label = "Response", Description = "The agent's final answer, the reply after its last tool call. Empty when the run stopped to wait for an approval.")]
     public string Response { get; init; } = string.Empty;
 
     /// <summary>

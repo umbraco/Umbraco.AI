@@ -237,6 +237,21 @@ public class OpenAIReasoningEffortWireTests
     }
 
     [Fact]
+    public async Task CapabilitySettings_NoModelId_AppliesTheDefaultModelsDeclaration()
+    {
+        // gpt-6-luna is the capability's default and rejects sampling parameters, so a caller that passes
+        // no model ID must still have them stripped.
+        var handler = new CapturingHttpMessageHandler();
+        using var client = await CreateCapabilityClientAsync(handler, modelId: null, effort: null);
+
+        await SendAndIgnoreFailureAsync(client, new ChatOptions { Temperature = 0.5f });
+
+        using var body = JsonDocument.Parse(handler.RequestBodies.ShouldHaveSingleItem());
+        body.RootElement.GetProperty("model").GetString().ShouldBe("gpt-6-luna");
+        body.RootElement.TryGetProperty("temperature", out _).ShouldBeFalse();
+    }
+
+    [Fact]
     public async Task RawRepresentationFactory_SetsReasoningEffort_ReachesTheRequestBodyWithTheModel()
     {
         // Arrange
@@ -278,7 +293,7 @@ public class OpenAIReasoningEffortWireTests
             .AsIChatClient(modelId);
 
     private static Task<IChatClient> CreateCapabilityClientAsync(
-        CapturingHttpMessageHandler handler, string modelId, string? effort)
+        CapturingHttpMessageHandler handler, string? modelId, string? effort)
         => ((IAIChatCapability)new CapturingChatCapability(handler)).CreateClientAsync(
             new OpenAIProviderSettings { ApiKey = "test-key" },
             new OpenAIChatCapabilitySettings { ReasoningEffort = effort },
@@ -291,8 +306,9 @@ public class OpenAIReasoningEffortWireTests
             new OpenAIProvider(new FakeProviderInfrastructure(), new MemoryCache(new MemoryCacheOptions())),
             logger: null)
     {
+        // Stands in for the SDK client only, bound to the capability's default when no model is given.
         protected override IChatClient CreateClient(OpenAIProviderSettings settings, string? modelId)
-            => CreateChatClient(handler, modelId!);
+            => CreateChatClient(handler, modelId ?? "gpt-6-luna");
     }
 
     private static async Task SendAndIgnoreFailureAsync(IChatClient chatClient, ChatOptions options)

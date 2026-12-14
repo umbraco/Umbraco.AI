@@ -13,6 +13,9 @@ public class MistralChatCapability(MistralProvider provider) : AIChatCapabilityB
 {
     private const string DefaultChatModel = "mistral-large-latest";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
+
     private new MistralProvider Provider => (MistralProvider)base.Provider;
 
     /// <summary>

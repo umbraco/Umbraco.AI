@@ -13,6 +13,9 @@ public class MoonshotChatCapability(MoonshotProvider provider) : AIChatCapabilit
 {
     private const string DefaultChatModel = "kimi-k3";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
+
     private new MoonshotProvider Provider => (MoonshotProvider)base.Provider;
 
     /// <summary>

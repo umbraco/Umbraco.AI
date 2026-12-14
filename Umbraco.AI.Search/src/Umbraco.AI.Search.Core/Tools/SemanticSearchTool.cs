@@ -173,7 +173,7 @@ public class SemanticSearchTool : AIToolBase<SemanticSearchArgs>
 
             return new SemanticSearchResult(true, results, null);
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             _logger.LogError(ex, "Semantic search failed for query: {Query}, documentId: {DocumentId}", args.Query, args.DocumentId);
             return new SemanticSearchResult(false, [], $"Semantic search failed: {ex.Message}");

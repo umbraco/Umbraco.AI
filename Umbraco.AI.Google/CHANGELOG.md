@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Google will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.0.7](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Google@17.0.6...Umbraco.AI.Google@17.0.7) (2026-12-14)
+
+### Internal
+
+* Bump to align with Umbraco.AI 17.10.0
+
 ## [17.0.6](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Google@17.0.5...Umbraco.AI.Google@17.0.6) (2026-12-02)
 
 ### fix

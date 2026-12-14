@@ -341,6 +341,17 @@ public abstract class AICapabilityBase(IAIProvider provider) : IAICapability
     public virtual AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
 
     /// <summary>
+    /// Gets the model the provider uses when a caller does not specify one, or <c>null</c> when unknown.
+    /// </summary>
+    /// <remarks>
+    /// Override this to name the model <c>CreateClient</c>/<c>CreateGenerator</c> falls back to when its
+    /// <c>modelId</c> is null. The base then enforces that model's <see cref="GetSettingsSupport"/>
+    /// declaration (and gates capability settings on it) for callers that pass no model ID, which it
+    /// otherwise cannot do because it never learns which model was used.
+    /// </remarks>
+    protected virtual string? DefaultModelId => null;
+
+    /// <summary>
     /// Gets the available AI models for this capability.
     /// </summary>
     /// <param name="cancellationToken"></param>
@@ -399,6 +410,17 @@ public abstract class AICapabilityBase<TSettings>(IAIProvider provider) : IAICap
     public virtual AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
 
     /// <summary>
+    /// Gets the model the provider uses when a caller does not specify one, or <c>null</c> when unknown.
+    /// </summary>
+    /// <remarks>
+    /// Override this to name the model <c>CreateClient</c>/<c>CreateGenerator</c> falls back to when its
+    /// <c>modelId</c> is null. The base then enforces that model's <see cref="GetSettingsSupport"/>
+    /// declaration (and gates capability settings on it) for callers that pass no model ID, which it
+    /// otherwise cannot do because it never learns which model was used.
+    /// </remarks>
+    protected virtual string? DefaultModelId => null;
+
+    /// <summary>
     /// Gets the available AI models for this capability.
     /// </summary>
     /// <param name="settings"></param>
@@ -454,7 +476,7 @@ public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityB
 
         // Enforces this capability's own per-model declaration, so what the editor is told and what the
         // request carries cannot disagree. See DeclaredSettingsChatClient.
-        return new DeclaredSettingsChatClient(inner, this, modelId, Logger);
+        return new DeclaredSettingsChatClient(inner, this, modelId ?? DefaultModelId, Logger);
     }
 }
 
@@ -514,7 +536,7 @@ public abstract class AIChatCapabilityBase<TSettings>(IAIProvider provider) : AI
     {
         var inner = await CreateClientAsync(settings, modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsChatClient(inner, this, modelId, Logger);
+        return new DeclaredSettingsChatClient(inner, this, modelId ?? DefaultModelId, Logger);
     }
 }
 
@@ -578,7 +600,7 @@ public abstract class AIChatCapabilityBase<TSettings, TCapabilitySettings>(IAIPr
         // Wrap so the provider-declared capability settings are applied to every request. When the
         // profile declares none (or a different capability's settings), return the client untouched.
         return capabilitySettings is TCapabilitySettings typed
-            ? new CapabilitySettingsChatClient<TCapabilitySettings>(inner, typed, modelId, ApplyCapabilitySettings)
+            ? new CapabilitySettingsChatClient<TCapabilitySettings>(inner, typed, modelId ?? DefaultModelId, ApplyCapabilitySettings)
             : inner;
     }
 }
@@ -617,7 +639,7 @@ public abstract class AIEmbeddingCapabilityBase(IAIProvider provider) : AICapabi
     {
         var inner = await CreateGeneratorAsync(modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsEmbeddingGenerator(inner, this, modelId, Logger);
+        return new DeclaredSettingsEmbeddingGenerator(inner, this, modelId ?? DefaultModelId, Logger);
     }
 }
 
@@ -673,7 +695,7 @@ public abstract class AIEmbeddingCapabilityBase<TSettings>(IAIProvider provider)
     {
         var inner = await CreateGeneratorAsync(settings, modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsEmbeddingGenerator(inner, this, modelId, Logger);
+        return new DeclaredSettingsEmbeddingGenerator(inner, this, modelId ?? DefaultModelId, Logger);
     }
 }
 
@@ -738,7 +760,7 @@ public abstract class AIEmbeddingCapabilityBase<TSettings, TCapabilitySettings>(
         // Wrap so the provider-declared capability settings are applied to every request. When the
         // profile declares none (or a different capability's settings), return the generator untouched.
         return capabilitySettings is TCapabilitySettings typed
-            ? new CapabilitySettingsEmbeddingGenerator<TCapabilitySettings>(inner, typed, modelId, ApplyCapabilitySettings)
+            ? new CapabilitySettingsEmbeddingGenerator<TCapabilitySettings>(inner, typed, modelId ?? DefaultModelId, ApplyCapabilitySettings)
             : inner;
     }
 }
@@ -776,7 +798,7 @@ public abstract class AISpeechToTextCapabilityBase(IAIProvider provider) : AICap
     {
         var inner = await CreateClientAsync(modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsSpeechToTextClient(inner, this, modelId, Logger);
+        return new DeclaredSettingsSpeechToTextClient(inner, this, modelId ?? DefaultModelId, Logger);
     }
 }
 
@@ -832,7 +854,7 @@ public abstract class AISpeechToTextCapabilityBase<TSettings>(IAIProvider provid
     {
         var inner = await CreateClientAsync(settings, modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsSpeechToTextClient(inner, this, modelId, Logger);
+        return new DeclaredSettingsSpeechToTextClient(inner, this, modelId ?? DefaultModelId, Logger);
     }
 }
 
@@ -896,7 +918,7 @@ public abstract class AISpeechToTextCapabilityBase<TSettings, TCapabilitySetting
         // Wrap so the provider-declared capability settings are applied to every request. When the
         // profile declares none (or a different capability's settings), return the client untouched.
         return capabilitySettings is TCapabilitySettings typed
-            ? new CapabilitySettingsSpeechToTextClient<TCapabilitySettings>(inner, typed, modelId, ApplyCapabilitySettings)
+            ? new CapabilitySettingsSpeechToTextClient<TCapabilitySettings>(inner, typed, modelId ?? DefaultModelId, ApplyCapabilitySettings)
             : inner;
     }
 }
@@ -935,7 +957,7 @@ public abstract class AIImageGeneratorCapabilityBase(IAIProvider provider) : AIC
     {
         var inner = await CreateGeneratorAsync(modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsImageGenerator(inner, this, modelId, Logger);
+        return new DeclaredSettingsImageGenerator(inner, this, modelId ?? DefaultModelId, Logger);
     }
 }
 
@@ -992,7 +1014,7 @@ public abstract class AIImageGeneratorCapabilityBase<TSettings>(IAIProvider prov
     {
         var inner = await CreateGeneratorAsync(settings, modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsImageGenerator(inner, this, modelId, Logger);
+        return new DeclaredSettingsImageGenerator(inner, this, modelId ?? DefaultModelId, Logger);
     }
 }
 
@@ -1057,7 +1079,7 @@ public abstract class AIImageGeneratorCapabilityBase<TSettings, TCapabilitySetti
         // Wrap so the provider-declared capability settings are applied to every request. When the
         // profile declares none (or a different capability's settings), return the generator untouched.
         return capabilitySettings is TCapabilitySettings typed
-            ? new CapabilitySettingsImageGenerator<TCapabilitySettings>(inner, typed, modelId, ApplyCapabilitySettings)
+            ? new CapabilitySettingsImageGenerator<TCapabilitySettings>(inner, typed, modelId ?? DefaultModelId, ApplyCapabilitySettings)
             : inner;
     }
 }
@@ -1218,7 +1240,7 @@ public abstract class AIDecisionCapabilityBase<TSettings, TCapabilitySettings>(I
         // Wrap so the provider-declared capability settings are applied to every request. When the
         // profile declares none (or a different capability's settings), return the client untouched.
         return capabilitySettings is TCapabilitySettings typed
-            ? new CapabilitySettingsDecisionClient<TCapabilitySettings>(inner, typed, modelId, ApplyCapabilitySettings)
+            ? new CapabilitySettingsDecisionClient<TCapabilitySettings>(inner, typed, modelId ?? DefaultModelId, ApplyCapabilitySettings)
             : inner;
     }
 }
@@ -1379,7 +1401,7 @@ public abstract class AIExtractionCapabilityBase<TSettings, TCapabilitySettings>
         // Wrap so the provider-declared capability settings are applied to every request. When the
         // profile declares none (or a different capability's settings), return the client untouched.
         return capabilitySettings is TCapabilitySettings typed
-            ? new CapabilitySettingsExtractionClient<TCapabilitySettings>(inner, typed, modelId, ApplyCapabilitySettings)
+            ? new CapabilitySettingsExtractionClient<TCapabilitySettings>(inner, typed, modelId ?? DefaultModelId, ApplyCapabilitySettings)
             : inner;
     }
 }

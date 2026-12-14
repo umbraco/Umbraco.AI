@@ -60,7 +60,7 @@
        with granular permissions. Add-ons and Deploy packages use internal contracts shared via
        InternalsVisibleTo, so do not lower them. -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.AI.Core" Version="[19.0.0, 19.999.999)" />
+    <PackageVersion Include="Umbraco.AI.Core" Version="[19.1.0, 19.999.999)" />
     <PackageVersion Include="Umbraco.AI.Web" Version="[19.0.0, 19.999.999)" />
     <PackageVersion Include="Umbraco.AI.AGUI" Version="[19.0.0, 19.999.999)" />
     <PackageVersion Include="Umbraco.AI.Startup" Version="[19.0.0, 19.999.999)" />

@@ -15,6 +15,9 @@ public class OpenAISpeechToTextCapability(OpenAIProvider provider) : AISpeechToT
 {
     private const string DefaultSpeechToTextModel = "gpt-transcribe";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultSpeechToTextModel;
+
     private new OpenAIProvider Provider => (OpenAIProvider)base.Provider;
 
     /// <summary>

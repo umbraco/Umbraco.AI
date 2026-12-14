@@ -14,6 +14,9 @@ public class TogetherAIEmbeddingCapability(TogetherAIProvider provider)
     : AIEmbeddingCapabilityBase<TogetherAIProviderSettings>(provider)
 {
     private const string DefaultEmbeddingModel = "BAAI/bge-large-en-v1.5";
+
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultEmbeddingModel;
     private const string EmbeddingType = "embedding";
 
     private new TogetherAIProvider Provider => (TogetherAIProvider)base.Provider;

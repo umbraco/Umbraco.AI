@@ -54,7 +54,7 @@
        are the first releases with granular permissions. Add-ons and Deploy packages use internal
        contracts shared via InternalsVisibleTo, so do not lower them. -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.AI.Core" Version="[17.9.0, 17.999.999)" />
+    <PackageVersion Include="Umbraco.AI.Core" Version="[17.10.0, 17.999.999)" />
     <PackageVersion Include="Umbraco.AI.Web" Version="[17.9.0, 17.999.999)" />
     <PackageVersion Include="Umbraco.AI.AGUI" Version="[17.5.0, 17.999.999)" />
     <PackageVersion Include="Umbraco.AI.Startup" Version="[17.9.0, 17.999.999)" />

@@ -38,6 +38,9 @@ public class MicrosoftFoundryEmbeddingCapability(
 
     private const string DefaultEmbeddingModel = "text-embedding-3-small";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultEmbeddingModel;
+
     private new MicrosoftFoundryProvider Provider => (MicrosoftFoundryProvider)base.Provider;
 
     /// <inheritdoc />

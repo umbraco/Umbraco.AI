@@ -14,6 +14,9 @@ public class OpenRouterChatCapability(OpenRouterProvider provider, ILogger<OpenR
 {
     private const string DefaultChatModel = "openai/gpt-6-luna";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
+
     private new OpenRouterProvider Provider => (OpenRouterProvider)base.Provider;
 
     /// <summary>

@@ -7,9 +7,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [17.5.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Prompt@17.5.0...Umbraco.AI.Prompt@17.5.1) (2026-12-14)
 
-### Internal
+### fix
 
-* Bump to align with Umbraco.AI 17.10.0
+* **prompt:** Show an exact match first in the Availability property and document type pickers, closes [#873](https://github.com/umbraco/Umbraco.AI/issues/873)
 
 ## [17.5.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Prompt@17.4.2...Umbraco.AI.Prompt@17.5.0) (2026-12-02)
 

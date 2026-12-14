@@ -151,7 +151,8 @@ export class UaiTagsInputElement extends UUIFormControlMixin(UmbLitElement, "") 
         if (!this._matches.length) return;
         const path = e.composedPath();
         if (!path.includes(this)) {
-            this._matches = [];
+            // Clicking away with the list open skips #onBlur, so commit what was typed here (#873)
+            this.#commitInput();
         }
     };
 
@@ -278,29 +279,35 @@ export class UaiTagsInputElement extends UUIFormControlMixin(UmbLitElement, "") 
     }
 
     #onBlur() {
+        // An open list means the user may be clicking an option; #onDocumentClick handles clicking away
         if (this._matches.length) return;
-        // In strict mode, don't auto-create tag on blur - user must select from dropdown
-        if (this.strict) {
-            this._tagInput.value = "";
-            this._currentInput = "";
-            this.#inputError(false);
-            return;
+        this.#commitInput();
+    }
+
+    /**
+     * Adds what was typed when the user leaves the input. In strict mode it must match a suggestion;
+     * anything else stays in the input marked as an error, so it never looks saved when it isn't (#873).
+     */
+    #commitInput() {
+        if ((this._tagInput.value as string).trim()) {
+            this.#createTag();
         }
-        this.#createTag();
+        this._matches = [];
     }
 
     #createTag() {
         this.#inputError(false);
-        const newTag = (this._tagInput.value as string).trim();
+        let newTag = (this._tagInput.value as string).trim();
         if (!newTag) return;
 
-        // In strict mode, only allow values from suggestions
+        // In strict mode, only allow values from suggestions. Match case-insensitively and keep the suggestion's casing.
         if (this.strict) {
-            const matchedTag = this._matches.find((match) => match.text === newTag);
+            const matchedTag = this._matches.find((match) => match.text.toLowerCase() === newTag.toLowerCase());
             if (!matchedTag) {
                 this.#inputError(true);
                 return;
             }
+            newTag = matchedTag.text;
         }
 
         const tagExists = this.items.find((tag) => tag === newTag);

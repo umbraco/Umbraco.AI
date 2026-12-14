@@ -10,6 +10,6 @@
     <PackageVersion Update="Umbraco.AI.Prompt.Startup" Version="[17.6.0, 17.999.999)" />
     <!-- Floor for the internal UmbracoAIUserGroupMapper shared from Umbraco.AI.Deploy via InternalsVisibleTo.
          Do not lower it below the Umbraco.AI.Deploy version that ships it. -->
-    <PackageVersion Update="Umbraco.AI.Deploy" Version="[17.5.0, 17.999.999)" />
+    <PackageVersion Update="Umbraco.AI.Deploy" Version="[17.5.1, 17.999.999)" />
   </ItemGroup>
 </Project>

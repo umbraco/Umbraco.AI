@@ -21,7 +21,10 @@ namespace Umbraco.AI.MicrosoftFoundry;
 /// </remarks>
 public class MicrosoftFoundryChatCapability(MicrosoftFoundryProvider provider, ILogger<MicrosoftFoundryChatCapability> logger) : AIChatCapabilityBase<MicrosoftFoundryProviderSettings>(provider)
 {
-    private const string DefaultChatModel = "gpt-4o";
+    private const string DefaultChatModel = "gpt-5.1";
+
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
 
     private new MicrosoftFoundryProvider Provider => (MicrosoftFoundryProvider)base.Provider;
 

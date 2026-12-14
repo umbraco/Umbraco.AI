@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Agent will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.5.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@17.5.0...Umbraco.AI.Agent@17.5.1) (2026-12-14)
+
+### fix
+
+* **core,agent,automate:** Cancelled runs and Run Completed response (v17 port) (#860) ([071fe36](https://github.com/umbraco/Umbraco.AI/commit/071fe3694bea4d21d1fe228d6d19ff5439429fbf)), closes [#860](https://github.com/umbraco/Umbraco.AI/issues/860)
+
 ## [17.5.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@17.4.4...Umbraco.AI.Agent@17.5.0) (2026-12-02)
 
 ### feat

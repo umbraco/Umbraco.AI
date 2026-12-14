@@ -50,7 +50,8 @@
   </ItemGroup>
 
   <!-- Inter-product dependencies (version ranges for NuGet packages).
-       The Umbraco.AI Core/Web/Startup (17.9.0), Agent* (17.5.0) and Prompt.Startup (17.5.0) floors
+       The Umbraco.AI.Core floor (17.10.0) is the first release with the capability DefaultModelId
+       member, which every provider overrides. The Web/Startup (17.9.0), Agent* (17.5.0) and Prompt.Startup (17.5.0) floors
        are the first releases with granular permissions. Add-ons and Deploy packages use internal
        contracts shared via InternalsVisibleTo, so do not lower them. -->
   <ItemGroup>

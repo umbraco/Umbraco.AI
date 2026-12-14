@@ -41,7 +41,12 @@ on a schedule.
 | Cloudflare | Extraction | `@cf/cloudflare/clairic` | https://developers.cloudflare.com/workers-ai/models/ |
 | TypeSafe | Decision | `jev-latest` | the TypeSafe docs |
 
-Find them in code with `grep -rn 'const string Default.*Model' --include='*.cs' */src`.
+Find them in code with `grep -rn 'const string Default.*Model' --include='*.cs' */src`. Each
+capability must also return its default from `DefaultModelId`, so Core can drop the settings
+that model rejects when a caller names no model.
+
+Google has no fixed default: it picks one from the live model list, so it isn't listed here
+and Core can't check settings for it when no model is named.
 
 **Last checked:** 14-12-2026
 

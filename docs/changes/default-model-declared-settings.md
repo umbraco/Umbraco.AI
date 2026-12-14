@@ -60,6 +60,8 @@ minimum `Umbraco.AI.Core` version is raised.
 ## Out of scope
 
 - Picking defaults from the provider's live model list (discussed, not chosen).
+- Google: it picks its default from the live model list at runtime, so it can't declare one
+  through `DefaultModelId`. A Google caller that names no model still gets no settings removed.
 - Retired defaults not confirmed yet (Together AI embedding, Z.AI, Fireworks, Hugging Face).
 
 ## Decisions

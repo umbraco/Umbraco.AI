@@ -13,6 +13,9 @@ public class DeepSeekChatCapability(DeepSeekProvider provider) : AIChatCapabilit
 {
     private const string DefaultChatModel = "deepseek-flash";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
+
     private new DeepSeekProvider Provider => (DeepSeekProvider)base.Provider;
 
     /// <summary>

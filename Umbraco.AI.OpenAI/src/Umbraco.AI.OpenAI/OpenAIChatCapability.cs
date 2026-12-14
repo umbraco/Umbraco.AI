@@ -45,6 +45,9 @@ public class OpenAIChatCapability(
 
     private const string DefaultChatModel = "gpt-6-luna";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
+
     private new OpenAIProvider Provider => (OpenAIProvider)base.Provider;
 
     /// <summary>

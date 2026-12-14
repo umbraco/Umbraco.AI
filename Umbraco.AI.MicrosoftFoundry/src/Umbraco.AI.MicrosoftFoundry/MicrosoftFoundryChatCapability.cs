@@ -23,6 +23,9 @@ public class MicrosoftFoundryChatCapability(MicrosoftFoundryProvider provider, I
 {
     private const string DefaultChatModel = "gpt-5.1";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
+
     private new MicrosoftFoundryProvider Provider => (MicrosoftFoundryProvider)base.Provider;
 
     /// <inheritdoc />

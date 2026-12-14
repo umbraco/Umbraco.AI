@@ -21,6 +21,9 @@ public class CloudflareExtractionCapability(CloudflareProvider provider)
 {
     private const string DefaultModel = "@cf/cloudflare/clairic";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultModel;
+
     private static readonly IReadOnlyList<AIModelDescriptor> Models =
     [
         new AIModelDescriptor(new AIModelRef("cloudflare", DefaultModel), "Clairic"),

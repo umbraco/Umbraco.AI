@@ -18,6 +18,9 @@ public class FireworksAIChatCapability(FireworksAIProvider provider)
     /// </summary>
     private const string DefaultChatModel = "accounts/fireworks/models/llama-v3p3-70b-instruct";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
+
     private new FireworksAIProvider Provider => (FireworksAIProvider)base.Provider;
 
     /// <inheritdoc />

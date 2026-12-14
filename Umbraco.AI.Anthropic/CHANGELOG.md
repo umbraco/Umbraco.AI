@@ -5,6 +5,13 @@ All notable changes to Umbraco.AI.Anthropic will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Anthropic@19.0.0...Umbraco.AI.Anthropic@19.0.1) (2026-12-14)
+
+### fix
+
+* Replace the retired default chat model with `claude-sonnet-5-5` ([45b6cc0](https://github.com/umbraco/Umbraco.AI/commit/45b6cc07fcf15f3ac204700533f82a34bcd35310)), closes [#846](https://github.com/umbraco/Umbraco.AI/issues/846) [#870](https://github.com/umbraco/Umbraco.AI/issues/870)
+* Declare the default model to Umbraco.AI, so settings it rejects (such as temperature) are removed when a caller names no model ([e426453](https://github.com/umbraco/Umbraco.AI/commit/e4264536fc707f917d6499bdc84834b7a56f353a))
+
 ## [19.0.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Anthropic@19.0.0-rc.1...Umbraco.AI.Anthropic@19.0.0) (2026-12-10)
 
 ### Internal

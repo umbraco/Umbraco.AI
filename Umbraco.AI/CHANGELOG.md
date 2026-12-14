@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.1.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@19.0.0...Umbraco.AI@19.1.0) (2026-12-14)
+
+### feat
+
+* **core:** Declare default model so unsupported settings are removed ([5a84bdc](https://github.com/umbraco/Umbraco.AI/commit/5a84bdc38ac0d120c55de4fa33a9819805fb5baa))
+
 ## [19.0.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@19.0.0-rc.1...Umbraco.AI@19.0.0) (2026-12-10)
 
 ### ⚠ BREAKING CHANGES

@@ -1,7 +1,9 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+
 using Umbraco.AI.Web.Authorization;
 using Umbraco.Cms.Core.Services;
 
@@ -34,15 +36,7 @@ public class AliasLookupController : UtilsControllerBase
     [ProducesResponseType<IEnumerable<string>>(StatusCodes.Status200OK)]
     public IActionResult GetDocumentTypeAliases([FromQuery] string? query = null)
     {
-        var allAliases = _contentTypeService.GetAllContentTypeAliases();
-
-        if (!string.IsNullOrEmpty(query))
-        {
-            allAliases = allAliases.Where(a =>
-                a.Contains(query, StringComparison.InvariantCultureIgnoreCase));
-        }
-
-        return Ok(allAliases.OrderBy(x => x).Take(20));
+        return Ok(RankAliases(_contentTypeService.GetAllContentTypeAliases(), query));
     }
 
     /// <summary>
@@ -55,14 +49,35 @@ public class AliasLookupController : UtilsControllerBase
     [ProducesResponseType<IEnumerable<string>>(StatusCodes.Status200OK)]
     public IActionResult GetPropertyAliases([FromQuery] string? query = null)
     {
-        var allAliases = _contentTypeService.GetAllPropertyTypeAliases();
+        return Ok(RankAliases(_contentTypeService.GetAllPropertyTypeAliases(), query));
+    }
 
-        if (!string.IsNullOrEmpty(query))
+    /// <summary>
+    /// The most aliases a lookup returns.
+    /// </summary>
+    internal const int MaxResults = 20;
+
+    /// <summary>
+    /// Filters aliases to those containing <paramref name="query"/> and orders them by how closely they match:
+    /// an exact match first, then aliases that start with the query, then the rest, each group A to Z.
+    /// </summary>
+    /// <remarks>
+    /// The limit applies after ranking, so an exact match is always returned however many longer aliases
+    /// contain it (umbraco/Umbraco.AI#873).
+    /// </remarks>
+    internal static IEnumerable<string> RankAliases(IEnumerable<string> aliases, string? query)
+    {
+        if (string.IsNullOrEmpty(query))
         {
-            allAliases = allAliases.Where(a =>
-                a.Contains(query, StringComparison.InvariantCultureIgnoreCase));
+            return aliases.OrderBy(x => x, StringComparer.InvariantCultureIgnoreCase).Take(MaxResults);
         }
 
-        return Ok(allAliases.OrderBy(x => x).Take(20));
+        return aliases
+            .Where(a => a.Contains(query, StringComparison.InvariantCultureIgnoreCase))
+            .OrderBy(a => a.Equals(query, StringComparison.InvariantCultureIgnoreCase) ? 0
+                : a.StartsWith(query, StringComparison.InvariantCultureIgnoreCase) ? 1
+                : 2)
+            .ThenBy(a => a, StringComparer.InvariantCultureIgnoreCase)
+            .Take(MaxResults);
     }
 }

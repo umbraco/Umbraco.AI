@@ -13,6 +13,9 @@ public class MistralEmbeddingCapability(MistralProvider provider) : AIEmbeddingC
 {
     private const string DefaultEmbeddingModel = "mistral-embed";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultEmbeddingModel;
+
     private new MistralProvider Provider => (MistralProvider)base.Provider;
 
     /// <summary>

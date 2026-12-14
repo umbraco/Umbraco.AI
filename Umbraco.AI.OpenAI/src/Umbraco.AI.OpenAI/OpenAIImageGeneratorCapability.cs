@@ -53,6 +53,9 @@ public class OpenAIImageGeneratorCapability(
     /// </summary>
     private const string DefaultImageModel = "gpt-image-2.6-sunburst";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultImageModel;
+
     private new OpenAIProvider Provider => (OpenAIProvider)base.Provider;
 
     /// <summary>

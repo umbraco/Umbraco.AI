@@ -21,6 +21,9 @@ public class TypeSafeDecisionCapability(TypeSafeProvider provider)
 {
     private const string DefaultModel = "jev-latest";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultModel;
+
     private static readonly IReadOnlyList<AIModelDescriptor> Models =
     [
         new AIModelDescriptor(new AIModelRef("typesafe", DefaultModel), "Jev (latest)"),

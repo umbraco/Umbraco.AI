@@ -14,6 +14,9 @@ public class TogetherAIChatCapability(TogetherAIProvider provider)
     : AIChatCapabilityBase<TogetherAIProviderSettings>(provider)
 {
     private const string DefaultChatModel = "moonshotai/Kimi-K3.1-Pro";
+
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
     private const string ChatType = "chat";
 
     private new TogetherAIProvider Provider => (TogetherAIProvider)base.Provider;

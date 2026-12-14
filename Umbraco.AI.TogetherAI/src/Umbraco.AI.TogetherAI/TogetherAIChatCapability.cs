@@ -13,7 +13,7 @@ namespace Umbraco.AI.TogetherAI;
 public class TogetherAIChatCapability(TogetherAIProvider provider)
     : AIChatCapabilityBase<TogetherAIProviderSettings>(provider)
 {
-    private const string DefaultChatModel = "meta-llama/Llama-3.3-70B-Instruct-Turbo";
+    private const string DefaultChatModel = "moonshotai/Kimi-K3.1-Pro";
     private const string ChatType = "chat";
 
     private new TogetherAIProvider Provider => (TogetherAIProvider)base.Provider;

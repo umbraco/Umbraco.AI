@@ -72,6 +72,8 @@ Choices made during the build that this file left open. Dated, with who decided.
 - 14-12-2026: Raised the Umbraco.AI.Core floor to 18.10.0 in the root Directory.Packages.props and Umbraco.AI.Search/Directory.Packages.props rather than per-provider override files: Core ships in the same release and per-provider files would add ~14 near-identical files (change-build, task 2, agent)
 - 14-12-2026: Commit scope is providers: the 14 product scopes do not fit the 100-char header limit (change-build, task 2, agent)
 
+- 14-12-2026: Raise the Umbraco.AI.Core floor to 18.10.0 for every product in the root Directory.Packages.props, not per provider; Core ships in the same release (user)
+
 ## Follow-ups
 
 ## Log

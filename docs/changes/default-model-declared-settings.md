@@ -1,0 +1,73 @@
+# Enforce declared settings on a capability's default model
+
+Branch `v18/topic/fix-openai-image-default-model`, cut from `v18/dev`. Folded into PR #870.
+Source: review of #870 / #872 (asked in chat).
+
+## Problem
+
+Core removes settings a model rejects (temperature, top_p and similar) before a request goes
+out. It can only do that when it knows the model. When a caller creates a client without a
+model ID, the provider falls back to its default model, but Core never learns which one, so
+nothing is removed.
+
+#870 moved the OpenAI, Microsoft Foundry and OpenRouter chat defaults from `gpt-4o` (accepts
+temperature) to reasoning models (`gpt-6-luna`, `gpt-5.1`) that reject it. A direct caller
+that names no model and sets `Temperature` now gets a 400 where it used to get an answer.
+Profiles always name a model, so they are not affected.
+
+## Repro
+
+1. Create an OpenAI chat client through `IAIChatCapability.CreateClientAsync(settings)` with no
+   model ID.
+2. Send a request with `ChatOptions.Temperature = 0.5`.
+3. Expected: temperature removed, request succeeds. Actual: temperature sent, OpenAI rejects it.
+
+As a unit test: a fake capability whose default model declares temperature unsupported; a
+client created with no model ID must not pass `Temperature` to the inner client.
+
+## Cause
+
+- `Umbraco.AI/src/Umbraco.AI.Core/Providers/IAICapability.cs:457,517`: chat wrappers get the
+  caller's `modelId`, which is null when none is named.
+- `DeclaredSettingsChatClient.cs:70`: `options.ModelId ?? boundModelId` is null, so it returns
+  the options untouched.
+- Same cause, same fix: `DeclaredSettingsEmbeddingGenerator` (`:620,676`),
+  `DeclaredSettingsSpeechToTextClient` (`:779,835`) and `DeclaredSettingsImageGenerator`
+  (`:938,995`) all bind the caller's `modelId`. The Decision and Extraction wrappers don't use
+  a model, so they are not affected.
+
+## Approach
+
+Add an additive, overridable member on the capability base classes (for example
+`protected virtual string? DefaultModelId => null`) that says which model the capability
+falls back to. Every Core site that builds a `DeclaredSettings*` wrapper binds
+`modelId ?? DefaultModelId`, so the declaration check always has a model. Every provider with
+a `Default*Model` const overrides it, and uses it in its own fallbacks so there is one source
+of truth per capability. This fixes it once in Core for all providers and capability kinds,
+and keeps working whenever a default changes, instead of each provider stripping settings
+itself. Providers that override the new member need the Core version that adds it, so their
+minimum `Umbraco.AI.Core` version is raised.
+
+## Tasks
+
+- [ ] Core: add the default-model member to the capability bases and bind `modelId ?? default`
+      in every `DeclaredSettings*` wrapper that uses a model (chat, embedding, speech to text,
+      image). Unit test: no model ID → the default's unsupported settings are removed.
+- [ ] Providers: every capability with a `Default*Model` const overrides the member and uses it
+      for its own fallback. Raise the providers' minimum `Umbraco.AI.Core` version to the next
+      Core version so the pack builds against it.
+
+## Out of scope
+
+- Picking defaults from the provider's live model list (discussed, not chosen).
+- Retired defaults not confirmed yet (Together AI embedding, Z.AI, Fireworks, Hugging Face).
+
+## Decisions
+
+Choices made during the build that this file left open. Dated, with who decided.
+
+## Follow-ups
+
+## Log
+
+Demo site: not used. No backoffice path creates a client without a model.

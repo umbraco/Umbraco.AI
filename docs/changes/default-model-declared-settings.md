@@ -53,7 +53,7 @@ minimum `Umbraco.AI.Core` version is raised.
 - [x] Core: add the default-model member to the capability bases and bind `modelId ?? default`
       in every `DeclaredSettings*` wrapper that uses a model (chat, embedding, speech to text,
       image). Unit test: no model ID → the default's unsupported settings are removed.
-- [ ] Providers: every capability with a `Default*Model` const overrides the member and uses it
+- [x] Providers: every capability with a `Default*Model` const overrides the member and uses it
       for its own fallback. Raise the providers' minimum `Umbraco.AI.Core` version to the next
       Core version so the pack builds against it.
 
@@ -67,6 +67,8 @@ minimum `Umbraco.AI.Core` version is raised.
 Choices made during the build that this file left open. Dated, with who decided.
 
 - 14-12-2026: Also bound modelId ?? DefaultModelId in the six CapabilitySettings* wrapper sites so ApplyCapabilitySettings sees the default model; no effect until a provider overrides DefaultModelId (change-build, task 1, agent)
+- 14-12-2026: Raised the Umbraco.AI.Core floor to 18.10.0 in the root Directory.Packages.props and Umbraco.AI.Search/Directory.Packages.props rather than per-provider override files: Core ships in the same release and per-provider files would add ~14 near-identical files (change-build, task 2, agent)
+- 14-12-2026: Commit scope is providers: the 14 product scopes do not fit the 100-char header limit (change-build, task 2, agent)
 
 ## Follow-ups
 
@@ -75,3 +77,4 @@ Choices made during the build that this file left open. Dated, with who decided.
 Demo site: not used. No backoffice path creates a client without a model.
 
 - Task 1: `7783fe700`. dotnet test Umbraco.AI.slnx: 2617 unit + 42 integration passed; 8 new tests red without the binds (6 fail) and green with; reviewer PASS round 1; no demo-site smoke (no backoffice path creates a client without a model)
+- Task 2: `4d98f4829`. dotnet test Anthropic 84, Cloudflare 127, MicrosoftFoundry 69, OpenAI 158, TypeSafe 64 passed; 9 test-less providers and Umbraco.AI.slnx build; new OpenAI no-model test fails without override; reviewer PASS round 1; no demo-site smoke

@@ -12,7 +12,7 @@ namespace Umbraco.AI.OpenRouter;
 public class OpenRouterChatCapability(OpenRouterProvider provider, ILogger<OpenRouterChatCapability> logger)
     : AIChatCapabilityBase<OpenRouterProviderSettings>(provider)
 {
-    private const string DefaultChatModel = "openai/gpt-4o-mini";
+    private const string DefaultChatModel = "openai/gpt-6-luna";
 
     private new OpenRouterProvider Provider => (OpenRouterProvider)base.Provider;
 

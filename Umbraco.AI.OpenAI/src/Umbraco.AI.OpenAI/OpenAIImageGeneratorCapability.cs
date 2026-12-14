@@ -3,15 +3,18 @@
 
 using System.Diagnostics.CodeAnalysis;
 using System.Text.RegularExpressions;
+
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
 using OpenAI;
-using Umbraco.Cms.Core.DependencyInjection;
+
 using Umbraco.AI.Core.ImageGeneration;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Providers;
 using Umbraco.AI.Extensions;
+using Umbraco.Cms.Core.DependencyInjection;
 
 namespace Umbraco.AI.OpenAI;
 
@@ -44,7 +47,11 @@ public class OpenAIImageGeneratorCapability(
     {
     }
 
-    private const string DefaultImageModel = "gpt-image-1";
+    /// <summary>
+    /// The model used when a caller asks for a generator without naming one. OpenAI's latest GPT Image model;
+    /// gpt-image-1 was shut down on 23 October 2026.
+    /// </summary>
+    private const string DefaultImageModel = "gpt-image-2.6-sunburst";
 
     private new OpenAIProvider Provider => (OpenAIProvider)base.Provider;
 
@@ -188,7 +195,7 @@ public class OpenAIImageGeneratorCapability(
 /// <remarks>
 /// The stock adapter's <c>GetService</c> returns only the bound <c>ImageClient</c> (which cannot self-report
 /// its model/sizes). Exposing the <see cref="OpenAIClient"/> lets a consumer call
-/// <c>.GetImageClient("gpt-image-1")</c> and choose model/size at call time for masked outpainting.
+/// <c>.GetImageClient("gpt-image-2.6-sunburst")</c> and choose model/size at call time for masked outpainting.
 /// </remarks>
 internal sealed class OpenAIImageGenerator : DelegatingImageGenerator
 {

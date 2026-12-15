@@ -8,7 +8,7 @@ import type { UaiMemoryGroupModel, UaiMemoryModel, UaiMyMemoryModel } from "../t
 const elementName = "uai-my-memory-user-profile-app";
 
 /**
- * The "Your memory" user profile app: everything agents remember about the signed-in user, grouped
+ * The "Your AI memory" user profile app: everything agents remember about the signed-in user, grouped
  * into "About you" and one group per agent, with edit and delete. The personal switch is a row in
  * core's "Your AI" box above (`uaiUserProfileProperty`), not here.
  */

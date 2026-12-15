@@ -254,9 +254,14 @@ export class UaiSettingsEditorElement extends UmbLitElement {
     }
 
     // Each add-on panel gets its own box, after the built-in ones. The panel element reads and
-    // writes its values through the settings workspace context.
+    // writes its values through the settings workspace context. The boxes render inside the
+    // extension slot, out of reach of this element's styles, so they carry their spacing inline.
     #renderPanel = (extension: UmbExtensionElementInitializer<ManifestUaiSettingsPanel>) =>
-        html`<uui-box headline=${extension.manifest?.meta.headline ?? ""}>${extension.component}</uui-box>`;
+        html`<uui-box
+            headline=${extension.manifest?.meta.headline ?? ""}
+            style="margin-top: var(--uui-size-layout-1); --uui-box-default-padding: 0 var(--uui-size-space-5);"
+            >${extension.component}</uui-box
+        >`;
 
     static override styles = [
         UmbTextStyles,

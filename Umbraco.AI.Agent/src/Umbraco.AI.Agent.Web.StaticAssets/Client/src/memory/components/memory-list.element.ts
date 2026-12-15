@@ -53,9 +53,13 @@ export class UaiMemoryListElement extends UmbLitElement {
     @property({ attribute: false })
     location?: string;
 
-    /** The places a memory can move to from the edit dialog. Leave it out, or return none, for no "Kept in" field. */
+    /** The places a memory can move to from the edit dialog. Leave it out, or return none, for no "Used by" field. */
     @property({ attribute: false })
     moveOptions?: (memory: UaiMemoryModel) => UaiMemoryMoveOption[];
+
+    /** Names who uses a memory now, for the first choice in the edit dialog's "Used by" field. Defaults to its group's headline. */
+    @property({ attribute: false })
+    currentPlace?: (memory: UaiMemoryModel) => string;
 
     #notificationContext?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
 
@@ -85,7 +89,7 @@ export class UaiMemoryListElement extends UmbLitElement {
                 data: {
                     memory,
                     location: this.location,
-                    currentPlace: group?.headline,
+                    currentPlace: this.currentPlace?.(memory) ?? group?.headline,
                     moveOptions: this.moveOptions?.(memory),
                 },
             });

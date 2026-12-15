@@ -183,22 +183,22 @@ describe("Feature: edit a memory", () => {
 describe("Feature: move a memory from the edit dialog", () => {
     const agentMemory: UaiMemoryModel = { ...memory, spaceType: "user-agent", agentId: "a1" };
     const toAboutYou = {
-        currentPlace: "Content Assistant",
-        moveOptions: [{ label: "About you", target: { spaceType: "user", spaceKey: "u1", agentId: "a1" } }],
+        currentPlace: "Content Assistant only",
+        moveOptions: [{ label: "Every agent", target: { spaceType: "user", spaceKey: "u1", agentId: "a1" } }],
     };
-    const keptIn = (el: HTMLElement) => el.shadowRoot!.querySelector("#kept-in") as HTMLElement | null;
+    const usedBy = (el: HTMLElement) => el.shadowRoot!.querySelector("#used-by") as HTMLElement | null;
 
     async function pickMove(el: UaiEditMemoryModalElement) {
-        const select = keptIn(el) as HTMLElement & { value: string };
+        const select = usedBy(el) as HTMLElement & { value: string };
         select.value = "0";
         select.dispatchEvent(new Event("change"));
         await el.updateComplete;
     }
 
     describe("Scenario: nowhere to move it", () => {
-        it("has no Kept in field", async () => {
+        it("has no Used by field", async () => {
             const { el } = await openDialog();
-            expect(keptIn(el)).toBeNull();
+            expect(usedBy(el)).toBeNull();
         });
     });
 

@@ -184,7 +184,8 @@ export class UaiMemoryListElement extends UmbLitElement {
         const actions = !this.readonly && memory.canEdit;
         if (!actions) return nothing;
         if (memory.status.toLowerCase() === "held") return this.#renderHeldActions(memory);
-        return html`<uui-button
+        return html`<uui-action-bar>
+            <uui-button
                 compact
                 label=${`${this.localize.term("general_edit")}: ${memory.text}`}
                 @click=${() => this.#edit(memory)}
@@ -197,7 +198,8 @@ export class UaiMemoryListElement extends UmbLitElement {
                 @click=${() => this.#delete(memory)}
             >
                 <uui-icon name="icon-trash"></uui-icon>
-            </uui-button>`;
+            </uui-button>
+        </uui-action-bar>`;
     }
 
     #renderRow(memory: UaiMemoryModel) {
@@ -328,7 +330,7 @@ export class UaiMemoryListElement extends UmbLitElement {
                 background: var(--uui-color-surface-alt);
             }
             li.item {
-                padding-block: var(--uui-size-space-2);
+                padding-block: var(--uui-size-space-3);
                 display: grid;
                 grid-template-columns: 1fr auto;
                 column-gap: var(--uui-size-space-3);
@@ -339,12 +341,10 @@ export class UaiMemoryListElement extends UmbLitElement {
             }
             li.item .actions {
                 margin: calc(-1 * var(--uui-size-space-2)) 0;
-                display: flex;
-                --uui-button-padding-left-factor: 0.75;
-                --uui-button-padding-right-factor: 0.75;
             }
             li.item .meta {
                 grid-column: 1 / -1;
+                margin-top: var(--uui-size-space-1);
                 display: flex;
                 flex-wrap: wrap;
                 align-items: center;

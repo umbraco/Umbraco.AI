@@ -13,6 +13,9 @@ public class AlibabaEmbeddingCapability(AlibabaProvider provider) : AIEmbeddingC
 {
     private const string DefaultEmbeddingModel = "text-embedding-v4";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultEmbeddingModel;
+
     private new AlibabaProvider Provider => (AlibabaProvider)base.Provider;
 
     /// <summary>

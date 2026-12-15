@@ -12,6 +12,9 @@ namespace Umbraco.AI.OpenAI;
 public class OpenAIEmbeddingCapability(OpenAIProvider provider) : AIEmbeddingCapabilityBase<OpenAIProviderSettings>(provider)
 {
     private const string DefaultEmbeddingModel = "text-embedding-3-small";
+
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultEmbeddingModel;
     
     private new OpenAIProvider Provider => (OpenAIProvider)base.Provider;
 

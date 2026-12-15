@@ -14,6 +14,7 @@ cd "$REPO_ROOT" || exit 1
 # Parse arguments
 SKIP_TEMPLATE_INSTALL=false
 FORCE=false
+WITH_DEPLOY=false
 
 while [[ $# -gt 0 ]]; do
     case $1 in
@@ -25,12 +26,17 @@ while [[ $# -gt 0 ]]; do
             FORCE=true
             shift
             ;;
+        --with-deploy|-d)
+            WITH_DEPLOY=true
+            shift
+            ;;
         --help|-h)
             echo "Usage: $0 [OPTIONS]"
             echo ""
             echo "Options:"
             echo "  -s, --skip-template-install  Skip reinstalling Umbraco.Templates"
             echo "  -f, --force                  Recreate demo if it already exists"
+            echo "  -d, --with-deploy            Add Umbraco Deploy and the three AI Deploy add-ons to the site"
             echo "  -h, --help                   Show this help message"
             exit 0
             ;;
@@ -214,6 +220,10 @@ else
     dotnet add package Clean
 fi
 dotnet add package Umbraco.Automate --version "${VERSION_MAJOR}.*-*"
+if [ "$WITH_DEPLOY" = true ]; then
+    echo "Installing Umbraco Deploy (OnPrem)..."
+    dotnet add package Umbraco.Deploy.OnPrem --version "${VERSION_MAJOR}.*-*"
+fi
 popd > /dev/null
 
 # Step 3.3: Set fixed port for consistent development
@@ -480,6 +490,15 @@ fi
 # Automate add-on (single project — no Startup separation)
 if [ -f "Umbraco.AI.Automate/src/Umbraco.AI.Automate/Umbraco.AI.Automate.csproj" ]; then
     dotnet add "$DEMO_PROJECT" reference "Umbraco.AI.Automate/src/Umbraco.AI.Automate/Umbraco.AI.Automate.csproj"
+fi
+
+# Deploy add-ons (opt-in with --with-deploy: they need the Umbraco.Deploy.OnPrem package added above)
+if [ "$WITH_DEPLOY" = true ]; then
+    for product in Umbraco.AI.Deploy Umbraco.AI.Prompt.Deploy Umbraco.AI.Agent.Deploy; do
+        if [ -f "$product/src/$product/$product.csproj" ]; then
+            dotnet add "$DEMO_PROJECT" reference "$product/src/$product/$product.csproj"
+        fi
+    done
 fi
 
 echo ""

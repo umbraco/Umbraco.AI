@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Prompt will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.0.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Prompt@19.0.0...Umbraco.AI.Prompt@19.0.1) (2026-12-14)
+
+### fix
+
+* **prompt:** Show an exact match first in the Availability property and document type pickers, closes [#873](https://github.com/umbraco/Umbraco.AI/issues/873)
+
 ## [19.0.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Prompt@19.0.0-rc.1...Umbraco.AI.Prompt@19.0.0) (2026-12-10)
 
 ### ⚠ BREAKING CHANGES

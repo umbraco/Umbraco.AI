@@ -39,7 +39,10 @@ public class AnthropicChatCapability(
     {
     }
 
-    private const string DefaultChatModel = "claude-sonnet-4-20250514";
+    private const string DefaultChatModel = "claude-sonnet-5-5";
+
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
 
     /// <summary>
     /// The max-tokens value sent when the profile sets none, capped at the model's reported limit.

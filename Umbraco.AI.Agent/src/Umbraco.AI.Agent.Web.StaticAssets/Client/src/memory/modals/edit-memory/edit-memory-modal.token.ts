@@ -5,9 +5,9 @@ export interface UaiEditMemoryModalData {
     memory: UaiMemoryModel;
     /** Where the memory lives, e.g. "the Spring rebrand project". Left out of the "Saved by" line when empty. */
     location?: string;
-    /** The name of where the memory is kept now, e.g. "About you", shown first in the "Kept in" field. */
+    /** Who uses the memory now, e.g. "Every agent", shown first in the "Used by" field. */
     currentPlace?: string;
-    /** Other places it can move to. The "Kept in" field shows only when there are some. */
+    /** Other places it can move to. The "Used by" field shows only when there are some. */
     moveOptions?: UaiMemoryMoveOption[];
 }
 

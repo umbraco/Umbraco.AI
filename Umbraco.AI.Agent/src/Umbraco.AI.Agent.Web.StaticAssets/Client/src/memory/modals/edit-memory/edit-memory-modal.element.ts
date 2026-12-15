@@ -80,10 +80,10 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
         this.modalContext?.reject();
     }
 
-    #renderKeptIn() {
+    #renderUsedBy() {
         const options = this.data?.moveOptions ?? [];
         if (options.length === 0) return nothing;
-        const label = this.localize.term("uaiMemory_keptIn");
+        const label = this.localize.term("uaiMemory_usedBy");
         const selectOptions = [
             { name: this.data?.currentPlace ?? "", value: "-1", selected: this._moveTo === -1 },
             ...options.map((option, index) => ({
@@ -92,15 +92,10 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
                 selected: this._moveTo === index,
             })),
         ];
-        return html`<umb-property-layout
-            orientation="vertical"
-            label=${label}
-            description=${this.localize.term("uaiMemory_keptInDescription")}
-            ?invalid=${!!this._moveError}
-        >
+        return html`<umb-property-layout orientation="vertical" label=${label} ?invalid=${!!this._moveError}>
             <div slot="editor" class="editor">
                 <uui-select
-                    id="kept-in"
+                    id="used-by"
                     label=${label}
                     .options=${selectOptions}
                     @change=${(e: Event) => {
@@ -166,7 +161,7 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
                         @input=${(e: Event) => (this._expiresOn = (e.target as HTMLInputElement).value)}
                     ></uui-input>
                 </umb-property-layout>
-                ${this.#renderKeptIn()}
+                ${this.#renderUsedBy()}
                 <uui-button
                     slot="actions"
                     label=${this.localize.term("general_cancel")}

@@ -127,6 +127,16 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
         return data;
     }
 
+    /**
+     * The name of a move target. The two personal layers have no name of their own, so they use this
+     * browser's wording, and a note saved before a rename still shows the current one. Projects, chats
+     * and custom layers keep the name the server sent (a project's title, say).
+     */
+    protected targetLabel(target: { spaceType: string; label: string }): string {
+        const personal = ["user", "user-agent"];
+        return personal.includes(target.spaceType.toLowerCase()) ? this.layerLabel(target.spaceType) : target.label;
+    }
+
     /** "About you", "project memory" and so on, for where a memory lives. */
     protected layerLabel(spaceType?: string): string {
         switch ((spaceType ?? "").toLowerCase()) {

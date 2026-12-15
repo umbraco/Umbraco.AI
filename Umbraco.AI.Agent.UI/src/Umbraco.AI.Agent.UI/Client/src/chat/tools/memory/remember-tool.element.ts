@@ -13,8 +13,10 @@ import {
 interface RememberResult {
     status?: string;
     memory?: unknown;
+    /** English, for the model. The note shows `reasonCode` through its translation files instead. */
     reason?: string;
-    moveTarget?: UaiMemoryMoveTargetModel & { label: string };
+    reasonCode?: string;
+    moveTarget?: UaiMemoryMoveTargetModel & { label?: string | null };
 }
 
 /** The note the `remember` tool leaves in the chat: saved, learned, updated, held or not saved. */
@@ -87,7 +89,9 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
         }
 
         if (result.status === "not_saved" || !original) {
-            const reason = result.reason === "secret" ? t("uaiMemoryNote_reasonSecret") : result.reason;
+            const reason = this.notSavedReason(
+                result.reasonCode ?? (result.reason === "secret" ? "secret" : undefined),
+            );
             return { variant: "not-saved", icon: "icon-block", label: t("uaiMemoryNote_notSaved"), text: reason };
         }
 

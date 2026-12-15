@@ -40,11 +40,15 @@ internal sealed record AIMemoryToolMemory(
 /// <summary>
 /// The other layer a memory could be moved to, for the note's Move button.
 /// </summary>
+/// <remarks>
+/// <c>Label</c> is only a space's own name (a project's title, say). The note names the built-in layers from its
+/// translation files, so the server never sends fixed English for the screen.
+/// </remarks>
 internal sealed record AIMemoryMoveTarget(
     string SpaceType,
     Guid SpaceKey,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] Guid? AgentId,
-    string Label);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Label);
 
 /// <summary>
 /// What <c>remember</c> answers with.
@@ -53,7 +57,8 @@ internal sealed record AIRememberResult(
     string Status,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AIMemoryToolMemory? Memory = null,
     [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? Reason = null,
-    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AIMemoryMoveTarget? MoveTarget = null);
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] AIMemoryMoveTarget? MoveTarget = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] string? ReasonCode = null);
 
 /// <summary>
 /// What <c>forget</c> answers with.

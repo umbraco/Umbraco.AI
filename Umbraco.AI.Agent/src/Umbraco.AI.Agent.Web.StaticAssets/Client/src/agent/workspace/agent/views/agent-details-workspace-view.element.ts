@@ -336,6 +336,7 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                         label=${this.localize.term("uaiAgent_includePersonalContext")}
                         .checked=${config.includePersonalContext}
                         @change=${this.#onIncludePersonalContextChange}
+                        ><span></span
                     ></uui-toggle>
                 </div>
             </umb-property-layout>

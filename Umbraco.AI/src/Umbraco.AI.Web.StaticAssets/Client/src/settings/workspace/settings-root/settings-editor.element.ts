@@ -244,6 +244,7 @@ export class UaiSettingsEditorElement extends UmbLitElement {
                             label=${this.localize.term("uaiSettings_personalContextLabel")}
                             .checked=${this._model?.personalContextEnabled ?? true}
                             @change=${this.#onPersonalContextEnabledChange}
+                            ><span></span
                         ></uui-toggle>
                     </div>
                 </umb-property-layout>

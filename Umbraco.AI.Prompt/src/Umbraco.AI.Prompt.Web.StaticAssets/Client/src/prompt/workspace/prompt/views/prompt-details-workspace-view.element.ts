@@ -224,6 +224,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                         label=${this.localize.term("uaiPrompt_includePersonalContext")}
                         ?checked=${this._model.includePersonalContext}
                         @change=${this.#onIncludePersonalContextChange}
+                        ><span></span
                     ></uui-toggle>
                 </umb-property-layout>
 

@@ -6,6 +6,7 @@ export {
     UAI_MEMORY_UPDATED_EVENT,
     UAI_MEMORY_DELETED_EVENT,
     UAI_MEMORY_KEEP_FAILED_EVENT,
+    UAI_MEMORY_CHANGED_EVENT,
 } from "./components/memory-list.events.js";
 // Type only: the element registers through internal-components, so a consumer uses the <uai-memory-list> tag.
 export type { UaiMemoryListElement } from "./components/memory-list.element.js";

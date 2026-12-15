@@ -1,7 +1,13 @@
 import { css, html, nothing, property, state } from "@umbraco-cms/backoffice/external/lit";
 import type { TemplateResult } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
-import { getProblemMessage, isMemoryNotFound, memoryHoldReasonKey, UaiMemoryRepository } from "@umbraco-ai/agent";
+import {
+    getProblemMessage,
+    isMemoryNotFound,
+    memoryHoldReasonKey,
+    UAI_MEMORY_CHANGED_EVENT,
+    UaiMemoryRepository,
+} from "@umbraco-ai/agent";
 import type { UaiMemoryModel } from "@umbraco-ai/agent";
 import type { UaiAgentToolElementProps, UaiAgentToolStatus } from "../../types/tool.types.js";
 
@@ -98,6 +104,7 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
         if (changed.has("result") && id && id !== this.#refreshedFor) {
             this.#refreshedFor = id;
             void this.#refresh(id);
+            this.#announceChange();
         }
     }
 
@@ -124,7 +131,13 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
             this._error = getProblemMessage(error) ?? this.localize.term("uaiMemoryNote_actionFailed");
             return undefined;
         }
+        this.#announceChange();
         return data;
+    }
+
+    // Lets lists outside the chat (a shared chat's side panel) load their memories again.
+    #announceChange() {
+        window.dispatchEvent(new CustomEvent(UAI_MEMORY_CHANGED_EVENT));
     }
 
     /**

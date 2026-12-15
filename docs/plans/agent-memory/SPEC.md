@@ -191,10 +191,17 @@ unattended (R2).
   but kept for 7 days so Undo can bring them back.
 - When the new memory is held, the replaced ones stay active until someone clicks Keep. A
   poisoned save can't wipe out clean memories.
-- Returns `{ status: "saved" | "held" | "not_saved", memory?, reason?, moveTarget? }`.
-- `moveTarget` is the other layer (`{ spaceType, spaceKey, agentId?, label }`), for the Move
-  button. It's left out when the other layer is "about you" and the agent's mode is `Work` or
-  the user's personal switch is off, so no Move button shows.
+- Returns `{ status: "saved" | "held" | "not_saved", memory?, reason?, reasonCode?, moveTarget? }`.
+- `reason` is English for the model. `reasonCode` is what the chat note looks up in its
+  translation files: `empty-text`, `text-too-long`, `full`, `lesson-in-about-you`,
+  `about-you-not-allowed`, `invalid-replaces`, `cancelled`, `memory-held`, `failed`, plus
+  `invalid-call`, `no-space`, and the save checks' own codes such as `secret`.
+- `moveTarget` is the other layer (`{ spaceType, spaceKey, agentId?, label? }`), for the Move
+  button. `label` is only a space's own display name, so it's left out for "about you" and
+  "you + this agent", which the note words itself. For an "about you" target, `agentId` is the
+  run's agent, because the move needs an agent whose mode allows it. The target is left out when
+  the other layer is "about you" and the agent's mode is `Work` or the user's personal switch is
+  off, so no Move button shows.
 
 **`forget`** `{ id }` (short id)
 - Short ids are at least 8 characters, longer only where two of the run's memories would

@@ -113,6 +113,11 @@ public class EditAMemoryTests
         public void Update_ReturnsBadRequest() => _result.ShouldBeOfType<BadRequestObjectResult>();
 
         [Fact]
+        public void Update_CarriesTheSecretOperationStatus()
+            => _result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBeOfType<ProblemDetails>()
+                .Extensions["operationStatus"].ShouldBe("SecretRefused");
+
+        [Fact]
         public void Update_KeepsTheOldText() => _harness.Repository.Find(_memory.Id)!.Text.ShouldBe("old text");
     }
 

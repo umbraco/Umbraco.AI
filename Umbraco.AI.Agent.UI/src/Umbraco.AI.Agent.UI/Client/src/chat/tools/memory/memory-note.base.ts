@@ -2,8 +2,8 @@ import { css, html, nothing, property, state } from "@umbraco-cms/backoffice/ext
 import type { TemplateResult } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import {
-    getProblemMessage,
     isMemoryNotFound,
+    memoryErrorKey,
     memoryHoldReasonKey,
     UAI_MEMORY_CHANGED_EVENT,
     UaiMemoryRepository,
@@ -93,18 +93,22 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
     @state() protected _gone = false;
 
     #refreshedFor?: string;
+    /** Set once this note has been seen not complete: it is being saved live, not reopened from history. */
+    #sawIncomplete = false;
 
     protected abstract readonly toolMemory: UaiMemoryToolMemory | undefined;
     protected abstract buildView(): UaiMemoryNoteView;
 
     override updated(changed: Map<string, unknown>) {
         super.updated(changed);
+        if (this.status !== "complete") this.#sawIncomplete = true;
         // A note mounted from history (or just completed) reads the memory's state now, not at save time.
         const id = this.toolMemory?.id;
         if (changed.has("result") && id && id !== this.#refreshedFor) {
             this.#refreshedFor = id;
             void this.#refresh(id);
-            this.#announceChange();
+            // Only a save that finished in this session is news. Reopening a chat must not reload every list.
+            if (this.#sawIncomplete && this.status === "complete") this.#announceChange();
         }
     }
 
@@ -128,7 +132,7 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
         const { data, error } = await call();
         this._busy = false;
         if (error || data === undefined) {
-            this._error = getProblemMessage(error) ?? this.localize.term("uaiMemoryNote_actionFailed");
+            this._error = this.localize.term(memoryErrorKey(error, "uaiMemoryNote_actionFailed"));
             return undefined;
         }
         this.#announceChange();

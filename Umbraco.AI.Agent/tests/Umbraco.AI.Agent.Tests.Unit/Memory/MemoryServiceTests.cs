@@ -50,6 +50,42 @@ public class MemoryServiceTests
             => (await _harness.Service.UpdateMemoryAsync(_before.Id, "x", null, Guid.NewGuid())).Status.ShouldBe(AIMemoryOperationStatus.NotFound);
     }
 
+    public class GivenAnEditThatLooksLikeASecret
+    {
+        private readonly MemoryServiceHarness _harness = new();
+        private readonly AIMemory _before;
+        private readonly Umbraco.Cms.Core.Attempt<AIMemory?, AIMemoryOperationStatus> _result;
+
+        public GivenAnEditThatLooksLikeASecret()
+        {
+            _before = _harness.Repository.Seed(_harness.PrivateSpace, text: "old text");
+            _result = _harness.Service.UpdateMemoryAsync(_before.Id, "sk-" + new string('a', 40), null, _harness.UserKey)
+                .GetAwaiter().GetResult();
+        }
+
+        [Fact]
+        public void Edit_IsRefusedAsASecret() => _result.Status.ShouldBe(AIMemoryOperationStatus.SecretRefused);
+
+        [Fact]
+        public void Edit_KeepsTheOldText() => _harness.Repository.Find(_before.Id)!.Text.ShouldBe("old text");
+    }
+
+    public class GivenAnEditAnotherCheckRefuses
+    {
+        private readonly MemoryServiceHarness _harness = new();
+
+        [Fact]
+        public async Task Edit_IsRefusedAndNotSaved()
+        {
+            _harness.AddSaveCheck(new FixedSaveCheck(AIMemorySaveCheckResult.NotSaved(AIMemoryHoldReasons.InstructionLike)));
+            var before = _harness.Repository.Seed(_harness.PrivateSpace, text: "old text");
+
+            var result = await _harness.Service.UpdateMemoryAsync(before.Id, "fine text", null, _harness.UserKey);
+
+            (result.Status, _harness.Repository.Find(before.Id)!.Text).ShouldBe((AIMemoryOperationStatus.SaveRefused, "old text"));
+        }
+    }
+
     public class GivenMemoriesInEveryStatus
     {
         private readonly MemoryServiceHarness _harness = new();

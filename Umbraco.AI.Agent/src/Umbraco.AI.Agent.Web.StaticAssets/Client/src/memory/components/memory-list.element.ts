@@ -249,9 +249,9 @@ export class UaiMemoryListElement extends UmbLitElement {
     #renderStackedItem(memory: UaiMemoryModel) {
         const until = formatMemoryExpiry(memory.expiresAt);
         const details = [
-            until ? `${this.localize.term("uaiMemory_until")} ${until}` : "",
+            until ? this.localize.term("uaiMemory_untilDate", until) : "",
             this.hideSavedBy ? "" : (memory.savedBy?.name ?? this.localize.term("uaiMemory_deletedUser")),
-            `${this.localize.term("uaiMemory_saved")} ${formatMemoryDate(memory.dateCreated)}`,
+            this.localize.term("uaiMemory_savedOn", formatMemoryDate(memory.dateCreated)),
         ].filter(Boolean);
         return html`<li class="item">
             <div class="text">${memory.text}</div>

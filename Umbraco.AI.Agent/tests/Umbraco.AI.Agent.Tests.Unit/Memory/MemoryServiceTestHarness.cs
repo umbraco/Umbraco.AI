@@ -132,6 +132,7 @@ internal sealed class FakeAIMemoryRepository : IAIMemoryRepository
 internal sealed class MemoryServiceHarness
 {
     private readonly Mock<IEventAggregator> _events = new();
+    private readonly List<IAIMemorySaveCheck> _saveChecks = [new AIMemoryRulesCheck()];
 
     public MemoryServiceHarness(params IAIMemorySpaceResolver[] extraResolvers)
     {
@@ -148,12 +149,15 @@ internal sealed class MemoryServiceHarness
                     new AIMemoryInputs(mode, true, Policy, PersonalSwitchOn));
             });
 
-        Service = new AIMemoryService(Repository, resolvers, effective.Object, _events.Object);
+        Service = new AIMemoryService(Repository, resolvers, effective.Object, _events.Object, new AIMemorySaveCheckCollection(() => _saveChecks));
     }
 
     public FakeAIMemoryRepository Repository { get; } = new();
 
     public AIMemoryService Service { get; }
+
+    /// <summary>Adds a check after the rules, as the Decision check does.</summary>
+    public void AddSaveCheck(IAIMemorySaveCheck check) => _saveChecks.Add(check);
 
     public bool PersonalSwitchOn { get; set; } = true;
 

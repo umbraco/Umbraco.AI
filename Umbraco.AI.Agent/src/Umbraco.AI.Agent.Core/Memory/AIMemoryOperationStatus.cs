@@ -64,5 +64,20 @@ public enum AIMemoryOperationStatus
     /// <summary>
     /// The user's personal memory switch couldn't be stored.
     /// </summary>
-    PreferenceNotSaved
+    PreferenceNotSaved,
+
+    /// <summary>
+    /// An edited text looks like a secret, such as a password or key, and memories can't hold those.
+    /// </summary>
+    SecretRefused,
+
+    /// <summary>
+    /// A save check refused an edited text for a reason other than a secret.
+    /// </summary>
+    SaveRefused,
+
+    /// <summary>
+    /// Memory is switched off for the agent a memory was to move to.
+    /// </summary>
+    AgentMemoryOff
 }

@@ -46,7 +46,7 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
         );
         if (!moved) return;
         this._memory = moved;
-        this._movedTo = target.label;
+        this._movedTo = this.targetLabel(target);
     }
 
     /** Undo and Discard both delete the memory; only the word on the note differs. */
@@ -145,7 +145,7 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
         const buttons: UaiMemoryNoteButton[] = [];
         const target = result.moveTarget;
         if (target && !lesson && !this._movedTo && sameLayer(memory, original)) {
-            buttons.push({ label: t("uaiMemoryNote_moveTo", target.label), onClick: () => this.#move() });
+            buttons.push({ label: t("uaiMemoryNote_moveTo", this.targetLabel(target)), onClick: () => this.#move() });
         }
         buttons.push(this.undoButton(() => this.#remove("removed")));
 

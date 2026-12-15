@@ -11,6 +11,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 * **core:** Declare default model so unsupported settings are removed ([5a84bdc](https://github.com/umbraco/Umbraco.AI/commit/5a84bdc38ac0d120c55de4fa33a9819805fb5baa))
 
+### fix
+
+* **core:** Add a typed name that matches a suggestion when clicking away from a picker, and flag one that matches none, closes [#873](https://github.com/umbraco/Umbraco.AI/issues/873)
+
 ## [19.0.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@19.0.0-rc.1...Umbraco.AI@19.0.0) (2026-12-10)
 
 ### ⚠ BREAKING CHANGES

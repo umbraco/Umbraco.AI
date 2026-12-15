@@ -232,7 +232,8 @@ export class UaiChatMessageElement extends UmbLitElement {
         return html`
             <div class="message ${this.message.role}">
                 <div class="message-content">
-                    ${this.#renderAgentAttribution()} ${this.#renderContent()} ${this.#renderToolCalls()} ${this.#renderActions()}
+                    ${this.#renderAgentAttribution()} ${this.#renderContent()} ${this.#renderToolCalls()}
+                    ${this.#renderActions()}
                 </div>
             </div>
         `;
@@ -333,6 +334,43 @@ export class UaiChatMessageElement extends UmbLitElement {
         .markdown-content h1 {
             font-size: 1.4em;
             line-height: 1.2;
+        }
+
+        /* A wide table scrolls sideways inside the message instead of stretching it. */
+        .markdown-content table {
+            display: block;
+            max-width: 100%;
+            width: max-content;
+            overflow-x: auto;
+            margin: var(--uui-size-space-3) 0;
+            border: 1px solid var(--uui-color-border);
+            border-radius: var(--uui-border-radius);
+            border-spacing: 0;
+            background: var(--uui-color-surface);
+            font-size: 0.95em;
+        }
+
+        .markdown-content th,
+        .markdown-content td {
+            padding: var(--uui-size-space-2) var(--uui-size-space-3);
+            vertical-align: top;
+        }
+
+        /* Keep the column alignment markdown asks for (:---: and ---:). */
+        .markdown-content th:not([align]),
+        .markdown-content td:not([align]) {
+            text-align: left;
+        }
+
+        .markdown-content th {
+            background: var(--uui-color-surface-alt);
+            border-bottom: 1px solid var(--uui-color-border);
+            font-weight: 700;
+            white-space: nowrap;
+        }
+
+        .markdown-content tbody tr + tr td {
+            border-top: 1px solid var(--uui-color-divider);
         }
 
         .attachments {

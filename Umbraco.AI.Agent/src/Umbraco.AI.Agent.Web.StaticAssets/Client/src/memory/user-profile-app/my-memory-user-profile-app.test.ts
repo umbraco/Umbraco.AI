@@ -321,9 +321,10 @@ describe("Feature: the Agent package adds its pieces to the user profile", () =>
         });
     });
 
-    it("registers the memory table as its own user profile app below core's Your AI app", () => {
+    it("registers the memory table as its own user profile app after core's Your AI app and the CMS apps", () => {
         const app = memoryManifests.find((m) => m.type === "userProfileApp") as unknown as { weight: number };
         expect(app).toBeDefined();
-        expect(app.weight).toBeLessThan(200);
+        expect(app.weight).toBeLessThan(20);
+        expect(app.weight).toBeLessThan(100);
     });
 });

@@ -145,9 +145,20 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
      * browser's wording, and a note saved before a rename still shows the current one. Projects, chats
      * and custom layers keep the name the server sent (a project's title, say).
      */
-    protected targetLabel(target: { spaceType: string; label: string }): string {
+    protected targetLabel(target: { spaceType: string; label?: string | null }): string {
         const personal = ["user", "user-agent"];
-        return personal.includes(target.spaceType.toLowerCase()) ? this.layerLabel(target.spaceType) : target.label;
+        if (personal.includes(target.spaceType.toLowerCase())) return this.layerLabel(target.spaceType);
+        return target.label ?? this.layerLabel(target.spaceType);
+    }
+
+    /** Why a save failed, from the tool's reason code. An unknown code shows no reason, only "Not saved". */
+    protected notSavedReason(code?: string): string | undefined {
+        if (!code) return undefined;
+        const hold = memoryHoldReasonKey(code);
+        if (hold) return this.localize.term(hold);
+        const key = `uaiMemoryNote_reason${code.replace(/(^|-)(\w)/g, (_, __, c: string) => c.toUpperCase())}`;
+        const text = this.localize.term(key);
+        return text === key ? undefined : text;
     }
 
     /** "About you", "project memory" and so on, for where a memory lives. */

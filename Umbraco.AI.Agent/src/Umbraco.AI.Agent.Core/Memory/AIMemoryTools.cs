@@ -82,12 +82,12 @@ internal sealed class AIMemoryTools
 
         if (layer == AboutYouLayer && !_run.AboutYouAllowed)
         {
-            return NotSaved("'about you' memory isn't available for this agent or user; use layer 'space'");
+            return NotSaved("'about you' memory isn't available for this agent or user; use layer 'space'", "about-you-not-allowed");
         }
 
         if (space is null)
         {
-            return NotSaved("this chat has no memory space");
+            return NotSaved("this chat has no memory space", "no-space");
         }
 
         if (!TryParseKind(kind, out var memoryKind))
@@ -97,7 +97,7 @@ internal sealed class AIMemoryTools
 
         if (memoryKind == AIMemoryKind.Lesson && layer == AboutYouLayer)
         {
-            return NotSaved(ReasonFor(AIMemoryOperationStatus.LessonInAboutYou));
+            return NotSaved(AIMemoryOperationStatus.LessonInAboutYou);
         }
 
         if (!TryParseExpires(expires, out var expiresAt))
@@ -108,12 +108,12 @@ internal sealed class AIMemoryTools
         // Refuse text the service would refuse anyway, before a check (which may call a model) runs.
         if (string.IsNullOrWhiteSpace(text))
         {
-            return NotSaved(ReasonFor(AIMemoryOperationStatus.EmptyText));
+            return NotSaved(AIMemoryOperationStatus.EmptyText);
         }
 
         if (text.Trim().Length > AIMemoryLimits.MaxTextLength)
         {
-            return NotSaved(ReasonFor(AIMemoryOperationStatus.TextTooLong));
+            return NotSaved(AIMemoryOperationStatus.TextTooLong);
         }
 
         var map = new AIShortIdMap(_run.VisibleMemories.Select(m => m.Id));
@@ -142,7 +142,7 @@ internal sealed class AIMemoryTools
             cancellationToken).ConfigureAwait(false);
         if (check.Outcome == AIMemorySaveCheckOutcome.NotSaved)
         {
-            return NotSaved(check.Reason ?? "the text can't be saved");
+            return NotSaved(check.Reason ?? "the text can't be saved", check.Reason);
         }
 
         var held = check.Outcome == AIMemorySaveCheckOutcome.Held;
@@ -161,7 +161,7 @@ internal sealed class AIMemoryTools
 
         if (!saved.Success || saved.Result is null)
         {
-            return NotSaved(ReasonFor(saved.Status));
+            return NotSaved(saved.Status);
         }
 
         var memory = saved.Result;
@@ -233,14 +233,35 @@ internal sealed class AIMemoryTools
         }
 
         return _run.AboutYouAllowed
-            ? new AIMemoryMoveTarget(_run.AboutYouSpace.SpaceType, _run.AboutYouSpace.SpaceKey, _run.AgentId, "Personal memory")
+            ? new AIMemoryMoveTarget(_run.AboutYouSpace.SpaceType, _run.AboutYouSpace.SpaceKey, _run.AgentId, null)
             : null;
     }
 
-    private static string LabelFor(AIMemorySpace space)
-        => space.DisplayName ?? (space.SpaceType == AIMemorySpaceTypes.UserAgent ? "Agent memory" : "This space");
+    // Only a space's own name; the note words the built-in layers itself.
+    private static string? LabelFor(AIMemorySpace space) => space.DisplayName;
 
-    private static AIRememberResult NotSaved(string reason) => new(AIMemoryToolStatuses.NotSaved, Reason: reason);
+    // A call the model got wrong (a bad layer or date). The note just says it wasn't saved.
+    private static AIRememberResult NotSaved(string reason) => NotSaved(reason, "invalid-call");
+
+    // Reason is English for the model; ReasonCode is what the note looks up in its translation files.
+    private static AIRememberResult NotSaved(string reason, string? code)
+        => new(AIMemoryToolStatuses.NotSaved, Reason: reason, ReasonCode: code);
+
+    private static AIRememberResult NotSaved(AIMemoryOperationStatus status)
+        => NotSaved(ReasonFor(status), CodeFor(status));
+
+    private static string CodeFor(AIMemoryOperationStatus status) => status switch
+    {
+        AIMemoryOperationStatus.EmptyText => "empty-text",
+        AIMemoryOperationStatus.TextTooLong => "text-too-long",
+        AIMemoryOperationStatus.Full => "full",
+        AIMemoryOperationStatus.LessonInAboutYou => "lesson-in-about-you",
+        AIMemoryOperationStatus.AboutYouNotAllowed => "about-you-not-allowed",
+        AIMemoryOperationStatus.InvalidReplaces => "invalid-replaces",
+        AIMemoryOperationStatus.Cancelled => "cancelled",
+        AIMemoryOperationStatus.MemoryHeld => "memory-held",
+        _ => "failed"
+    };
 
     private static bool TryParseKind(string? kind, out AIMemoryKind result)
     {

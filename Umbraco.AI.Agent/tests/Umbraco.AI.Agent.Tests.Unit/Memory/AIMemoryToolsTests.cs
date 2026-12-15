@@ -55,6 +55,15 @@ public class AIMemoryToolsTests
             result.GetProperty("moveTarget").GetProperty("spaceType").GetString().ShouldBe(AIMemorySpaceTypes.User);
         }
 
+        // A chat or project memory has no agent of its own; the server needs one to check the mode allows "about you".
+        [Fact]
+        public async Task RememberToTheSpace_SendsTheRunsAgentWithTheAboutYouMoveTarget()
+        {
+            var result = await _harness.CallAsync("remember", new { text = "Likes tea", layer = "space" });
+
+            result.GetProperty("moveTarget").GetProperty("agentId").GetGuid().ShouldBe(_harness.Memory.PrivateSpace.AgentId!.Value);
+        }
+
         [Fact]
         public async Task RememberToAboutYou_OffersTheSpaceAsTheMoveTarget()
         {

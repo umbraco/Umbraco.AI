@@ -38,7 +38,7 @@ export default {
         merged: (count: number) => `merged ${count}`,
         moveTo: (layer: string) => `Move to ${layer}`,
         keep: "Keep",
-        layerUser: "About you",
+        layerUser: "personal memory",
         layerUserAgent: "agent memory",
         layerProject: "project memory",
         layerConversation: "this chat's memory",

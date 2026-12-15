@@ -166,6 +166,7 @@ internal sealed class AIMemoryContextProvider : AIContextProvider
         var run = new AIMemoryToolsRun
         {
             UserKey = user,
+            AgentId = _agentId,
             Space = space,
             AboutYouAllowed = effective.UsesAboutYou,
             VisibleMemories = visible,

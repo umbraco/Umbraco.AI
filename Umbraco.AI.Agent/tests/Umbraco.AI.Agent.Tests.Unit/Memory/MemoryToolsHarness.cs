@@ -51,6 +51,7 @@ internal sealed class MemoryToolsHarness
         Run = new AIMemoryToolsRun
         {
             UserKey = Memory.UserKey,
+            AgentId = (space ?? Memory.PrivateSpace).AgentId,
             Space = space ?? Memory.PrivateSpace,
             AboutYouAllowed = aboutYouAllowed,
             MemoryBlockResourceId = memoryBlockResourceId

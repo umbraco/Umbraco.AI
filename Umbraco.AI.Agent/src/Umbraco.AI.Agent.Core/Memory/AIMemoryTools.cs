@@ -221,6 +221,8 @@ internal sealed class AIMemoryTools
     }
 
     // The other layer, so the note can offer Move. None when that layer is "about you" and it isn't allowed.
+    // A move into "about you" carries the run's agent: a chat or project memory has none of its own, and the
+    // server needs one to check the agent's mode allows "about you".
     private AIMemoryMoveTarget? MoveTargetFor(string layer)
     {
         if (layer == AboutYouLayer)
@@ -231,7 +233,7 @@ internal sealed class AIMemoryTools
         }
 
         return _run.AboutYouAllowed
-            ? new AIMemoryMoveTarget(_run.AboutYouSpace.SpaceType, _run.AboutYouSpace.SpaceKey, null, "About you")
+            ? new AIMemoryMoveTarget(_run.AboutYouSpace.SpaceType, _run.AboutYouSpace.SpaceKey, _run.AgentId, "Personal memory")
             : null;
     }
 

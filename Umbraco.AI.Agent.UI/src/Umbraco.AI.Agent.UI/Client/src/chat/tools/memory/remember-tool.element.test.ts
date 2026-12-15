@@ -114,14 +114,14 @@ afterEach(() => {
 });
 
 describe("Feature: remember tool note", () => {
-    describe("Scenario: a fact saved to About you", () => {
+    describe("Scenario: a fact saved to personal memory", () => {
         beforeEach(async () => {
             await render({ status: "saved", memory: baseMemory, moveTarget });
         });
 
         // AC1
-        it("reads Saved to About you", () => {
-            expect(text(el)).toContain("Saved to About you");
+        it("reads Saved to personal memory", () => {
+            expect(text(el)).toContain("Saved to personal memory");
         });
 
         // AC1
@@ -188,7 +188,7 @@ describe("Feature: remember tool note", () => {
 
         // AC4
         it("reads Updated <layer> with the text", () => {
-            expect(text(el)).toContain(`Updated About you: ${memoryText}`);
+            expect(text(el)).toContain(`Updated personal memory: ${memoryText}`);
         });
 
         // AC4
@@ -295,7 +295,7 @@ describe("Feature: remember tool note", () => {
         });
 
         it("becomes a saved note", () => {
-            expect(text(el)).toContain("Saved to About you");
+            expect(text(el)).toContain("Saved to personal memory");
         });
     });
 

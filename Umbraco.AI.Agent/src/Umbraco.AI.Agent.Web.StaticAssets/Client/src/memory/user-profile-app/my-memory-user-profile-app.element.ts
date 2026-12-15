@@ -80,6 +80,7 @@ export class UaiMyMemoryUserProfileAppElement extends UmbLitElement {
                     ? html`<p id="empty">${this.localize.term("uaiMemory_emptyState")}</p>`
                     : html`<uai-memory-list
                           .groups=${groups}
+                          stacked
                           hide-status
                           hide-saved-by
                           @uai-memory-updated=${this.#onUpdated}
@@ -103,6 +104,8 @@ export class UaiMyMemoryUserProfileAppElement extends UmbLitElement {
 
             uui-box {
                 --uui-box-default-padding: 0;
+                /* Clip the list's group bands to the box's rounded corners. */
+                overflow: hidden;
             }
 
             #empty {

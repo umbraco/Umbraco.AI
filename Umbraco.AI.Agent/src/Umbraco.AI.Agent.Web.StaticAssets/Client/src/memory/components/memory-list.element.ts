@@ -22,6 +22,7 @@ import type { UaiMemoryGroupModel, UaiMemoryModel } from "../types.js";
 /**
  * A table of memories in titled groups (a group with no headline is a plain list). Used for "Your AI"
  * (one group per space) and for a project's Memory tab (one group, read-only for people who can't edit).
+ * With `stacked`, each memory takes two lines instead of a row of columns, for narrow places.
  * Edit opens the edit dialog and Delete asks first; the list updates itself and fires an event for
  * the owner, which keeps the source of the data.
  */
@@ -42,6 +43,10 @@ export class UaiMemoryListElement extends UmbLitElement {
 
     @property({ type: Boolean, attribute: "hide-saved-by" })
     hideSavedBy = false;
+
+    /** Shows each memory as its text with a line of details under it, for narrow places such as the profile dialog. */
+    @property({ type: Boolean, reflect: true })
+    stacked = false;
 
     /** Where the memories live, e.g. "the Spring rebrand project", shown in the edit dialog. */
     @property({ attribute: false })
@@ -175,8 +180,27 @@ export class UaiMemoryListElement extends UmbLitElement {
         </uui-tag>`;
     }
 
-    #renderRow(memory: UaiMemoryModel) {
+    #renderActions(memory: UaiMemoryModel) {
         const actions = !this.readonly && memory.canEdit;
+        if (!actions) return nothing;
+        if (memory.status.toLowerCase() === "held") return this.#renderHeldActions(memory);
+        return html`<uui-button
+                compact
+                label=${`${this.localize.term("general_edit")}: ${memory.text}`}
+                @click=${() => this.#edit(memory)}
+            >
+                <uui-icon name="icon-edit"></uui-icon>
+            </uui-button>
+            <uui-button
+                compact
+                label=${`${this.localize.term("general_delete")}: ${memory.text}`}
+                @click=${() => this.#delete(memory)}
+            >
+                <uui-icon name="icon-trash"></uui-icon>
+            </uui-button>`;
+    }
+
+    #renderRow(memory: UaiMemoryModel) {
         return html`<tr>
             <td class="text">${memory.text}</td>
             <td>${this.#kind(memory)}</td>
@@ -186,32 +210,45 @@ export class UaiMemoryListElement extends UmbLitElement {
                 ? nothing
                 : html`<td>${memory.savedBy?.name ?? this.localize.term("uaiMemory_deletedUser")}</td>`}
             <td class="date">${formatMemoryDate(memory.dateCreated)}</td>
-            ${this.readonly
-                ? nothing
-                : html`<td class="actions">
-                      ${actions && memory.status.toLowerCase() === "held"
-                          ? this.#renderHeldActions(memory)
-                          : actions
-                            ? html`<uui-button
-                                      compact
-                                      label=${`${this.localize.term("general_edit")}: ${memory.text}`}
-                                      @click=${() => this.#edit(memory)}
-                                  >
-                                      <uui-icon name="icon-edit"></uui-icon>
-                                  </uui-button>
-                                  <uui-button
-                                      compact
-                                      label=${`${this.localize.term("general_delete")}: ${memory.text}`}
-                                      @click=${() => this.#delete(memory)}
-                                  >
-                                      <uui-icon name="icon-trash"></uui-icon>
-                                  </uui-button>`
-                            : nothing}
-                  </td>`}
+            ${this.readonly ? nothing : html`<td class="actions">${this.#renderActions(memory)}</td>`}
         </tr>`;
     }
 
+    #renderGroupHeadline(group: UaiMemoryGroupModel) {
+        return html`<strong>${group.headline}</strong>${group.note ? html` · <span>${group.note}</span>` : nothing}`;
+    }
+
+    #renderStackedItem(memory: UaiMemoryModel) {
+        const until = formatMemoryExpiry(memory.expiresAt);
+        const details = [
+            until ? `${this.localize.term("uaiMemory_until")} ${until}` : "",
+            this.hideSavedBy ? "" : (memory.savedBy?.name ?? this.localize.term("uaiMemory_deletedUser")),
+            `${this.localize.term("uaiMemory_saved")} ${formatMemoryDate(memory.dateCreated)}`,
+        ].filter(Boolean);
+        return html`<li class="item">
+            <div class="text">${memory.text}</div>
+            ${this.readonly ? nothing : html`<div class="actions">${this.#renderActions(memory)}</div>`}
+            <div class="meta">
+                <uui-tag look="secondary">${this.#kind(memory)}</uui-tag>
+                ${this.#showStatus ? this.#renderStatus(memory) : nothing}
+                <span>${details.join(" · ")}</span>
+            </div>
+        </li>`;
+    }
+
+    #renderStacked() {
+        return html`<ul>
+            ${this._groups.map(
+                (group) => html`
+                    ${group.headline ? html`<li class="group">${this.#renderGroupHeadline(group)}</li>` : nothing}
+                    ${group.memories.map((memory) => this.#renderStackedItem(memory))}
+                `,
+            )}
+        </ul>`;
+    }
+
     override render() {
+        if (this.stacked) return this.#renderStacked();
         const columns = 4 + (this.#showStatus ? 1 : 0) + (this.hideSavedBy ? 0 : 1) + (this.readonly ? 0 : 1);
         return html`<table>
             <thead>
@@ -230,11 +267,7 @@ export class UaiMemoryListElement extends UmbLitElement {
                     (group) => html`
                         ${group.headline
                             ? html`<tr class="group">
-                                  <th colspan=${columns}>
-                                      <strong>${group.headline}</strong>${group.note
-                                          ? html` · <span>${group.note}</span>`
-                                          : nothing}
-                                  </th>
+                                  <th colspan=${columns}>${this.#renderGroupHeadline(group)}</th>
                               </tr>`
                             : nothing}
                         ${group.memories.map((memory) => this.#renderRow(memory))}
@@ -277,6 +310,44 @@ export class UaiMemoryListElement extends UmbLitElement {
             .actions {
                 white-space: nowrap;
                 text-align: right;
+            }
+
+            ul {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+            }
+            li {
+                padding: var(--uui-size-space-3) var(--uui-size-space-4);
+                border-bottom: 1px solid var(--uui-color-border);
+            }
+            li:last-child {
+                border-bottom: none;
+            }
+            li.group {
+                background: var(--uui-color-surface-alt);
+            }
+            li.item {
+                display: grid;
+                grid-template-columns: 1fr auto;
+                column-gap: var(--uui-size-space-3);
+                align-items: start;
+            }
+            li.item .text {
+                overflow-wrap: anywhere;
+            }
+            li.item .actions {
+                margin-top: calc(-1 * var(--uui-size-space-1));
+            }
+            li.item .meta {
+                grid-column: 1 / -1;
+                display: flex;
+                flex-wrap: wrap;
+                align-items: center;
+                gap: var(--uui-size-space-2);
+                margin-top: var(--uui-size-space-1);
+                font-size: var(--uui-type-small-size);
+                color: var(--uui-color-text-alt);
             }
         `,
     ];

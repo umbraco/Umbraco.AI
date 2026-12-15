@@ -155,6 +155,32 @@ describe("Feature: the memory list", () => {
         });
     });
 
+    describe("Scenario: a stacked list in a narrow place", () => {
+        it("shows each memory with its kind and dates on a line under the text, not as table columns", async () => {
+            const el = await renderList({
+                stacked: true,
+                hideSavedBy: true,
+                groups: [
+                    {
+                        key: "about",
+                        headline: "About you",
+                        memories: [{ ...memory, expiresAt: "2027-03-02T00:00:00Z" }],
+                    },
+                ],
+            });
+            const root = el.shadowRoot!;
+            expect(root.querySelector("table")).toBeNull();
+            expect(root.querySelector("li.group")?.textContent).toContain("About you");
+            const item = root.querySelector("li.item")!;
+            expect(item.querySelector(".text")?.textContent).toBe("Prefers short answers");
+            expect(item.querySelector(".meta uui-tag")?.textContent?.trim()).toBe("Fact");
+            expect(item.querySelector(".meta")?.textContent).toContain("01-03-2027");
+            expect(item.querySelector(".meta")?.textContent).toContain("24-11-2026");
+            expect(item.querySelector(".meta")?.textContent).not.toContain("Anna Holm");
+            expect(editButton(el)).not.toBeNull();
+        });
+    });
+
     describe("Scenario: a read-only list", () => {
         it("shows no actions", async () => {
             const el = await renderList({ readonly: true });

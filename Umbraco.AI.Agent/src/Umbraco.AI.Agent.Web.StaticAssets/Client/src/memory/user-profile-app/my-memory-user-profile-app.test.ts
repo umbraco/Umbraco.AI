@@ -111,8 +111,8 @@ function listRoot(el: HTMLElement) {
 }
 
 const groupHeaders = (el: HTMLElement) =>
-    Array.from(listRoot(el).querySelectorAll("tr.group th")).map((th) => th.textContent!.replace(/\s+/g, " ").trim());
-const rows = (el: HTMLElement) => Array.from(listRoot(el).querySelectorAll("tbody tr:not(.group)"));
+    Array.from(listRoot(el).querySelectorAll("li.group")).map((g) => g.textContent!.replace(/\s+/g, " ").trim());
+const rows = (el: HTMLElement) => Array.from(listRoot(el).querySelectorAll("li.item"));
 const toggle = (el: HTMLElement) => el.shadowRoot!.querySelector("uui-toggle") as HTMLElement & { checked: boolean };
 
 beforeEach(() => {
@@ -155,9 +155,9 @@ describe("Feature: Your AI memory", () => {
         });
 
         // AC2
-        it("AC2: the lesson's Kind column reads Lesson", () => {
+        it("AC2: the lesson's Kind pill reads Lesson", () => {
             const lessonRow = rows(el).find((r) => r.textContent!.includes("Wants bold names"))!;
-            expect(lessonRow.textContent).toContain("Lesson");
+            expect(lessonRow.querySelector(".meta uui-tag")?.textContent?.trim()).toBe("Lesson");
         });
 
         // AC3
@@ -248,8 +248,9 @@ describe("Feature: Your AI memory", () => {
             el = await renderTable(mine({ aboutYou: [memory("Pinned fact", { status: "held" })] }));
         });
 
-        it("explains Keep and Discard with a Held tag even though the table hides Status", () => {
-            expect(listRoot(el).querySelector("uui-tag")?.textContent?.trim()).toBe("Held");
+        it("explains Keep and Discard with a Held tag even though the list hides Status", () => {
+            const tags = Array.from(listRoot(el).querySelectorAll("uui-tag")).map((t) => t.textContent?.trim());
+            expect(tags).toContain("Held");
         });
 
         it("shows a general toast when Keep is refused", async () => {

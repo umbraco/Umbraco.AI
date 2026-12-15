@@ -313,6 +313,11 @@ export class UaiMemoryListElement extends UmbLitElement {
                 white-space: nowrap;
                 text-align: right;
             }
+            /* uui-button's default look keeps a clear background on hover, so the icons gave no feedback. */
+            uui-action-bar {
+                --uui-button-background-color-hover: var(--uui-color-surface-emphasis);
+                --uui-button-contrast-hover: var(--uui-color-interactive-emphasis);
+            }
 
             ul {
                 list-style: none;

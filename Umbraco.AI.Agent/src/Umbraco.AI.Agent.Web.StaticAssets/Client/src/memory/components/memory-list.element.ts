@@ -328,6 +328,7 @@ export class UaiMemoryListElement extends UmbLitElement {
                 background: var(--uui-color-surface-alt);
             }
             li.item {
+                padding-block: var(--uui-size-space-2);
                 display: grid;
                 grid-template-columns: 1fr auto;
                 column-gap: var(--uui-size-space-3);
@@ -337,7 +338,10 @@ export class UaiMemoryListElement extends UmbLitElement {
                 overflow-wrap: anywhere;
             }
             li.item .actions {
-                margin-top: calc(-1 * var(--uui-size-space-1));
+                margin: calc(-1 * var(--uui-size-space-2)) 0;
+                display: flex;
+                --uui-button-padding-left-factor: 0.75;
+                --uui-button-padding-right-factor: 0.75;
             }
             li.item .meta {
                 grid-column: 1 / -1;
@@ -345,8 +349,8 @@ export class UaiMemoryListElement extends UmbLitElement {
                 flex-wrap: wrap;
                 align-items: center;
                 gap: var(--uui-size-space-2);
-                margin-top: var(--uui-size-space-1);
                 font-size: var(--uui-type-small-size);
+                line-height: 1.2;
                 color: var(--uui-color-text-alt);
             }
         `,

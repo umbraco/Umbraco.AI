@@ -317,6 +317,17 @@ public class AIMemoryToolsTests
             (MemoryToolsHarness.Status(result), check.Ran).ShouldBe(("not_saved", false));
         }
 
+        // The note words the reason from its translation files, so it needs a code, not the model's English.
+        [Fact]
+        public async Task EmptyText_SendsAReasonCodeForTheNote()
+        {
+            var harness = new MemoryToolsHarness();
+
+            var result = await harness.CallAsync("remember", new { text = "   ", layer = "space" });
+
+            result.GetProperty("reasonCode").GetString().ShouldBe("empty-text");
+        }
+
         [Fact]
         public async Task OverlongText_IsNotSavedWithoutRunningTheChecks()
         {

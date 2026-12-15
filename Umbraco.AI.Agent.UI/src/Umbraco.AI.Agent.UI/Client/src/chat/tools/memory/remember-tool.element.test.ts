@@ -320,15 +320,19 @@ describe("Feature: remember tool note", () => {
         beforeEach(async () => {
             el = document.createElement("uai-remember-tool") as UaiRememberToolElement;
             el.status = "complete";
-            el.result = { status: "not_saved", reason: "memory is full: merge or forget something first" };
+            el.result = {
+                status: "not_saved",
+                reason: "memory is full: merge or forget something first",
+                reasonCode: "full",
+            };
             document.body.appendChild(el);
             await el.updateComplete;
             await vi.waitFor(() => expect(text(el)).not.toMatch(/uaiMemoryNote_/));
         });
 
         // AC8
-        it("reads Not saved with the reason", () => {
-            expect(text(el)).toContain("Not saved: memory is full: merge or forget something first");
+        it("reads Not saved with the reason from the translation files, not the model's English", () => {
+            expect(text(el)).toContain("Not saved: This memory is full. Delete or edit a memory first.");
         });
 
         // AC8

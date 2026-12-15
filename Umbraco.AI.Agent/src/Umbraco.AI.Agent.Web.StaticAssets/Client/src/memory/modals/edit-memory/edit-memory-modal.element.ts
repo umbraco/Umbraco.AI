@@ -92,7 +92,12 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
                 selected: this._moveTo === index,
             })),
         ];
-        return html`<umb-property-layout orientation="vertical" label=${label} ?invalid=${!!this._moveError}>
+        return html`<umb-property-layout
+            orientation="vertical"
+            label=${label}
+            description=${this.localize.term("uaiMemory_usedByDescription")}
+            ?invalid=${!!this._moveError}
+        >
             <div slot="editor" class="editor">
                 <uui-select
                     id="used-by"

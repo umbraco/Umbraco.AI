@@ -147,8 +147,9 @@ describe("Feature: project memory tab", () => {
         });
 
         // AC3
-        it("lists them with Kind, Status, Until, Saved by and Saved columns", () => {
-            expect(headers()).toEqual(["Memory", "Kind", "Status", "Until", "Saved by", "Saved", ""]);
+        // Status shows only when a memory is held, to explain Keep and Discard.
+        it("lists them with Kind, Until, Saved by and Saved columns", () => {
+            expect(headers()).toEqual(["Memory", "Kind", "Until", "Saved by", "Saved", ""]);
         });
 
         it("asks for the project's own space", () => {

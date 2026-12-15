@@ -12,6 +12,11 @@ internal sealed class AIMemoryToolsRun
     public required Guid UserKey { get; init; }
 
     /// <summary>
+    /// The agent the run is for. A move into "about you" sends it, so the server can check the agent's mode allows it.
+    /// </summary>
+    public Guid? AgentId { get; init; }
+
+    /// <summary>
     /// The space the <c>space</c> layer saves to, or <c>null</c> when the run has none.
     /// </summary>
     public required AIMemorySpace? Space { get; init; }

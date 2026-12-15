@@ -13,6 +13,9 @@ public class AlibabaChatCapability(AlibabaProvider provider) : AIChatCapabilityB
 {
     private const string DefaultChatModel = "qwen-plus";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
+
     private new AlibabaProvider Provider => (AlibabaProvider)base.Provider;
 
     /// <summary>

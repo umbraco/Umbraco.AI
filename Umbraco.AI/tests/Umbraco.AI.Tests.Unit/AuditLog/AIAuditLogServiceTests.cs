@@ -66,6 +66,30 @@ public class AIAuditLogServiceTests
     }
 
     [Fact]
+    public async Task QueueRecordAuditLogFailureAsync_WithCancellation_RecordsCancelled()
+    {
+        var audit = new AIAuditLog { Id = Guid.NewGuid() };
+
+        await _service.QueueRecordAuditLogFailureAsync(audit, prompt: null, new TaskCanceledException());
+
+        audit.Status.ShouldBe(AIAuditLogStatus.Cancelled);
+        audit.ErrorCategory.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task QueueRecordAuditLogFailureAsync_WithClassifiedTimeout_StaysFailed()
+    {
+        // A provider timeout is classified as a Cancelled provider error, but the call still failed.
+        var exception = new AIProviderException(new AIProviderErrorInfo(
+            AIProviderErrorCategory.Cancelled, "The request timed out.", ProviderCode: null, RawMessage: "raw"));
+        var audit = new AIAuditLog { Id = Guid.NewGuid() };
+
+        await _service.QueueRecordAuditLogFailureAsync(audit, prompt: null, exception);
+
+        audit.Status.ShouldBe(AIAuditLogStatus.Failed);
+    }
+
+    [Fact]
     public async Task CleanupOldAuditLogsAsync_FailsRunningAuditLogsOlderThanTimeout()
     {
         var service = CreateService(new AIAuditLogOptions { StaleRunningTimeoutMinutes = 60 });

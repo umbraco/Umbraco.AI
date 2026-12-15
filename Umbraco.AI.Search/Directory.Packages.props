@@ -5,7 +5,7 @@
 
   <ItemGroup>
     <!-- Kept level with the root Umbraco.AI floor, so Search builds against the same Core as the rest. -->
-    <PackageVersion Update="Umbraco.AI.Core" Version="[18.9.0, 18.999.999)" />
-    <PackageVersion Update="Umbraco.AI.Startup" Version="[18.9.0, 18.999.999)" />
+    <PackageVersion Update="Umbraco.AI.Core" Version="[18.10.0, 18.999.999)" />
+    <PackageVersion Update="Umbraco.AI.Startup" Version="[18.10.0, 18.999.999)" />
   </ItemGroup>
 </Project>

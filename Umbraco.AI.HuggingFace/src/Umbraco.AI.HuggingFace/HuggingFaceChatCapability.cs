@@ -13,6 +13,9 @@ public class HuggingFaceChatCapability(HuggingFaceProvider provider) : AIChatCap
 {
     private const string DefaultChatModel = "openai/gpt-oss-120b";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
+
     private new HuggingFaceProvider Provider => (HuggingFaceProvider)base.Provider;
 
     // HF model IDs are formatted "vendor/model-name", optionally with a ":provider" or

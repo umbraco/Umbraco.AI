@@ -74,6 +74,7 @@ export class UaiCopilotWorkspaceProjectMemoryViewElement extends UmbLitElement {
                     ? this.localize.term("uaiCopilotWorkspace_projectMemoryLocation", this._model.name)
                     : undefined}
                 ?readonly=${uaiIsProjectMemoryReadOnly(this._memories)}
+                hide-status
                 @uai-memory-updated=${this.#onUpdated}
                 @uai-memory-deleted=${this.#onDeleted}
                 @uai-memory-keep-failed=${this.#onKeepFailed}
@@ -94,6 +95,8 @@ export class UaiCopilotWorkspaceProjectMemoryViewElement extends UmbLitElement {
             }
             uui-box {
                 --uui-box-default-padding: 0;
+                /* Clip the table to the box's rounded corners. */
+                overflow: hidden;
             }
             #empty {
                 text-align: center;

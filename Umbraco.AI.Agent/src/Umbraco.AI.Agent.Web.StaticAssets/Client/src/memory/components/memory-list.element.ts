@@ -231,7 +231,7 @@ export class UaiMemoryListElement extends UmbLitElement {
     #renderRow(memory: UaiMemoryModel) {
         return html`<tr>
             <td class="text">${memory.text}</td>
-            <td>${this.#kind(memory)}</td>
+            <td><uui-tag look="secondary">${this.#kind(memory)}</uui-tag></td>
             ${this.#showStatus ? html`<td>${this.#renderStatus(memory)}</td>` : nothing}
             <td class="date">${formatMemoryExpiry(memory.expiresAt)}</td>
             ${this.hideSavedBy
@@ -324,6 +324,10 @@ export class UaiMemoryListElement extends UmbLitElement {
             }
             thead th {
                 font-weight: bold;
+            }
+            /* No line under the last row, so it doesn't cut across the rounded corner of a box around the list. */
+            tbody tr:last-child > * {
+                border-bottom: none;
             }
             tr.group th {
                 background: var(--uui-color-surface-alt);

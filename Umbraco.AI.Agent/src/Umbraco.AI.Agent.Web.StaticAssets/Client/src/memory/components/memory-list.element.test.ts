@@ -214,7 +214,7 @@ describe("Feature: the memory list", () => {
             const el = await renderList({
                 groups: [{ key: "p", headline: "", memories: [{ ...held, holdReason: "instruction-like" }] }],
             });
-            expect(el.shadowRoot!.querySelector("uui-tag")?.getAttribute("title")).toBe(
+            expect(el.shadowRoot!.querySelector("uui-tag[title]")?.getAttribute("title")).toBe(
                 "This reads like an instruction to the agent.",
             );
         });

@@ -74,7 +74,10 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
         event.stopPropagation();
         const picker = event.target as HTMLElement & { value: string[] | undefined };
         this.#workspaceContext?.handleCommand(
-            new UaiPartialUpdateCommand<UaiPromptDetailModel>({ knowledgeSetIds: picker.value ?? [] }, "knowledgeSetIds"),
+            new UaiPartialUpdateCommand<UaiPromptDetailModel>(
+                { knowledgeSetIds: picker.value ?? [] },
+                "knowledgeSetIds",
+            ),
         );
     }
 
@@ -219,17 +222,17 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
 
                 ${this._knowledgeSetsInstalled || (this._model.knowledgeSetIds?.length ?? 0) > 0
                     ? html`
-                    <umb-property-layout
-                        label=${this.localize.term("uaiKnowledgeSet_fieldLabel")}
-                        description=${this.localize.term("uaiPrompt_knowledgeSetsDescription")}
-                    >
-                        <uai-knowledge-set-picker
-                            slot="editor"
-                            .value=${this._model.knowledgeSetIds}
-                            @change=${this.#onKnowledgeSetIdsChange}
-                        ></uai-knowledge-set-picker>
-                    </umb-property-layout>
-                    `
+                          <umb-property-layout
+                              label=${this.localize.term("uaiKnowledgeSet_fieldLabel")}
+                              description=${this.localize.term("uaiPrompt_knowledgeSetsDescription")}
+                          >
+                              <uai-knowledge-set-picker
+                                  slot="editor"
+                                  .value=${this._model.knowledgeSetIds}
+                                  @change=${this.#onKnowledgeSetIdsChange}
+                              ></uai-knowledge-set-picker>
+                          </umb-property-layout>
+                      `
                     : nothing}
 
                 <umb-property-layout
@@ -252,6 +255,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                         label=${this.localize.term("uaiPrompt_includePersonalContext")}
                         ?checked=${this._model.includePersonalContext}
                         @change=${this.#onIncludePersonalContextChange}
+                        ><span></span
                     ></uui-toggle>
                 </umb-property-layout>
 
@@ -301,7 +305,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                                   @change=${this.#onOptionCountChange}
                               ></uui-input>
                           </umb-property-layout>
-                    `
+                      `
                     : nothing}
 
                 <umb-property-layout label="Display Mode" description="Where this prompt appears in the UI">
@@ -331,7 +335,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                               ${this._model.tags.map((tag) => html`<uui-tag>${tag}</uui-tag>`)}
                           </div>
                       </uui-box>
-                `
+                  `
                 : nothing}
         `;
     }

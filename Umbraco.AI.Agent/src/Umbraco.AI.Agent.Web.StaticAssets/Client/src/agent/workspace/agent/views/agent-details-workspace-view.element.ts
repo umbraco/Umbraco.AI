@@ -354,6 +354,7 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                         label=${this.localize.term("uaiAgent_includePersonalContext")}
                         .checked=${config.includePersonalContext}
                         @change=${this.#onIncludePersonalContextChange}
+                        ><span></span
                     ></uui-toggle>
                 </div>
             </umb-property-layout>
@@ -380,20 +381,20 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
 
                 ${this._knowledgeSetsInstalled || (config.knowledgeSetIds?.length ?? 0) > 0
                     ? html`
-                    <umb-property-layout
-                        label=${this.localize.term("uaiKnowledgeSet_fieldLabel")}
-                        description=${this.localize.term("uaiAgent_knowledgeSetsDescription")}
-                    >
-                        <uai-knowledge-set-picker
-                            slot="editor"
-                            .value=${config.knowledgeSetIds}
-                            @change=${this.#onKnowledgeSetIdsChange}
-                        ></uai-knowledge-set-picker>
-                    </umb-property-layout>
-                    `
+                          <umb-property-layout
+                              label=${this.localize.term("uaiKnowledgeSet_fieldLabel")}
+                              description=${this.localize.term("uaiAgent_knowledgeSetsDescription")}
+                          >
+                              <uai-knowledge-set-picker
+                                  slot="editor"
+                                  .value=${config.knowledgeSetIds}
+                                  @change=${this.#onKnowledgeSetIdsChange}
+                              ></uai-knowledge-set-picker>
+                          </umb-property-layout>
+                      `
                     : nothing}
 
-                                <umb-property-layout
+                <umb-property-layout
                     label="Instructions"
                     description="Instructions that define how this agent behaves"
                     mandatory
@@ -445,7 +446,7 @@ export class UaiAgentDetailsWorkspaceViewElement extends UmbLitElement {
                                   @input=${this.#onOutputSchemaChange}
                               ></umb-code-editor>
                           </umb-property-layout>
-                    `
+                      `
                     : nothing}
             </uui-box>
         `;

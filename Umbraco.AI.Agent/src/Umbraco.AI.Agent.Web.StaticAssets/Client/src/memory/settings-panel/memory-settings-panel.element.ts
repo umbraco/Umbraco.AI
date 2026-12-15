@@ -63,6 +63,7 @@ export class UaiMemorySettingsPanelElement extends UmbLitElement {
                         label=${label("uaiAgentMemorySettings_enabledLabel")}
                         .checked=${this._enabled}
                         @change=${this.#onEnabledChange}
+                        ><span></span
                     ></uui-toggle>
                 </div>
             </umb-property-layout>

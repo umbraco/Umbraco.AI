@@ -214,8 +214,11 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
             line-height: 1.5;
         }
 
+        /* Sits on the first line of text, not the middle of a wrapped note: as tall as one line, icon centered in it. */
         .memory-note > uui-icon {
             flex: none;
+            align-self: flex-start;
+            height: 1.5em;
         }
 
         .memory-note-body {

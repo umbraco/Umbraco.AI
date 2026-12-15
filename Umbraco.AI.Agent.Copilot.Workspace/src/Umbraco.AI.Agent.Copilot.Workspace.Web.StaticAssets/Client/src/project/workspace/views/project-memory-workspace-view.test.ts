@@ -14,6 +14,7 @@ vi.mock("@umbraco-ai/agent", async () => {
     const format =
         await import("../../../../../../../../Umbraco.AI.Agent/src/Umbraco.AI.Agent.Web.StaticAssets/Client/src/memory/format.js");
     return {
+        UAI_MEMORY_CHANGED_EVENT: "uai-memory-changed",
         isMemoryLayerFull: format.isMemoryLayerFull,
         UaiMemoryRepository: class {
             getBySpace = (...args: unknown[]) => getBySpace(...args);

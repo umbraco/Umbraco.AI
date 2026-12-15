@@ -7,6 +7,7 @@ import { manifests as localizations } from "../../../lang/manifests.js";
 // Stub at the real boundary: the memory repository the Undo button and the reopened note call.
 const repository = { getById: vi.fn(), restore: vi.fn() };
 vi.mock("@umbraco-ai/agent", () => ({
+    UAI_MEMORY_CHANGED_EVENT: "uai-memory-changed",
     UaiMemoryRepository: class {
         getById = (...a: unknown[]) => repository.getById(...a);
         restore = (...a: unknown[]) => repository.restore(...a);

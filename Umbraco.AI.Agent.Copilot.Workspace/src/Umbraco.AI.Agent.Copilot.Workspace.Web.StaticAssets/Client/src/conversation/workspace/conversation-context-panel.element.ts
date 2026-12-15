@@ -9,6 +9,7 @@ import {
     isMemoryLayerFull,
     memoryHoldReasonKey,
     UAI_EDIT_MEMORY_MODAL,
+    UAI_MEMORY_CHANGED_EVENT,
     UaiMemoryRepository,
     type UaiMemoryModel,
 } from "@umbraco-ai/agent";
@@ -130,6 +131,30 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             this.observe(store?.project$, (p) => (this._project = p));
             this.observe(store?.isResolved$, (r) => (this._resolved = r ?? false));
         });
+    }
+
+    #memoryChangedTimer?: ReturnType<typeof setTimeout>;
+
+    // A memory note in the chat saved or changed a memory. Load the list again, once for a burst of notes
+    // (opening a chat's history mounts them all at once).
+    #onMemoryChanged = () => {
+        clearTimeout(this.#memoryChangedTimer);
+        this.#memoryChangedTimer = setTimeout(() => {
+            const id = this.#memoryConversationId;
+            if (id) void this.#fetchMemory(id);
+            if (this.#memoryProjectId) void this.#fetchProjectMemory(this.#memoryProjectId);
+        }, 300);
+    };
+
+    override connectedCallback() {
+        super.connectedCallback();
+        window.addEventListener(UAI_MEMORY_CHANGED_EVENT, this.#onMemoryChanged);
+    }
+
+    override disconnectedCallback() {
+        super.disconnectedCallback();
+        window.removeEventListener(UAI_MEMORY_CHANGED_EVENT, this.#onMemoryChanged);
+        clearTimeout(this.#memoryChangedTimer);
     }
 
     #onContextsChange(event: Event) {

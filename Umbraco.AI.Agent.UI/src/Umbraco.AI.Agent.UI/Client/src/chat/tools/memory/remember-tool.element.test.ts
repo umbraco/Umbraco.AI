@@ -18,6 +18,7 @@ vi.mock("@umbraco-ai/agent", async () => {
     const actual =
         await import("../../../../../../../../Umbraco.AI.Agent/src/Umbraco.AI.Agent.Web.StaticAssets/Client/src/memory/format.js");
     return {
+        UAI_MEMORY_CHANGED_EVENT: "uai-memory-changed",
         UaiMemoryRepository: class {
             getById = (...a: unknown[]) => repository.getById(...a);
             move = (...a: unknown[]) => repository.move(...a);
@@ -126,6 +127,16 @@ describe("Feature: remember tool note", () => {
         // AC1
         it("shows Move and Undo buttons", () => {
             expect(buttonLabels(el)).toEqual(["Move to project", "Undo"]);
+        });
+    });
+
+    describe("Scenario: a memory is saved while a shared chat's side panel is open", () => {
+        it("tells the page memory changed, so the panel loads its list again", async () => {
+            const changed = vi.fn();
+            window.addEventListener("uai-memory-changed", changed);
+            await render({ status: "saved", memory: baseMemory, moveTarget });
+            window.removeEventListener("uai-memory-changed", changed);
+            expect(changed).toHaveBeenCalled();
         });
     });
 

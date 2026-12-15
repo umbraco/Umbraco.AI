@@ -135,6 +135,11 @@ export class UaiYourAiUserProfileAppElement extends UmbLitElement {
                 display: block;
             }
 
+            /* The property rows bring their own top and bottom spacing, so the box adds side padding only. */
+            uui-box {
+                --uui-box-default-padding: 0 var(--uui-size-space-5);
+            }
+
             #disabled-note {
                 margin: var(--uui-size-space-5) 0;
                 color: var(--uui-color-text-alt);

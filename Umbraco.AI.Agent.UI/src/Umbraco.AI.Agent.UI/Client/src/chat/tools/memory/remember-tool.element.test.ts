@@ -437,7 +437,7 @@ describe("Feature: remember tool note", () => {
         });
 
         it("shows the translated reason, not the server's English", () => {
-            expect(errorText(el)).toBe("This layer is full. Delete or edit a memory first.");
+            expect(errorText(el)).toBe("This memory is full. Delete or edit a memory first.");
         });
     });
 

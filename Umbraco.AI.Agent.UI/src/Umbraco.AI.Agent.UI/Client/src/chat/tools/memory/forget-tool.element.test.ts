@@ -135,7 +135,7 @@ describe("Feature: forget tool note", () => {
         });
 
         it("shows the error in place", () => {
-            expect(text(el)).toContain("This layer is full. Delete or edit a memory first.");
+            expect(text(el)).toContain("This memory is full. Delete or edit a memory first.");
             expect(text(el)).not.toContain("English from the server");
         });
 

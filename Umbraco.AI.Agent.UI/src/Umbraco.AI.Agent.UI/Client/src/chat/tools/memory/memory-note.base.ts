@@ -178,15 +178,19 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
         const view = this.buildView();
         return html`
             <div class="memory-note ${view.variant}">
-                <uui-icon name=${view.icon}></uui-icon>
-                <div class="memory-note-body">
-                    <span
-                        ><span class="memory-note-label">${view.label}</span>${view.text
-                            ? html` <span class="memory-note-text">${view.text}</span>`
-                            : nothing}${(view.extras ?? []).map((extra) => html` · <span>${extra}</span>`)}</span
-                    >
-                    ${view.detail ? html`<span class="memory-note-reason">${view.detail}</span>` : nothing}
-                    ${this._error ? html`<span class="memory-note-error" role="alert">${this._error}</span>` : nothing}
+                <div class="memory-note-main">
+                    <uui-icon name=${view.icon}></uui-icon>
+                    <div class="memory-note-body">
+                        <span
+                            ><span class="memory-note-label">${view.label}</span>${view.text
+                                ? html` <span class="memory-note-text">${view.text}</span>`
+                                : nothing}${(view.extras ?? []).map((extra) => html` · <span>${extra}</span>`)}</span
+                        >
+                        ${view.detail ? html`<span class="memory-note-reason">${view.detail}</span>` : nothing}
+                        ${this._error
+                            ? html`<span class="memory-note-error" role="alert">${this._error}</span>`
+                            : nothing}
+                    </div>
                 </div>
                 ${view.buttons?.length
                     ? html`<div class="memory-note-actions">${view.buttons.map((b) => this.#renderButton(b))}</div>`
@@ -214,8 +218,16 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
             line-height: 1.5;
         }
 
-        /* Sits on the first line of text, not the middle of a wrapped note: as tall as one line, icon centered in it. */
-        .memory-note > uui-icon {
+        /* Icon and text move together, centered against the buttons; the icon sits on the first line of text. */
+        .memory-note-main {
+            display: flex;
+            align-items: flex-start;
+            gap: var(--uui-size-space-2);
+            flex: 1;
+            min-width: 0;
+        }
+
+        .memory-note-main > uui-icon {
             flex: none;
             align-self: flex-start;
             height: 1.5em;
@@ -263,7 +275,7 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
             outline-offset: -1px;
         }
 
-        .memory-note.held > uui-icon {
+        .memory-note.held .memory-note-main > uui-icon {
             color: var(--uui-color-warning-standalone);
         }
 

@@ -79,6 +79,7 @@ export default {
         forgetAfter: "Forget after",
         forgetAfterDescription: "Optional. The agent stops using this memory after this date.",
         usedBy: "Used by",
+        usedByDescription: "Which agents can use this memory.",
         usedByEveryAgent: "Every agent",
         usedByAgentOnly: (agent: string) => `${agent} only`,
         moveFailed: "The memory was saved but couldn't be moved.",

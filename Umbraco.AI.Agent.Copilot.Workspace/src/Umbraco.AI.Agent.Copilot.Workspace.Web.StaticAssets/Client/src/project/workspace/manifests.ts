@@ -28,7 +28,7 @@ export const projectWorkspaceManifests: UmbExtensionManifest[] = [
         meta: {
             label: "#uaiCopilotWorkspace_projectMemoryHeadline",
             pathname: "memory",
-            icon: "icon-lightbulb-active",
+            icon: "icon-brain",
         },
         conditions: [workspaceCondition],
     },

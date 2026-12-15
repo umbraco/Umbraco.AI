@@ -174,8 +174,8 @@ describe("Feature: the memory list", () => {
             const item = root.querySelector("li.item")!;
             expect(item.querySelector(".text")?.textContent).toBe("Prefers short answers");
             expect(item.querySelector(".meta uui-tag")?.textContent?.trim()).toBe("Fact");
-            expect(item.querySelector(".meta")?.textContent).toContain("01-03-2027");
-            expect(item.querySelector(".meta")?.textContent).toContain("24-11-2026");
+            expect(item.querySelector(".meta")?.textContent).toContain("Until 01-03-2027");
+            expect(item.querySelector(".meta")?.textContent).toContain("Saved 24-11-2026");
             expect(item.querySelector(".meta")?.textContent).not.toContain("Anna Holm");
             expect(editButton(el)).not.toBeNull();
         });

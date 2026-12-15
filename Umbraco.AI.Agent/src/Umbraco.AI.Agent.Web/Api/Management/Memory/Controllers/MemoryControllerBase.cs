@@ -126,16 +126,6 @@ public abstract class MemoryControllerBase : UmbracoAIAgentManagementControllerB
     }
 
     /// <summary>
-    /// Whether the user may change a memory, as its space's owning resolver says.
-    /// </summary>
-    protected async Task<bool> CanWriteMemoryAsync(AIMemory memory, Guid userKey, CancellationToken cancellationToken)
-    {
-        var space = new AIMemorySpace(memory.SpaceType, memory.SpaceKey, memory.AgentId);
-        var owner = _spaceResolvers.FindOwner(space.SpaceType);
-        return owner is not null && await owner.CanWriteSpaceAsync(space, userKey, cancellationToken);
-    }
-
-    /// <summary>
     /// Maps one memory to a response model.
     /// </summary>
     protected async Task<MemoryResponseModel> MapMemoryAsync(AIMemory memory, Guid userKey, CancellationToken cancellationToken)
@@ -152,6 +142,9 @@ public abstract class MemoryControllerBase : UmbracoAIAgentManagementControllerB
         AIMemoryOperationStatus.MemoryHeld => "Memory is held",
         AIMemoryOperationStatus.InvalidSpace => "Invalid space",
         AIMemoryOperationStatus.PreferenceNotSaved => "Preference not saved",
+        AIMemoryOperationStatus.SecretRefused => "Memory not saved",
+        AIMemoryOperationStatus.SaveRefused => "Memory not saved",
+        AIMemoryOperationStatus.AgentMemoryOff => "Agent memory is off",
         _ => "Memory operation failed"
     };
 
@@ -165,6 +158,9 @@ public abstract class MemoryControllerBase : UmbracoAIAgentManagementControllerB
         AIMemoryOperationStatus.AboutYouNotAllowed => "\"About you\" memory is switched off for you, this agent or the site.",
         AIMemoryOperationStatus.MemoryHeld => "A held memory can't be moved. Keep it first.",
         AIMemoryOperationStatus.InvalidSpace => "The space is malformed.",
+        AIMemoryOperationStatus.SecretRefused => "The text looks like a secret, such as a password or key. Memories can't hold those.",
+        AIMemoryOperationStatus.SaveRefused => "The text can't be saved as a memory.",
+        AIMemoryOperationStatus.AgentMemoryOff => "Memory is switched off for that agent.",
         _ => "The memory could not be changed."
     };
 }

@@ -1,5 +1,6 @@
 // MEM-11 — Memory notes in the chat (AC1-AC8, AC10-AC12, AC15, AC16)
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { UmbApiError } from "@umbraco-cms/backoffice/resources";
 import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
 import { umbLocalizationRegistry } from "@umbraco-cms/backoffice/localization";
 import { manifests as localizations } from "../../../lang/manifests.js";
@@ -26,7 +27,7 @@ vi.mock("@umbraco-ai/agent", async () => {
             keep = (...a: unknown[]) => repository.keep(...a);
             restore = (...a: unknown[]) => repository.restore(...a);
         },
-        getProblemMessage: (error: { message?: string }) => error?.message,
+        memoryErrorKey: actual.memoryErrorKey,
         isMemoryNotFound: (error: { status?: number }) => error?.status === 404,
         formatMemoryExpiry: actual.formatMemoryExpiry,
         memoryHoldReasonKey: actual.memoryHoldReasonKey,
@@ -134,9 +135,25 @@ describe("Feature: remember tool note", () => {
         it("tells the page memory changed, so the panel loads its list again", async () => {
             const changed = vi.fn();
             window.addEventListener("uai-memory-changed", changed);
-            await render({ status: "saved", memory: baseMemory, moveTarget });
+            // A live save: the note is on the page before the tool finishes.
+            el = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+            el.status = "pending";
+            document.body.appendChild(el);
+            await el.updateComplete;
+            el.status = "complete";
+            el.result = { status: "saved", memory: baseMemory, moveTarget };
+            await el.updateComplete;
+            await vi.waitFor(() => expect(repository.getById).toHaveBeenCalled());
             window.removeEventListener("uai-memory-changed", changed);
             expect(changed).toHaveBeenCalled();
+        });
+
+        it("stays quiet for a note reopened from history", async () => {
+            const changed = vi.fn();
+            window.addEventListener("uai-memory-changed", changed);
+            await render({ status: "saved", memory: baseMemory, moveTarget });
+            window.removeEventListener("uai-memory-changed", changed);
+            expect(changed).not.toHaveBeenCalled();
         });
     });
 
@@ -401,6 +418,26 @@ describe("Feature: remember tool note", () => {
         // AC16
         it("shows no buttons", () => {
             expect(buttonLabels(el)).toEqual([]);
+        });
+    });
+
+    describe("Scenario: Undo is refused with a status the server sent", () => {
+        beforeEach(async () => {
+            repository.delete.mockResolvedValue({
+                error: new UmbApiError("Bad Request", 400, {}, {
+                    type: "Error",
+                    title: "Layer full",
+                    status: 400,
+                    detail: "English from the server that must not show.",
+                    operationStatus: "Full",
+                } as never),
+            });
+            await render({ status: "saved", memory: baseMemory, moveTarget });
+            await click(el, "Undo");
+        });
+
+        it("shows the translated reason, not the server's English", () => {
+            expect(errorText(el)).toBe("This memory is full. Delete or edit a memory first.");
         });
     });
 

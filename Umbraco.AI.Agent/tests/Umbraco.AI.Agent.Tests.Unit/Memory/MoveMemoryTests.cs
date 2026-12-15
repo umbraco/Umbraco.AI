@@ -122,6 +122,21 @@ public class MoveMemoryTests
         }
     }
 
+    public class GivenAnAgentWithMemoryOff
+    {
+        private readonly MemoryServiceHarness _harness = new();
+
+        [Fact]
+        public async Task MoveToItsPrivateSpace_IsRefused()
+        {
+            var memory = _harness.Repository.Seed(_harness.PrivateSpace);
+
+            var result = await _harness.Service.MoveMemoryAsync(memory.Id, _harness.PrivateSpace, AIAgentMemoryMode.Off, _harness.UserKey);
+
+            result.Status.ShouldBe(AIMemoryOperationStatus.AgentMemoryOff);
+        }
+    }
+
     public class GivenAHeldMemory
     {
         private readonly MemoryServiceHarness _harness = new();

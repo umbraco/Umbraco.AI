@@ -16,9 +16,9 @@ export {
     escapeForLocalizedHtml,
     formatMemoryDate,
     formatMemoryExpiry,
-    getProblemMessage,
     isMemoryLayerFull,
     isMemoryNotFound,
+    memoryErrorKey,
     memoryHoldReasonKey,
 } from "./format.js";
 export { UAI_MEMORY_MAX_LENGTH } from "./types.js";

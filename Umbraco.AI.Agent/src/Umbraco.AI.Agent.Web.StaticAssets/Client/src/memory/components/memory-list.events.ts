@@ -7,3 +7,5 @@ export const UAI_MEMORY_UPDATED_EVENT = "uai-memory-updated";
 export const UAI_MEMORY_KEEP_FAILED_EVENT = "uai-memory-keep-failed";
 /** Fired after a memory was deleted. `detail` is its id. */
 export const UAI_MEMORY_DELETED_EVENT = "uai-memory-deleted";
+/** Fired after the edit dialog moved a memory to another place. `detail` is the moved memory; the list drops the row. */
+export const UAI_MEMORY_MOVED_EVENT = "uai-memory-moved";

@@ -39,7 +39,7 @@ export default {
         moveTo: (layer: string) => `Move to ${layer}`,
         keep: "Keep",
         layerUser: "About you",
-        layerUserAgent: "You + this agent",
+        layerUserAgent: "agent memory",
         layerProject: "project memory",
         layerConversation: "this chat's memory",
         layerOther: "memory",

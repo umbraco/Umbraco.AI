@@ -155,7 +155,7 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
     #renderButton(button: UaiMemoryNoteButton) {
         return html`<uui-button
             compact
-            look="default"
+            look="secondary"
             label=${button.label}
             ?disabled=${this._busy}
             @click=${() => button.onClick()}
@@ -232,12 +232,11 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
             color: var(--uui-color-danger);
         }
 
+        /* Secondary pills, so the actions read as buttons against the note. */
         .memory-note-actions {
             display: flex;
             flex: none;
-            gap: var(--uui-size-space-1);
-            margin: calc(var(--uui-size-space-2) * -1) calc(var(--uui-size-space-2) * -1)
-                calc(var(--uui-size-space-2) * -1) 0;
+            gap: var(--uui-size-space-2);
         }
 
         .memory-note.held {

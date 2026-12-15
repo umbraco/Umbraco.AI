@@ -36,14 +36,16 @@ export default {
             "Select a profile for this agent, or configure a default chat profile in Settings, before suggesting starters.",
         // Memory
         memory: "Memory",
-        memoryDescription: "What this agent may remember between chats. Users can see and delete what it remembers.",
+        memoryDescription:
+            "What this agent learns in chats and saves for next time. Users can see and delete what it saves.",
         memoryOff: "Off",
         memoryWork: "Work only: learns about projects and chats, never about the person",
         memoryWorkAndPerson: "Work and person: also remembers each user's preferences",
         memorySiteOff: "Memory is turned off for all agents in AI Settings",
         // Personal context
         includePersonalContext: "Include Personal Context",
-        includePersonalContextDescription: "Adds each user's own AI Contexts and resources from their profile",
+        includePersonalContextDescription:
+            "Reads what each user wrote about themselves in their profile: their own AI Contexts and resources. The agent never changes it.",
         suggestStartersFailed: "Couldn't suggest starter prompts. Try again, or add them manually.",
     },
     uaiAgentMemorySettings: {

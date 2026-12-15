@@ -43,12 +43,32 @@ export function formatMemoryExpiry(iso: string | null | undefined): string {
     return day ? `${day.slice(8, 10)}-${day.slice(5, 7)}-${day.slice(0, 4)}` : "";
 }
 
-/** The server's explanation from a failed call (its problem detail), when it sent one. */
-export function getProblemMessage(error: unknown): string | undefined {
-    if (error && UmbApiError.isUmbApiError(error)) {
-        return error.problemDetails.detail ?? error.problemDetails.title ?? error.message;
-    }
-    return error instanceof Error ? error.message : undefined;
+// The memory API's operation statuses (problem details `operationStatus`, the C# enum name), lower-cased.
+const MEMORY_ERROR_KEYS: Record<string, string> = {
+    cancelled: "uaiMemory_errorCancelled",
+    emptytext: "uaiMemory_errorEmptyText",
+    texttoolong: "uaiMemory_errorTextTooLong",
+    full: "uaiMemory_errorFull",
+    lessoninaboutyou: "uaiMemory_errorLessonInPersonal",
+    aboutyounotallowed: "uaiMemory_errorPersonalNotAllowed",
+    memoryheld: "uaiMemory_errorMemoryHeld",
+    invalidreplaces: "uaiMemory_errorInvalidReplaces",
+    invalidspace: "uaiMemory_errorInvalidSpace",
+    preferencenotsaved: "uaiMemory_errorPreferenceNotSaved",
+    secretrefused: "uaiMemory_errorSecret",
+    saverefused: "uaiMemory_errorSaveRefused",
+    agentmemoryoff: "uaiMemory_errorAgentMemoryOff",
+};
+
+/**
+ * The localization key for why a memory call failed, from the server's operation status, so the wording
+ * is translated here and not the server's English. A call with no known status gets `fallbackKey`.
+ */
+export function memoryErrorKey(error: unknown, fallbackKey: string): string {
+    if (!error || !UmbApiError.isUmbApiError(error)) return fallbackKey;
+    if (error.status === 404) return "uaiMemory_errorNotFound";
+    const status = error.problemDetails?.operationStatus?.toLowerCase();
+    return (status && MEMORY_ERROR_KEYS[status]) || fallbackKey;
 }
 
 /** The localization key for why the server held a memory, or undefined for a reason this version doesn't know. */

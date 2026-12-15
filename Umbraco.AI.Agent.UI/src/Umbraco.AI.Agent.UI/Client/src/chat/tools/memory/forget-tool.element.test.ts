@@ -1,18 +1,23 @@
 // MEM-11 — Memory notes in the chat (AC9, AC13, AC14)
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { UmbApiError } from "@umbraco-cms/backoffice/resources";
 import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
 import { umbLocalizationRegistry } from "@umbraco-cms/backoffice/localization";
 import { manifests as localizations } from "../../../lang/manifests.js";
+import { manifests as agentLocalizations } from "../../../../../../../../Umbraco.AI.Agent/src/Umbraco.AI.Agent.Web.StaticAssets/Client/src/lang/manifests.js";
 
 // Stub at the real boundary: the memory repository the Undo button and the reopened note call.
 const repository = { getById: vi.fn(), restore: vi.fn() };
-vi.mock("@umbraco-ai/agent", () => ({
+vi.mock("@umbraco-ai/agent", async () => ({
+    // The real helper, from its own file: the package barrel pulls in the whole Agent frontend.
+    memoryErrorKey: (
+        await import("../../../../../../../../Umbraco.AI.Agent/src/Umbraco.AI.Agent.Web.StaticAssets/Client/src/memory/format.js")
+    ).memoryErrorKey,
     UAI_MEMORY_CHANGED_EVENT: "uai-memory-changed",
     UaiMemoryRepository: class {
         getById = (...a: unknown[]) => repository.getById(...a);
         restore = (...a: unknown[]) => repository.restore(...a);
     },
-    getProblemMessage: (error: { message?: string }) => error?.message,
     isMemoryNotFound: (error: { status?: number }) => error?.status === 404,
 }));
 
@@ -34,7 +39,7 @@ beforeAll(async () => {
             return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
         };
     }
-    umbExtensionsRegistry.registerMany([...localizations, cmsTerms] as never);
+    umbExtensionsRegistry.registerMany([...localizations, ...agentLocalizations, cmsTerms] as never);
     await umbLocalizationRegistry.loadLanguage("en");
 });
 
@@ -115,14 +120,23 @@ describe("Feature: forget tool note", () => {
 
     describe("Scenario: Undo fails because the layer is full", () => {
         beforeEach(async () => {
-            repository.restore.mockResolvedValue({ error: { message: "The layer is full." } });
+            repository.restore.mockResolvedValue({
+                error: new UmbApiError("Bad Request", 400, {}, {
+                    type: "Error",
+                    title: "Layer full",
+                    status: 400,
+                    detail: "English from the server that must not show.",
+                    operationStatus: "Full",
+                } as never),
+            });
             await render({ status: "forgotten", memory: forgotten });
             el.shadowRoot!.querySelector('uui-button[label="Undo"]')!.dispatchEvent(new Event("click"));
             await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".memory-note-error")).not.toBeNull());
         });
 
         it("shows the error in place", () => {
-            expect(text(el)).toContain("The layer is full.");
+            expect(text(el)).toContain("This memory is full. Delete or edit a memory first.");
+            expect(text(el)).not.toContain("English from the server");
         });
 
         it("keeps Undo", () => {

@@ -165,7 +165,8 @@ describe("Feature: edit a memory", () => {
             update.mockResolvedValue({
                 error: new UmbApiError("Bad Request", 400, {}, {
                     title: "Bad",
-                    detail: "This looks like a key.",
+                    detail: "English from the server that must not show.",
+                    operationStatus: "SecretRefused",
                     status: 400,
                     type: "x",
                 } as never),
@@ -174,7 +175,8 @@ describe("Feature: edit a memory", () => {
             await typeText(el, "sk-" + "a".repeat(40));
             saveButton(el).dispatchEvent(new Event("click"));
             await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".error")).not.toBeNull());
-            expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain("This looks like a key.");
+            expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain("This looks like a secret");
+            expect(el.shadowRoot!.querySelector(".error")!.textContent).not.toContain("English from the server");
             expect(submit).not.toHaveBeenCalled();
         });
     });
@@ -228,7 +230,8 @@ describe("Feature: move a memory from the edit dialog", () => {
                         type: "Error",
                         title: "About you not allowed",
                         status: 400,
-                        detail: "About you is switched off.",
+                        detail: "English from the server that must not show.",
+                        operationStatus: "AboutYouNotAllowed",
                     },
                 ),
             });
@@ -236,6 +239,9 @@ describe("Feature: move a memory from the edit dialog", () => {
             await pickMove(el);
             saveButton(el).dispatchEvent(new Event("click"));
             await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
+            expect(el.shadowRoot!.querySelector('[role="alert"]')!.textContent).toContain(
+                "Personal memory is switched off",
+            );
             expect(submit).not.toHaveBeenCalled();
             (el.shadowRoot!.querySelector('uui-button:not([look="primary"])') as HTMLElement).dispatchEvent(
                 new Event("click"),

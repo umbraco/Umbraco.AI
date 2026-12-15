@@ -88,6 +88,32 @@ public class MemoryApiTests
         }
     }
 
+    public class GivenAMemoryMovingToAnAgentWithMemoryOff
+    {
+        private readonly MemoryApiHarness _harness = new();
+        private readonly AIMemory _memory;
+        private readonly IActionResult _result;
+
+        public GivenAMemoryMovingToAnAgentWithMemoryOff()
+        {
+            var source = _harness.AddAgent("Source agent");
+            var off = _harness.AddAgent("Quiet agent", AIAgentMemoryMode.Off);
+            _memory = _harness.Repository.Seed(_harness.PrivateSpace(source));
+            _result = _harness.Move().MoveMemory(
+                _memory.Id,
+                new MoveMemoryRequestModel { SpaceType = AIMemorySpaceTypes.UserAgent, SpaceKey = _harness.UserKey, AgentId = off.Id })
+                .GetAwaiter().GetResult();
+        }
+
+        [Fact]
+        public void Move_ReturnsBadRequestWithTheOffStatus()
+            => _result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBeOfType<ProblemDetails>()
+                .Extensions["operationStatus"].ShouldBe("AgentMemoryOff");
+
+        [Fact]
+        public void Move_LeavesItWhereItWas() => _harness.Repository.Find(_memory.Id)!.AgentId.ShouldBe(_memory.AgentId);
+    }
+
     public class GivenAMemoryWithNoAgentAndNoAgentInTheRequest
     {
         private readonly MemoryApiHarness _harness = new(new SharedSpaceResolver(canRead: true, canWrite: true));

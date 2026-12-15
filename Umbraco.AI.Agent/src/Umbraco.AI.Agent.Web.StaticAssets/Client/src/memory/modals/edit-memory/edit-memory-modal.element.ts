@@ -1,7 +1,7 @@
 import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UaiMemoryRepository } from "../../repository/memory.repository.js";
-import { formatMemoryDate, fromDateInputValue, getProblemMessage, toDateInputValue } from "../../format.js";
+import { formatMemoryDate, fromDateInputValue, memoryErrorKey, toDateInputValue } from "../../format.js";
 import { UAI_MEMORY_MAX_LENGTH } from "../../types.js";
 import type { UaiMemoryModel } from "../../types.js";
 import type { UaiEditMemoryModalData, UaiEditMemoryModalValue } from "./edit-memory-modal.token.js";
@@ -45,8 +45,8 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
         });
         if (error || !data) {
             this._saving = false;
-            // The server's reason (e.g. "looks like a password or key") shows under the field; the dialog stays open.
-            this._error = getProblemMessage(error) ?? this.localize.term("uaiMemory_saveFailed");
+            // The reason (e.g. "looks like a password or key") shows under the field; the dialog stays open.
+            this._error = this.localize.term(memoryErrorKey(error, "uaiMemory_saveFailed"));
             return;
         }
         this.#saved = data;
@@ -57,7 +57,7 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
             this._saving = false;
             if (moved.error || !moved.data) {
                 // The edit is saved; only the move failed (e.g. "About you" is off). Stay open to say why.
-                this._moveError = getProblemMessage(moved.error) ?? this.localize.term("uaiMemory_moveFailed");
+                this._moveError = this.localize.term(memoryErrorKey(moved.error, "uaiMemory_moveFailed"));
                 return;
             }
             this.value = { memory: moved.data, moved: true };

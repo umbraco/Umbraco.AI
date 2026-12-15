@@ -47,7 +47,7 @@ internal sealed class MemoryApiHarness
             .ReturnsAsync(() => Policy);
 
         EffectiveResolver = new AIEffectiveMemoryResolver(_settings.Object, Preference);
-        Service = new AIMemoryService(Repository, _resolvers, EffectiveResolver, Mock.Of<IEventAggregator>());
+        Service = new AIMemoryService(Repository, _resolvers, EffectiveResolver, Mock.Of<IEventAggregator>(), new AIMemorySaveCheckCollection(() => _saveChecks));
 
         _backOfficeSecurity.Setup(s => s.CurrentUser).Returns(() => SignedIn is { } key ? User(key) : null);
         _security.Setup(s => s.BackOfficeSecurity).Returns(_backOfficeSecurity.Object);
@@ -107,7 +107,7 @@ internal sealed class MemoryApiHarness
 
     public ByIdMemoryController ById() => new(_security.Object, _mapper, _users.Object, _resolvers, Service);
 
-    public UpdateMemoryController Update() => new(_security.Object, _mapper, _users.Object, _resolvers, Service, new AIMemorySaveCheckCollection(() => _saveChecks));
+    public UpdateMemoryController Update() => new(_security.Object, _mapper, _users.Object, _resolvers, Service);
 
     public MoveMemoryController Move() => new(_security.Object, _mapper, _users.Object, _resolvers, Service, _agents.Object);
 

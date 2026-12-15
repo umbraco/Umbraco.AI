@@ -52,6 +52,9 @@ public interface IAIMemoryService
 
     /// <summary>
     /// Changes an active or held memory's text and end date.
+    /// Runs the save checks first: a secret is refused with <see cref="AIMemoryOperationStatus.SecretRefused"/>, and
+    /// another check's refusal with <see cref="AIMemoryOperationStatus.SaveRefused"/>. A check that would hold the
+    /// memory doesn't stop a person's own edit.
     /// </summary>
     /// <param name="id">The memory id.</param>
     /// <param name="text">The new text.</param>

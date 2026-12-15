@@ -82,7 +82,9 @@ export class UaiMyMemoryUserProfileAppElement extends UmbLitElement {
     #currentPlace = (memory: UaiMemoryModel): string => {
         if (memory.spaceType.toLowerCase() === "user") return this.localize.term("uaiMemory_usedByEveryAgent");
         const agent = this._model?.agents.find((a) => a.agentId === memory.agentId);
-        return this.localize.term("uaiMemory_usedByAgentOnly", agent?.agentName ?? "");
+        return agent?.agentName
+            ? this.localize.term("uaiMemory_usedByAgentOnly", agent.agentName)
+            : this.localize.term("uaiMemory_usedByOneAgent");
     };
 
     #moveOptions = (memory: UaiMemoryModel): UaiMemoryMoveOption[] => {

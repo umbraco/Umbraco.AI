@@ -14,17 +14,20 @@ internal sealed class AIMemoryService : IAIMemoryService
     private readonly AIMemorySpaceResolverCollection _resolvers;
     private readonly IAIEffectiveMemoryResolver _effectiveMemoryResolver;
     private readonly IEventAggregator _eventAggregator;
+    private readonly AIMemorySaveCheckCollection _saveChecks;
 
     public AIMemoryService(
         IAIMemoryRepository repository,
         AIMemorySpaceResolverCollection resolvers,
         IAIEffectiveMemoryResolver effectiveMemoryResolver,
-        IEventAggregator eventAggregator)
+        IEventAggregator eventAggregator,
+        AIMemorySaveCheckCollection saveChecks)
     {
         _repository = repository;
         _resolvers = resolvers;
         _effectiveMemoryResolver = effectiveMemoryResolver;
         _eventAggregator = eventAggregator;
+        _saveChecks = saveChecks;
     }
 
     /// <inheritdoc />
@@ -177,8 +180,22 @@ internal sealed class AIMemoryService : IAIMemoryService
             return Fail(invalid.Value);
         }
 
+        // A person typing has no outside content, so what the checks can still refuse is a secret, or what
+        // the Decision check refuses. A "held" answer is for text from outside content, so it doesn't stop
+        // a person's own edit.
+        var trimmed = text.Trim();
+        var check = await _saveChecks.CheckSaveAsync(
+            new AIMemorySaveCheckContext(trimmed, SpaceOf(existing), AIMemoryOutsideContent.None, trimmed),
+            cancellationToken);
+        if (check.Outcome == AIMemorySaveCheckOutcome.NotSaved)
+        {
+            return Fail(check.Reason == AIMemoryHoldReasons.Secret
+                ? AIMemoryOperationStatus.SecretRefused
+                : AIMemoryOperationStatus.SaveRefused);
+        }
+
         var memory = Copy(existing);
-        memory.Text = text.Trim();
+        memory.Text = trimmed;
         memory.ExpiresAt = expiresAt;
         memory.LastConfirmedAt = now;
         memory.DateModified = now;
@@ -215,6 +232,11 @@ internal sealed class AIMemoryService : IAIMemoryService
         if (invalid is not null)
         {
             return Fail(invalid.Value);
+        }
+
+        if (target.SpaceType == AIMemorySpaceTypes.UserAgent && agentMode == AIAgentMemoryMode.Off)
+        {
+            return Fail(AIMemoryOperationStatus.AgentMemoryOff);
         }
 
         if (target.SpaceType == AIMemorySpaceTypes.User)

@@ -120,6 +120,7 @@ export class UaiYourAiUserProfileAppElement extends UmbLitElement {
         if (!meta) return nothing;
         return html`
             <umb-property-layout
+                style="padding-block: var(--uui-size-space-4)"
                 label=${this.localize.string(meta.label)}
                 description=${meta.description ? this.localize.string(meta.description) : ""}
             >
@@ -135,9 +136,14 @@ export class UaiYourAiUserProfileAppElement extends UmbLitElement {
                 display: block;
             }
 
-            /* The property rows bring their own top and bottom spacing, so the box adds side padding only. */
+            /* The CMS spaces fields 48px apart, too loose for this narrow dialog. The rows get 12px each side
+               (24px between), and the box adds a little above the first and below the last. */
             uui-box {
-                --uui-box-default-padding: 0 var(--uui-size-space-5);
+                --uui-box-default-padding: var(--uui-size-space-2) var(--uui-size-space-5);
+            }
+
+            umb-property-layout {
+                padding-block: var(--uui-size-space-4);
             }
 
             #disabled-note {

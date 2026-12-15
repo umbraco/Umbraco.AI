@@ -46,11 +46,14 @@ export class UaiMyMemorySwitchElement extends UmbLitElement {
         if (this._model.personalMemoryPolicy.toLowerCase() === "notallowed") {
             return html`<p id="not-allowed-note">${this.localize.term("uaiMemory_personalNotAllowedNote")}</p>`;
         }
+        // The row above already shows this text as its label, so an empty label slot hides the toggle's own
+        // copy. The label still reaches screen readers as the input's aria-label.
         return html`<uui-toggle
             label=${this.localize.term("uaiMemory_personalSwitchLabel")}
             ?checked=${this._model.aboutYouEnabled}
             ?disabled=${!this._model.siteMemoryEnabled}
             @change=${this.#onChange}
+            ><span></span
         ></uui-toggle>`;
     }
 

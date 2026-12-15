@@ -83,7 +83,7 @@ export default {
         saveFailed: "The memory couldn't be saved.",
         deleteHeadline: "Delete memory",
         deleteConfirm: (text: string) => `Are you sure you want to delete "${text}"?`,
-        myMemoryHeadline: "Your memory",
+        myMemoryHeadline: "Your AI memory",
         aboutYouGroup: "About you",
         aboutYouNote: "used by every agent",
         aboutYouNotePaused: "used by every agent · paused",

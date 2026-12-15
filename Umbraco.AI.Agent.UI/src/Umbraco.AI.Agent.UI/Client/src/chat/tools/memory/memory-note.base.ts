@@ -239,6 +239,12 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
             gap: var(--uui-size-space-2);
         }
 
+        /* compact drops the side padding to 1 step; the pills need a little more to read as buttons. */
+        .memory-note-actions uui-button {
+            --uui-button-padding-left-factor: 2;
+            --uui-button-padding-right-factor: 2;
+        }
+
         .memory-note.held {
             outline: 1px solid var(--uui-color-warning);
             outline-offset: -1px;

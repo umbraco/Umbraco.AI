@@ -5,6 +5,17 @@ All notable changes to Umbraco.AI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.10.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@17.9.0...Umbraco.AI@17.10.0) (2026-12-14)
+
+### feat
+
+* **core:** Declare default model so unsupported settings are removed ([f218715](https://github.com/umbraco/Umbraco.AI/commit/f218715b6c01753f58911ced1eb88f44460a9507))
+
+### fix
+
+* **core:** Add a typed name that matches a suggestion when clicking away from a picker, and flag one that matches none, closes [#873](https://github.com/umbraco/Umbraco.AI/issues/873)
+* **core,agent,automate:** Cancelled runs and Run Completed response (v17 port) (#860) ([071fe36](https://github.com/umbraco/Umbraco.AI/commit/071fe3694bea4d21d1fe228d6d19ff5439429fbf)), closes [#860](https://github.com/umbraco/Umbraco.AI/issues/860)
+
 ## [17.9.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@17.8.2...Umbraco.AI@17.9.0) (2026-12-02)
 
 ### feat

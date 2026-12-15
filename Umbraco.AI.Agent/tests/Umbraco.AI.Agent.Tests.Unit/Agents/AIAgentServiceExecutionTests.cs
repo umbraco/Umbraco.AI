@@ -11,6 +11,8 @@ using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Chat;
 using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Events.Lifecycle;
+using Umbraco.AI.AGUI.Events.Messages;
+using Umbraco.AI.AGUI.Events.Tools;
 using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Security;
@@ -107,7 +109,60 @@ public class AIAgentServiceExecutionTests
         executed.Messages.Count.ShouldBe(0);
     }
 
-    private static async Task<AIAgentExecutedNotification> StreamAndCaptureExecutedAsync(params IAGUIEvent[] events)
+    [Fact]
+    public async Task StreamAgentAGUIAsync_CancelledMidStream_PublishesCancelledExecutedNotification()
+    {
+        // Arrange
+        using var cts = new CancellationTokenSource();
+
+        async IAsyncEnumerable<IAGUIEvent> CancelledStream()
+        {
+            yield return new RunStartedEvent { ThreadId = "t", RunId = "r" };
+            await cts.CancelAsync();
+            cts.Token.ThrowIfCancellationRequested();
+        }
+
+        // Act
+        var executed = await StreamAndCaptureExecutedAsync(CancelledStream(), cts.Token);
+
+        // Assert
+        executed.IsSuccess.ShouldBeFalse();
+        executed.IsCancelled.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task StreamAgentAGUIAsync_StreamEndsInRunFinished_PublishesTheFinalAnswer()
+    {
+        // Arrange
+        var executed = await StreamAndCaptureExecutedAsync(
+            new RunStartedEvent { ThreadId = "t", RunId = "r" },
+            new TextMessageChunkEvent { MessageId = "m1", Role = AGUITextMessageRole.Assistant, Delta = "Looking. " },
+            new ToolCallChunkEvent { ToolCallId = "1", ToolCallName = "search_umbraco", Delta = "{}" },
+            new TextMessageChunkEvent { MessageId = "m2", Role = AGUITextMessageRole.Assistant, Delta = "Found it." },
+            new RunFinishedEvent { ThreadId = "t", RunId = "r", Outcome = new AGUIRunOutcomeSuccess() });
+
+        // Assert
+        executed.ResponseText.ShouldBe("Found it.");
+    }
+
+    [Fact]
+    public async Task StreamAgentAGUIAsync_StreamEndsInRunError_IsNotCancelled()
+    {
+        // Arrange
+        var executed = await StreamAndCaptureExecutedAsync(
+            new RunStartedEvent { ThreadId = "t", RunId = "r" },
+            new RunErrorEvent { Message = "The AI provider is unavailable.", Code = "Unavailable" });
+
+        // Assert
+        executed.IsCancelled.ShouldBeFalse();
+    }
+
+    private static Task<AIAgentExecutedNotification> StreamAndCaptureExecutedAsync(params IAGUIEvent[] events)
+        => StreamAndCaptureExecutedAsync(events.ToAsyncEnumerable(), CancellationToken.None);
+
+    private static async Task<AIAgentExecutedNotification> StreamAndCaptureExecutedAsync(
+        IAsyncEnumerable<IAGUIEvent> events,
+        CancellationToken cancellationToken)
     {
         var agent = CreateAgent(TestAgentId);
         var repositoryMock = new Mock<IAIAgentRepository>();
@@ -147,7 +202,7 @@ public class AIAgentServiceExecutionTests
                 It.IsAny<IReadOnlyList<ToolApprovalRequestContent>?>(),
                 It.IsAny<AIConversationPersistenceSync?>(),
                 It.IsAny<CancellationToken>()))
-            .Returns(events.ToAsyncEnumerable());
+            .Returns(events);
 
         var messageConverterMock = new Mock<IAGUIMessageConverter>();
         messageConverterMock
@@ -168,12 +223,19 @@ public class AIAgentServiceExecutionTests
             messageConverterMock.Object);
 
         // Act
-        await foreach (var _ in service.StreamAgentAGUIAsync(
-            TestAgentId,
-            new AGUIRunRequest { ThreadId = "t", RunId = "r" },
-            frontendTools: null,
-            CancellationToken.None))
+        try
         {
+            await foreach (var _ in service.StreamAgentAGUIAsync(
+                TestAgentId,
+                new AGUIRunRequest { ThreadId = "t", RunId = "r" },
+                frontendTools: null,
+                cancellationToken))
+            {
+            }
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // The caller stopped the run; the executed notification is still published.
         }
 
         executed.ShouldNotBeNull();

@@ -9,14 +9,17 @@ import type { UaiMemoryModel } from "../../types.js";
 
 // Stub at the real boundary: the repository that calls the server.
 const update = vi.fn();
+const move = vi.fn();
 vi.mock("../../repository/memory.repository.js", () => ({
     UaiMemoryRepository: class {
         update = update;
+        move = move;
     },
 }));
 
 import "./edit-memory-modal.element.js";
 import type { UaiEditMemoryModalElement } from "./edit-memory-modal.element.js";
+import type { UaiEditMemoryModalData } from "./edit-memory-modal.token.js";
 
 beforeAll(async () => {
     if (!HTMLElement.prototype.attachInternals) {
@@ -31,6 +34,7 @@ beforeAll(async () => {
 afterEach(() => {
     document.body.innerHTML = "";
     update.mockReset();
+    move.mockReset();
 });
 
 const memory: UaiMemoryModel = {
@@ -49,12 +53,12 @@ const memory: UaiMemoryModel = {
     canEdit: true,
 };
 
-async function openDialog(withMemory: UaiMemoryModel = memory) {
+async function openDialog(withMemory: UaiMemoryModel = memory, extra: Partial<UaiEditMemoryModalData> = {}) {
     const submit = vi.fn();
     const reject = vi.fn();
     const state = new UmbObjectState<unknown>({});
     const el = document.createElement("uai-edit-memory-modal") as UaiEditMemoryModalElement;
-    el.data = { memory: withMemory };
+    el.data = { memory: withMemory, ...extra };
     el.modalContext = {
         value: state.asObservable(),
         setValue: (v: unknown) => state.setValue(v),
@@ -172,6 +176,73 @@ describe("Feature: edit a memory", () => {
             await vi.waitFor(() => expect(el.shadowRoot!.querySelector(".error")).not.toBeNull());
             expect(el.shadowRoot!.querySelector(".error")!.textContent).toContain("This looks like a key.");
             expect(submit).not.toHaveBeenCalled();
+        });
+    });
+});
+
+describe("Feature: move a memory from the edit dialog", () => {
+    const agentMemory: UaiMemoryModel = { ...memory, spaceType: "user-agent", agentId: "a1" };
+    const toAboutYou = {
+        currentPlace: "Content Assistant",
+        moveOptions: [{ label: "About you", target: { spaceType: "user", spaceKey: "u1", agentId: "a1" } }],
+    };
+    const keptIn = (el: HTMLElement) => el.shadowRoot!.querySelector("#kept-in") as HTMLElement | null;
+
+    async function pickMove(el: UaiEditMemoryModalElement) {
+        const select = keptIn(el) as HTMLElement & { value: string };
+        select.value = "0";
+        select.dispatchEvent(new Event("change"));
+        await el.updateComplete;
+    }
+
+    describe("Scenario: nowhere to move it", () => {
+        it("has no Kept in field", async () => {
+            const { el } = await openDialog();
+            expect(keptIn(el)).toBeNull();
+        });
+    });
+
+    describe("Scenario: moving an agent memory to About you", () => {
+        it("saves the edit, then moves it, and hands back the moved memory", async () => {
+            const moved = { ...agentMemory, spaceType: "user", agentId: null };
+            update.mockResolvedValue({ data: agentMemory });
+            move.mockResolvedValue({ data: moved });
+            const { el, submit } = await openDialog(agentMemory, toAboutYou);
+            await pickMove(el);
+            saveButton(el).dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(submit).toHaveBeenCalled());
+            expect(move).toHaveBeenCalledWith("m1", toAboutYou.moveOptions[0].target);
+            expect(el.value).toEqual({ memory: moved, moved: true });
+        });
+    });
+
+    describe("Scenario: the move is refused", () => {
+        it("stays open with the reason, and closing still hands back the saved edit", async () => {
+            update.mockResolvedValue({ data: agentMemory });
+            move.mockResolvedValue({
+                error: new UmbApiError(
+                    "Bad Request",
+                    400,
+                    {},
+                    {
+                        type: "Error",
+                        title: "About you not allowed",
+                        status: 400,
+                        detail: "About you is switched off.",
+                    },
+                ),
+            });
+            const { el, submit, reject } = await openDialog(agentMemory, toAboutYou);
+            await pickMove(el);
+            saveButton(el).dispatchEvent(new Event("click"));
+            await vi.waitFor(() => expect(el.shadowRoot!.querySelector('[role="alert"]')).not.toBeNull());
+            expect(submit).not.toHaveBeenCalled();
+            (el.shadowRoot!.querySelector('uui-button:not([look="primary"])') as HTMLElement).dispatchEvent(
+                new Event("click"),
+            );
+            expect(submit).toHaveBeenCalled();
+            expect(reject).not.toHaveBeenCalled();
+            expect(el.value).toEqual({ memory: agentMemory });
         });
     });
 });

@@ -49,6 +49,12 @@ export interface UaiMemoryMoveTargetModel {
     agentId?: string | null;
 }
 
+/** A place the edit dialog offers to move a memory to, such as "About you" or one agent. */
+export interface UaiMemoryMoveOption {
+    label: string;
+    target: UaiMemoryMoveTargetModel;
+}
+
 /** One agent's memories in "Your AI". */
 export interface UaiMyAgentMemoryModel {
     agentId: string;

@@ -3,6 +3,7 @@ import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import { UaiMemoryRepository } from "../../repository/memory.repository.js";
 import { formatMemoryDate, fromDateInputValue, getProblemMessage, toDateInputValue } from "../../format.js";
 import { UAI_MEMORY_MAX_LENGTH } from "../../types.js";
+import type { UaiMemoryModel } from "../../types.js";
 import type { UaiEditMemoryModalData, UaiEditMemoryModalValue } from "./edit-memory-modal.token.js";
 
 @customElement("uai-edit-memory-modal")
@@ -12,7 +13,12 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
     @state() private _text = "";
     @state() private _expiresOn = "";
     @state() private _error?: string;
+    @state() private _moveError?: string;
     @state() private _saving = false;
+    /** Index into `moveOptions`, or -1 to keep it where it is. */
+    @state() private _moveTo = -1;
+    /** The memory as last saved, when an edit saved but the move after it failed. */
+    #saved?: UaiMemoryModel;
 
     override connectedCallback() {
         super.connectedCallback();
@@ -37,14 +43,74 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
             text: this._text.trim(),
             expiresAt: fromDateInputValue(this._expiresOn),
         });
-        this._saving = false;
         if (error || !data) {
+            this._saving = false;
             // The server's reason (e.g. "looks like a password or key") shows under the field; the dialog stays open.
             this._error = getProblemMessage(error) ?? this.localize.term("uaiMemory_saveFailed");
             return;
         }
+        this.#saved = data;
+
+        const option = this.data?.moveOptions?.[this._moveTo];
+        if (option) {
+            const moved = await this.#repository.move(memory.id, option.target);
+            this._saving = false;
+            if (moved.error || !moved.data) {
+                // The edit is saved; only the move failed (e.g. "About you" is off). Stay open to say why.
+                this._moveError = getProblemMessage(moved.error) ?? this.localize.term("uaiMemory_moveFailed");
+                return;
+            }
+            this.value = { memory: moved.data, moved: true };
+            this.modalContext?.submit();
+            return;
+        }
+
+        this._saving = false;
         this.value = { memory: data };
         this.modalContext?.submit();
+    }
+
+    // After a saved edit whose move failed, closing still hands back the edit, so the list shows it.
+    #close() {
+        if (this.#saved) {
+            this.value = { memory: this.#saved };
+            this.modalContext?.submit();
+            return;
+        }
+        this.modalContext?.reject();
+    }
+
+    #renderKeptIn() {
+        const options = this.data?.moveOptions ?? [];
+        if (options.length === 0) return nothing;
+        const label = this.localize.term("uaiMemory_keptIn");
+        const selectOptions = [
+            { name: this.data?.currentPlace ?? "", value: "-1", selected: this._moveTo === -1 },
+            ...options.map((option, index) => ({
+                name: option.label,
+                value: String(index),
+                selected: this._moveTo === index,
+            })),
+        ];
+        return html`<umb-property-layout
+            orientation="vertical"
+            label=${label}
+            description=${this.localize.term("uaiMemory_keptInDescription")}
+            ?invalid=${!!this._moveError}
+        >
+            <div slot="editor" class="editor">
+                <uui-select
+                    id="kept-in"
+                    label=${label}
+                    .options=${selectOptions}
+                    @change=${(e: Event) => {
+                        this._moveTo = Number((e.target as HTMLSelectElement).value);
+                        this._moveError = undefined;
+                    }}
+                ></uui-select>
+                ${this._moveError ? html`<div class="error" role="alert">${this._moveError}</div>` : nothing}
+            </div>
+        </umb-property-layout>`;
     }
 
     #renderSavedBy() {
@@ -100,10 +166,11 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
                         @input=${(e: Event) => (this._expiresOn = (e.target as HTMLInputElement).value)}
                     ></uui-input>
                 </umb-property-layout>
+                ${this.#renderKeptIn()}
                 <uui-button
                     slot="actions"
                     label=${this.localize.term("general_cancel")}
-                    @click=${() => this.modalContext?.reject()}
+                    @click=${() => this.#close()}
                 ></uui-button>
                 <uui-button
                     slot="actions"
@@ -128,7 +195,8 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
                 margin: calc(-1 * var(--uui-size-space-5)) 0 0;
                 color: var(--uui-color-text-alt);
             }
-            uui-input {
+            uui-input,
+            uui-select {
                 width: 100%;
             }
             /* Red border without uui's own "error" state, which adds a second "This field is invalid" line. */

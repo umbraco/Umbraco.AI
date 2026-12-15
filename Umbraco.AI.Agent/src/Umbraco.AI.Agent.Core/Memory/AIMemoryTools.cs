@@ -236,7 +236,7 @@ internal sealed class AIMemoryTools
     }
 
     private static string LabelFor(AIMemorySpace space)
-        => space.DisplayName ?? (space.SpaceType == AIMemorySpaceTypes.UserAgent ? "You + this agent" : "This space");
+        => space.DisplayName ?? (space.SpaceType == AIMemorySpaceTypes.UserAgent ? "Agent memory" : "This space");
 
     private static AIRememberResult NotSaved(string reason) => new(AIMemoryToolStatuses.NotSaved, Reason: reason);
 

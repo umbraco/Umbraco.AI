@@ -13,6 +13,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### fix
 
+* **core:** Add a typed name that matches a suggestion when clicking away from a picker, and flag one that matches none, closes [#873](https://github.com/umbraco/Umbraco.AI/issues/873)
 * **core,agent,automate:** Cancelled runs and Run Completed response (v18 port) (#859) ([71a6ef8](https://github.com/umbraco/Umbraco.AI/commit/71a6ef8a62f230c69e91a8ac5da0abdba3df4da2)), closes [#859](https://github.com/umbraco/Umbraco.AI/issues/859)
 
 ## [18.9.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@18.8.2...Umbraco.AI@18.9.0) (2026-12-02)

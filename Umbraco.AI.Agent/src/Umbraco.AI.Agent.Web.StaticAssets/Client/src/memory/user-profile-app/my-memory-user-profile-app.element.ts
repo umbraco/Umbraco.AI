@@ -78,6 +78,13 @@ export class UaiMyMemoryUserProfileAppElement extends UmbLitElement {
      * personal memory is on; About you can go to any listed agent whose memory isn't off. Lessons stay put,
      * and the server still checks the agent allows "About you".
      */
+    // Who uses the memory now: "Every agent" for About you, "<agent> only" for one agent's memory.
+    #currentPlace = (memory: UaiMemoryModel): string => {
+        if (memory.spaceType.toLowerCase() === "user") return this.localize.term("uaiMemory_usedByEveryAgent");
+        const agent = this._model?.agents.find((a) => a.agentId === memory.agentId);
+        return this.localize.term("uaiMemory_usedByAgentOnly", agent?.agentName ?? "");
+    };
+
     #moveOptions = (memory: UaiMemoryModel): UaiMemoryMoveOption[] => {
         const model = this._model;
         if (!model || memory.kind.toLowerCase() !== "fact" || memory.status.toLowerCase() !== "active") return [];
@@ -86,7 +93,7 @@ export class UaiMyMemoryUserProfileAppElement extends UmbLitElement {
             return personalOn
                 ? [
                       {
-                          label: this.localize.term("uaiMemory_aboutYouGroup"),
+                          label: this.localize.term("uaiMemory_usedByEveryAgent"),
                           target: { spaceType: "user", spaceKey: memory.spaceKey, agentId: memory.agentId },
                       },
                   ]
@@ -96,7 +103,7 @@ export class UaiMyMemoryUserProfileAppElement extends UmbLitElement {
             return model.agents
                 .filter((agent) => !agent.memoryOff)
                 .map((agent) => ({
-                    label: agent.agentName,
+                    label: this.localize.term("uaiMemory_usedByAgentOnly", agent.agentName),
                     target: { spaceType: "user-agent", spaceKey: memory.spaceKey, agentId: agent.agentId },
                 }));
         }
@@ -122,6 +129,7 @@ export class UaiMyMemoryUserProfileAppElement extends UmbLitElement {
                           @uai-memory-deleted=${this.#onDeleted}
                           @uai-memory-moved=${this.#onMoved}
                           .moveOptions=${this.#moveOptions}
+                          .currentPlace=${this.#currentPlace}
                       ></uai-memory-list>`}
             </uui-box>
         `;

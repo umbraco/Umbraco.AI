@@ -75,7 +75,7 @@ export class UaiMyMemoryUserProfileAppElement extends UmbLitElement {
             ${this._model.siteMemoryEnabled
                 ? nothing
                 : html`<p id="site-off-note">${this.localize.term("uaiMemory_siteOffNote")}</p>`}
-            <uui-box>
+            <uui-box headline=${this.localize.term("uaiMemory_myMemoryHeadline")}>
                 ${groups.length === 0
                     ? html`<p id="empty">${this.localize.term("uaiMemory_emptyState")}</p>`
                     : html`<uai-memory-list

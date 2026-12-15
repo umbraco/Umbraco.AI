@@ -123,8 +123,10 @@ export class UaiEditMemoryModalElement extends UmbModalBaseElement<UaiEditMemory
             uui-dialog-layout {
                 min-width: 400px;
             }
+            /* Reads as a subtitle: pulled up under the headline, like a description under its label. */
             .saved-by {
-                margin: 0 0 var(--uui-size-space-5);
+                margin: calc(-1 * var(--uui-size-space-5)) 0 0;
+                color: var(--uui-color-text-alt);
             }
             uui-input {
                 width: 100%;

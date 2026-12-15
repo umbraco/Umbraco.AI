@@ -30,13 +30,13 @@ const userProfileProperties: Array<ManifestUaiUserProfileProperty> = [
     },
 ];
 
-// Below core's "Your AI" app (weight 200).
+// Right after core's "Your AI" app (weight 20), below every CMS profile app (lowest is History, at 100).
 const userProfileApps: Array<ManifestUserProfileApp> = [
     {
         type: "userProfileApp",
         alias: "Uai.UserProfileApp.MyMemory",
         name: "Your Memory User Profile App",
-        weight: 100,
+        weight: 10,
         element: () => import("./user-profile-app/my-memory-user-profile-app.element.js"),
         meta: {
             label: "#uaiMemory_myMemoryHeadline",

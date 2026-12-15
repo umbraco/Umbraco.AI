@@ -129,6 +129,14 @@ describe("Feature: remember tool note", () => {
         });
     });
 
+    describe("Scenario: a note saved before the agent memory layer was renamed", () => {
+        it("names the move target with today's wording, not the label stored with the message", async () => {
+            const oldTarget = { spaceType: "user-agent", spaceKey: "u1", agentId: "a1", label: "You + this agent" };
+            await render({ status: "saved", memory: baseMemory, moveTarget: oldTarget });
+            expect(buttonLabels(el)).toEqual(["Move to agent memory", "Undo"]);
+        });
+    });
+
     describe("Scenario: a lesson saved", () => {
         beforeEach(async () => {
             repository.getById.mockResolvedValue({ data: stored({ kind: "lesson", spaceType: "project" }) });

@@ -6,6 +6,7 @@ import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import {
     UAI_MEMORY_DELETED_EVENT,
     UAI_MEMORY_KEEP_FAILED_EVENT,
+    UAI_MEMORY_MOVED_EVENT,
     UAI_MEMORY_UPDATED_EVENT,
 } from "./memory-list.events.js";
 import {
@@ -17,7 +18,7 @@ import {
 } from "../format.js";
 import { UaiMemoryRepository } from "../repository/memory.repository.js";
 import { UAI_EDIT_MEMORY_MODAL } from "../modals/edit-memory/edit-memory-modal.token.js";
-import type { UaiMemoryGroupModel, UaiMemoryModel } from "../types.js";
+import type { UaiMemoryGroupModel, UaiMemoryModel, UaiMemoryMoveOption } from "../types.js";
 
 /**
  * A table of memories in titled groups (a group with no headline is a plain list). Used for "Your AI"
@@ -52,6 +53,10 @@ export class UaiMemoryListElement extends UmbLitElement {
     @property({ attribute: false })
     location?: string;
 
+    /** The places a memory can move to from the edit dialog. Leave it out, or return none, for no "Kept in" field. */
+    @property({ attribute: false })
+    moveOptions?: (memory: UaiMemoryModel) => UaiMemoryMoveOption[];
+
     #notificationContext?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
 
     constructor() {
@@ -75,9 +80,26 @@ export class UaiMemoryListElement extends UmbLitElement {
     async #edit(memory: UaiMemoryModel) {
         let result;
         try {
-            result = await umbOpenModal(this, UAI_EDIT_MEMORY_MODAL, { data: { memory, location: this.location } });
+            const group = this._groups.find((g) => g.memories.some((m) => m.id === memory.id));
+            result = await umbOpenModal(this, UAI_EDIT_MEMORY_MODAL, {
+                data: {
+                    memory,
+                    location: this.location,
+                    currentPlace: group?.headline,
+                    moveOptions: this.moveOptions?.(memory),
+                },
+            });
         } catch {
             return; // Cancelled: the modal rejects, nothing changed.
+        }
+        if (result.moved) {
+            // Which group it belongs in now is the owner's call, so drop the row and let the owner regroup it.
+            this._groups = this._groups.map((group) => ({
+                ...group,
+                memories: group.memories.filter((m) => m.id !== result.memory.id),
+            }));
+            this.dispatchEvent(new CustomEvent(UAI_MEMORY_MOVED_EVENT, { detail: result.memory }));
+            return;
         }
         this._groups = this._groups.map((group) => ({
             ...group,

@@ -3,7 +3,7 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 import { myMemoryStore } from "./my-memory.store.js";
-import type { UaiMemoryGroupModel, UaiMemoryModel, UaiMyMemoryModel } from "../types.js";
+import type { UaiMemoryGroupModel, UaiMemoryModel, UaiMemoryMoveOption, UaiMyMemoryModel } from "../types.js";
 
 const elementName = "uai-my-memory-user-profile-app";
 
@@ -68,6 +68,41 @@ export class UaiMyMemoryUserProfileAppElement extends UmbLitElement {
         myMemoryStore.removeMemory((event as CustomEvent<string>).detail);
     }
 
+    // A move changes which group the memory is in, so load the groups again from the server.
+    #onMoved() {
+        void this.#load();
+    }
+
+    /**
+     * Facts move between "About you" and agent memory. Agent memory can go to About you while the user's
+     * personal memory is on; About you can go to any listed agent whose memory isn't off. Lessons stay put,
+     * and the server still checks the agent allows "About you".
+     */
+    #moveOptions = (memory: UaiMemoryModel): UaiMemoryMoveOption[] => {
+        const model = this._model;
+        if (!model || memory.kind.toLowerCase() !== "fact" || memory.status.toLowerCase() !== "active") return [];
+        if (memory.spaceType.toLowerCase() === "user-agent") {
+            const personalOn = model.aboutYouEnabled && model.personalMemoryPolicy !== "notAllowed";
+            return personalOn
+                ? [
+                      {
+                          label: this.localize.term("uaiMemory_aboutYouGroup"),
+                          target: { spaceType: "user", spaceKey: memory.spaceKey, agentId: memory.agentId },
+                      },
+                  ]
+                : [];
+        }
+        if (memory.spaceType.toLowerCase() === "user") {
+            return model.agents
+                .filter((agent) => !agent.memoryOff)
+                .map((agent) => ({
+                    label: agent.agentName,
+                    target: { spaceType: "user-agent", spaceKey: memory.spaceKey, agentId: agent.agentId },
+                }));
+        }
+        return [];
+    };
+
     override render() {
         if (!this._model) return html`<uui-loader-bar></uui-loader-bar>`;
         const groups = this.#groups(this._model);
@@ -85,6 +120,8 @@ export class UaiMyMemoryUserProfileAppElement extends UmbLitElement {
                           hide-saved-by
                           @uai-memory-updated=${this.#onUpdated}
                           @uai-memory-deleted=${this.#onDeleted}
+                          @uai-memory-moved=${this.#onMoved}
+                          .moveOptions=${this.#moveOptions}
                       ></uai-memory-list>`}
             </uui-box>
         `;

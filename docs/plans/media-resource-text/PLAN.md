@@ -64,7 +64,7 @@ clean before the build starts.
   one model.
   depends-on: T4
 
-- [ ] **T6** - story: MT2 (AC5). Add `Media/AIMediaTextDeletedHandler.cs` for
+- [x] **T6** - story: MT2 (AC5). Add `Media/AIMediaTextDeletedHandler.cs` for
   `MediaDeletedNotification`, removing rows for the deleted keys.
   Acceptance: MT2 AC5 spec green.
   depends-on: T5

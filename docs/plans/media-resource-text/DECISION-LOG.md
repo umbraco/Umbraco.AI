@@ -70,3 +70,4 @@
 - **16-12-2026** AIMediaText bookkeeping fields use internal set; T5 needs Persistence in Core InternalsVisibleTo (feature-build, task T4, agent)
 - **16-12-2026** UpsertAsync stores SourcePath and MediaType as empty string when null (NOT NULL columns) and sets ExtractedUtc when default (feature-build, task 5, agent)
 - **16-12-2026** AIMediaText.FileName is not persisted: ARCHITECTURE has no column for it, so it reads back null (feature-build, task 5, agent)
+- **16-12-2026** Deleted handler calls the internal repository directly, as IAIMediaTextService is public and read-only and keeps no cache (feature-build, task 6, agent)

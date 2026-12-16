@@ -2,6 +2,7 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+
 using Umbraco.AI.Core.FileProcessing;
 using Umbraco.Cms.Core.Configuration.Models;
 
@@ -28,7 +29,7 @@ public class ChatPdfAttachmentTests
 
         await client.GetResponseAsync([new ChatMessage(ChatRole.User, [new DataContent(new byte[] { 1 }, "text/csv") { Name = "big.csv" }])]);
 
-        inner.LastMessages![0].Contents.OfType<TextContent>().Single().Text.Length.ShouldBe(100_000 + AIFileProcessingConstants.TruncationNote.Length);
+        inner.LastMessages![0].Contents.OfType<TextContent>().Single().Text.Length.ShouldBe("[File: big.csv]\n".Length + 100_000 + AIFileProcessingConstants.TruncationNote.Length);
     }
 
     private static AIFileProcessingChatClient CreateFileProcessingClient(

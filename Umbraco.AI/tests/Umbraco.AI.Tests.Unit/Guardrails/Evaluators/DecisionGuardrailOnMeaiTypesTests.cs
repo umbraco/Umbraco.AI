@@ -81,13 +81,13 @@ public class DecisionGuardrailOnMeaiTypesTests
             Reason = DecisionUnansweredReason.Refusal,
         });
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void Flags() => _result.Flagged.ShouldBeTrue();
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void ScoresZero() => _result.Score.ShouldBe(0);
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void ReportsAnEvaluationFailure() => _result.Reason!.ShouldStartWith("Decision safety evaluation failed");
     }
 

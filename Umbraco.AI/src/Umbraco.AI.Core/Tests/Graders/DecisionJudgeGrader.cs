@@ -142,11 +142,26 @@ public class DecisionJudgeGrader : AITestGraderBase<DecisionJudgeGraderConfig>
                 },
                 cancellationToken: cancellationToken);
 
-            // An unanswered question (a refusal, say) has no probability to judge by, so it reports
-            // through the same error path as any other failed decision call.
-            if (response.GetAnswer(QuestionId) is not BinaryDecisionAnswer answer)
+            // An unanswered question (a refusal, say) has no probability to judge by. The grader
+            // couldn't produce a verdict, so it is an error (IsError), not a fail.
+            var decisionAnswer = response.GetAnswer(QuestionId);
+            if (decisionAnswer is UnansweredDecisionAnswer unanswered)
             {
-                throw new InvalidOperationException("The AI model did not answer the question.");
+                return new AITestGraderResult
+                {
+                    GraderId = graderConfig.Id,
+                    Passed = false,
+                    Score = 0,
+                    ActualValue = actualValue,
+                    ExpectedValue = config.EvaluationCriteria,
+                    FailureMessage = $"Decision judge evaluation failed: the AI model did not answer the question ({unanswered.Reason}).",
+                    IsError = true,
+                };
+            }
+
+            if (decisionAnswer is not BinaryDecisionAnswer answer)
+            {
+                throw new InvalidOperationException("The AI model returned an unexpected answer type.");
             }
 
             var probability = answer.TrueProbability;

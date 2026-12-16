@@ -1,0 +1,46 @@
+<!doctype html>
+<!--
+  collaborative-conversations: the owner leaving: they must hand over first; the button opens core's user picker, limited to collaborators.
+  Built from docs/mockups/starters/copilot-workspace.html and the shipped share-conversations
+  mockups. Shared styles live in collaborative-conversations.css.
+-->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Mockup: Owner leaves</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@umbraco-ui/uui@2/dist/themes/light.css">
+	<link rel="stylesheet" href="_mockup.css">
+	<link rel="stylesheet" href="collaborative-conversations.css">
+	<script type="module" src="_mockup.js"></script>
+</head>
+<body class="uui-font uui-text">
+	<header class="app-header">
+		<span class="logo">Umbraco</span>
+		<uui-tab-group class="sections">
+			<uui-tab label="Content">Content</uui-tab>
+			<uui-tab label="Media">Media</uui-tab>
+			<uui-tab label="Copilot" active>Copilot</uui-tab>
+			<uui-tab label="Settings">Settings</uui-tab>
+		</uui-tab-group>
+		<div class="apps">
+			<uui-button look="primary" compact label="User"><uui-avatar name="Sam Okafor"></uui-avatar></uui-button>
+		</div>
+	</header>
+	<div class="section">
+		<nav class="section-sidebar"><h3>Copilot</h3></nav> <!-- mockup-ok: backdrop section title, as the starters draw it -->
+		<main class="section-main"></main>
+	</div>
+
+	<div class="modal-backdrop"></div>
+	<div class="modal-dialog">
+		<uui-dialog>
+			<uui-dialog-layout class="uui-text" headline="Choose a new owner first">
+				<p>You own <strong>Checkout redirects to /cart after payment</strong>. Before you leave, hand it to one of its collaborators. They'll be able to add and remove people.</p>
+				<uui-checkbox label="Stay as a collaborator">Stay as a collaborator</uui-checkbox>
+				<uui-button slot="actions" label="Cancel">Cancel</uui-button>
+				<uui-button slot="actions" look="primary" label="Choose new owner…">Choose new owner…</uui-button>
+			</uui-dialog-layout>
+		</uui-dialog>
+	</div>
+</body>
+</html>

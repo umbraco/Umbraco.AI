@@ -1,0 +1,254 @@
+# Spec: Collaborative conversations
+
+## Endpoints
+
+Base path: `/umbraco/ai/management/api/v1`. Every route keeps today's section policy (Copilot
+Workspace access). "Member" means an active Collaborative share on the chat, or on its project.
+There's no limit on how many people a chat or project is shared with.
+
+**Changed: `POST /conversations/{id}/shares`** `{ userKeys, scopeMode }`, `scopeMode` now also
+`"Collaborative"`
+- **200** `ConversationShareResponseModel[]`
+- **400** a user key that isn't a backoffice user
+- **404** not the owner
+
+**Changed: `GET /conversations/{id}/shared-view`** adds `access` (`"Collaborator"` or
+`"Viewer"`) and, per message, `senderUserKey` and `senderName`. A Collaborative share has no
+cutoff.
+
+**Changed: `GET /conversations/{id}/messages`** now also for members. Each message adds
+`senderUserKey` and `senderName` (null on assistant and tool messages). Messages are in
+`Sequence` order, the order replies ran.
+
+**Changed: `POST /conversations/{id}/stream-agui`** now also for members. The request is still
+a standard AG-UI `RunAgentInput`; nothing is added to it. A queued message is sent here like
+any other when its turn comes.
+- **200** `text/event-stream`, AG-UI events as today, run as the caller. User messages in
+  `MESSAGES_SNAPSHOT` carry the sender's name in AG-UI's `name` field.
+- **403** the caller can't use the chat's agent (agent user group limit)
+- **404** not the owner or a member
+- **409** `{ activeRunUserKey, activeRunUserName }` another reply is running
+
+**Changed: `DELETE /conversations/{id}/messages/after-last-user`** for the owner, or the member
+who sent the last user message. **403** for anyone else; **409** while a reply runs.
+
+**Changed: `GET /conversations/{id}`** and the project equivalent add `contextAttributions`
+(`contextId`, `addedByUserKey`, `addedByName`) and, per resource, `addedByUserKey` and
+`addedByName`. `contextIds` and `resources` are unchanged.
+
+**New: `PUT /conversations/{id}/attachments`** `{ contextIds, resources }`, the full lists in
+today's shapes; the server records who added each new item
+- **200** `ConversationResponseModel`
+- **403** the change removes an item someone else added, and the caller isn't the owner
+- **404** not the owner or a member
+
+**New: `DELETE /conversations/{id}/shares/me`** leave
+- **204** left
+- **400** the caller is the owner (they hand over first)
+- **404** no active share
+
+**New: `DELETE /conversations/{id}/shares`** stop sharing: revokes every share; the owner stays
+- **204** stopped
+- **404** not the owner
+
+**New: `PUT /conversations/{id}/owner`** `{ userKey, leave }`
+- **200** `ConversationResponseModel`
+- **400** `userKey` isn't an active Collaborative member
+- **404** not the owner
+
+**New: project sharing**, same shapes as the conversation routes above, under
+`/projects/{id}`: `POST shares`, `GET shares`, `DELETE shares/{userKey}`, `DELETE shares`,
+`DELETE shares/me`, `PUT owner`, `PUT attachments`. `scopeMode` is `"Live"` or
+`"Collaborative"`; `"Snapshot"` is **400**.
+
+**New: `GET /projects/shared-with-me`** `?skip&take`
+- **200** `PagedViewModel<SharedProjectResponseModel>` (`id`, `name`, `ownerName`, `scopeMode`)
+
+**Changed: `GET /conversations`** also returns chats in projects shared with the caller as
+Collaborative, with `access: "Collaborator"`.
+
+### Hub
+
+Path `/umbraco/ai/copilot-workspace-hub`, SignalR, backoffice bearer token, same section policy.
+These are hub messages, not AG-UI events; the only AG-UI content on the hub is the unchanged
+event inside `aguiEvent`. The hub's queue is a copy of what members' tabs hold, kept in memory.
+
+```csharp
+// browser -> server
+Task<WatchState> Watch(Guid conversationId);  // member check; this connection gets reply text
+Task Unwatch(Guid conversationId);
+Task Typing(Guid conversationId);             // member check; fans out to other members
+Task Queue(Guid conversationId, QueuedMessage item); // member check; adds to the shared queue
+Task Unqueue(Guid conversationId, Guid itemId);      // own items only
+
+// QueuedMessage: { id, senderUserKey, senderName, content, dateQueued }  (server fills sender)
+// WatchState: { activeRun: { runId, senderUserKey, senderName } | null, queue: QueuedMessage[] }
+
+// server -> browser
+typing({ conversationId, userKey, userName })
+runStarted({ conversationId, runId, senderUserKey, senderName })
+aguiEvent({ conversationId, runId, seq, event })   // only to connections watching the chat
+runFinished({ conversationId, runId, failed })
+queueChanged({ conversationId, queue })            // the whole queue, oldest first
+yourTurn({ conversationId, itemId })               // only to the sender's connections
+conversationChanged({ conversationId, change })    // "attachments" | "members" | "title" | "deleted"
+projectChanged({ projectId, change, conversation? }) // "conversationAdded" | "members" | "deleted"
+accessRemoved({ conversationId?, projectId? })     // you were removed, or it was deleted
+```
+
+## Rules
+
+- **R1** Only the owner adds, removes or changes the access of a share, on a chat or a project.
+- **R2** A Collaborative member can send messages, add contexts and resources, and remove only
+  the ones they added. The owner can remove any.
+- **R3** Every run uses the sender's identity: their agent limits, tool permissions, content and
+  media read rights, and their MCP connections. Nothing runs as the owner on a member's behalf.
+- **R4** Content and media resources a sender can't browse are left out of their run, silently,
+  as today.
+- **R5** Tool approval prompts and frontend tools go only to the sender's SSE response. Watching
+  tabs show tool calls read-only.
+- **R6** One run per chat. Sending while a reply runs, or while the queue isn't empty, puts the
+  message in the queue instead; the composer never blocks. A lock whose run hasn't sent a
+  heartbeat for 90 seconds counts as free.
+- **R7** The queue runs oldest first. When a run ends, the oldest item's sender gets `yourTurn`
+  and their tab sends it. If two tabs send at once, the run lock picks one; the other stays
+  queued for the next turn.
+- **R8** A queued message lives in its sender's tab. Only the sender can delete or edit it.
+  Edit takes it out of the queue and puts its text back in the message box, above anything
+  already typed there; sending it again puts it at the back of the queue. Once its turn has
+  started, neither is offered. Closing the tab, leaving or being removed drops it.
+- **R9** A user message stores its sender. Messages from before this feature show as the owner's.
+- **R10** Every tab ends a run with the saved messages: on `runFinished`, after a gap in `seq`,
+  and after reconnecting, it refetches `…/messages` and replaces what it streamed, matched by
+  message id. Opening a chat calls `Watch` first, then fetches.
+- **R11** Leaving or being removed takes effect at once: the chat leaves the user's lists, open
+  tabs get `accessRemoved`, and later calls return **404**. Their messages and attachments stay.
+- **R12** The owner can't leave without handing over to an active Collaborative member; they
+  then stay as a member or leave too. With no collaborators, the owner can only delete. Stop
+  sharing is a separate owner action: it removes everyone and the owner stays.
+- **R13** A chat started in a Collaborative project appears for every project member as soon as
+  its first message is saved (`projectChanged: conversationAdded`, with the chat's summary), with
+  no reload. Its owner is whoever started it. Project members can't leave one of its chats, only
+  the project.
+- **R14** Project instructions stay owner-only. Project contexts and resources follow R2.
+- **R15** A first-time Collaborative share sends the invite email. Changing an active share's
+  access doesn't.
+- **R16** Live and Snapshot shares behave as today: read-only, no hub events except
+  `accessRemoved`.
+- **R17** Deleting a chat or project sends `accessRemoved` to every member.
+
+## Collaborative chat (member)
+
+Opens from "Shared with me", or from a shared project in the sidebar.
+
+![Collaborative chat, member view](./mockups/collaborative-chat.png)
+
+[Mockup source](./mockups/collaborative-chat.html)
+
+| When | The screen |
+|---|---|
+| Another member's reply runs | Their reply streams in; "Replying to Priya Shah…"; the composer still sends |
+| You send while a reply runs | Your message shows greyed under the thread, "Queued", with edit and delete buttons |
+| Your queued message's turn comes | It runs from your tab, like a normal send; the grey goes |
+| Others have queued messages | Shown greyed with their name, "Queued", no buttons |
+| Someone types | "Sam Okafor is typing…" under the thread |
+| You open the chat mid-reply | "Priya Shah's reply is running…" until it finishes, then the full reply |
+| Hub disconnects | Retries with the backoffice's reconnect policy; on reconnect, refetch messages and queue |
+| Removed while open | Toast "You no longer have access", back to the section root |
+| Agent limit blocks the sender | Their own error, as today; other members see nothing |
+
+- The sidebar row and the project row carry the "shared" entity sign. Its label for a member is
+  "Shared by \<owner\>", for the owner "Shared".
+- Other people's messages use Umbraco pink: `--uui-color-current` background with
+  `--uui-color-current-contrast` text. Your own keep `--uui-color-selected`. Queued messages use
+  the same colours at reduced opacity.
+- A member's composer, contexts and resources work as for the owner, except the agent picker,
+  which is read-only.
+
+## Collaborative chat (owner)
+
+![Collaborative chat, owner view](./mockups/owner-view.png)
+
+[Mockup source](./mockups/owner-view.html)
+
+- Row buttons in "Shared with" are entity actions for the `uai:share` entity type, shown as
+  icon buttons on hover. This feature registers Make owner (crown; owner only, Collaborative
+  rows only) and Remove (trash; owner only). The list itself has no button code, so other
+  extensions can add row buttons too.
+- "Stop sharing" sits under the list, for the owner only, with a confirm dialog.
+- Make owner opens a confirm dialog: "Make Jo Lindqvist the owner? You'll stay as a
+  collaborator."
+- Each row shows the person's role: "Collaborator", "Viewer" or "Viewer (snapshot)" for
+  Collaborative, Live and Snapshot shares.
+
+## Share picker
+
+Opens from "Choose" in the "Shared with" section, as today.
+
+![Share picker with access choices](./mockups/share-picker-modal.png)
+
+[Mockup source](./mockups/share-picker-modal.html)
+
+- **Role:** "Collaborator" (Collaborative) or "Viewer". With "Viewer", a second field,
+  **Updates**, offers "Live: includes new messages" (Live) or "Snapshot: messages so far"
+  (Snapshot).
+- The same picker serves projects, without Updates: a project Viewer is always Live.
+- The API keeps `scopeMode` values; only the labels change.
+- **v19 only:** knowledge sets come with the agent, which only the owner picks. A knowledge
+  search during a member's run runs as that member (R3).
+
+## Leave dialogs
+
+![Member leave dialog](./mockups/leave-dialog.png)
+
+[Mockup source](./mockups/leave-dialog.html)
+
+![Owner leave dialog](./mockups/owner-leave-dialog.png)
+
+[Mockup source](./mockups/owner-leave-dialog.html)
+
+- Leave is also an entity action on the chat and project in the sidebar ("Leave…").
+- The owner's Leave opens a dialog explaining they must hand over first. **Choose new owner…**
+  opens core's user picker (`UMB_USER_PICKER_MODAL`, `multiple: false`) with a
+  `pickableFilter` that allows only active Collaborative members.
+- With no Collaborative members, the owner's Leave is replaced by Delete.
+- On success: toast "You left …", the item leaves the sidebar, and the section root opens if it
+  was open.
+
+## Project sharing
+
+The project editor's Details view becomes two columns, like core's user group editor (Users
+box on the right): the Details box on the left, and a "Shared with" box in a 350px right
+column. On narrow screens the box drops below Details.
+
+![Project editor with Shared with](./mockups/project-sharing.png)
+
+[Mockup source](./mockups/project-sharing.html)
+
+- The "Shared with" box holds the description line, the share rows (name, with the role as
+  the detail line), Choose, and Stop sharing at the bottom for the owner. Row buttons are the
+  same `uai:share` entity actions as on a chat.
+- Members see the box without Choose, Stop sharing or row buttons.
+- Members open the same editor read-only, except Contexts and Resources (R2, R14). The Save
+  button saves attachments only.
+- A member's "…" menu on the project has Leave project. The owner's has Leave project, which
+  opens the owner leave dialog.
+- Shared projects show in the Projects group with the shared sign, not in "Shared with me".
+- A new chat another member starts appears in the project's list at once (R13).
+
+## Invite email
+
+![Collaborative invite email](./mockups/collaborative-invite-email.png)
+
+[Mockup source](./mockups/collaborative-invite-email.html)
+
+- Sent once per new Collaborative share, as R15. The project version reads "invited you to
+  collaborate on a Copilot project" and links to the project.
+
+## Targets
+
+- Typing, `runStarted`, `queueChanged` and `conversationAdded` reach other members' open tabs
+  within 1 second, on a single server.
+- Copying events to the hub never delays the sender's own SSE stream: sends are queued, and a
+  slow or failed hub send is dropped and logged, not retried. R10 repairs anything dropped.
+- The member check on `stream-agui` adds at most one query to today's request.

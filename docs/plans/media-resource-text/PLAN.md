@@ -187,7 +187,7 @@ clean before the build starts.
 
 ## Backoffice
 
-- [ ] **T22** - story: MT11 (AC3). `resource-options-modal.element.ts` starts a new resource
+- [x] **T22** - story: MT11 (AC3). `resource-options-modal.element.ts` starts a new resource
   with `resourceType.defaultInjectionMode`; add it to `context-resource-type/types.ts` and its
   mapper.
   Acceptance: MT11 AC3 component spec green; `npm run build:core` passes.

@@ -13,8 +13,8 @@ public class AskDecisionRequestModel
     public string? ProfileIdOrAlias { get; init; }
 
     /// <summary>
-    /// The content being judged by <see cref="Question"/>, when there is any. Shared state, mirroring
-    /// <c>Umbraco.AI.Core.Decision.AIDecisionRequest.State</c>.
+    /// The plain text being judged by <see cref="Question"/>, when there is any. Sent as a JSON string,
+    /// mirroring <c>Microsoft.Extensions.AI.DecisionRequest.State</c>.
     /// </summary>
     public string? State { get; init; }
 
@@ -47,23 +47,23 @@ public sealed class BinaryDecisionQuestionModel : DecisionQuestionModel
     /// <summary>
     /// What "yes" means, when it needs spelling out beyond <see cref="DecisionQuestionModel.Instructions"/>.
     /// </summary>
-    public string? TrueCriteria { get; init; }
+    public string? TrueDescription { get; init; }
 
     /// <summary>
     /// What "no" means, when it needs spelling out beyond <see cref="DecisionQuestionModel.Instructions"/>.
     /// </summary>
-    public string? FalseCriteria { get; init; }
+    public string? FalseDescription { get; init; }
 }
 
 /// <summary>
-/// A Decision question answered by selecting one of a fixed set of options.
+/// A Decision question answered by selecting one of a fixed set of candidates.
 /// </summary>
 public sealed class ChoiceDecisionQuestionModel : DecisionQuestionModel
 {
     /// <summary>
-    /// The options to choose from. Must contain between 2 and 255 entries with unique, non-blank keys.
+    /// The candidates to choose from. Must contain between 2 and 255 entries with unique, non-blank ids.
     /// </summary>
-    public required IReadOnlyList<DecisionOptionModel> Options { get; init; }
+    public required IReadOnlyList<DecisionCandidateModel> Candidates { get; init; }
 }
 
 /// <summary>
@@ -78,17 +78,17 @@ public sealed class ScoreDecisionQuestionModel : DecisionQuestionModel
 }
 
 /// <summary>
-/// One selectable option of a <see cref="ChoiceDecisionQuestionModel"/>.
+/// One selectable candidate of a <see cref="ChoiceDecisionQuestionModel"/>.
 /// </summary>
-public sealed class DecisionOptionModel
+public sealed class DecisionCandidateModel
 {
     /// <summary>
-    /// The stable identifier returned as the choice response's <c>choice</c> value when selected.
+    /// The stable identifier returned as the choice response's <c>selectedCandidateId</c> when selected.
     /// </summary>
-    public required string Key { get; init; }
+    public required string Id { get; init; }
 
     /// <summary>
-    /// An optional, human-readable elaboration of what <see cref="Key"/> means.
+    /// An optional, human-readable elaboration of what <see cref="Id"/> means. The id is used when omitted.
     /// </summary>
     public string? Description { get; init; }
 }
@@ -98,6 +98,12 @@ public sealed class DecisionOptionModel
 /// </summary>
 public sealed class DecisionScoreLevelModel
 {
+    /// <summary>
+    /// The level's identifier, used to key the response's <c>probabilities</c>. Defaults to the level's
+    /// position (<c>"0"</c>, <c>"1"</c>, ...) when omitted.
+    /// </summary>
+    public string? Id { get; init; }
+
     /// <summary>
     /// The level's label, e.g. <c>"poor"</c>, <c>"ok"</c>, <c>"good"</c>.
     /// </summary>

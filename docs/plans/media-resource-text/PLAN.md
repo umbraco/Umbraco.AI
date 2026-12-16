@@ -53,7 +53,7 @@ clean before the build starts.
 
 ## Persistence
 
-- [ ] **T5** - story: MT2 (AC1, AC2), MT14 (AC1). Add `Umbraco.AI.Persistence/MediaText/AIMediaTextEntity.cs`
+- [x] **T5** - story: MT2 (AC1, AC2), MT14 (AC1). Add `Umbraco.AI.Persistence/MediaText/AIMediaTextEntity.cs`
   and `EFCoreAIMediaTextRepository.cs` (internal, upsert by `MediaKey`), map
   `umbracoAIMediaText` in `UmbracoAIDbContext` as `ARCHITECTURE.md` "Data model" says, and add
   `UmbracoAI_AddMediaText` migrations to `Umbraco.AI.Persistence.SqlServer` and

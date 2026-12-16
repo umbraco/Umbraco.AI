@@ -68,3 +68,5 @@
 - **16-12-2026** Unreadable file (resolver returns null) returns Failed without storing, so it heals after Deploy restores; only handler exceptions store Failed (feature-build, task T4, agent)
 - **16-12-2026** When umbracoBytes is missing, size is checked on the loaded bytes before the handler runs and TooLarge is stored (feature-build, task T4, agent)
 - **16-12-2026** AIMediaText bookkeeping fields use internal set; T5 needs Persistence in Core InternalsVisibleTo (feature-build, task T4, agent)
+- **16-12-2026** UpsertAsync stores SourcePath and MediaType as empty string when null (NOT NULL columns) and sets ExtractedUtc when default (feature-build, task 5, agent)
+- **16-12-2026** AIMediaText.FileName is not persisted: ARCHITECTURE has no column for it, so it reads back null (feature-build, task 5, agent)

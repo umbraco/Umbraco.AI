@@ -116,7 +116,7 @@ clean before the build starts.
   Acceptance: MT6 specs green; a `GetContextResourceArgs(Guid)` call still compiles.
   depends-on: T11
 
-- [ ] **T13** - story: MT7 (AC1–AC3). `MediaEntityAdapter` uses `IAIMediaTextService` in place
+- [x] **T13** - story: MT7 (AC1–AC3). `MediaEntityAdapter` uses `IAIMediaTextService` in place
   of its inline resolver and handler chain, and cuts file content at
   `InjectedResourceMaxCharacters` with "[Showing the first N of M characters.]". Keep the
   no-web-request guard.

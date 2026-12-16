@@ -76,3 +76,5 @@
 - **16-12-2026** Spec under-limit tests use Lines(19_050) because the processor end-trims output; a limit of 0 or less turns the cut off; a cut with no line break (or at index 0) falls back to the limit (T11, feature-build, agent)
 - **16-12-2026** Offset <=0 is treated as 0, MaxCharacters <=0 uses the default page size, and FetchPage options <=0 fall back to 20,000/50,000 (feature-build, task T12, agent)
 - **16-12-2026** NextOffset is the index of the line break, so the next page starts with a newline, matching the pointer note's offset (feature-build, task T12, agent)
+- **16-12-2026** Cut rule shared via internal AIInjectedTextCut between AIContextProcessor and MediaEntityAdapter; GetContextResourceTool's windowed cut left alone, different semantics (feature-build, task T13, agent)
+- **16-12-2026** Non-GUID entity Unique or non-Extracted status returns the metadata-only baseline (feature-build, task T13, agent)

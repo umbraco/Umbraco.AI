@@ -95,3 +95,5 @@
 - **16-12-2026** The server's detail line is shown under the headline for ok/empty/unsupported; headline is localized from status+numbers. detail is the only carrier of file name/page count (feature-build, task T23, agent)
 - **16-12-2026** Mockup's extra 'The AI reads it in parts when it needs it.' sentence is not shown; detail line is the server text only (feature-build, task T23, agent)
 - **16-12-2026** 'Too large to read (over 50 MB)' hard-codes 50 MB per SPEC; the response carries no limit (feature-build, task T23, agent)
+- **16-12-2026** Description help text switches to a localized 'Required for On-Demand...' line only in On-Demand; the Always wording stays the existing hard-coded text (feature-build, task 24, agent)
+- **16-12-2026** Reviewer suggestions (role=alert, invalid class on input, localize Always help text) left out as non-blocking (feature-build, task 24, agent)

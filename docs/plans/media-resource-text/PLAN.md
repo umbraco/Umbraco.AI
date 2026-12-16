@@ -200,7 +200,7 @@ clean before the build starts.
   Acceptance: MT10 modal specs green; `npm run build:core` passes.
   depends-on: T22
 
-- [ ] **T24** - story: MT12 (AC1–AC3). Required description when On-Demand: required marker,
+- [x] **T24** - story: MT12 (AC1–AC3). Required description when On-Demand: required marker,
   disabled Add, the validation message once touched, matching
   `mockups/resource-options-media-unreadable.html`.
   Acceptance: MT12 specs green.

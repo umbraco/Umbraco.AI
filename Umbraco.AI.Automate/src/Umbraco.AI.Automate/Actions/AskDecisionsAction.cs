@@ -1,6 +1,7 @@
 using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Json.Schema;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Umbraco.AI.Automate.Helpers;
 using Umbraco.AI.Core.Decision;
@@ -9,6 +10,7 @@ using Umbraco.AI.Core.Settings;
 using Umbraco.Automate.Core.Actions;
 
 #pragma warning disable UMBRACOAI_DECISION // Decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Automate.Actions;
 
@@ -77,13 +79,10 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
 
         try
         {
-            var request = new AIDecisionRequest
-            {
-                State = settings.Context,
-                Questions = settings.Questions.Select(MapQuestion).ToList(),
-            };
+            var questions = settings.Questions.Select(MapQuestion).ToList();
+            var request = new DecisionRequest(questions) { State = DecisionActionMapping.ToState(settings.Context) };
 
-            var response = await _decisionService.GetDecisionResponseAsync(
+            var response = await _decisionService.GetDecisionAsync(
                 configure: b =>
                 {
                     b.WithAlias("automate-ask-decisions");
@@ -96,11 +95,20 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
                 request: request,
                 cancellationToken: cancellationToken);
 
-            return Success(BuildOutput(settings.Questions, response.Answers));
+            var unansweredReasons = UnansweredReasons(settings.Questions, response);
+            if (unansweredReasons.Count == settings.Questions.Count)
+            {
+                return ActionResult.Failed(
+                    new InvalidOperationException(
+                        $"The AI could not answer any question ({string.Join(", ", unansweredReasons)})."),
+                    StepRunErrorCategory.Validation);
+            }
+
+            return Success(BuildOutput(settings.Questions, questions, response));
         }
         catch (ArgumentException ex)
         {
-            // Thrown by Core's ValidatingDecisionClient (e.g. fewer than 2 choice options).
+            // Thrown by Core's validation or M.E.AI's question types (e.g. fewer than 2 choice options).
             return ActionResult.Failed(ex, StepRunErrorCategory.Validation);
         }
         catch (InvalidOperationException ex)
@@ -167,7 +175,10 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
     /// via <c>Json.Schema.Generation</c>'s reflection-based builder: <c>{ "type": ["number", "null"] }</c>,
     /// not a plain <c>"number"</c>.
     /// </summary>
-    private static JsonObject NullableNumberField() => new() { ["type"] = new JsonArray("number", "null") };
+    private static JsonObject NullableNumberField() => NullableField("number");
+
+    /// <summary>A field that is empty when its question went unanswered: <c>{ "type": [type, "null"] }</c>.</summary>
+    private static JsonObject NullableField(string type) => new() { ["type"] = new JsonArray(type, "null") };
 
     /// <summary>
     /// Builds the output object schema for a single question's kind, or <see langword="null"/>
@@ -180,8 +191,9 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
             ["type"] = "object",
             ["properties"] = new JsonObject
             {
-                ["answer"] = new JsonObject { ["type"] = "boolean" },
-                ["probability"] = new JsonObject { ["type"] = "number" },
+                ["answered"] = new JsonObject { ["type"] = "boolean" },
+                ["answer"] = NullableField("boolean"),
+                ["probability"] = NullableNumberField(),
             },
         },
         "choice" => new JsonObject
@@ -189,7 +201,8 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
             ["type"] = "object",
             ["properties"] = new JsonObject
             {
-                ["choice"] = new JsonObject { ["type"] = "string" },
+                ["answered"] = new JsonObject { ["type"] = "boolean" },
+                ["choice"] = NullableField("string"),
                 ["confidence"] = NullableNumberField(),
             },
         },
@@ -198,8 +211,9 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
             ["type"] = "object",
             ["properties"] = new JsonObject
             {
-                ["score"] = new JsonObject { ["type"] = "number" },
-                ["level"] = new JsonObject { ["type"] = "string" },
+                ["answered"] = new JsonObject { ["type"] = "boolean" },
+                ["score"] = NullableNumberField(),
+                ["level"] = NullableField("string"),
                 ["confidence"] = NullableNumberField(),
             },
         },
@@ -211,7 +225,7 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
     /// entries, every alias non-blank/unique/shaped like an identifier, every kind recognized,
     /// and every binary question's threshold within 0.0 to 1.0. Per-kind bounds (choice option
     /// count, score level count) are Automate-agnostic Decision rules, so they're left to Core's
-    /// Decision validator (<see cref="Umbraco.AI.Core.Decision.AIDecisionRequest"/>'s single
+    /// Decision validator (<c>DecisionRequest</c>'s single
     /// source of truth) rather than duplicated here — its <see cref="ArgumentException"/> is
     /// caught in <see cref="ExecuteAsync"/> and mapped to <see cref="StepRunErrorCategory.Validation"/>,
     /// the same way <c>AskChoiceDecisionAction</c> relies on it for its own 2..255 check.
@@ -257,131 +271,98 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
     }
 
     /// <summary>
-    /// Maps a flat <see cref="AskDecisionsQuestion"/> to the typed <see cref="AIDecisionQuestion"/>
-    /// its <see cref="AskDecisionsQuestion.Kind"/> calls for, with <see cref="AIDecisionQuestion.Id"/>
-    /// set to its alias. <see cref="ValidateQuestions"/> already rejected unrecognized kinds, so
-    /// anything other than <c>"choice"</c>/<c>"score"</c> reaching here is <c>"binary"</c>.
+    /// Maps a flat <see cref="AskDecisionsQuestion"/> to the M.E.AI question its
+    /// <see cref="AskDecisionsQuestion.Kind"/> calls for, with the alias as its id.
+    /// <see cref="ValidateQuestions"/> already rejected unrecognized kinds, so anything other than
+    /// <c>"choice"</c>/<c>"score"</c> reaching here is <c>"binary"</c>. Entry counts and duplicate
+    /// ids are checked downstream, by Core's Decision validator.
     /// </summary>
-    private static AIDecisionQuestion MapQuestion(AskDecisionsQuestion question) => question.Kind switch
+    private static DecisionQuestion MapQuestion(AskDecisionsQuestion question) => question.Kind switch
     {
-        "choice" => new AIChoiceDecisionQuestion
-        {
-            Id = question.Alias,
-            Instructions = question.Instructions,
-            Options = MapOptions(question.Options),
-        },
-        "score" => new AIScoreDecisionQuestion
-        {
-            Id = question.Alias,
-            Instructions = question.Instructions,
-            Levels = MapLevels(question.Levels),
-        },
-        _ => new AIBinaryDecisionQuestion
-        {
-            Id = question.Alias,
-            Instructions = question.Instructions,
-            TrueCriteria = question.TrueCriteria,
-            FalseCriteria = question.FalseCriteria,
-        },
+        "choice" => new ChoiceDecisionQuestion(
+            question.Alias,
+            DecisionActionMapping.ToCandidates(question.Options),
+            question.Instructions),
+        "score" => new ScoreDecisionQuestion(
+            question.Alias,
+            DecisionActionMapping.ToLevels(question.Levels),
+            question.Instructions),
+        _ => new BinaryDecisionQuestion(
+            question.Alias,
+            question.Instructions,
+            string.IsNullOrWhiteSpace(question.TrueCriteria) ? null : question.TrueCriteria,
+            string.IsNullOrWhiteSpace(question.FalseCriteria) ? null : question.FalseCriteria),
     };
 
-    /// <summary>
-    /// Maps <see cref="AskDecisionsQuestion.Options"/>'s key/value rows into
-    /// <see cref="AIDecisionOption"/> entries, in order, trimming each key and value — mirrors
-    /// <c>AskChoiceDecisionAction.MapOptions</c>. Entry count and duplicate-key checks happen
-    /// downstream, in Core's Decision validator.
-    /// </summary>
-    private static IReadOnlyList<AIDecisionOption> MapOptions(IReadOnlyList<AskChoiceDecisionOption>? options)
-    {
-        if (options is null || options.Count == 0)
-        {
-            return [];
-        }
-
-        var mapped = new List<AIDecisionOption>(options.Count);
-        foreach (var option in options)
-        {
-            var key = option?.Key?.Trim() ?? string.Empty;
-            var value = option?.Value?.Trim();
-            mapped.Add(new AIDecisionOption(key, string.IsNullOrEmpty(value) ? null : value));
-        }
-
-        return mapped;
-    }
+    /// <summary>The "alias: reason" of each question the model left unanswered.</summary>
+    private static List<string> UnansweredReasons(IReadOnlyList<AskDecisionsQuestion> questions, DecisionResponse response)
+        => questions
+            .Select(q => (q.Alias, Answer: response.GetAnswer(q.Alias)))
+            .Where(x => x.Answer is UnansweredDecisionAnswer)
+            .Select(x => $"{x.Alias}: {((UnansweredDecisionAnswer)x.Answer!).Reason?.ToString().ToLowerInvariant() ?? "unknown"}")
+            .ToList();
 
     /// <summary>
-    /// Maps <see cref="AskDecisionsQuestion.Levels"/>'s labels, lowest first, into
-    /// <see cref="AIDecisionScoreLevel"/> entries in the same order — mirrors
-    /// <c>AskScoreDecisionAction.MapLevels</c>. Entry count and blank-label checks happen
-    /// downstream, in Core's Decision validator.
-    /// </summary>
-    private static IReadOnlyList<AIDecisionScoreLevel> MapLevels(IReadOnlyList<string>? levels)
-    {
-        if (levels is null || levels.Count == 0)
-        {
-            return [];
-        }
-
-        var mapped = new List<AIDecisionScoreLevel>(levels.Count);
-        foreach (var level in levels)
-        {
-            mapped.Add(new AIDecisionScoreLevel(level ?? string.Empty));
-        }
-
-        return mapped;
-    }
-
-    /// <summary>
-    /// Builds the output object, one entry per question keyed by its alias.
+    /// Builds the output object, one entry per question keyed by its alias. A question the model left
+    /// unanswered outputs <c>answered: false</c> with empty values; the step still succeeds while at least one question was answered.
     /// </summary>
     private static object BuildOutput(
-        IReadOnlyList<AskDecisionsQuestion> questions,
-        IReadOnlyDictionary<string, AIDecisionAnswer> answers)
+        IReadOnlyList<AskDecisionsQuestion> settingsQuestions,
+        IReadOnlyList<DecisionQuestion> questions,
+        DecisionResponse response)
     {
-        var output = new Dictionary<string, object>(questions.Count);
-        foreach (var question in questions)
+        var output = new Dictionary<string, object>(settingsQuestions.Count);
+        for (var i = 0; i < settingsQuestions.Count; i++)
         {
-            if (answers.TryGetValue(question.Alias, out var answer))
-            {
-                output[question.Alias] = MapAnswer(question, answer);
-            }
+            var question = settingsQuestions[i];
+            var answer = response.GetAnswer(question.Alias)
+                ?? throw new InvalidOperationException($"The AI provider did not answer question '{question.Alias}'.");
+            output[question.Alias] = MapAnswer(question, questions[i], answer);
         }
 
         return output;
     }
 
     /// <summary>
-    /// Maps a single typed answer to its output shape, matching the kind's fields in
-    /// <see cref="QuestionOutputSchema"/>. The nearest level label for a score answer is found
-    /// the same way as <c>AskScoreDecisionAction.NearestLevelLabel</c>: the fractional score
-    /// rounded to the nearest whole index, clamped to a valid position.
+    /// Maps a single answer to its output shape, matching the kind's fields in
+    /// <see cref="QuestionOutputSchema"/>.
     /// </summary>
-    private static object MapAnswer(AskDecisionsQuestion question, AIDecisionAnswer answer) => answer switch
+    private static object MapAnswer(AskDecisionsQuestion question, DecisionQuestion mapped, DecisionAnswer answer) => answer switch
     {
-        AIBinaryDecisionAnswer binary => new { Answer = binary.IsTrue(question.Threshold), Probability = binary.TrueProbability },
-        AIChoiceDecisionAnswer choice => new { Choice = choice.Choice, Confidence = choice.Confidence },
-        AIScoreDecisionAnswer score => new
+        BinaryDecisionAnswer binary => new
         {
-            Score = score.Score,
-            Level = NearestLevelLabel(question.Levels, score.Score),
-            Confidence = score.Confidence,
+            Answered = true,
+            Answer = (bool?)(binary.TrueProbability >= question.Threshold),
+            Probability = (double?)binary.TrueProbability,
         },
+        ChoiceDecisionAnswer choice => new
+        {
+            Answered = true,
+            Choice = choice.SelectedCandidateId,
+            Confidence = AIDecisionAnswerProperties.ReadConfidence(answer),
+        },
+        ScoreDecisionAnswer score => ScoreOutput(question, (ScoreDecisionQuestion)mapped, score),
+        UnansweredDecisionAnswer unanswered => UnansweredOutput(question, unanswered),
         _ => throw new InvalidOperationException(
             $"Unexpected answer type '{answer.GetType().Name}' for question '{question.Alias}'."),
     };
 
-    private static string NearestLevelLabel(IReadOnlyList<string>? levels, double score)
+    private static object ScoreOutput(AskDecisionsQuestion question, ScoreDecisionQuestion mapped, ScoreDecisionAnswer answer)
     {
-        if (levels is null || levels.Count == 0)
+        var score = DecisionActionMapping.ScoreOf(answer, mapped);
+        return new
         {
-            return string.Empty;
-        }
-
-        var nearestIndex = Math.Clamp(
-            (int)Math.Round(score, MidpointRounding.AwayFromZero),
-            0,
-            levels.Count - 1);
-
-        return levels[nearestIndex];
+            Answered = true,
+            Score = (double?)score,
+            Level = DecisionActionMapping.NearestLevelLabel(question.Levels, score),
+            Confidence = AIDecisionAnswerProperties.ReadConfidence(answer),
+        };
     }
+
+    private static object UnansweredOutput(AskDecisionsQuestion question, UnansweredDecisionAnswer _) => question.Kind switch
+    {
+        "choice" => new { Answered = false, Choice = (string?)null, Confidence = (double?)null },
+        "score" => new { Answered = false, Score = (double?)null, Level = (string?)null, Confidence = (double?)null },
+        _ => new { Answered = false, Answer = (bool?)null, Probability = (double?)null },
+    };
 }

@@ -1,3 +1,4 @@
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Umbraco.AI.Automate.Helpers;
 using Umbraco.AI.Core.Decision;
@@ -6,6 +7,7 @@ using Umbraco.AI.Core.Settings;
 using Umbraco.Automate.Core.Actions;
 
 #pragma warning disable UMBRACOAI_DECISION // Decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Automate.Actions;
 
@@ -19,6 +21,8 @@ namespace Umbraco.AI.Automate.Actions;
     Icon = "icon-check")]
 public sealed class AskYesNoDecisionAction : ActionBase<AskYesNoDecisionSettings, AskYesNoDecisionOutput>
 {
+    private const string QuestionId = "question";
+
     private readonly IAIDecisionService _decisionService;
     private readonly IAIExperimentalFeatures _experimentalFeatures;
     private readonly ILogger<AskYesNoDecisionAction> _logger;
@@ -68,14 +72,13 @@ public sealed class AskYesNoDecisionAction : ActionBase<AskYesNoDecisionSettings
 
         try
         {
-            var question = new AIBinaryDecisionQuestion
-            {
-                Instructions = settings.Instructions,
-                TrueCriteria = settings.TrueCriteria,
-                FalseCriteria = settings.FalseCriteria,
-            };
+            var question = new BinaryDecisionQuestion(
+                QuestionId,
+                settings.Instructions,
+                string.IsNullOrWhiteSpace(settings.TrueCriteria) ? null : settings.TrueCriteria,
+                string.IsNullOrWhiteSpace(settings.FalseCriteria) ? null : settings.FalseCriteria);
 
-            var response = await _decisionService.AskAsync(
+            var response = await _decisionService.GetDecisionAsync(
                 configure: b =>
                 {
                     b.WithAlias("automate-ask-yes-no-decision");
@@ -85,19 +88,23 @@ public sealed class AskYesNoDecisionAction : ActionBase<AskYesNoDecisionSettings
                         b.WithProfile(settings.ProfileId.Value);
                     }
                 },
-                question: question,
-                state: settings.Context,
+                request: new DecisionRequest([question]) { State = DecisionActionMapping.ToState(settings.Context) },
                 cancellationToken: cancellationToken);
 
-            return Success(new AskYesNoDecisionOutput
+            return response.GetAnswer(QuestionId) switch
             {
-                Answer = response.Answer.IsTrue(settings.Threshold),
-                Probability = response.Answer.TrueProbability,
-            });
+                BinaryDecisionAnswer answer => Success(new AskYesNoDecisionOutput
+                {
+                    Answer = answer.TrueProbability >= settings.Threshold,
+                    Probability = answer.TrueProbability,
+                }),
+                UnansweredDecisionAnswer unanswered => DecisionActionMapping.UnansweredFailure(settings.Instructions, unanswered),
+                _ => throw new InvalidOperationException("The AI provider did not answer the question."),
+            };
         }
         catch (ArgumentException ex)
         {
-            // Thrown by Core's ValidatingDecisionClient (e.g. blank instructions).
+            // Thrown by Core's validation or M.E.AI's question types (e.g. blank instructions).
             return ActionResult.Failed(ex, StepRunErrorCategory.Validation);
         }
         catch (InvalidOperationException ex)

@@ -1,5 +1,6 @@
 // DR-9 — Branch automations on a decision
 using System.Reflection;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Shouldly;
@@ -7,11 +8,13 @@ using Umbraco.AI.Automate.Actions;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Providers.Errors;
 using Umbraco.AI.Core.Settings;
+using static Umbraco.AI.Automate.Tests.Unit.Actions.DecisionServiceSetup;
 using Umbraco.Automate.Core.Actions;
 using Umbraco.Automate.Core.Settings;
 using Xunit;
 
 #pragma warning disable UMBRACOAI_DECISION
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Automate.Tests.Unit.Actions;
 
@@ -65,9 +68,7 @@ public class DecisionActionsTests
     [Fact]
     public async Task AskChoice_OutputsChosenKey()
     {
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Choice("b", 0.8));
+        _decisionServiceMock.Answers(q => Choice(q.Id, "b", 0.8));
         var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
         var result = await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
@@ -85,10 +86,8 @@ public class DecisionActionsTests
     {
         // StepErrorCategoryMapping (from #557) is what makes this non-retryable instead of Unknown --
         // resending the same request to the same model can never change the answer.
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new AIProviderException(
-                new AIProviderErrorInfo(AIProviderErrorCategory.InvalidRequest, "unknown model", ProviderCode: null, "unknown model")));
+        _decisionServiceMock.Throws(new AIProviderException(
+            new AIProviderErrorInfo(AIProviderErrorCategory.InvalidRequest, "unknown model", ProviderCode: null, "unknown model")));
         var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
         var result = await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
@@ -104,9 +103,7 @@ public class DecisionActionsTests
     [Fact]
     public async Task AskScore_OutputsLevel()
     {
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIScoreDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Score(1.0, 0.7));
+        _decisionServiceMock.Answers(q => Score(q.Id, 1.0, 0.7));
         var action = new AskScoreDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskScoreDecisionAction>>());
 
         var result = await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskScoreDecision,
@@ -124,10 +121,8 @@ public class DecisionActionsTests
     {
         // StepErrorCategoryMapping (from #557) is what makes this non-retryable instead of Unknown --
         // resending the same request to the same model can never change the answer.
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIScoreDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new AIProviderException(
-                new AIProviderErrorInfo(AIProviderErrorCategory.InvalidRequest, "unknown model", ProviderCode: null, "unknown model")));
+        _decisionServiceMock.Throws(new AIProviderException(
+            new AIProviderErrorInfo(AIProviderErrorCategory.InvalidRequest, "unknown model", ProviderCode: null, "unknown model")));
         var action = new AskScoreDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskScoreDecisionAction>>());
 
         var result = await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskScoreDecision,
@@ -143,19 +138,13 @@ public class DecisionActionsTests
     [Fact]
     public async Task AskYesNo_WithoutProfileId_DoesNotSetProfileOnBuilder()
     {
-        Action<AIDecisionBuilder>? captured = null;
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIBinaryDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            // Callback's generic parameters must match AskAsync<TAnswer>'s actual parameter
-            // types (AIDecisionQuestion<AIBinaryDecisionAnswer>), not the narrower argument
-            // type used in the Setup's It.IsAny<> above.
-            .Callback<Action<AIDecisionBuilder>, AIDecisionQuestion<AIBinaryDecisionAnswer>, string?, CancellationToken>((b, _, _, _) => captured = b)
-            .ReturnsAsync(Binary(0.9));
+        var sent = new List<(Action<AIDecisionBuilder> Configure, DecisionRequest Request)>();
+        _decisionServiceMock.Records(sent, r => new DecisionResponse([Binary(r.Questions[0].Id, 0.9)]));
 
         await CreateYesNo().ExecuteAsync(YesNoContext(), CancellationToken.None);
 
         var builder = new AIDecisionBuilder();
-        captured!(builder);
+        sent[0].Configure(builder);
         // ProfileId is internal to Umbraco.AI.Core (not visible to this assembly), so read the
         // backing field via reflection, mirroring TranscribeAudioActionTests' GetPrivateField.
         GetPrivateField<Guid?>(builder, "_profileId").ShouldBeNull(); // null = default Decision profile
@@ -168,15 +157,12 @@ public class DecisionActionsTests
     [Fact]
     public async Task AskYesNo_SendsResolvedInstructions()
     {
-        AIDecisionQuestion<AIBinaryDecisionAnswer>? sent = null;
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIBinaryDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .Callback<Action<AIDecisionBuilder>, AIDecisionQuestion<AIBinaryDecisionAnswer>, string?, CancellationToken>((_, q, _, _) => sent = q)
-            .ReturnsAsync(Binary(0.9));
+        var sent = new List<(Action<AIDecisionBuilder> Configure, DecisionRequest Request)>();
+        _decisionServiceMock.Records(sent, r => new DecisionResponse([Binary(r.Questions[0].Id, 0.9)]));
 
         await CreateYesNo().ExecuteAsync(YesNoContext(instructions: "value from earlier step"), CancellationToken.None);
 
-        sent!.Instructions.ShouldBe("value from earlier step");
+        TextOf(((BinaryDecisionQuestion)sent[0].Request.Questions[0]).Instructions).ShouldBe("value from earlier step");
     }
 
     #endregion
@@ -229,9 +215,7 @@ public class DecisionActionsTests
 
         await CreateYesNo().ExecuteAsync(YesNoContext(), CancellationToken.None);
 
-        _decisionServiceMock.Verify(
-            s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIBinaryDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        _decisionServiceMock.VerifyNeverCalled();
     }
 
     #endregion
@@ -245,9 +229,7 @@ public class DecisionActionsTests
         // source of the 2..255 option-count rule, and throws ArgumentException before any provider
         // call — the action just maps that to Validation, same as it does for any other
         // structurally invalid question Core rejects.
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new ArgumentException("Options must contain between 2 and 255 entries.", "question"));
+        _decisionServiceMock.Throws(new ArgumentException("Options must contain between 2 and 255 entries.", "question"));
         var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
         var result = await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
@@ -258,46 +240,46 @@ public class DecisionActionsTests
 
     #endregion
 
-    #region Scenario: MapOptions maps the Options key/value list into AIDecisionOption entries
+    #region Scenario: the Options key/value list maps to candidates
 
     [Fact]
-    public async Task AskChoice_MapsKeyAndValue_ToKeyAndDescription()
+    public async Task AskChoice_MapsKeyAndValue_ToIdAndDescription()
     {
-        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "a", Value = "Apple" });
+        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "a", Value = "Apple" }, new AskChoiceDecisionOption { Key = "b" });
 
-        sent!.Options[0].ShouldBe(new AIDecisionOption("a", "Apple"));
+        (sent!.Candidates[0].Id, TextOf(sent.Candidates[0].Description)).ShouldBe(("a", "Apple"));
     }
 
     [Fact]
-    public async Task AskChoice_MapsBlankValue_ToNullDescription()
+    public async Task AskChoice_MapsBlankValue_ToTheKeyAsDescription()
     {
-        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "a", Value = "  " });
+        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "a", Value = "  " }, new AskChoiceDecisionOption { Key = "b" });
 
-        sent!.Options[0].ShouldBe(new AIDecisionOption("a", null));
+        TextOf(sent!.Candidates[0].Description).ShouldBe("a");
     }
 
     [Fact]
-    public async Task AskChoice_MapsNullValue_ToNullDescription()
+    public async Task AskChoice_MapsNullValue_ToTheKeyAsDescription()
     {
-        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "a", Value = null });
+        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "a", Value = null }, new AskChoiceDecisionOption { Key = "b" });
 
-        sent!.Options[0].ShouldBe(new AIDecisionOption("a", null));
+        TextOf(sent!.Candidates[0].Description).ShouldBe("a");
     }
 
     [Fact]
     public async Task AskChoice_TrimsSurroundingWhitespace_FromKey()
     {
-        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "  a  ", Value = "Apple" });
+        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "  a  ", Value = "Apple" }, new AskChoiceDecisionOption { Key = "b" });
 
-        sent!.Options[0].Key.ShouldBe("a");
+        sent!.Candidates[0].Id.ShouldBe("a");
     }
 
     [Fact]
     public async Task AskChoice_TrimsSurroundingWhitespace_FromValue()
     {
-        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "a", Value = "  Apple  " });
+        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "a", Value = "  Apple  " }, new AskChoiceDecisionOption { Key = "b" });
 
-        sent!.Options[0].Description.ShouldBe("Apple");
+        TextOf(sent!.Candidates[0].Description).ShouldBe("Apple");
     }
 
     [Fact]
@@ -307,63 +289,64 @@ public class DecisionActionsTests
             new AskChoiceDecisionOption { Key = "b" },
             new AskChoiceDecisionOption { Key = "a" });
 
-        sent!.Options.ShouldBe([new AIDecisionOption("b"), new AIDecisionOption("a")]);
+        sent!.Candidates.Select(c => c.Id).ShouldBe(["b", "a"]);
     }
 
     [Fact]
-    public async Task AskChoice_PassesThroughDuplicateKeys_Unchanged()
+    public async Task AskChoice_WithAnEmptyKey_FailsWithValidation()
     {
-        var sent = await CaptureChoiceQuestionAsync(
-            new AskChoiceDecisionOption { Key = "a" },
-            new AskChoiceDecisionOption { Key = "a" });
+        // M.E.AI rejects an empty candidate id; the action reports it as a validation error.
+        var result = await RunChoiceAsync(new AskChoiceDecisionOption { Key = "", Value = "desc" }, new AskChoiceDecisionOption { Key = "b" });
 
-        sent!.Options.ShouldBe([new AIDecisionOption("a"), new AIDecisionOption("a")]);
+        result.ErrorCategory.ShouldBe(StepRunErrorCategory.Validation);
     }
 
     [Fact]
-    public async Task AskChoice_PassesThroughEmptyKey_ForCoreToReject()
+    public async Task AskChoice_WithANullOptionEntry_FailsWithValidation()
     {
-        // MapOptions itself doesn't reject an empty key -- that's left to Core's Decision
-        // validator downstream, once the question reaches IAIDecisionService.
-        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = "", Value = "desc" });
+        // A null entry (e.g. hand-edited settings JSON) must not throw a NullReferenceException.
+        var result = await RunChoiceAsync(null!, new AskChoiceDecisionOption { Key = "b" });
 
-        sent!.Options[0].ShouldBe(new AIDecisionOption("", "desc"));
+        result.ErrorCategory.ShouldBe(StepRunErrorCategory.Validation);
     }
 
     [Fact]
-    public async Task AskChoice_MapsNullOptionEntry_ToEmptyKey()
-    {
-        // A null entry in Options (e.g. hand-edited settings JSON) must not throw a
-        // NullReferenceException -- it maps to an empty key so Core's Decision validator rejects
-        // it downstream as Validation, same as any other blank key.
-        var sent = await CaptureChoiceQuestionAsync(null!, new AskChoiceDecisionOption { Key = "b" });
-
-        sent!.Options[0].ShouldBe(new AIDecisionOption("", null));
-    }
-
-    [Fact]
-    public async Task AskChoice_MapsNullKey_ToEmptyKey()
+    public async Task AskChoice_WithANullKey_FailsWithValidation()
     {
         // A "key": null entry deserializes AskChoiceDecisionOption.Key to null despite its
         // string.Empty default, so this must not throw either.
-        var sent = await CaptureChoiceQuestionAsync(new AskChoiceDecisionOption { Key = null!, Value = "desc" });
+        var result = await RunChoiceAsync(new AskChoiceDecisionOption { Key = null!, Value = "desc" }, new AskChoiceDecisionOption { Key = "b" });
 
-        sent!.Options[0].ShouldBe(new AIDecisionOption("", "desc"));
+        result.ErrorCategory.ShouldBe(StepRunErrorCategory.Validation);
     }
 
-    private async Task<AIChoiceDecisionQuestion?> CaptureChoiceQuestionAsync(params AskChoiceDecisionOption[] options)
+    [Fact]
+    public async Task AskChoice_WithADuplicateKey_DoesNotCallTheProvider()
     {
-        AIChoiceDecisionQuestion? sent = null;
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .Callback<Action<AIDecisionBuilder>, AIDecisionQuestion<AIChoiceDecisionAnswer>, string?, CancellationToken>((_, q, _, _) => sent = (AIChoiceDecisionQuestion)q)
-            .ReturnsAsync(Choice("a", 0.5));
+        await RunChoiceAsync(new AskChoiceDecisionOption { Key = "a" }, new AskChoiceDecisionOption { Key = "a" });
+
+        _decisionServiceMock.VerifyNeverCalled();
+    }
+
+    private Task<ActionResult> RunChoiceAsync(params AskChoiceDecisionOption[] options)
+    {
+        _decisionServiceMock.Answers(q => Choice(q.Id, "a", 0.5));
+        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
+
+        return action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
+            new AskChoiceDecisionSettings { Instructions = "Pick", Options = [.. options] }), CancellationToken.None);
+    }
+
+    private async Task<ChoiceDecisionQuestion?> CaptureChoiceQuestionAsync(params AskChoiceDecisionOption[] options)
+    {
+        var sent = new List<(Action<AIDecisionBuilder> Configure, DecisionRequest Request)>();
+        _decisionServiceMock.Records(sent, r => new DecisionResponse([Choice(r.Questions[0].Id, "a", 0.5)]));
         var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
         await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
             new AskChoiceDecisionSettings { Instructions = "Pick", Options = [.. options] }), CancellationToken.None);
 
-        return sent;
+        return sent.Count == 0 ? null : (ChoiceDecisionQuestion)sent[0].Request.Questions[0];
     }
 
     #endregion
@@ -395,10 +378,8 @@ public class DecisionActionsTests
     {
         // StepErrorCategoryMapping (from #557) is what makes this non-retryable instead of Unknown --
         // resending the same request to the same rejected key can never succeed.
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIBinaryDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new AIProviderException(
-                new AIProviderErrorInfo(AIProviderErrorCategory.Authentication, "invalid api key", ProviderCode: null, "invalid api key")));
+        _decisionServiceMock.Throws(new AIProviderException(
+            new AIProviderErrorInfo(AIProviderErrorCategory.Authentication, "invalid api key", ProviderCode: null, "invalid api key")));
 
         var result = await CreateYesNo().ExecuteAsync(YesNoContext(), CancellationToken.None);
 
@@ -407,57 +388,13 @@ public class DecisionActionsTests
 
     #endregion
 
-    private static AIDecisionResponse<AIBinaryDecisionAnswer> Binary(double trueProbability)
-    {
-        var answer = new AIBinaryDecisionAnswer { TrueProbability = trueProbability };
-        return new AIDecisionResponse<AIBinaryDecisionAnswer>
-        {
-            Answer = answer,
-            Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = answer },
-        };
-    }
-
-    private static AIDecisionResponse<AIChoiceDecisionAnswer> Choice(string choice, double? confidence)
-    {
-        var answer = new AIChoiceDecisionAnswer
-        {
-            Choice = choice,
-            Probabilities = new Dictionary<string, double>(),
-            Confidence = confidence,
-        };
-        return new AIDecisionResponse<AIChoiceDecisionAnswer>
-        {
-            Answer = answer,
-            Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = answer },
-        };
-    }
-
-    private static AIDecisionResponse<AIScoreDecisionAnswer> Score(double score, double? confidence)
-    {
-        var answer = new AIScoreDecisionAnswer
-        {
-            Score = score,
-            Probabilities = new Dictionary<int, double>(),
-            Confidence = confidence,
-        };
-        return new AIDecisionResponse<AIScoreDecisionAnswer>
-        {
-            Answer = answer,
-            Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = answer },
-        };
-    }
-
     private void SetupBinary(double trueProbability)
-        => _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIBinaryDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Binary(trueProbability));
+        => _decisionServiceMock.Answers(q => Binary(q.Id, trueProbability));
 
     private void SetupBinaryThrows(string message)
-        => _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIBinaryDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            // AIProviderException (not InvalidOperationException, which the action maps to
-            // Validation for "no default profile") is what a real provider failure surfaces as.
-            .ThrowsAsync(new AIProviderException(new AIProviderErrorInfo(AIProviderErrorCategory.Unknown, message, null, message)));
+        // AIProviderException (not InvalidOperationException, which the action maps to
+        // Validation for "no default profile") is what a real provider failure surfaces as.
+        => _decisionServiceMock.Throws(new AIProviderException(new AIProviderErrorInfo(AIProviderErrorCategory.Unknown, message, null, message)));
 
     private AskYesNoDecisionAction CreateYesNo()
         => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskYesNoDecisionAction>>());

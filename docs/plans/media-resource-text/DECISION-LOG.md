@@ -97,3 +97,4 @@
 - **16-12-2026** 'Too large to read (over 50 MB)' hard-codes 50 MB per SPEC; the response carries no limit (feature-build, task T23, agent)
 - **16-12-2026** Description help text switches to a localized 'Required for On-Demand...' line only in On-Demand; the Always wording stays the existing hard-coded text (feature-build, task 24, agent)
 - **16-12-2026** Reviewer suggestions (role=alert, invalid class on input, localize Always help text) left out as non-blocking (feature-build, task 24, agent)
+- **16-12-2026** Limit in the warning is computed in words as round(limit*words/characters), with a characters fallback, so it differs slightly from the mockup's fixed 3,300 (feature-build, task T25, agent)

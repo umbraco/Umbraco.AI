@@ -206,7 +206,7 @@ clean before the build starts.
   Acceptance: MT12 specs green.
   depends-on: T23
 
-- [ ] **T25** - story: MT13 (AC1, AC2). Warning under Injection Mode when Always and the
+- [x] **T25** - story: MT13 (AC1, AC2). Warning under Injection Mode when Always and the
   measured characters are over `alwaysLimitCharacters`, matching
   `mockups/resource-options-media-always.html`.
   Acceptance: MT13 specs green.

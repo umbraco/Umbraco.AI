@@ -92,7 +92,7 @@ clean before the build starts.
   Acceptance: MT11 AC1–AC2 core specs green.
   depends-on: T8
 
-- [ ] **T10** - story: MT10 (AC1, AC5, AC6, AC8). Add `AIContextResourceMeasurement`
+- [x] **T10** - story: MT10 (AC1, AC5, AC6, AC8). Add `AIContextResourceMeasurement`
   (characters, words, status, detail) and `MeasureAsync(object? settings, CancellationToken)`:
   a default interface member and a virtual on the base (resolve, format, count). Media
   overrides it with the file status and "Read from <file>, N pages." detail. Unreadable

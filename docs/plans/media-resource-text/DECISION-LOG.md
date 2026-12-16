@@ -86,3 +86,4 @@
 - **16-12-2026** T16 (feature-build, task 16, agent): POST measure needs back-office access only, no AI section policy, like shared lookups; media reads are gated per acting user inside MediaResourceType; recorded as an AreaWrite authorization-test exception.
 - **16-12-2026** T16 (feature-build, task 16, agent): defaultInjectionMode is a PascalCase string with [Required] and default Always, matching ContextResourceModel.InjectionMode, to avoid a breaking required member.
 - **16-12-2026** T16 (feature-build, task 16, agent): Controller binds settings only to return 400, then passes raw settings to MeasureAsync so settings resolve once, as AIContextProcessor does.
+- **16-12-2026** Pdf support comes from the models API capabilities.pdf_input, with an ID allow-list (claude-3-5/3-7, opus/sonnet/haiku-N) only as fallback (feature-build, task 18, agent)

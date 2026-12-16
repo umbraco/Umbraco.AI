@@ -163,7 +163,7 @@ clean before the build starts.
 
 ## Providers
 
-- [ ] **T18** - story: MT9 (AC1). `AnthropicChatCapability.GetInputSupport` declares `Pdf =
+- [x] **T18** - story: MT9 (AC1). `AnthropicChatCapability.GetInputSupport` declares `Pdf =
   true` for Claude models that read PDFs, by the same model matching the capability already
   uses for settings.
   Acceptance: MT9 AC1 spec green in `Umbraco.AI.Anthropic.Tests.Unit`.

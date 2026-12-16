@@ -7,7 +7,7 @@ builds.
 
 ## Setup
 
-- [ ] **T1** - story: DEC-1 (AC1). Generate the v19 demo site in the worktree with
+- [x] **T1** - story: DEC-1 (AC1). Generate the v19 demo site in the worktree with
   `scripts/install-demo-site.sh` (no `demos/v19/` exists yet), start it, and check the seeded
   `anthropic-demo` connection plus a TypeSafe connection
   (`$Umbraco:AI:Secrets:TypeSafeApiKey`) and an OpenAI connection

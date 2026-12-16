@@ -76,3 +76,4 @@
 - **16-12-2026** Option with a blank value is described by its key since M.E.AI DecisionCandidate needs a description; single-question actions use fixed question id 'question' (feature-build, task 10, agent)
 - **16-12-2026** Kept 'new AIMediaAttachmentResolver' in the Decision action ctors, not DI: registering would put an internal type in public ctors (feature-build, task 12, agent)
 - **16-12-2026** Kept old 4-arg Decision action ctors as [Obsolete(... Will be removed in v21.)] chaining via StaticServiceProvider; new ctor has [ActivatorUtilitiesConstructor] (feature-build, task 12, agent)
+- **16-12-2026** Public frontend Decision types follow the wire names with no shims: trueDescription/falseDescription, candidates{id}, selectedCandidateId, score probabilities keyed by level id string; new UaiUnansweredDecisionResult {kind:'unanswered', questionKind, reason} (feature-build, task 13, agent)

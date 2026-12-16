@@ -136,7 +136,7 @@ builds.
 
 ## Backoffice
 
-- [ ] **T13** - story: DEC-12 (AC4). Regenerate the core OpenAPI client against the v19 demo
+- [x] **T13** - story: DEC-12 (AC4). Regenerate the core OpenAPI client against the v19 demo
   site (`npm run generate-client`), then update `src/decision/types.ts`, the server data
   source and `UaiDecisionController` to the new shape, including `unanswered`.
   Acceptance: `npm run build:core` and `npm run test:core` pass; DEC-12 AC4 spec green.

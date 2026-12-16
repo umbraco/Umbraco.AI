@@ -60,7 +60,7 @@ builds.
   Acceptance: DEC-4 and DEC-5 AC4-AC5 specs green; Core tests pass.
   depends-on: T3 (both edit `AITrackingDecisionClient`)
 
-- [ ] **T5** - story: DEC-9 (AC3, AC4, AC7, AC8). `DecisionGuardrailEvaluator` treats
+- [x] **T5** - story: DEC-9 (AC3, AC4, AC7, AC8). `DecisionGuardrailEvaluator` treats
   unanswered as an evaluator error, using the rule's existing error path (SPEC R11).
   `DecisionJudgeGrader` returns an error result with `IsError` (SPEC R12). Probabilities
   behave as today.

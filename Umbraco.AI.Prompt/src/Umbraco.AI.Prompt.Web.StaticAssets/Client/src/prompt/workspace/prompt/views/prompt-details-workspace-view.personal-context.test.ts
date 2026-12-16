@@ -50,7 +50,10 @@ async function renderView(model: UaiPromptDetailModel) {
     new FakePromptWorkspaceContext(host);
     const el = document.createElement("uai-prompt-details-workspace-view") as UaiPromptDetailsWorkspaceViewElement;
     wrapper.appendChild(el);
-    await vi.waitFor(() => expect(el.shadowRoot!.querySelector("umb-property-layout")).not.toBeNull());
+    // Wait for the toggle by its translated label: the first render can still show the raw key.
+    await vi.waitFor(() =>
+        expect(el.shadowRoot!.querySelector(`uui-toggle[label="Include Personal Context"]`)).not.toBeNull(),
+    );
     await el.updateComplete;
     return { el, handleCommand };
 }

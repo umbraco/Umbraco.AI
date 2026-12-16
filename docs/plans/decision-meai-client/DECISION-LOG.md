@@ -1,0 +1,60 @@
+# Decision log
+
+## 16-12-2026 — Scoped during `feature-explore`
+
+- **Full move to M.E.AI's decision types** (user). Providers, wrappers and callers use
+  `IDecisionClient` and its request, question and answer types; only `IAIDecisionService` stays
+  ours, for profile resolution. Our API is `[Experimental]` precisely so it can change.
+  *Rejected:* wrapping M.E.AI behind our own public types (two models to keep in sync).
+  Supersedes the 01-10-2026 plan in `docs/archive/decision-capability-release/DECISION-LOG.md`,
+  which kept our types as the public surface.
+- **No shims or `[Obsolete]` proxies** (user). The experimental flag already says anything can
+  change.
+- **v19 only** (user). v19 is on M.E.AI 11.1.0; v17/v18 stay on 10.x and aren't ported.
+- **Image input is in scope** (user). Decisions can judge images alongside text, through the
+  service and the Automate Decision actions. *Rejected:* leaving it for a later feature (the
+  brief's first draft, guess 6).
+- **Brief guesses accepted as written** (user, "continue"): ships in a 19.x minor; saved Automate
+  automations and their `Confidence` output keep working; `decision/ask` may change shape;
+  OpenAI joins as a second provider; "unanswered" is its own outcome; no Copilot tool; images
+  only, no documents.
+
+## 16-12-2026 — Designed during `feature-design`
+
+- **`IAIDecisionService` mirrors `IAIChatService`**: builder-only `GetDecisionAsync` and
+  `CreateDecisionClientAsync`. *Rejected:* keeping profile-id/alias and one-question `AskAsync`
+  overloads (v19 chat already dropped them; typed answers come from M.E.AI's
+  `DecisionDefinition<T>`).
+- **Wrappers become `DelegatingDecisionClient`s; middleware takes `IDecisionClient`.**
+- **Confidence in `AdditionalProperties["confidence"]`.** Live probe (5 calls, gpt-6-luna)
+  showed M.E.AI's OpenAI adapter already uses that key for choice and score.
+- **`Score` is a 0-based position**, per the probe. Score levels get positional ids.
+- **"Unanswered" is a valid answer.** The probe got `UnansweredDecisionAnswer` (reason
+  `refusal`, kind kept, no exception) from a question about a named private person.
+- **Images on `DecisionRequest.Contents`;** a PNG was accepted by gpt-6-luna. A provider that
+  can't take them throws `NotSupportedException`, classified as `InvalidRequest`.
+  *Rejected for now:* a per-model "accepts images" metadata key (nothing could read it yet).
+- **M.E.AI range stays `[11.1.0, 11.999.999)`**, as for `ISpeechToTextClient`. *Rejected:* a
+  tighter cap (blocks chat fixes, clashes with packages needing newer M.E.AI).
+- **OpenAI Decision capability uses M.E.AI's `OpenAIDecisionClient` unchanged.**
+- **Design guesses approved as written** (user, 16-12-2026): builder-only service; image
+  failures as `NotSupportedException` → `InvalidRequest`; OpenAI models by `^gpt-6-luna`; no
+  Images mockup (generated like Attachments); 10 images / 20 MB; no images on `decision/ask`;
+  unanswered fails single-question Automate steps.
+
+## 16-12-2026 — Sequenced during `feature-plan`
+
+- **Core swaps in one task (T2).** Core only compiles with every type moved at once, guardrail
+  and grader included. Later Core tasks (T3-T5) add behaviour on top.
+- **The branch is pushed only after T10** (Automate). T2 breaks TypeSafe, Web, Agent and
+  Automate until their tasks land; tasks commit locally in order so every pushed state builds.
+  *Rejected:* a temporary adapter keeping the old types alive (throwaway code on an
+  experimental API), as in October.
+- **T4 waits for T3:** both edit `AITrackingDecisionClient`.
+- **Specs live in the plan folder** (`specs/`), mirroring their target paths, because the main
+  checkout is on `v18/dev` and the v19 branch doesn't exist yet. `feature-build` moves them
+  into the worktree when it cuts it.
+- **T1 builds a v19 demo site first**, since none exists and T13-T15 need one.
+- **Unreadable media is an authentication error** for Decision actions too, as Run AI Agent
+  reports it. Found while writing specs: SPEC R15 said validation, which would have made the
+  shared resolver behave two ways. DEC-11 now splits missing (AC4) from unreadable (AC5).

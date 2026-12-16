@@ -8,15 +8,15 @@ namespace Umbraco.AI.Core.Media;
 /// </summary>
 internal sealed class AIMediaTextDeletedHandler : INotificationAsyncHandler<MediaDeletedNotification>
 {
-    private readonly IAIMediaTextRepository _repository;
+    private readonly IAIMediaTextCleanup _cleanup;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AIMediaTextDeletedHandler"/> class.
     /// </summary>
-    public AIMediaTextDeletedHandler(IAIMediaTextRepository repository)
-        => _repository = repository;
+    public AIMediaTextDeletedHandler(IAIMediaTextCleanup cleanup)
+        => _cleanup = cleanup;
 
     /// <inheritdoc />
     public Task HandleAsync(MediaDeletedNotification notification, CancellationToken cancellationToken)
-        => _repository.DeleteByMediaKeysAsync(notification.DeletedEntities.Select(m => m.Key), cancellationToken);
+        => _cleanup.DeleteMediaTextAsync(notification.DeletedEntities.Select(m => m.Key), cancellationToken);
 }

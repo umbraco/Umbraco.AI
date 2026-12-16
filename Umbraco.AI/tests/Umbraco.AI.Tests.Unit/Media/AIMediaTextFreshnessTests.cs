@@ -111,7 +111,7 @@ public class AIMediaTextFreshnessTests
         public async Task ItsStoredRowIsRemoved()
         {
             var (harness, _) = await ArrangeReadOnceAsync();
-            var handler = new AIMediaTextDeletedHandler(harness.Repository);
+            var handler = new AIMediaTextDeletedHandler(harness.CreateService());
             var deleted = new MediaDeletedNotification(
                 Mock.Of<Umbraco.Cms.Core.Models.IMedia>(m => m.Key == harness.MediaKey),
                 new EventMessages());

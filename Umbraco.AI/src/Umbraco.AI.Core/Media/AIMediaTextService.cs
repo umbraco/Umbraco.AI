@@ -8,7 +8,7 @@ using Umbraco.Cms.Core.Services;
 
 namespace Umbraco.AI.Core.Media;
 
-internal sealed class AIMediaTextService : IAIMediaTextService
+internal sealed class AIMediaTextService : IAIMediaTextService, IAIMediaTextCleanup
 {
     /// <summary>Raise when a change to the readers means stored text must be read again.</summary>
     internal const int ExtractorVersion = 1;
@@ -133,6 +133,10 @@ internal sealed class AIMediaTextService : IAIMediaTextService
         await _repository.UpsertAsync(row, cancellationToken);
         return row;
     }
+
+    /// <inheritdoc />
+    public Task DeleteMediaTextAsync(IEnumerable<Guid> mediaKeys, CancellationToken cancellationToken = default)
+        => _repository.DeleteByMediaKeysAsync(mediaKeys, cancellationToken);
 
     private async Task<AIMediaText> StoreTooLargeAsync(AIMediaText row, CancellationToken cancellationToken)
     {

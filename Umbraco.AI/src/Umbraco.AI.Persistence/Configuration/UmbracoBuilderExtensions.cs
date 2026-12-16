@@ -7,6 +7,7 @@ using Umbraco.AI.Core.Configuration;
 using Umbraco.AI.Core.Connections;
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Guardrails;
+using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.PersonalContext;
 using Umbraco.AI.Core.AuditLog;
 using Umbraco.AI.Core.Profiles;
@@ -23,6 +24,7 @@ using Umbraco.AI.Persistence.AuditLog;
 using Umbraco.AI.Persistence.Notifications;
 using Umbraco.AI.Persistence.PersonalContext;
 using Umbraco.AI.Persistence.Profiles;
+using Umbraco.AI.Persistence.MediaText;
 using Umbraco.AI.Persistence.Settings;
 using Umbraco.AI.Persistence.Tests;
 using Umbraco.AI.Persistence.Versioning;
@@ -76,6 +78,7 @@ public static class UmbracoBuilderExtensions
         builder.Services.AddSingleton<IAIUsageRecordRepository, EFCoreAIUsageRecordRepository>();
         builder.Services.AddSingleton<IAIUsageStatisticsRepository, EFCoreAIUsageStatisticsRepository>();
         builder.Services.AddSingleton<IAISettingsRepository, EFCoreAISettingsRepository>();
+        builder.Services.AddSingleton<IAIMediaTextRepository, EFCoreAIMediaTextRepository>();
 
         // Unified versioning repository
         builder.Services.AddSingleton<IAIEntityVersionRepository, EFCoreAIEntityVersionRepository>();

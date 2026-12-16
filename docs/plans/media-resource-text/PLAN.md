@@ -230,7 +230,7 @@ clean before the build starts.
 
 ## Shipping
 
-- [ ] **T28** - story: MT14 (AC2, AC3). Package test site with Umbraco.AI (this build) and
+- [x] **T28** - story: MT14 (AC2, AC3). Package test site with Umbraco.AI (this build) and
   Umbraco.ExaminePDF 18.0.1.
   Acceptance: restore has no PdfPig warning; an uploaded PDF shows in the PDF index and a Media
   resource on it sends its text.

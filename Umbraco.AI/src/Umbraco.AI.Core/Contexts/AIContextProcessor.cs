@@ -96,13 +96,8 @@ internal sealed class AIContextProcessor : IAIContextProcessor
 
     private string CutInjectedText(AIResolvedContext context, AIResolvedResource resource, string text)
     {
-        var limit = _options.InjectedResourceMaxCharacters;
-        if (limit <= 0 || text.Length <= limit)
+        if (AIInjectedTextCut.GetCutLength(text, _options.InjectedResourceMaxCharacters) is not { } cutLength)
             return text;
-
-        // Cut at the last line break within the limit so a line isn't split; with none, cut at the limit.
-        var lineBreak = text.LastIndexOf('\n', limit - 1);
-        var cutLength = lineBreak > 0 ? lineBreak : limit;
 
         context.MarkCut(resource.Id);
 

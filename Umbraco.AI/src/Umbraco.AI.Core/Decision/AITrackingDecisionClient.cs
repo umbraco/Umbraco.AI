@@ -116,6 +116,7 @@ internal sealed class AITrackingDecisionClient : DelegatingDecisionClient
             BinaryDecisionAnswer a => new { Kind = kind, a.TrueProbability },
             ChoiceDecisionAnswer a => new { Kind = kind, Choice = a.SelectedCandidateId, Confidence = confidence, a.Probabilities },
             ScoreDecisionAnswer a => new { Kind = kind, a.Score, Confidence = confidence, a.Probabilities },
+            UnansweredDecisionAnswer a => new { Kind = kind, Unanswered = true, Reason = a.Reason.ToString().ToLowerInvariant() },
             _ => new { Kind = answer.GetType().Name },
         };
     }

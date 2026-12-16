@@ -5,6 +5,8 @@ using Umbraco.AI.Core.Analytics;
 using Umbraco.AI.Core.Analytics.Usage;
 using Umbraco.AI.Core.Chat;
 using Umbraco.AI.Core.Guardrails;
+using Umbraco.AI.Core.PersonalContext;
+using Umbraco.AI.Core.UserData;
 using Umbraco.AI.Core.Guardrails.Evaluators;
 using Umbraco.AI.Core.Guardrails.Middleware;
 using Umbraco.AI.Core.Guardrails.Resolvers;
@@ -215,8 +217,10 @@ public static partial class UmbracoBuilderExtensions
         builder.AddNotificationAsyncHandler<AIProfileDeletingNotification, AIProfileDeletingNotificationHandler>();
 
         // Settings
+        builder.AISettingsProviders();
         services.AddSingleton<IAISettingsRepository, InMemoryAISettingsRepository>();
         services.AddSingleton<IAISettingsService, AISettingsService>();
+        builder.CacheRefreshers().Add<AISettingsCacheRefresher>();
 
         // Unified versioning service
         services.Configure<AIVersionCleanupPolicy>(config.GetSection("Umbraco:AI:VersionCleanupPolicy"));
@@ -277,9 +281,15 @@ public static partial class UmbracoBuilderExtensions
         services.AddSingleton<IAIContextService, AIContextService>();
         services.AddSingleton<IAIContextProcessor, AIContextProcessor>();
         services.AddSingleton<IAIContextAccessor, AIContextAccessor>();
+        services.AddSingleton<IAIPersonalContextRepository, InMemoryAIPersonalContextRepository>();
+        services.AddSingleton<IAIPersonalContextService, AIPersonalContextService>();
+        builder.AddNotificationAsyncHandler<UserDeletedNotification, UserDeletedPersonalContextHandler>();
+        builder.AddNotificationAsyncHandler<AIContextDeletedNotification, ContextDeletedPersonalContextHandler>();
+        services.AddSingleton<IAIUserDataEraseService, AIUserDataEraseService>();
+        builder.AddNotificationAsyncHandler<AIUserDataErasingNotification, UserDataErasingPersonalContextHandler>();
 
         // Context resolution - pluggable resolver system
-        // Order: Profile -> Content -> KnowledgeSet -> AdditionalResources. Later resolvers override
+        // Order: Profile -> Content -> KnowledgeSet -> Personal -> AdditionalResources. Later resolvers override
         // earlier ones. Content can override profile-level context; knowledge-set GUIDs are namespaced
         // so they never collide with user contexts (order only controls their prompt sequence, not
         // override); caller-owned ad-hoc resources take precedence and stay last (a no-op unless the
@@ -288,6 +298,7 @@ public static partial class UmbracoBuilderExtensions
             .Append<ProfileContextResolver>()
             .Append<ContentContextResolver>()
             .Append<KnowledgeSetContextResolver>()
+            .Append<PersonalContextResolver>()
             .Append<AdditionalResourcesContextResolver>();
         services.AddSingleton<IAIContextResolutionService, AIContextResolutionService>();
 

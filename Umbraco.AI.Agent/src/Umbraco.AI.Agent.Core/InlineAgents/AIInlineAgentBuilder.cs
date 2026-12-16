@@ -65,6 +65,7 @@ public sealed class AIInlineAgentBuilder
     private IReadOnlyDictionary<string, object?>? _additionalProperties;
     private ChatOptions? _chatOptions;
     private JsonElement? _outputSchema;
+    private bool _includePersonalContext;
 
     /// <summary>
     /// Sets the alias for the inline agent. Required for auditing and telemetry.
@@ -345,6 +346,18 @@ public sealed class AIInlineAgentBuilder
     }
 
     /// <summary>
+    /// Adds the signed-in user's personal context (their picked AI Contexts and own resources) to this agent's
+    /// runs. Off by default for inline agents, so code-defined agents don't pick up a user's preferences unasked.
+    /// </summary>
+    /// <param name="include">Whether to include personal context.</param>
+    /// <returns>The builder for chaining.</returns>
+    public AIInlineAgentBuilder WithPersonalContext(bool include = true)
+    {
+        _includePersonalContext = include;
+        return this;
+    }
+
+    /// <summary>
     /// Gets the profile alias configured on this builder, if any.
     /// </summary>
     internal string? ProfileAlias => _profileAlias;
@@ -470,6 +483,7 @@ public sealed class AIInlineAgentBuilder
                 ContextIds = _aiContexts.AdditionalIds,
                 KnowledgeSetIds = _knowledgeSetIds.ToList(),
                 OutputSchema = _outputSchema,
+                IncludePersonalContext = _includePersonalContext,
             };
         }
 

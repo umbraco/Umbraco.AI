@@ -646,6 +646,65 @@ partial class UmbracoAIDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("umbracoAIGuardrailRule");
             });
 
+        modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", b =>
+            {
+                b.Property<Guid>("UserKey")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("ContextIds")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("nvarchar(4000)");
+
+                b.Property<DateTime>("DateModified")
+                    .HasColumnType("datetime2");
+
+                b.HasKey("UserKey");
+
+                b.ToTable("umbracoAIPersonalContext");
+            });
+
+        modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextResourceEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<int>("InjectionMode")
+                    .HasColumnType("int");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
+                b.Property<string>("ResourceTypeId")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
+                b.Property<string>("Settings")
+                    .IsRequired()
+                    .HasColumnType("nvarchar(max)");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("int");
+
+                b.Property<Guid>("UserKey")
+                    .HasColumnType("uniqueidentifier");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserKey", "SortOrder");
+
+                b.ToTable("umbracoAIPersonalContextResource");
+            });
+
         modelBuilder.Entity("Umbraco.AI.Persistence.Profiles.AIProfileEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -1041,6 +1100,17 @@ partial class UmbracoAIDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Guardrail");
             });
 
+        modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextResourceEntity", b =>
+            {
+                b.HasOne("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", "PersonalContext")
+                    .WithMany("Resources")
+                    .HasForeignKey("UserKey")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("PersonalContext");
+            });
+
         modelBuilder.Entity("Umbraco.AI.Persistence.Profiles.AIProfileEntity", b =>
             {
                 b.HasOne("Umbraco.AI.Persistence.Connections.AIConnectionEntity", null)
@@ -1058,6 +1128,11 @@ partial class UmbracoAIDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Umbraco.AI.Persistence.Guardrails.AIGuardrailEntity", b =>
             {
                 b.Navigation("Rules");
+            });
+
+        modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", b =>
+            {
+                b.Navigation("Resources");
             });
 #pragma warning restore 612, 618
     }

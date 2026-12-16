@@ -14,10 +14,12 @@
  * Consumers should use:
  * - Domain types: UaiAgentDetailModel, UaiAgentItemModel (from agent/exports.js)
  * - Repositories: UaiAgentsRepository (from agent/exports.js)
+ * - Memory list, edit dialog and repository (from memory/exports.js)
  * - Transport types and clients (from transport/exports.js)
  */
 
 export * from "./agent/exports.js";
+export * from "./memory/exports.js";
 export * from "./transport/exports.js";
 
 // Export client ready promise for nested packages to wait on

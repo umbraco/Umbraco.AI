@@ -200,7 +200,7 @@ export class UaiChatMessageElement extends UmbLitElement {
                 ${repeat(
                     this.message.toolCalls,
                     (tc) => tc.id,
-                    (tc) => html`<uai-tool-renderer .toolCall=${tc}></uai-tool-renderer>`,
+                    (tc) => html`<uai-tool-renderer .toolCall=${tc} ?readonly=${this.readonly}></uai-tool-renderer>`,
                 )}
             </div>
         `;

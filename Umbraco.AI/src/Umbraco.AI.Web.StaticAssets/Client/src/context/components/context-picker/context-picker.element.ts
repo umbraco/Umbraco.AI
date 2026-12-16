@@ -39,6 +39,13 @@ export class UaiContextPickerElement extends UmbFormControlMixin<
     public readonlyHint?: string;
 
     /**
+     * Compact mode renders thin single-divider rows and a slim full-width Add button, matching
+     * `uai-resource-list`'s compact mode. Use where horizontal space is limited, e.g. a user profile box.
+     */
+    @property({ type: Boolean, reflect: true })
+    public compact = false;
+
+    /**
      * Minimum number of required contexts.
      */
     @property({ type: Number })
@@ -274,6 +281,12 @@ export class UaiContextPickerElement extends UmbFormControlMixin<
 
             #btn-add {
                 width: 100%;
+            }
+
+            :host([compact]) uui-ref-list {
+                display: flex;
+                flex-direction: column;
+                gap: 0;
             }
 
             uui-tag {

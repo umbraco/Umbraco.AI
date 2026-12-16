@@ -46,6 +46,7 @@ export class UaiPromptDetailServerDataSource implements UmbDetailDataSource<UaiP
             },
             isActive: true,
             includeEntityContext: true,
+            includePersonalContext: false,
             optionCount: 1,
             guardrailIds: [],
             dateCreated: null,

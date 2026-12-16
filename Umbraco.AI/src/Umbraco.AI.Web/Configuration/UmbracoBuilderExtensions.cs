@@ -17,6 +17,7 @@ using Umbraco.AI.Web.Api.Management.ContextResourceTypes.Mapping;
 using Umbraco.AI.Web.Api.Management.Embedding.Mapping;
 using Umbraco.AI.Web.Api.Management.Guardrail.Mapping;
 using Umbraco.AI.Web.Api.Management.KnowledgeSets.Mapping;
+using Umbraco.AI.Web.Api.Management.PersonalContext.Mapping;
 using Umbraco.AI.Web.Api.Management.Profile.Mapping;
 using Umbraco.AI.Web.Api.Management.Provider.Mapping;
 using Umbraco.AI.Web.Api.Management.Settings.Mapping;
@@ -61,6 +62,7 @@ public static class UmbracoBuilderExtensions
             .Add<ConnectionMapDefinition>()
             .Add<ProfileMapDefinition>()
             .Add<ContextMapDefinition>()
+            .Add<PersonalContextMapDefinition>()
             .Add<ContextResourceTypeMapDefinition>()
             .Add<KnowledgeSetMapDefinition>()
             .Add<ProviderMapDefinition>()

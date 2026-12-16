@@ -65,6 +65,8 @@ export const UaiPromptTypeMapper = {
             scope: mapScopeFromApi(response.scope),
             isActive: response.isActive,
             includeEntityContext: response.includeEntityContext,
+            // A missing value reads as off.
+            includePersonalContext: response.includePersonalContext ?? false,
             optionCount: response.optionCount ?? 1,
             guardrailIds: response.guardrailIds ?? [],
             dateCreated: response.dateCreated,
@@ -99,6 +101,7 @@ export const UaiPromptTypeMapper = {
             allowedUserGroupIds: model.allowedUserGroupIds,
             scope: mapScopeToApi(model.scope),
             includeEntityContext: model.includeEntityContext,
+            includePersonalContext: model.includePersonalContext,
             optionCount: model.optionCount,
             guardrailIds: model.guardrailIds,
         };
@@ -119,6 +122,7 @@ export const UaiPromptTypeMapper = {
             scope: mapScopeToApi(model.scope),
             isActive: model.isActive,
             includeEntityContext: model.includeEntityContext,
+            includePersonalContext: model.includePersonalContext,
             optionCount: model.optionCount,
             guardrailIds: model.guardrailIds,
         };

@@ -119,7 +119,7 @@ builds.
   green. After this task the whole local slnx builds: push the branch.
   depends-on: T3. parallel-group: B
 
-- [ ] **T11** - story: DEC-11 (AC4-AC6). Extract `RunAgentAction.ResolveAttachmentsAsync`
+- [x] **T11** - story: DEC-11 (AC4-AC6). Extract `RunAgentAction.ResolveAttachmentsAsync`
   into internal `Media/AIMediaAttachmentResolver` (parse, authorize, resolve, 10 files /
   20 MB, optional images-only filter that rejects non-`image/*` media). `RunAgentAction`
   uses it with behaviour unchanged.

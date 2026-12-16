@@ -193,7 +193,7 @@ clean before the build starts.
   Acceptance: MT11 AC3 component spec green; `npm run build:core` passes.
   depends-on: T17
 
-- [ ] **T23** - story: MT10 (AC2–AC4, AC6, AC7, AC9). Size row in the modal's "General" box:
+- [x] **T23** - story: MT10 (AC2–AC4, AC6, AC7, AC9). Size row in the modal's "General" box:
   measure call in the `context-resource-type` repository, debounced 500 ms on settings change,
   states from `SPEC.md` (Measuring…, Pick a file…, Size unknown, You can't read this file, Too
   large…). Strings as `uaiContext_*` localization keys. Match `mockups/resource-options-media.html`.

@@ -91,3 +91,7 @@
 - **16-12-2026** Reviewer suggestion left open: ^gpt-4o also matches gpt-4o-audio-preview and gpt-4o-search-preview, which take no image input; add a negative lookahead if it shows up (feature-build, task T19, agent)
 - **16-12-2026** Gemini PDF support is a model-ID pattern (^gemini-(1.5|2+)- plus the existing IsChatModel exclusions for image/tts/audio/computer-use) because Google's models list reports no input modalities; gemini-1.0/gemini-pro and rolling *-latest aliases stay undeclared (feature-build, task T20, agent)
 - **16-12-2026** Silent provider was a local mock OpenAI-compatible server, since no real undeclared chat model was available on the account (feature-build, task T21, agent)
+- **16-12-2026** No-file-picked is decided on the client (media type id + empty media setting, named constants) and skips the server call, because the server has no 'no file' status (feature-build, task T23, agent)
+- **16-12-2026** The server's detail line is shown under the headline for ok/empty/unsupported; headline is localized from status+numbers. detail is the only carrier of file name/page count (feature-build, task T23, agent)
+- **16-12-2026** Mockup's extra 'The AI reads it in parts when it needs it.' sentence is not shown; detail line is the server text only (feature-build, task T23, agent)
+- **16-12-2026** 'Too large to read (over 50 MB)' hard-codes 50 MB per SPEC; the response carries no limit (feature-build, task T23, agent)

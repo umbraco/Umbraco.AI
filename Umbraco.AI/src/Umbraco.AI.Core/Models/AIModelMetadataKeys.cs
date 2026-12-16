@@ -49,4 +49,10 @@ public static class AIModelMetadataKeys
     /// Whether the model supports a mask when editing (<c>true</c> or <c>false</c>).
     /// </summary>
     public const string ImageSupportsMask = "image.supportsMask";
+
+    /// <summary>
+    /// Whether the model reads PDF files natively (<c>true</c> or <c>false</c>). Absent when the
+    /// capability does not say.
+    /// </summary>
+    public const string InputPdf = "input.pdf";
 }

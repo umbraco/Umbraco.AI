@@ -6,11 +6,14 @@ using Moq;
 using Shouldly;
 using Umbraco.AI.Automate.Actions;
 using Umbraco.AI.Core.Decision;
+using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Providers.Errors;
 using Umbraco.AI.Core.Settings;
 using static Umbraco.AI.Automate.Tests.Unit.Actions.DecisionServiceSetup;
 using Umbraco.Automate.Core.Actions;
+using Umbraco.Automate.Core.Security;
 using Umbraco.Automate.Core.Settings;
+using Umbraco.Cms.Core.Services;
 using Xunit;
 
 #pragma warning disable UMBRACOAI_DECISION
@@ -69,7 +72,7 @@ public class DecisionActionsTests
     public async Task AskChoice_OutputsChosenKey()
     {
         _decisionServiceMock.Answers(q => Choice(q.Id, "b", 0.8));
-        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
+        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
         var result = await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
             new AskChoiceDecisionSettings { Instructions = "Pick", Options = [new AskChoiceDecisionOption { Key = "a" }, new AskChoiceDecisionOption { Key = "b" }] }), CancellationToken.None);
@@ -88,7 +91,7 @@ public class DecisionActionsTests
         // resending the same request to the same model can never change the answer.
         _decisionServiceMock.Throws(new AIProviderException(
             new AIProviderErrorInfo(AIProviderErrorCategory.InvalidRequest, "unknown model", ProviderCode: null, "unknown model")));
-        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
+        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
         var result = await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
             new AskChoiceDecisionSettings { Instructions = "Pick", Options = [new AskChoiceDecisionOption { Key = "a" }, new AskChoiceDecisionOption { Key = "b" }] }), CancellationToken.None);
@@ -104,7 +107,7 @@ public class DecisionActionsTests
     public async Task AskScore_OutputsLevel()
     {
         _decisionServiceMock.Answers(q => Score(q.Id, 1.0, 0.7));
-        var action = new AskScoreDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskScoreDecisionAction>>());
+        var action = new AskScoreDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskScoreDecisionAction>>());
 
         var result = await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskScoreDecision,
             new AskScoreDecisionSettings { Instructions = "Rate", Levels = ["low", "high"] }), CancellationToken.None);
@@ -123,7 +126,7 @@ public class DecisionActionsTests
         // resending the same request to the same model can never change the answer.
         _decisionServiceMock.Throws(new AIProviderException(
             new AIProviderErrorInfo(AIProviderErrorCategory.InvalidRequest, "unknown model", ProviderCode: null, "unknown model")));
-        var action = new AskScoreDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskScoreDecisionAction>>());
+        var action = new AskScoreDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskScoreDecisionAction>>());
 
         var result = await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskScoreDecision,
             new AskScoreDecisionSettings { Instructions = "Rate", Levels = ["low", "high"] }), CancellationToken.None);
@@ -230,7 +233,7 @@ public class DecisionActionsTests
         // call — the action just maps that to Validation, same as it does for any other
         // structurally invalid question Core rejects.
         _decisionServiceMock.Throws(new ArgumentException("Options must contain between 2 and 255 entries.", "question"));
-        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
+        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
         var result = await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
             new AskChoiceDecisionSettings { Instructions = "Pick", Options = [new AskChoiceDecisionOption { Key = "a" }] }), CancellationToken.None);
@@ -331,7 +334,7 @@ public class DecisionActionsTests
     private Task<ActionResult> RunChoiceAsync(params AskChoiceDecisionOption[] options)
     {
         _decisionServiceMock.Answers(q => Choice(q.Id, "a", 0.5));
-        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
+        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
         return action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
             new AskChoiceDecisionSettings { Instructions = "Pick", Options = [.. options] }), CancellationToken.None);
@@ -341,7 +344,7 @@ public class DecisionActionsTests
     {
         var sent = new List<(Action<AIDecisionBuilder> Configure, DecisionRequest Request)>();
         _decisionServiceMock.Records(sent, r => new DecisionResponse([Choice(r.Questions[0].Id, "a", 0.5)]));
-        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
+        var action = new AskChoiceDecisionAction(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
         await action.ExecuteAsync(Context(UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
             new AskChoiceDecisionSettings { Instructions = "Pick", Options = [.. options] }), CancellationToken.None);
@@ -397,7 +400,7 @@ public class DecisionActionsTests
         => _decisionServiceMock.Throws(new AIProviderException(new AIProviderErrorInfo(AIProviderErrorCategory.Unknown, message, null, message)));
 
     private AskYesNoDecisionAction CreateYesNo()
-        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskYesNoDecisionAction>>());
+        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskYesNoDecisionAction>>());
 
     private static ActionContext YesNoContext(string instructions = "Is this spam?")
         => Context(UmbracoAIAutomateConstants.ActionTypes.AskYesNoDecision, new AskYesNoDecisionSettings { Instructions = instructions });

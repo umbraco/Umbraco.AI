@@ -178,7 +178,7 @@ clean before the build starts.
   Acceptance: MT9 AC3 spec green in `Umbraco.AI.Google.Tests.Unit`.
   depends-on: T14. parallel-group: B
 
-- [ ] **T21** - **wire: chat PDF rule through a real provider.** story: MT8 (AC1, AC3). On the
+- [x] **T21** - **wire: chat PDF rule through a real provider.** story: MT8 (AC1, AC3). On the
   demo site, attach a PDF in Copilot chat with the `anthropic-demo` profile, then with a
   provider that declares nothing.
   Acceptance: Anthropic answers from the PDF and the logged request carries a `document` block;

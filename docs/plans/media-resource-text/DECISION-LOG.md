@@ -90,3 +90,4 @@
 - **16-12-2026** OpenAI declares input.pdf by an ID pattern (gpt-4o, gpt-4.1/4.5, gpt-5/6, o1/o3/o4 minus mini/preview) because OpenAI's models list reports only id/owner/created, nothing usable (feature-build, task T19, agent)
 - **16-12-2026** Reviewer suggestion left open: ^gpt-4o also matches gpt-4o-audio-preview and gpt-4o-search-preview, which take no image input; add a negative lookahead if it shows up (feature-build, task T19, agent)
 - **16-12-2026** Gemini PDF support is a model-ID pattern (^gemini-(1.5|2+)- plus the existing IsChatModel exclusions for image/tts/audio/computer-use) because Google's models list reports no input modalities; gemini-1.0/gemini-pro and rolling *-latest aliases stay undeclared (feature-build, task T20, agent)
+- **16-12-2026** Silent provider was a local mock OpenAI-compatible server, since no real undeclared chat model was available on the account (feature-build, task T21, agent)

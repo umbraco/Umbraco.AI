@@ -1,6 +1,8 @@
 #pragma warning disable UMBRACOAI_DECISION // Implements the experimental Umbraco.AI decision capability
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Providers;
@@ -55,7 +57,7 @@ public class TypeSafeDecisionCapability(TypeSafeProvider provider)
     /// Validates the API key up front (mirroring <c>OpenAIProvider.ValidateSettings</c>) so a missing key
     /// fails before any network call rather than surfacing as an opaque request failure.
     /// </remarks>
-    protected override Task<IAIDecisionClient> CreateClientAsync(
+    protected override Task<IDecisionClient> CreateClientAsync(
         TypeSafeProviderSettings settings,
         string? modelId,
         CancellationToken cancellationToken = default)
@@ -67,7 +69,7 @@ public class TypeSafeDecisionCapability(TypeSafeProvider provider)
 
         var httpClient = Provider.CreateHttpClient();
 
-        IAIDecisionClient client = new TypeSafeDecisionClient(
+        IDecisionClient client = new TypeSafeDecisionClient(
             httpClient,
             settings,
             modelId ?? DefaultModel,

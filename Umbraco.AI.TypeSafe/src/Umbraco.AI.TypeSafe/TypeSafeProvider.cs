@@ -1,7 +1,9 @@
-#pragma warning disable UMBRACOAI_DECISION // Touches the experimental IAIDecisionClient/AIBinaryDecisionQuestion contract
+#pragma warning disable UMBRACOAI_DECISION // Touches the experimental decision capability
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Security.Cryptography;
 using System.Text;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Caching.Memory;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Providers;
@@ -64,7 +66,7 @@ public class TypeSafeProvider : AIProviderBase<TypeSafeProviderSettings>
     /// </remarks>
     internal async Task EnsureConnectionValidAsync(
         TypeSafeProviderSettings settings,
-        IAIDecisionClient client,
+        IDecisionClient client,
         CancellationToken cancellationToken = default)
     {
         var cacheKey = GetCacheKey(settings);
@@ -73,9 +75,9 @@ public class TypeSafeProvider : AIProviderBase<TypeSafeProviderSettings>
             return;
         }
 
-        var probe = new AIBinaryDecisionQuestion { Id = "q", Instructions = "Reply true." };
-        var request = new AIDecisionRequest { Questions = [probe] };
-        await client.GetResponseAsync(request, cancellationToken: cancellationToken);
+        var probe = new BinaryDecisionQuestion("q", "Reply true.");
+        var request = new DecisionRequest([probe]);
+        await client.GetDecisionAsync(request, cancellationToken: cancellationToken);
 
         _cache.Set(cacheKey, true, CacheDuration);
     }

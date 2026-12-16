@@ -85,7 +85,7 @@ clean before the build starts.
   Acceptance: MT1 specs green, including the existing `MediaResourceTypeTests`.
   depends-on: T4
 
-- [ ] **T9** - story: MT11 (AC1, AC2). Add `DefaultInjectionMode` to
+- [x] **T9** - story: MT11 (AC1, AC2). Add `DefaultInjectionMode` to
   `AIContextResourceTypeAttribute` (default `Always`), a default interface member on
   `IAIContextResourceType`, read from the attribute in `AIContextResourceTypeBase`. Media sets
   `OnDemand`.

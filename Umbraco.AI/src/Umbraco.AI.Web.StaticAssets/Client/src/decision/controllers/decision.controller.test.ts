@@ -12,7 +12,12 @@ vi.mock("../repository/decision.repository.js", () => ({
 }));
 
 import { UaiDecisionController } from "./decision.controller.js";
-import type { UaiBinaryDecisionResult, UaiDecisionQuestion, UaiDecisionResult } from "../types.js";
+import type {
+    UaiBinaryDecisionResult,
+    UaiDecisionQuestion,
+    UaiDecisionResult,
+    UaiUnansweredDecisionResult,
+} from "../types.js";
 
 function createHost(): UmbControllerHost {
     const element = document.createElement("div");
@@ -30,7 +35,7 @@ function asUnionTypedQuestion(question: UaiDecisionQuestion): UaiDecisionQuestio
 
 describe("Feature: UaiDecisionController", () => {
     describe("Scenario: a binary question is answered", () => {
-        let result: { data?: UaiBinaryDecisionResult; error?: unknown };
+        let result: { data?: UaiBinaryDecisionResult | UaiUnansweredDecisionResult; error?: unknown };
 
         beforeEach(async () => {
             ask.mockResolvedValue({
@@ -89,7 +94,7 @@ describe("Feature: UaiDecisionController", () => {
 
     describe("Sad path", () => {
         describe("Scenario: the server returns 404 because Decision is disabled", () => {
-            let result: { data?: UaiBinaryDecisionResult; error?: unknown };
+            let result: { data?: UaiBinaryDecisionResult | UaiUnansweredDecisionResult; error?: unknown };
 
             beforeEach(async () => {
                 ask.mockResolvedValue({ error: { status: 404 } });

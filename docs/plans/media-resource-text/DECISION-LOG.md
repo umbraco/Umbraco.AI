@@ -73,3 +73,4 @@
 - **16-12-2026** Deleted handler calls the internal repository directly, as IAIMediaTextService is public and read-only and keeps no cache (feature-build, task 6, agent)
 - **16-12-2026** Routed the media-delete cleanup through the service: new internal IAIMediaTextCleanup implemented by AIMediaTextService, so AIMediaTextDeletedHandler no longer touches IAIMediaTextRepository (root CLAUDE.md Repository Access Pattern); public IAIMediaTextService stays read-only (feature-build, task 7, agent)
 - **16-12-2026** MediaResourceType gets a new 5-arg ctor with IAIMediaTextService; old 4-arg ctor kept [Obsolete, removed in v20] proxying via StaticServiceProvider (feature-build, task 8, agent)
+- **16-12-2026** Spec under-limit tests use Lines(19_050) because the processor end-trims output; a limit of 0 or less turns the cut off; a cut with no line break (or at index 0) falls back to the limit (T11, feature-build, agent)

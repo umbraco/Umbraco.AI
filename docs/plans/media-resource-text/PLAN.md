@@ -100,7 +100,7 @@ clean before the build starts.
   Acceptance: MT10 core specs green.
   depends-on: T9
 
-- [ ] **T11** - story: MT5 (AC1–AC4). Add `Contexts/AIContextOptions.cs`
+- [x] **T11** - story: MT5 (AC1–AC4). Add `Contexts/AIContextOptions.cs`
   (`InjectedResourceMaxCharacters` 20,000, `FetchPageCharacters` 20,000,
   `FetchPageMaxCharacters` 50,000), bound from `Umbraco:AI:Contexts`. `AIContextProcessor` cuts
   injected resources at the last line break before the limit and adds the pointer note, for

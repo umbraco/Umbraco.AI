@@ -86,7 +86,7 @@ public class DecisionJudgeGraderOnMeaiTypesTests
             Reason = DecisionUnansweredReason.Refusal,
         });
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public void ReportsAnError() => _result.IsError.ShouldBeTrue();
     }
 

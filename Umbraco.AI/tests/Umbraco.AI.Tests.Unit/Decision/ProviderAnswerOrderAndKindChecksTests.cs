@@ -67,11 +67,11 @@ public class ProviderAnswerOrderAndKindChecksTests
     {
         private readonly UnansweredDecisionAnswer _unanswered = new("q1", DecisionKind.Binary) { Reason = DecisionUnansweredReason.Refusal };
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task DoesNotThrow()
             => await Should.NotThrowAsync(() => AskAsync(Request(Binary("q1")), _unanswered));
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task ReturnsTheUnansweredAnswer()
             => (await AskAsync(Request(Binary("q1")), _unanswered)).Answers.Single().ShouldBeSameAs(_unanswered);
     }

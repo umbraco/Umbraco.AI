@@ -229,6 +229,52 @@ public class AITrackingDecisionClientTests
         GetProperty(AnswerFor(captured, "q"), "Confidence").ShouldBe(0.8);
     }
 
+    // DEC-5 AC3: an unanswered answer is audited as unanswered, with its reason.
+
+    [Fact]
+    public async Task GetDecisionAsync_WithAnUnansweredAnswer_RecordsItAsUnansweredInAuditData()
+    {
+        var unanswered = new UnansweredDecisionAnswer("q", DecisionKind.Binary) { Reason = DecisionUnansweredReason.Refusal };
+
+        var captured = await TrackAsync(Answering(unanswered), OneQuestion(SpamQuestion()));
+
+        GetProperty(AnswerFor(captured, "q"), "Unanswered").ShouldBe(true);
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_WithAnUnansweredAnswer_RecordsItsReasonInAuditData()
+    {
+        var unanswered = new UnansweredDecisionAnswer("q", DecisionKind.Binary) { Reason = DecisionUnansweredReason.Refusal };
+
+        var captured = await TrackAsync(Answering(unanswered), OneQuestion(SpamQuestion()));
+
+        GetProperty(AnswerFor(captured, "q"), "Reason").ShouldBe("refusal");
+    }
+
+    // DEC-5 AC1: usage of 412 input and 0 output tokens is recorded as is.
+
+    [Fact]
+    public async Task GetDecisionAsync_RecordsTheInputTokensOfTheResponseUsage()
+    {
+        var usage = new UsageDetails { InputTokenCount = 412, OutputTokenCount = 0 };
+        var fakeClient = new FakeDecisionClient(_ => new DecisionResponse([new BinaryDecisionAnswer("q", 0.9)]) { Usage = usage });
+
+        var captured = await TrackAsync(fakeClient, OneQuestion(SpamQuestion()));
+
+        captured.Response!.Usage!.InputTokenCount.ShouldBe(412);
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_RecordsZeroOutputTokensOfTheResponseUsage()
+    {
+        var usage = new UsageDetails { InputTokenCount = 412, OutputTokenCount = 0 };
+        var fakeClient = new FakeDecisionClient(_ => new DecisionResponse([new BinaryDecisionAnswer("q", 0.9)]) { Usage = usage });
+
+        var captured = await TrackAsync(fakeClient, OneQuestion(SpamQuestion()));
+
+        captured.Response!.Usage!.OutputTokenCount.ShouldBe(0);
+    }
+
     private AIOperationTracker CreateTracker() => new(
         _contextAccessorMock.Object,
         TestOperationRecorders.Default(_auditLogServiceMock.Object, _auditLogFactoryMock.Object, _auditLogOptionsMock.Object, _usageRecordingServiceMock.Object, _usageRecordFactoryMock.Object, _analyticsOptionsMock.Object),

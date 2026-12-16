@@ -2,12 +2,18 @@ using System.Text.Json.Nodes;
 using System.Text.RegularExpressions;
 using Json.Schema;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Umbraco.AI.Automate.Helpers;
+using Umbraco.AI.Automate.Media;
 using Umbraco.AI.Core.Decision;
+using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Settings;
 using Umbraco.Automate.Core.Actions;
+using Umbraco.Automate.Core.Security;
+using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Services;
 
 #pragma warning disable UMBRACOAI_DECISION // Decision capability is experimental
 #pragma warning disable MEAI001 // M.E.AI's decision types are experimental
@@ -33,20 +39,50 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
 
     private readonly IAIDecisionService _decisionService;
     private readonly IAIExperimentalFeatures _experimentalFeatures;
+    private readonly AIMediaAttachmentResolver _imageResolver;
     private readonly ILogger<AskDecisionsAction> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AskDecisionsAction"/> class.
     /// </summary>
+    [Obsolete("Use the constructor that accepts an IMediaService, IAIUmbracoMediaResolver and IAutomationActionAuthorizer so images can be sent. Will be removed in v21.")]
     public AskDecisionsAction(
         ActionInfrastructure infrastructure,
         IAIDecisionService decisionService,
         IAIExperimentalFeatures experimentalFeatures,
         ILogger<AskDecisionsAction> logger)
+        : this(
+            infrastructure,
+            decisionService,
+            experimentalFeatures,
+            StaticServiceProvider.Instance.GetRequiredService<IMediaService>(),
+            StaticServiceProvider.Instance.GetRequiredService<IAIUmbracoMediaResolver>(),
+            StaticServiceProvider.Instance.GetRequiredService<IAutomationActionAuthorizer>(),
+            logger)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AskDecisionsAction"/> class.
+    /// </summary>
+    /// <remarks>
+    /// Marked as the activation constructor so <c>ActivatorUtilities</c> doesn't find the
+    /// obsolete overload ambiguous.
+    /// </remarks>
+    [ActivatorUtilitiesConstructor]
+    public AskDecisionsAction(
+        ActionInfrastructure infrastructure,
+        IAIDecisionService decisionService,
+        IAIExperimentalFeatures experimentalFeatures,
+        IMediaService mediaService,
+        IAIUmbracoMediaResolver mediaResolver,
+        IAutomationActionAuthorizer authorizer,
+        ILogger<AskDecisionsAction> logger)
         : base(infrastructure)
     {
         _decisionService = decisionService;
         _experimentalFeatures = experimentalFeatures;
+        _imageResolver = new AIMediaAttachmentResolver(mediaService, mediaResolver, authorizer);
         _logger = logger;
     }
 
@@ -73,6 +109,13 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
                 StepRunErrorCategory.Validation);
         }
 
+        // Images resolve before any provider call, so a bad reference fails the step up front.
+        var (images, imageFailure) = await _imageResolver.ResolveAsync(settings.Images, imagesOnly: true, cancellationToken);
+        if (imageFailure is not null)
+        {
+            return imageFailure;
+        }
+
         _logger.LogInformation(
             "Automation {AutomationId} / Run {RunId}: Asking {QuestionCount} decision question(s)",
             context.AutomationId, context.RunId, settings.Questions.Count);
@@ -80,7 +123,7 @@ public sealed class AskDecisionsAction : DynamicOutputActionBase<AskDecisionsSet
         try
         {
             var questions = settings.Questions.Select(MapQuestion).ToList();
-            var request = new DecisionRequest(questions) { State = DecisionActionMapping.ToState(settings.Context) };
+            var request = new DecisionRequest(questions) { State = DecisionActionMapping.ToState(settings.Context), Contents = [.. images] };
 
             var response = await _decisionService.GetDecisionAsync(
                 configure: b =>

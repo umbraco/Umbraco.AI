@@ -10,6 +10,7 @@ using Microsoft.Extensions.Logging;
 using Umbraco.AI.Agent.Core;
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Automate.Helpers;
+using Umbraco.AI.Automate.Media;
 using Umbraco.AI.Automate.Security;
 using Umbraco.AI.Automate.Triggers;
 using Umbraco.AI.Core.Media;
@@ -38,9 +39,7 @@ public sealed class RunAgentAction : ActionBase<RunAgentSettings, object>, IPubl
 {
     private readonly IAIAgentService _agentService;
     private readonly IUserService _userService;
-    private readonly IMediaService _mediaService;
-    private readonly IAIUmbracoMediaResolver _mediaResolver;
-    private readonly IAutomationActionAuthorizer _authorizer;
+    private readonly AIMediaAttachmentResolver _attachmentResolver;
     private readonly AgentAccessChecker _accessChecker;
     private readonly IAIAgentUnrestrictedReader _unrestrictedReader;
     private readonly ILogger<RunAgentAction> _logger;
@@ -111,9 +110,7 @@ public sealed class RunAgentAction : ActionBase<RunAgentSettings, object>, IPubl
         _unrestrictedReader = unrestrictedReader;
         _agentService = agentService;
         _userService = userService;
-        _mediaService = mediaService;
-        _mediaResolver = mediaResolver;
-        _authorizer = authorizer;
+        _attachmentResolver = new AIMediaAttachmentResolver(mediaService, mediaResolver, authorizer);
         _logger = logger;
     }
 
@@ -147,14 +144,14 @@ public sealed class RunAgentAction : ActionBase<RunAgentSettings, object>, IPubl
     /// <summary>
     /// The maximum number of media items that can be attached to a single agent run.
     /// </summary>
-    public const int MaxAttachments = 10;
+    public const int MaxAttachments = AIMediaAttachmentResolver.MaxFiles;
 
     /// <summary>
     /// The maximum combined size, in bytes, of the media attached to a single agent run.
     /// Images are already downscaled by the media resolver; this bounds everything else
     /// (documents, audio) so a single run can't send an unbounded request to the provider.
     /// </summary>
-    public const long MaxTotalAttachmentBytes = 20 * 1024 * 1024;
+    public const long MaxTotalAttachmentBytes = AIMediaAttachmentResolver.MaxTotalBytes;
 
     /// <inheritdoc />
     public override async Task<ActionResult> ExecuteAsync(ActionContext context, CancellationToken cancellationToken)
@@ -215,7 +212,7 @@ public sealed class RunAgentAction : ActionBase<RunAgentSettings, object>, IPubl
 
             var userGroupIds = serviceAccount?.Groups.Select(g => g.Key).ToList() ?? [];
 
-            var (attachments, attachmentFailure) = await ResolveAttachmentsAsync(settings.Attachments, cancellationToken);
+            var (attachments, attachmentFailure) = await _attachmentResolver.ResolveAsync(settings.Attachments, imagesOnly: false, cancellationToken);
             if (attachmentFailure is not null)
             {
                 return attachmentFailure;
@@ -341,71 +338,6 @@ public sealed class RunAgentAction : ActionBase<RunAgentSettings, object>, IPubl
         }
 
         return output;
-    }
-
-    /// <summary>
-    /// Resolves the configured media references into <see cref="DataContent"/> attachments.
-    /// </summary>
-    /// <remarks>
-    /// Attachments are passed through as-is; the chat pipeline's file processing middleware
-    /// converts supported documents and audio to text, and images reach the model directly.
-    /// Any reference that can't be parsed, resolved, or that the service account can't access
-    /// fails the step: running the agent without the attachment would leave it guessing at
-    /// content it was meant to see.
-    /// </remarks>
-    private async Task<(IReadOnlyList<AIContent> Attachments, ActionResult? Failure)> ResolveAttachmentsAsync(
-        string? attachmentsSetting,
-        CancellationToken cancellationToken)
-    {
-        if (!MediaReferenceParser.TryParse(attachmentsSetting, out var mediaKeys, out var invalidReference))
-        {
-            return ([], ActionResult.Failed(
-                new ArgumentException($"'{invalidReference}' is not a valid media reference. Use a media key, a media UDI, or a media picker value."),
-                StepRunErrorCategory.Validation));
-        }
-
-        if (mediaKeys.Count > MaxAttachments)
-        {
-            return ([], ActionResult.Failed(
-                new ArgumentException($"{mediaKeys.Count} attachments were supplied; the maximum is {MaxAttachments}."),
-                StepRunErrorCategory.Validation));
-        }
-
-        var attachments = new List<AIContent>(mediaKeys.Count);
-        long totalBytes = 0;
-
-        foreach (var mediaKey in mediaKeys)
-        {
-            if (await _authorizer.AuthorizeMediaOrFailAsync(mediaKey, cancellationToken) is { } failure)
-            {
-                return ([], failure);
-            }
-
-            AIMediaContent? media = await _mediaResolver.ResolveAsync(mediaKey, cancellationToken: cancellationToken);
-            if (media is null)
-            {
-                return ([], ActionResult.Failed(
-                    new InvalidOperationException(
-                        $"Could not resolve a file from media '{mediaKey}'. It may not exist, have no file, or be an unsupported file type."),
-                    StepRunErrorCategory.Validation));
-            }
-
-            totalBytes += media.Data.Length;
-            if (totalBytes > MaxTotalAttachmentBytes)
-            {
-                return ([], ActionResult.Failed(
-                    new InvalidOperationException(
-                        $"Attachments exceed the maximum combined size of {MaxTotalAttachmentBytes / (1024 * 1024)} MB."),
-                    StepRunErrorCategory.Validation));
-            }
-
-            attachments.Add(new DataContent(media.Data, media.MediaType)
-            {
-                Name = _mediaService.GetById(mediaKey)?.Name,
-            });
-        }
-
-        return (attachments, null);
     }
 
     private async Task<IUser?> ResolveServiceAccountAsync(ActionContext context)

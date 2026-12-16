@@ -158,7 +158,13 @@ internal sealed class AIFileProcessingChatClient : DelegatingChatClient
                     ? $"[File: {filename}]\n"
                     : string.Empty;
 
-                processedContents.Add(new TextContent($"{label}{processingResult.Content}"));
+                var text = processingResult.Content;
+                if (text.Length > AIFileProcessingConstants.MaxExtractedCharacters)
+                {
+                    text = text[..AIFileProcessingConstants.MaxExtractedCharacters] + AIFileProcessingConstants.TruncationNote;
+                }
+
+                processedContents.Add(new TextContent($"{label}{text}"));
             }
 
             var processedMessage = new ChatMessage(message.Role, processedContents)

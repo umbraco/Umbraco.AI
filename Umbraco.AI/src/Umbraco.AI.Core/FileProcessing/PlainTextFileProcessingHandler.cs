@@ -29,12 +29,6 @@ internal sealed class PlainTextFileProcessingHandler : IAIFileProcessingHandler
         using var reader = new StreamReader(stream, Encoding.UTF8, detectEncodingFromByteOrderMarks: true);
         var content = reader.ReadToEnd();
 
-        var wasTruncated = content.Length > AIFileProcessingConstants.MaxExtractedCharacters;
-        if (wasTruncated)
-        {
-            content = content[..AIFileProcessingConstants.MaxExtractedCharacters] + "\n\n[Content truncated due to size limits]";
-        }
-
-        return Task.FromResult(new AIFileProcessingResult(content, wasTruncated));
+        return Task.FromResult(new AIFileProcessingResult(content, WasTruncated: false));
     }
 }

@@ -1,5 +1,7 @@
 // MT2 — Stored text stays in step with the file (AC1-AC5; the sad path is MT1 AC7, covered there)
 using Umbraco.AI.Core.Media;
+using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Notifications;
 
 namespace Umbraco.AI.Tests.Unit.Media;
 
@@ -100,6 +102,23 @@ public class AIMediaTextFreshnessTests
             await ActAsync();
 
             _harness.Repository.Rows.Single().ExtractorVersion.ShouldBe(AIMediaTextService.ExtractorVersion);
+        }
+    }
+
+    public class GivenAFileWasReadAndStoredAndTheMediaItemIsDeleted
+    {
+        [Fact]
+        public async Task ItsStoredRowIsRemoved()
+        {
+            var (harness, _) = await ArrangeReadOnceAsync();
+            var handler = new AIMediaTextDeletedHandler(harness.Repository);
+            var deleted = new MediaDeletedNotification(
+                Mock.Of<Umbraco.Cms.Core.Models.IMedia>(m => m.Key == harness.MediaKey),
+                new EventMessages());
+
+            await handler.HandleAsync(deleted, CancellationToken.None);
+
+            harness.Repository.Rows.ShouldBeEmpty();
         }
     }
 }

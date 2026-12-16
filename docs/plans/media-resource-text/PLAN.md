@@ -69,7 +69,7 @@ clean before the build starts.
   Acceptance: MT2 AC5 spec green.
   depends-on: T5
 
-- [ ] **T7** - **wire: media text service into the Core composer.** story: MT2 (AC1). Register
+- [x] **T7** - **wire: media text service into the Core composer.** story: MT2 (AC1). Register
   `IAIMediaTextService`, the repository, the deleted handler and the PDF handler; bind
   `AIMediaTextOptions` from `Umbraco:AI:MediaText` in `UmbracoBuilderExtensions`.
   Acceptance: the v18 demo site starts, the `umbracoAIMediaText` table exists in its database,

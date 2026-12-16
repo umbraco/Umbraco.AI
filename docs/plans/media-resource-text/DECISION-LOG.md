@@ -71,3 +71,4 @@
 - **16-12-2026** UpsertAsync stores SourcePath and MediaType as empty string when null (NOT NULL columns) and sets ExtractedUtc when default (feature-build, task 5, agent)
 - **16-12-2026** AIMediaText.FileName is not persisted: ARCHITECTURE has no column for it, so it reads back null (feature-build, task 5, agent)
 - **16-12-2026** Deleted handler calls the internal repository directly, as IAIMediaTextService is public and read-only and keeps no cache (feature-build, task 6, agent)
+- **16-12-2026** Routed the media-delete cleanup through the service: new internal IAIMediaTextCleanup implemented by AIMediaTextService, so AIMediaTextDeletedHandler no longer touches IAIMediaTextRepository (root CLAUDE.md Repository Access Pattern); public IAIMediaTextService stays read-only (feature-build, task 7, agent)

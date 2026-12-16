@@ -46,7 +46,7 @@ builds.
   DEC-3 and DEC-8 specs listed above go green.
   depends-on: T1
 
-- [ ] **T3** - story: DEC-3 (AC2), DEC-5 (AC1-AC3). Let `UnansweredDecisionAnswer` with a
+- [x] **T3** - story: DEC-3 (AC2), DEC-5 (AC1-AC3). Let `UnansweredDecisionAnswer` with a
   matching `QuestionId` and `Kind` pass `DecisionAnswerChecker` (SPEC R5). Tracking records
   usage as today and writes unanswered answers with their reason in response data.
   Acceptance: DEC-3 AC2 and DEC-5 AC1-AC3 specs green; Core tests pass.

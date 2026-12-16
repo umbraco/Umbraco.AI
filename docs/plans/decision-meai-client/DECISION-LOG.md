@@ -61,3 +61,4 @@
 - **16-12-2026** Three BadDecisionQuestionsTests message specs (DEC-2 AC3, AC5, AC6) assert M.E.AI's own wording since its constructors throw before our validator; exception type and no-provider-call unchanged (feature-build, task T2, agent)
 - **16-12-2026** Deleted AskTypedDecision*Tests and dropped impossible-shape answer cases; M.E.AI closed hierarchy cannot represent them (feature-build, task T2, agent)
 - **16-12-2026** Guardrail/grader treat unanswered/wrong-kind via InvalidOperationException into existing error path; T5 refines (feature-build, task T2, agent)
+- **16-12-2026** DecisionAnswerChecker needed no change: matching unanswered already passes; T3 adds audit snapshot {Kind, Unanswered, Reason lowercase} (feature-build, task 3, agent)

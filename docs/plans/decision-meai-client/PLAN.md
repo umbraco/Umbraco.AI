@@ -153,7 +153,7 @@ builds.
   entries show usage, the unanswered refusal and the image summary.
   depends-on: T6, T7, T8, T4, T13
 
-- [ ] **T15** - **wire: Decision callers into the v19 demo site.** story: DEC-9 (AC1-AC4),
+- [x] **T15** - **wire: Decision callers into the v19 demo site.** story: DEC-9 (AC1-AC4),
   DEC-10 (AC1-AC4), DEC-11 (AC1, AC2, AC7). On the running site: run an automation with
   each Decision action (one with two images on OpenAI, one bound to a trigger's media, one
   image on TypeSafe), a Copilot auto-mode turn that routes through the Decision selector, a

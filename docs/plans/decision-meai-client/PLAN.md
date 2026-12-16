@@ -110,7 +110,7 @@ builds.
 
 ## Automate
 
-- [ ] **T10** - story: DEC-10 (AC1-AC6). Move the four Decision actions to M.E.AI types
+- [x] **T10** - story: DEC-10 (AC1-AC6). Move the four Decision actions to M.E.AI types
   with settings unchanged (SPEC R17): positional level ids, `Score ?? GetExpectedScore`,
   `Confidence` from `AdditionalProperties` (SPEC R18), state as a JSON string. Single-question
   actions fail a step on unanswered with a validation error (SPEC R9); Ask questions outputs

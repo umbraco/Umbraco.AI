@@ -72,3 +72,5 @@
 - **16-12-2026** Unanswered response kind is the lowercase question kind and reason is Reason.ToString(); level ids are positional only when no level supplies an id, mixed gives 400 (feature-build, task 8, agent)
 - **16-12-2026** One internal confidence reader AIDecisionAnswerProperties.ReadConfidence shared by checker and controller; Automate (T10) should reuse it (feature-build, task 8, agent)
 - **16-12-2026** Live decision/ask smoke and host/DI integration test not done in T8; deferred to T14 because demo site cannot build until T9-T12 (feature-build, task 8, agent)
+- **16-12-2026** Ask questions fails the step with a Validation error when no question is answered; SPEC R10 only says it succeeds when at least one is (feature-build, task 10, agent)
+- **16-12-2026** Option with a blank value is described by its key since M.E.AI DecisionCandidate needs a description; single-question actions use fixed question id 'question' (feature-build, task 10, agent)

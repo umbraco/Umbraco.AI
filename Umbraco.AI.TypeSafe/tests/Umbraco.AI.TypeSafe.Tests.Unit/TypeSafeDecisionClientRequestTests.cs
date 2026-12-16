@@ -161,16 +161,22 @@ public class TypeSafeDecisionClientRequestTests
         }
     }
 
-    public class GivenAnImageInAQuestionPart
+    public abstract class ImageInAQuestionPartSpecs
     {
+        private static readonly AIContent Image = new DataContent(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, "image/png") { Name = "hero.png" };
+
         private readonly ScriptedHttpMessageHandler _handler = new(ScriptedHttpMessageHandler.Json(BinaryAnswer));
+
+        protected static AIContent[] Text(string text) => [new TextContent(text)];
+
+        protected static AIContent[] TextAndImage(string text) => [new TextContent(text), Image];
+
+        protected abstract DecisionQuestion Question { get; }
 
         private async Task Ask()
         {
             var client = await TypeSafeTestHost.CreateClientAsync(_handler);
-            var image = new DataContent(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, "image/png") { Name = "hero.png" };
-            var question = new BinaryDecisionQuestion("q", [new TextContent("Is this on brand?"), image], [new TextContent("Yes")], [new TextContent("No")]);
-            await client.GetDecisionAsync(new DecisionRequest([question]));
+            await client.GetDecisionAsync(new DecisionRequest([Question]));
         }
 
         [Fact]
@@ -186,5 +192,32 @@ public class TypeSafeDecisionClientRequestTests
 
             _handler.Attempts.ShouldBe(0);
         }
+    }
+
+    public class GivenAnImageInTheInstructions : ImageInAQuestionPartSpecs
+    {
+        protected override DecisionQuestion Question { get; } = new BinaryDecisionQuestion("q", TextAndImage("Is this on brand?"), Text("Yes"), Text("No"));
+    }
+
+    public class GivenAnImageInTheTrueDescription : ImageInAQuestionPartSpecs
+    {
+        protected override DecisionQuestion Question { get; } = new BinaryDecisionQuestion("q", Text("Is it?"), TextAndImage("Yes"), Text("No"));
+    }
+
+    public class GivenAnImageInTheFalseDescription : ImageInAQuestionPartSpecs
+    {
+        protected override DecisionQuestion Question { get; } = new BinaryDecisionQuestion("q", Text("Is it?"), Text("Yes"), TextAndImage("No"));
+    }
+
+    public class GivenAnImageInACandidateDescription : ImageInAQuestionPartSpecs
+    {
+        protected override DecisionQuestion Question { get; } = new ChoiceDecisionQuestion(
+            "q", [new DecisionCandidate("a", TextAndImage("A")), new DecisionCandidate("b", "B")], "Which?");
+    }
+
+    public class GivenAnImageInALevelDescription : ImageInAQuestionPartSpecs
+    {
+        protected override DecisionQuestion Question { get; } = new ScoreDecisionQuestion(
+            "q", [new DecisionScoreLevel("low", TextAndImage("Low")), new DecisionScoreLevel("high", "High")], "How good?");
     }
 }

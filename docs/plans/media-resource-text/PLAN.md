@@ -78,7 +78,7 @@ clean before the build starts.
 
 ## Core: contexts
 
-- [ ] **T8** - story: MT1 (AC1–AC7). `MediaResourceType` calls `IAIMediaTextService` after its
+- [x] **T8** - story: MT1 (AC1–AC7). `MediaResourceType` calls `IAIMediaTextService` after its
   permission check and adds `## File content` to `FormatDataForLlm`. `MediaResourceData` gains
   `FileText` and `FileStatus`. TooLarge and Empty add their one line (SPEC R7, R10). Update
   the class's doc comment (it says Core doesn't read the file).

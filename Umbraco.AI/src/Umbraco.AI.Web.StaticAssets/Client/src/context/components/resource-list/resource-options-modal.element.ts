@@ -40,6 +40,9 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
     private _resourceSettings: Record<string, unknown> = {};
 
     @state()
+    private _descriptionTouched = false;
+
+    @state()
     private _injectionMode: UaiContextResourceInjectionMode = "Always";
 
     @state()
@@ -108,8 +111,16 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
         this.#measureTimer = setTimeout(() => void this.#measure(), MEASURE_DEBOUNCE_MS);
     }
 
+    #isDescriptionMissing() {
+        return this._injectionMode === "OnDemand" && !this._resourceDescription.trim();
+    }
+
     #handleSubmit() {
         if (!this._resourceName.trim()) return;
+        if (this.#isDescriptionMissing()) {
+            this._descriptionTouched = true;
+            return;
+        }
 
         const resource: UaiResourceOptionsData = {
             name: this._resourceName.trim(),
@@ -132,6 +143,10 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
 
     #onDescriptionChange(e: Event) {
         this._resourceDescription = (e.target as HTMLInputElement).value;
+    }
+
+    #onDescriptionBlur() {
+        this._descriptionTouched = true;
     }
 
     #onSettingsChange(e: CustomEvent<UaiModelEditorChangeEventDetail>) {
@@ -183,6 +198,9 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
             ? `Edit ${this.data?.resourceType?.name ?? "Resource"}`
             : `Add ${this.data?.resourceType?.name ?? "Resource"}`;
 
+        const descriptionRequired = this._injectionMode === "OnDemand";
+        const descriptionInvalid = this._descriptionTouched && this.#isDescriptionMissing();
+
         return html`
             <umb-body-layout headline=${headline}>
                 <div>
@@ -204,15 +222,25 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
 
                         <umb-property-layout
                             label="Description"
-                            description="An optional description for the resource."
+                            description=${descriptionRequired
+                                ? this.localize.term("uaiContext_descriptionRequiredHelp")
+                                : "An optional description for the resource."}
+                            ?mandatory=${descriptionRequired}
+                            ?invalid=${descriptionInvalid}
                         >
                             <div slot="editor">
                                 <uui-input
                                     id="description"
                                     .value=${this._resourceDescription}
                                     @input=${this.#onDescriptionChange}
+                                    @blur=${this.#onDescriptionBlur}
                                     placeholder="Enter description"
                                 ></uui-input>
+                                ${descriptionInvalid
+                                    ? html`<div class="description-error">
+                                          ${this.localize.term("uaiContext_descriptionRequiredError")}
+                                      </div>`
+                                    : nothing}
                             </div>
                         </umb-property-layout>
 
@@ -266,7 +294,7 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
                         color="positive"
                         label=${isEditing ? "Save" : "Add"}
                         @click=${this.#handleSubmit}
-                        ?disabled=${!this._resourceName.trim()}
+                        ?disabled=${!this._resourceName.trim() || this.#isDescriptionMissing()}
                     >
                         ${isEditing ? "Save" : "Add"}
                     </uui-button>
@@ -294,6 +322,11 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
 
             .size-detail {
                 color: var(--uui-color-text-alt);
+                margin-top: var(--uui-size-space-1);
+            }
+
+            .description-error {
+                color: var(--uui-color-danger);
                 margin-top: var(--uui-size-space-1);
             }
 

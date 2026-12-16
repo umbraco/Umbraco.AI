@@ -39,7 +39,12 @@ beforeAll(() => {
     umbLocalizationManager.registerLocalization(flat as never);
     if (!HTMLElement.prototype.attachInternals) {
         HTMLElement.prototype.attachInternals = function () {
-            return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
+            return {
+                setValidity: vi.fn(),
+                setFormValue: vi.fn(),
+                checkValidity: () => true,
+                form: null,
+            } as unknown as ElementInternals;
         };
     }
 });
@@ -227,13 +232,13 @@ describe("Feature: resource options modal", () => {
             el = await openModal({ resourceType: mediaType });
         });
 
-        it.skip("pending: disables Add", () => {
+        it("disables Add", () => {
             expect(addButton(el).hasAttribute("disabled")).toBe(true);
         });
     });
 
     describe("Scenario: Always with an empty description", () => {
-        it.skip("pending: keeps Add enabled", async () => {
+        it("keeps Add enabled", async () => {
             const el = await openModal({ resourceType: textType });
 
             expect(addButton(el).hasAttribute("disabled")).toBe(false);
@@ -366,7 +371,7 @@ describe("Feature: resource options modal", () => {
     });
 
     describe("Scenario: On-Demand with an empty description that has been touched", () => {
-        it.skip('pending: shows "Add a description so the AI knows when to read this."', async () => {
+        it('shows "Add a description so the AI knows when to read this."', async () => {
             const el = await openModal({
                 resource: { name: "Playbook", description: null, settings: pickedFile, injectionMode: "OnDemand" },
             });
@@ -375,6 +380,16 @@ describe("Feature: resource options modal", () => {
             await el.updateComplete;
 
             expect(text(el, ".description-error")).toBe("Add a description so the AI knows when to read this.");
+        });
+    });
+
+    describe("Scenario: On-Demand with an empty description that has not been touched", () => {
+        it("shows no description error", async () => {
+            const el = await openModal({
+                resource: { name: "Playbook", description: null, settings: pickedFile, injectionMode: "OnDemand" },
+            });
+
+            expect(el.shadowRoot!.querySelector(".description-error")).toBeNull();
         });
     });
 

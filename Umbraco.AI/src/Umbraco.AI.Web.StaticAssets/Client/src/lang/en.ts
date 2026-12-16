@@ -151,6 +151,9 @@ export default {
         sizeTooLarge: "Too large to read (over 50 MB)",
         sizeEmpty: "No text found",
         sizeUnsupported: "Can't read text from this file",
+        descriptionRequiredHelp:
+            "Required for On-Demand resources. It is all the AI sees when deciding whether to read this.",
+        descriptionRequiredError: "Add a description so the AI knows when to read this.",
     },
     uaiKnowledgeSet: {
         label: "Knowledge Sets",

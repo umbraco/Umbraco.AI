@@ -69,7 +69,7 @@ builds.
 
 ## Providers
 
-- [ ] **T6** - story: DEC-6 (AC1-AC7). `TypeSafeDecisionClient` implements `IDecisionClient`:
+- [x] **T6** - story: DEC-6 (AC1-AC7). `TypeSafeDecisionClient` implements `IDecisionClient`:
   JSON-string state sent as its text, other JSON as raw text; Jev `confidence` into
   `AdditionalProperties["confidence"]`; score levels mapped by position to level ids;
   answers returned in question order; `Contents` → `NotSupportedException` before any HTTP

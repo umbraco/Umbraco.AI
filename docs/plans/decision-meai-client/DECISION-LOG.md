@@ -64,3 +64,5 @@
 - **16-12-2026** DecisionAnswerChecker needed no change: matching unanswered already passes; T3 adds audit snapshot {Kind, Unanswered, Reason lowercase} (feature-build, task 3, agent)
 - **16-12-2026** UriContent summarised as MediaType + last path segment of absolute http(s) URIs only (name null otherwise, Size null) so no query/SAS token or data: payload reaches the audit log (feature-build, task 4, agent)
 - **16-12-2026** NotSupportedException mapped broadly to InvalidRequest as the plan says, not narrowed to requests with Contents (feature-build, task 4, agent)
+- **16-12-2026** TypeSafe refuses non-text content in any question part (instructions, descriptions), not just request.Contents, with NotSupportedException before HTTP; M.E.AI contract says throw for content it cannot represent (feature-build, task 6, agent)
+- **16-12-2026** Dropped [Experimental(UMBRACOAI_DECISION)] from TypeSafeDecisionClient: it no longer touches Core's experimental types, only MEAI001 ones (feature-build, task 6, agent)

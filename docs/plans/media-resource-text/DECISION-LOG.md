@@ -63,3 +63,5 @@
   apart from the plan folder before it commits the plan and cuts the worktree. Each task copies
   its specs in first.
 - **16-12-2026** Handlers return full text and the 100,000-char cut lives only in AIFileProcessingChatClient; MediaEntityAdapter calls handlers directly with no cap until T13, so do not release or port between T2 and T13 (feature-build, task T2, agent)
+- **16-12-2026** PDF handler registered now, so chat PDFs become text via AIFileProcessingChatClient until T15 restores pass-through for models that read PDFs; do not release or port between T3 and T15 (feature-build, task 3, agent)
+- **16-12-2026** T15 DeclaredInputChatClient must catch a throwing PDF handler (encrypted/damaged) when falling back to text, or the whole chat turn fails (feature-build, task 3, reviewer finding, agent)

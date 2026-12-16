@@ -29,7 +29,7 @@ clean before the build starts.
   Acceptance: MT8 AC6 specs green; existing `FileProcessing/` tests updated and green.
   depends-on: none. parallel-group: A
 
-- [ ] **T3** - story: MT4 (AC1, AC2, AC3), MT1 (AC2). Add `FileProcessing/PdfFileProcessingHandler.cs`
+- [x] **T3** - story: MT4 (AC1, AC2, AC3), MT1 (AC2). Add `FileProcessing/PdfFileProcessingHandler.cs`
   (internal): `PdfDocument.Open`, `GetPages`, `ContentOrderTextExtractor.GetText(page)` per page,
   `--- Page N ---` before every page after the first. Add `public int? PageCount { get; init; }`
   to `AIFileProcessingResult` (init property, not a positional parameter, so it isn't breaking).

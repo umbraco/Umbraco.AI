@@ -153,7 +153,7 @@ clean before the build starts.
   Acceptance: controller specs green for 200, 400 and 404.
   depends-on: T9, T10
 
-- [ ] **T17** - **wire: measure endpoint and default mode into the Management API.** story:
+- [x] **T17** - **wire: measure endpoint and default mode into the Management API.** story:
   MT10 (AC1), MT11 (AC1). Check the routes on the running demo site, then
   `npm run generate-client` for core.
   Acceptance: on the demo site, `POST /umbraco/ai/management/api/v1/context-resource-types/media/measure`

@@ -20,6 +20,7 @@ public static class AIDecisionAnswerProperties
     /// Reads <see cref="Confidence"/> from <paramref name="answer"/>, whatever numeric type the provider
     /// stored it as. <see langword="null"/> when absent or not a number.
     /// </summary>
+    /// <remarks>Used by Umbraco.AI.Automate via InternalsVisibleTo, so renaming or changing it breaks an installed Automate at runtime.</remarks>
     internal static double? ReadConfidence(DecisionAnswer answer)
     {
         if (answer.AdditionalProperties?.TryGetValue(Confidence, out var raw) != true)

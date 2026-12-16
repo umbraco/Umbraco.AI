@@ -19,6 +19,7 @@
 // its ArgumentException maps to Validation.
 using System.Text.Json;
 using Json.Schema;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Shouldly;
@@ -26,12 +27,14 @@ using Umbraco.AI.Automate.Actions;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Providers.Errors;
 using Umbraco.AI.Core.Settings;
+using static Umbraco.AI.Automate.Tests.Unit.Actions.DecisionServiceSetup;
 using Umbraco.Automate.Core.Actions;
 using Umbraco.Automate.Core.Settings;
 using Umbraco.Automate.Core.StepTypes;
 using Xunit;
 
 #pragma warning disable UMBRACOAI_DECISION
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Automate.Tests.Unit.Actions;
 
@@ -44,27 +47,12 @@ public class AskDecisionsActionTests
     public AskDecisionsActionTests()
     {
         _experimentalMock.Setup(x => x.IsCapabilityEnabled(It.IsAny<Umbraco.AI.Core.Models.AICapability>())).Returns(true);
-        _decisionServiceMock
-            .Setup(s => s.GetDecisionResponseAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIDecisionRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(new AIDecisionResponse
-            {
-                Answers = new Dictionary<string, AIDecisionAnswer>
-                {
-                    ["refund"] = new AIBinaryDecisionAnswer { TrueProbability = 0.97 },
-                    ["category"] = new AIChoiceDecisionAnswer
-                    {
-                        Choice = "billing",
-                        Confidence = 0.8,
-                        Probabilities = new Dictionary<string, double> { ["billing"] = 0.8, ["shipping"] = 0.2 },
-                    },
-                    ["mood"] = new AIScoreDecisionAnswer
-                    {
-                        Score = 1.6,
-                        Confidence = 0.7,
-                        Probabilities = new Dictionary<int, double> { [0] = 0.1, [1] = 0.2, [2] = 0.7 },
-                    },
-                },
-            });
+        _decisionServiceMock.Answers(q => q.Id switch
+        {
+            "refund" => Binary(q.Id, 0.97),
+            "category" => Choice(q.Id, "billing", 0.8),
+            _ => Score(q.Id, 1.6, 0.7),
+        });
     }
 
     private static List<AskDecisionsQuestion> ThreeQuestions() =>
@@ -88,22 +76,19 @@ public class AskDecisionsActionTests
         await RunAsync(new AskDecisionsSettings { Context = "My order", Questions = ThreeQuestions() });
 
         _decisionServiceMock.Verify(
-            s => s.GetDecisionResponseAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIDecisionRequest>(), It.IsAny<CancellationToken>()),
+            s => s.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
     [Fact]
     public async Task SendsContextAsState()
     {
-        AIDecisionRequest? sent = null;
-        _decisionServiceMock
-            .Setup(s => s.GetDecisionResponseAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIDecisionRequest>(), It.IsAny<CancellationToken>()))
-            .Callback<Action<AIDecisionBuilder>, AIDecisionRequest, CancellationToken>((_, r, _) => sent = r)
-            .ReturnsAsync(new AIDecisionResponse { Answers = new Dictionary<string, AIDecisionAnswer>() });
+        var sent = new List<(Action<AIDecisionBuilder> Configure, DecisionRequest Request)>();
+        _decisionServiceMock.Records(sent, r => new DecisionResponse(r.Questions.Select(q => Binary(q.Id, 0.5)).ToList()));
 
         await RunAsync(new AskDecisionsSettings { Context = "My order", Questions = ThreeQuestions() });
 
-        sent!.State.ShouldBe("My order");
+        sent[0].Request.State!.Value.GetString().ShouldBe("My order");
     }
 
     [Fact]
@@ -148,15 +133,19 @@ public class AskDecisionsActionTests
 
     [Fact]
     public async Task OutputSchemaDescribesYesNoFields()
-        => (await SchemaAsync())!.GetProperties()!["refund"].GetProperties()!.Keys.ShouldBe(["answer", "probability"], ignoreOrder: true);
+        => (await SchemaAsync())!.GetProperties()!["refund"].GetProperties()!.Keys.ShouldBe(["answered", "answer", "probability"], ignoreOrder: true);
 
     [Fact]
     public async Task OutputSchemaDescribesPickOneFields()
-        => (await SchemaAsync())!.GetProperties()!["category"].GetProperties()!.Keys.ShouldBe(["choice", "confidence"], ignoreOrder: true);
+        => (await SchemaAsync())!.GetProperties()!["category"].GetProperties()!.Keys.ShouldBe(["answered", "choice", "confidence"], ignoreOrder: true);
 
     [Fact]
     public async Task OutputSchemaDescribesScoreFields()
-        => (await SchemaAsync())!.GetProperties()!["mood"].GetProperties()!.Keys.ShouldBe(["score", "level", "confidence"], ignoreOrder: true);
+        => (await SchemaAsync())!.GetProperties()!["mood"].GetProperties()!.Keys.ShouldBe(["answered", "score", "level", "confidence"], ignoreOrder: true);
+
+    [Fact]
+    public async Task OutputSchemaMakesAnswerFieldsNullable()
+        => (await SchemaAsync())!.GetProperties()!["category"].GetProperties()!["choice"].GetJsonType().ShouldBe(SchemaValueType.String | SchemaValueType.Null);
 
     #endregion
 
@@ -217,9 +206,7 @@ public class AskDecisionsActionTests
     {
         await RunAsync(new AskDecisionsSettings { Context = "text", Questions = questions });
 
-        _decisionServiceMock.Verify(
-            s => s.GetDecisionResponseAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIDecisionRequest>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        _decisionServiceMock.VerifyNeverCalled();
     }
 
     #endregion
@@ -233,9 +220,7 @@ public class AskDecisionsActionTests
         // source of the 2..255 option-count rule, and throws ArgumentException before any provider
         // call — the action just maps that to Validation, same as AskChoiceDecisionAction does
         // (see DecisionActionsTests.AskChoice_WithOneOption_FailsWithValidation).
-        _decisionServiceMock
-            .Setup(s => s.GetDecisionResponseAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIDecisionRequest>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new ArgumentException("Options must contain between 2 and 255 entries.", "request"));
+        _decisionServiceMock.Throws(new ArgumentException("Options must contain between 2 and 255 entries.", "request"));
 
         var result = await RunAsync(new AskDecisionsSettings
         {
@@ -255,14 +240,36 @@ public class AskDecisionsActionTests
     {
         // StepErrorCategoryMapping (from #557) is what makes this non-retryable instead of Unknown --
         // resending the same request to the same rejected key can never succeed.
-        _decisionServiceMock
-            .Setup(s => s.GetDecisionResponseAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIDecisionRequest>(), It.IsAny<CancellationToken>()))
-            .ThrowsAsync(new AIProviderException(
-                new AIProviderErrorInfo(AIProviderErrorCategory.Authentication, "invalid api key", ProviderCode: null, "invalid api key")));
+        _decisionServiceMock.Throws(new AIProviderException(
+            new AIProviderErrorInfo(AIProviderErrorCategory.Authentication, "invalid api key", ProviderCode: null, "invalid api key")));
 
         var result = await RunAsync(new AskDecisionsSettings { Context = "text", Questions = ThreeQuestions() });
 
         result.ErrorCategory.ShouldBe(StepRunErrorCategory.Authentication);
+    }
+
+    #endregion
+
+    #region Sad path: no question answered
+
+    [Fact]
+    public async Task WhenNoQuestionIsAnswered_FailsWithValidation()
+    {
+        _decisionServiceMock.Answers(q => new UnansweredDecisionAnswer(q.Id, DecisionKind.Binary) { Reason = DecisionUnansweredReason.Refusal });
+
+        var result = await RunAsync(new AskDecisionsSettings { Context = "text", Questions = ThreeQuestions() });
+
+        result.ErrorCategory.ShouldBe(StepRunErrorCategory.Validation);
+    }
+
+    [Fact]
+    public async Task WhenNoQuestionIsAnswered_NamesTheReason()
+    {
+        _decisionServiceMock.Answers(q => new UnansweredDecisionAnswer(q.Id, DecisionKind.Binary) { Reason = DecisionUnansweredReason.Refusal });
+
+        var result = await RunAsync(new AskDecisionsSettings { Context = "text", Questions = ThreeQuestions() });
+
+        result.Exception!.Message.ShouldContain("refusal");
     }
 
     #endregion

@@ -108,7 +108,7 @@ clean before the build starts.
   Acceptance: MT5 specs green.
   depends-on: none. parallel-group: A
 
-- [ ] **T12** - story: MT6 (AC1–AC8). `GetContextResourceTool`: optional `Offset` and
+- [x] **T12** - story: MT6 (AC1–AC8). `GetContextResourceTool`: optional `Offset` and
   `MaxCharacters` on `GetContextResourceArgs`, keeping a constructor with the old
   `(Guid ResourceId)` signature; `ContextResourceContent` gains `TotalCharacters`, `Offset`,
   `NextOffset` as init properties. Looks in On-Demand resources and Always resources cut by T11.

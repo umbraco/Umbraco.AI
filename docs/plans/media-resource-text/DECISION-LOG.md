@@ -62,3 +62,4 @@
   repo paths, not straight into the test projects. `feature-build` needs a tree that's clean
   apart from the plan folder before it commits the plan and cuts the worktree. Each task copies
   its specs in first.
+- **16-12-2026** Handlers return full text and the 100,000-char cut lives only in AIFileProcessingChatClient; MediaEntityAdapter calls handlers directly with no cap until T13, so do not release or port between T2 and T13 (feature-build, task T2, agent)

@@ -21,7 +21,7 @@ clean before the build starts.
 
 ## Core: reading files
 
-- [ ] **T2** - story: MT8 (AC6). Remove truncation from `OpenXmlFileProcessingHandler` and
+- [x] **T2** - story: MT8 (AC6). Remove truncation from `OpenXmlFileProcessingHandler` and
   `PlainTextFileProcessingHandler` (they return full text, `WasTruncated` false). Move the
   100,000-character cut and "[Content truncated due to size limits]" into
   `AIFileProcessingChatClient`, applied to every handler's result. `IAIFileProcessingHandler`

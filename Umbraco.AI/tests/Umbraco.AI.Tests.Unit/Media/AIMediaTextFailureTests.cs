@@ -1,5 +1,7 @@
 // MT3 — Big, damaged and scanned files fail safely (AC1-AC7)
 using Umbraco.AI.Core.Media;
+using Umbraco.AI.Tests.Unit.Api.Management;
+using Umbraco.AI.Tests.Unit.Contexts.ResourceTypes;
 
 namespace Umbraco.AI.Tests.Unit.Media;
 
@@ -7,6 +9,7 @@ public class AIMediaTextFailureTests
 {
     private const string Pdf = "application/pdf";
 
+    [Collection(nameof(StaticServiceProviderTestCollection))]
     public class GivenAFileOverTheSizeLimit
     {
         private readonly MediaTextHarness _harness;
@@ -26,8 +29,13 @@ public class AIMediaTextFailureTests
 
             _handler.ReadCount.ShouldBe(0);
         }
+
+        [Fact]
+        public async Task TheDetailsEndWithTheTooLargeLine()
+            => (await new MediaResourceTypeHarness(_harness).ResolveFormattedAsync()).ShouldEndWith("This file is too large to read.");
     }
 
+    [Collection(nameof(StaticServiceProviderTestCollection))]
     public class GivenAFileWithNoRecordedByteSizeThatIsOverTheSizeLimit
     {
         private readonly MediaTextHarness _harness;
@@ -58,6 +66,7 @@ public class AIMediaTextFailureTests
         }
     }
 
+    [Collection(nameof(StaticServiceProviderTestCollection))]
     public class GivenAFileThatCannotBeLoaded
     {
         private readonly MediaTextHarness _harness;
@@ -85,6 +94,7 @@ public class AIMediaTextFailureTests
         }
     }
 
+    [Collection(nameof(StaticServiceProviderTestCollection))]
     public class GivenTextOverTheStoredLimit
     {
         [Fact]
@@ -111,6 +121,7 @@ public class AIMediaTextFailureTests
         }
     }
 
+    [Collection(nameof(StaticServiceProviderTestCollection))]
     public class GivenADamagedOrPasswordProtectedPdf
     {
         private readonly MediaTextHarness _harness;
@@ -121,6 +132,10 @@ public class AIMediaTextFailureTests
             _harness.WithHandler(Pdf, "x").Throws = true;
         }
 
+
+        [Fact]
+        public async Task TheResourceSendsTheDetailsOnly()
+            => (await new MediaResourceTypeHarness(_harness).ResolveFormattedAsync()).ShouldNotContain("## File content");
 
         [Fact]
         public async Task StatusFailedIsStored()
@@ -139,6 +154,7 @@ public class AIMediaTextFailureTests
         }
     }
 
+    [Collection(nameof(StaticServiceProviderTestCollection))]
     public class GivenADamagedFileAlreadyStoredAsFailed
     {
         [Fact]
@@ -152,6 +168,19 @@ public class AIMediaTextFailureTests
             await harness.GetTextAsync();
 
             harness.Logger.Warnings.ShouldBeEmpty();
+        }
+    }
+
+    [Collection(nameof(StaticServiceProviderTestCollection))]
+    public class GivenAPdfWithNoTextLayer
+    {
+        [Fact]
+        public async Task TheDetailsEndWithTheNoTextLine()
+        {
+            var harness = new MediaTextHarness().WithFile("/media/a/scan.pdf", 1000, Pdf);
+            harness.WithHandler(Pdf, string.Empty);
+
+            (await new MediaResourceTypeHarness(harness).ResolveFormattedAsync()).ShouldEndWith("No text found in this file.");
         }
     }
 }

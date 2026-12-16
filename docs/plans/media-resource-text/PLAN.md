@@ -212,7 +212,7 @@ clean before the build starts.
   Acceptance: MT13 specs green.
   depends-on: T24
 
-- [ ] **T26** - **wire: the modal on every resource surface.** story: MT10 (AC2), MT11 (AC3),
+- [x] **T26** - **wire: the modal on every resource surface.** story: MT10 (AC2), MT11 (AC3),
   MT12 (AC1), MT13 (AC1). Smoke the modal on the demo site from the context editor, a Copilot
   Workspace project and "Your AI", and compare with the three mockups.
   Acceptance: screenshots match the mockups' layout on each surface.

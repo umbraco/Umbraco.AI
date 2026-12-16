@@ -98,3 +98,5 @@
 - **16-12-2026** Description help text switches to a localized 'Required for On-Demand...' line only in On-Demand; the Always wording stays the existing hard-coded text (feature-build, task 24, agent)
 - **16-12-2026** Reviewer suggestions (role=alert, invalid class on input, localize Always help text) left out as non-blocking (feature-build, task 24, agent)
 - **16-12-2026** Limit in the warning is computed in words as round(limit*words/characters), with a characters fallback, so it differs slightly from the mockup's fixed 3,300 (feature-build, task T25, agent)
+- **16-12-2026** Media item in the options modal uses the standard media picker card, without the mockup's path and file size (size shows in the Size line) (feature-build, task T26, agent)
+- **16-12-2026** Your AI personal resources offer the Media type, answering the BRIEF open question (feature-build, task T26, agent)

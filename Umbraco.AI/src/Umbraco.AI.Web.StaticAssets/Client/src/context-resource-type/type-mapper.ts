@@ -1,6 +1,11 @@
 import type { UaiContextResourceTypeDetailModel, UaiContextResourceTypeItemModel } from "./types.js";
 import { ContextResourceTypeResponseModel } from "../api";
 import { UaiCommonTypeMapper } from "../core/type-mapper.js";
+import type { UaiContextResourceInjectionMode } from "../context/types.js";
+
+function toInjectionMode(value: string): UaiContextResourceInjectionMode {
+    return value === "OnDemand" ? "OnDemand" : "Always";
+}
 
 export const UaiContextResourceTypeTypeMapper = {
     toItemModel(response: ContextResourceTypeResponseModel): UaiContextResourceTypeItemModel {
@@ -9,6 +14,7 @@ export const UaiContextResourceTypeTypeMapper = {
             name: response.name,
             description: response.description,
             icon: response.icon,
+            defaultInjectionMode: toInjectionMode(response.defaultInjectionMode),
             settingsSchema: response.settingsSchema
                 ? UaiCommonTypeMapper.toEditableModelSchemaModel(response.settingsSchema)
                 : null,
@@ -21,6 +27,7 @@ export const UaiContextResourceTypeTypeMapper = {
             name: response.name,
             description: response.description,
             icon: response.icon,
+            defaultInjectionMode: toInjectionMode(response.defaultInjectionMode),
             settingsSchema: response.settingsSchema
                 ? UaiCommonTypeMapper.toEditableModelSchemaModel(response.settingsSchema)
                 : null,

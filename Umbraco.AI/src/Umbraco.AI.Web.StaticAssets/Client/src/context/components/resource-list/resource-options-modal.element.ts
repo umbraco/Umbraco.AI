@@ -39,6 +39,7 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
         } else {
             // Default name from resource type
             this._resourceName = this.data?.resourceType?.name ?? "New Resource";
+            this._injectionMode = this.data?.resourceType?.defaultInjectionMode ?? "Always";
         }
     }
 

@@ -1,4 +1,5 @@
 import type { UaiEditableModelSchemaModel } from "../core/types.js";
+import type { UaiContextResourceInjectionMode } from "../context/types.js";
 
 /**
  * ContextResourceType item model for UI consumption.
@@ -10,6 +11,8 @@ export interface UaiContextResourceTypeItemModel {
     name: string;
     description?: string | null;
     icon?: string | null;
+    /** Injection mode a new resource of this type starts with. */
+    defaultInjectionMode: UaiContextResourceInjectionMode;
     settingsSchema?: UaiEditableModelSchemaModel | null;
 }
 
@@ -23,5 +26,7 @@ export interface UaiContextResourceTypeDetailModel {
     name: string;
     description?: string | null;
     icon?: string | null;
+    /** Injection mode a new resource of this type starts with. */
+    defaultInjectionMode: UaiContextResourceInjectionMode;
     settingsSchema?: UaiEditableModelSchemaModel | null;
 }

@@ -1,9 +1,8 @@
 // MT6 — The agent reads a resource in pages (AC1-AC8)
 //
-// Guessed: GetContextResourceTool's constructor takes IOptions<AIContextOptions> as a third parameter,
-// and the tool finds Always resources the processor cut because they were cut by the same processor
-// instance (AC5 runs the context through the processor first, as a request does).
+// AC5 runs the context through the processor first, as a request does, so the tool finds the cut Always resource.
 using Microsoft.Extensions.Options;
+
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.Tools;
@@ -39,7 +38,12 @@ public class GetContextResourceToolPagingTests
 
             var resource = new AIResolvedResource
             {
-                Id = ResourceId, ResourceTypeId = "text", Name = "Playbook", InjectionMode = mode, Source = "Test", ContextName = "Brand",
+                Id = ResourceId,
+                ResourceTypeId = "text",
+                Name = "Playbook",
+                InjectionMode = mode,
+                Source = "Test",
+                ContextName = "Brand",
             };
             Context = mode == AIContextResourceInjectionMode.OnDemand
                 ? new AIResolvedContext { OnDemandResources = [resource] }
@@ -59,23 +63,23 @@ public class GetContextResourceToolPagingTests
     {
         private readonly Fixture _fixture = new(50_000, AIContextResourceInjectionMode.OnDemand);
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task CalledWithOnlyItsId_ItReturnsTheTextUpToTheLastLineBreakBeforeTheLimit()
             => (await _fixture.CallAsync()).Resource!.Content.Length.ShouldBeInRange(19_000, 20_000);
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task CalledWithOnlyItsId_TheFirstPageEndsOnAWholeLine()
             => (await _fixture.CallAsync()).Resource!.Content.ShouldEndWith(".");
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task TheResultCarriesTheTotalCharacters()
             => (await _fixture.CallAsync()).Resource!.TotalCharacters.ShouldBe(50_000);
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task TheResultCarriesOffsetZero()
             => (await _fixture.CallAsync()).Resource!.Offset.ShouldBe(0);
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task TheResultCarriesTheNextOffsetWhereThePageEnded()
         {
             var resource = (await _fixture.CallAsync()).Resource!;
@@ -83,7 +87,7 @@ public class GetContextResourceToolPagingTests
             resource.NextOffset.ShouldBe(resource.Content.Length);
         }
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task CalledWithAnEarlierNextOffset_ItReturnsTheTextFromThatPoint()
         {
             var first = (await _fixture.CallAsync()).Resource!;
@@ -93,14 +97,14 @@ public class GetContextResourceToolPagingTests
             second.Content.TrimStart().ShouldStartWith($"line {(first.NextOffset!.Value + 1) / 100:D6}");
         }
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task CalledWithAnOffsetWhoseWindowReachesTheEnd_NextOffsetIsNull()
             => (await _fixture.CallAsync(offset: 40_000, maxCharacters: 20_000)).Resource!.NextOffset.ShouldBeNull();
     }
 
     public class GivenAnAlwaysResourceCutByTheProcessor
     {
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task CalledWithItsIdAndAnOffset_ItReturnsThatPartOfTheResource()
         {
             var fixture = new Fixture(112_000, AIContextResourceInjectionMode.Always);
@@ -114,9 +118,81 @@ public class GetContextResourceToolPagingTests
 
     public class GivenAnOnDemandResourceOf3000Characters
     {
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task CalledWithOnlyItsId_ItReturnsTheWholeResource()
             => (await new Fixture(3_000, AIContextResourceInjectionMode.OnDemand).CallAsync()).Resource!.Content.ShouldBe(Numbered(3_000));
+    }
+
+    public class GivenAnAlwaysResourceThatWasNotCut
+    {
+        [Fact]
+        public async Task CalledWithItsId_ItIsNotFound()
+        {
+            var fixture = new Fixture(3_000, AIContextResourceInjectionMode.Always);
+            await fixture.Processor.ProcessContextForLlmAsync(fixture.Context);
+
+            (await fixture.CallAsync()).Success.ShouldBeFalse();
+        }
+    }
+
+    public class GivenTheModelCallsTheToolWithJsonArguments
+    {
+        [Fact]
+        public async Task OffsetAndMaxCharactersAreRead()
+        {
+            var fixture = new Fixture(50_000, AIContextResourceInjectionMode.OnDemand);
+            var json = System.Text.Json.JsonSerializer.SerializeToElement(
+                new { resourceId = fixture.ResourceId, offset = 100, maxCharacters = 1_000 });
+
+            var result = (GetContextResourceResult)await fixture.Tool.ExecuteAsync(json, CancellationToken.None);
+
+            result.Resource!.Offset.ShouldBe(100);
+            result.Resource.Content.Length.ShouldBeLessThanOrEqualTo(1_000);
+        }
+
+        [Fact]
+        public async Task JustTheResourceIdStillWorks()
+        {
+            var fixture = new Fixture(50_000, AIContextResourceInjectionMode.OnDemand);
+            var json = System.Text.Json.JsonSerializer.SerializeToElement(new { resourceId = fixture.ResourceId });
+
+            var result = (GetContextResourceResult)await fixture.Tool.ExecuteAsync(json, CancellationToken.None);
+
+            result.Resource!.Offset.ShouldBe(0);
+        }
+    }
+
+    public class GivenANegativeOffsetOrMaxCharacters
+    {
+        [Fact]
+        public async Task TheOffsetIsTreatedAsZero()
+            => (await new Fixture(50_000, AIContextResourceInjectionMode.OnDemand).CallAsync(offset: -5)).Resource!.Offset.ShouldBe(0);
+
+        [Fact]
+        public async Task TheDefaultPageSizeIsUsed()
+            => (await new Fixture(50_000, AIContextResourceInjectionMode.OnDemand).CallAsync(maxCharacters: 0)).Resource!.Content.Length.ShouldBeInRange(19_000, 20_000);
+    }
+
+    public class GivenTheOldArgsConstructor
+    {
+        [Fact]
+        public void ItLeavesOffsetAndMaxCharactersUnset()
+        {
+            var args = new GetContextResourceArgs(Guid.NewGuid());
+
+            (args.Offset, args.MaxCharacters).ShouldBe((null, null));
+        }
+
+        [Fact]
+        public void ItStillDeconstructsToTheResourceId()
+        {
+            var id = Guid.NewGuid();
+#pragma warning disable CS0618 // Deconstruct is obsolete on purpose; this spec checks it still works
+            new GetContextResourceArgs(id).Deconstruct(out var resourceId);
+#pragma warning restore CS0618
+
+            resourceId.ShouldBe(id);
+        }
     }
 
     // Sad path
@@ -125,18 +201,18 @@ public class GetContextResourceToolPagingTests
     {
         private readonly Task<GetContextResourceResult> _result = new Fixture(50_000, AIContextResourceInjectionMode.OnDemand).CallAsync(offset: 60_000);
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task ItReturnsSuccessFalse()
             => (await _result).Success.ShouldBeFalse();
 
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task TheErrorGivesTheResourcesLength()
             => (await _result).Error.ShouldContain("50000");
     }
 
     public class GivenFetchPageMaxCharactersIs50000AndTheCallAsksForMore
     {
-        [Fact(Skip = "Pending")]
+        [Fact]
         public async Task ItReturnsAtMost50000Characters()
         {
             var fixture = new Fixture(150_000, AIContextResourceInjectionMode.OnDemand);

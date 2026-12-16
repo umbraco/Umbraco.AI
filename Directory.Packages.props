@@ -53,8 +53,10 @@
        Floors match the versions in release 2026.12.5, except where agent memory needs newer ones.
        The Umbraco.AI Core/Web/Startup (17.11.0), Agent* (17.6.0), Agent.UI (17.5.0, for the
        remember/forget notes Workspace and Copilot use) and Prompt.Startup (17.6.0) floors are the
-       first releases with agent memory and the personal context switch. Core 17.10.0 added the
-       capability DefaultModelId member, which every provider overrides. Add-ons and Deploy packages
+       first releases with agent memory and the personal context switch. Core/Web/Startup 17.11.0 is
+       also the first release built on M.E.AI's IDecisionClient (IAIDecisionService and the internal
+       AIDecisionAnswerProperties.ReadConfidence, used by Agent, Automate, TypeSafe and OpenAI).
+       Core 17.10.0 added the capability DefaultModelId member, which every provider overrides. Add-ons and Deploy packages
        use internal contracts shared via InternalsVisibleTo, so do not lower them. -->
   <ItemGroup>
     <PackageVersion Include="Umbraco.AI.Core" Version="[17.11.0, 17.999.999)" />

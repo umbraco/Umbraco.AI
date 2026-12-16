@@ -1,33 +1,23 @@
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { tryExecute } from "@umbraco-cms/backoffice/resources";
 import { DecisionService } from "../../api/sdk.gen.js";
-// On v17, the generated `DecisionQuestionModel`/`DecisionResponseModel` aliases are plain base
-// types with no `$type` discriminator, so they can't be narrowed by kind. This uses the concrete
-// Binary/Choice/Score member types (and `AskResponse`) directly instead.
-import type {
-    AskResponse,
-    BinaryDecisionQuestionModel,
-    ChoiceDecisionQuestionModel,
-    ScoreDecisionQuestionModel,
-} from "../../api/types.gen.js";
+import type { DecisionQuestionModel, DecisionResponseModel } from "../../api/types.gen.js";
 import type { UaiDecisionQuestion, UaiDecisionRequest, UaiDecisionResult } from "../types.js";
 
-function toQuestionModel(
-    question: UaiDecisionQuestion,
-): BinaryDecisionQuestionModel | ChoiceDecisionQuestionModel | ScoreDecisionQuestionModel {
+function toQuestionModel(question: UaiDecisionQuestion): DecisionQuestionModel {
     switch (question.kind) {
         case "binary":
             return {
                 $type: "binary",
                 instructions: question.instructions,
-                trueCriteria: question.trueCriteria ?? undefined,
-                falseCriteria: question.falseCriteria ?? undefined,
+                trueDescription: question.trueDescription ?? undefined,
+                falseDescription: question.falseDescription ?? undefined,
             };
         case "choice":
             return {
                 $type: "choice",
                 instructions: question.instructions,
-                options: question.options,
+                candidates: question.candidates,
             };
         case "score":
             return {
@@ -38,28 +28,16 @@ function toQuestionModel(
     }
 }
 
-/**
- * The wire's score probabilities are keyed by level index as strings (`"0"`..`"N-1"`); the
- * public result keys them by number instead. A key that isn't a plain non-negative integer
- * (which shouldn't happen per SPEC, but isn't this mapper's job to validate) is dropped rather
- * than invented as a bogus numeric index.
- */
-function toIndexedProbabilities(probabilities: Record<string, number>): Record<number, number> {
-    const result: Record<number, number> = {};
-    for (const [key, value] of Object.entries(probabilities)) {
-        const index = Number(key);
-        if (!Number.isInteger(index)) continue;
-        result[index] = value;
-    }
-    return result;
-}
-
 /** Omits `confidence` entirely when the wire didn't send one, rather than setting it to `undefined`. */
 function toOptionalConfidence(confidence: number | null | undefined): { confidence: number } | Record<string, never> {
     return confidence == null ? {} : { confidence };
 }
 
-function toResult(response: AskResponse): { data?: UaiDecisionResult; error?: unknown } {
+function toQuestionKind(kind: string): UaiDecisionQuestion["kind"] | undefined {
+    return kind === "binary" || kind === "choice" || kind === "score" ? kind : undefined;
+}
+
+function toResult(response: DecisionResponseModel): { data?: UaiDecisionResult; error?: unknown } {
     switch (response.$type) {
         case "binary":
             return {
@@ -74,7 +52,7 @@ function toResult(response: AskResponse): { data?: UaiDecisionResult; error?: un
             return {
                 data: {
                     kind: "choice",
-                    choice: response.choice,
+                    selectedCandidateId: response.selectedCandidateId,
                     probabilities: response.probabilities,
                     ...toOptionalConfidence(response.confidence),
                     modelId: response.modelId ?? undefined,
@@ -86,12 +64,27 @@ function toResult(response: AskResponse): { data?: UaiDecisionResult; error?: un
                 data: {
                     kind: "score",
                     score: response.score,
-                    probabilities: toIndexedProbabilities(response.probabilities),
+                    probabilities: response.probabilities,
                     ...toOptionalConfidence(response.confidence),
                     modelId: response.modelId ?? undefined,
                     usage: response.usage ?? undefined,
                 },
             };
+        case "unanswered": {
+            const questionKind = toQuestionKind(response.kind);
+            if (!questionKind) {
+                return { error: new Error(`Unknown decision question kind: ${response.kind}`) };
+            }
+            return {
+                data: {
+                    kind: "unanswered",
+                    questionKind,
+                    reason: response.reason,
+                    modelId: response.modelId ?? undefined,
+                    usage: response.usage ?? undefined,
+                },
+            };
+        }
         default: {
             // Exhaustiveness check: adding a new response $type to the union without a
             // matching case above fails the build here rather than silently dropping data.

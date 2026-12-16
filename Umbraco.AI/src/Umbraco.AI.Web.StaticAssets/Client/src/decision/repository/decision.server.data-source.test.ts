@@ -31,10 +31,12 @@ describe("Feature: decision server data source", () => {
     describe("Scenario: a choice question is sent with a profile alias", () => {
         beforeEach(async () => {
             sdkAsk.mockReset();
-            sdkAsk.mockResolvedValue({ data: { $type: "choice", choice: "a", confidence: 0.6, probabilities: {} } });
+            sdkAsk.mockResolvedValue({
+                data: { $type: "choice", selectedCandidateId: "a", confidence: 0.6, probabilities: {} },
+            });
             const dataSource = new UaiDecisionServerDataSource(createHost());
             await dataSource.ask({
-                question: { kind: "choice", instructions: "Pick one", options: [{ key: "a" }, { key: "b" }] },
+                question: { kind: "choice", instructions: "Pick one", candidates: [{ id: "a" }, { id: "b" }] },
                 profileIdOrAlias: "spam-check",
             });
         });
@@ -102,10 +104,10 @@ describe("Feature: decision server data source", () => {
 
         beforeEach(async () => {
             sdkAsk.mockReset();
-            sdkAsk.mockResolvedValue({ data: { $type: "choice", choice: "a", probabilities: { a: 1 } } });
+            sdkAsk.mockResolvedValue({ data: { $type: "choice", selectedCandidateId: "a", probabilities: { a: 1 } } });
             const dataSource = new UaiDecisionServerDataSource(createHost());
             result = await dataSource.ask({
-                question: { kind: "choice", instructions: "Pick one", options: [{ key: "a" }] },
+                question: { kind: "choice", instructions: "Pick one", candidates: [{ id: "a" }] },
             });
         });
 
@@ -119,10 +121,12 @@ describe("Feature: decision server data source", () => {
 
         beforeEach(async () => {
             sdkAsk.mockReset();
-            sdkAsk.mockResolvedValue({ data: { $type: "choice", choice: "a", confidence: 0.6, probabilities: { a: 1 } } });
+            sdkAsk.mockResolvedValue({
+                data: { $type: "choice", selectedCandidateId: "a", confidence: 0.6, probabilities: { a: 1 } },
+            });
             const dataSource = new UaiDecisionServerDataSource(createHost());
             result = await dataSource.ask({
-                question: { kind: "choice", instructions: "Pick one", options: [{ key: "a" }] },
+                question: { kind: "choice", instructions: "Pick one", candidates: [{ id: "a" }] },
             });
         });
 
@@ -153,8 +157,8 @@ describe("Feature: decision server data source", () => {
             expect(result.data).toMatchObject({ score: 1.8 });
         });
 
-        it("keys probabilities by level index", () => {
-            expect((result.data as { probabilities?: Record<number, number> } | undefined)?.probabilities?.[2]).toBe(
+        it("keys probabilities by level id", () => {
+            expect((result.data as { probabilities?: Record<string, number> } | undefined)?.probabilities?.["2"]).toBe(
                 0.8,
             );
         });
@@ -174,7 +178,12 @@ describe("Feature: decision server data source", () => {
         beforeEach(async () => {
             sdkAsk.mockReset();
             sdkAsk.mockResolvedValue({
-                data: { $type: "score", score: 1.8, confidence: 0.8, probabilities: { "0": 0.05, "1": 0.15, "2": 0.8 } },
+                data: {
+                    $type: "score",
+                    score: 1.8,
+                    confidence: 0.8,
+                    probabilities: { "0": 0.05, "1": 0.15, "2": 0.8 },
+                },
             });
             const dataSource = new UaiDecisionServerDataSource(createHost());
             result = await dataSource.ask({
@@ -191,22 +200,75 @@ describe("Feature: decision server data source", () => {
         });
     });
 
-    describe("Scenario: a score response's probabilities include a non-numeric key", () => {
+    describe("Scenario: a score response's probabilities are keyed by caller-supplied level ids", () => {
         let result: Awaited<ReturnType<UaiDecisionServerDataSource["ask"]>>;
 
         beforeEach(async () => {
             sdkAsk.mockReset();
             sdkAsk.mockResolvedValue({
-                data: { $type: "score", score: 0.5, probabilities: { "0": 0.5, x: 0.5 } },
+                data: { $type: "score", score: 1, probabilities: { poor: 0.1, good: 0.9 } },
             });
             const dataSource = new UaiDecisionServerDataSource(createHost());
             result = await dataSource.ask({
-                question: { kind: "score", instructions: "How good?", levels: [{ description: "poor" }] },
+                question: {
+                    kind: "score",
+                    instructions: "How good?",
+                    levels: [
+                        { id: "poor", description: "poor" },
+                        { id: "good", description: "good" },
+                    ],
+                },
             });
         });
 
-        it("drops the non-numeric key, keeping only the valid level index", () => {
-            expect(Object.keys((result.data as { probabilities?: Record<number, number> } | undefined)?.probabilities ?? {})).toEqual(["0"]);
+        it("sends the level ids", () => {
+            expect(sdkAsk.mock.calls[0][0].body.question.levels[0].id).toBe("poor");
+        });
+
+        it("keeps the ids as the probability keys", () => {
+            expect(result.data).toMatchObject({ probabilities: { poor: 0.1, good: 0.9 } });
+        });
+    });
+
+    describe("Scenario: the model does not answer the question", () => {
+        let result: Awaited<ReturnType<UaiDecisionServerDataSource["ask"]>>;
+
+        beforeEach(async () => {
+            sdkAsk.mockReset();
+            sdkAsk.mockResolvedValue({
+                data: { $type: "unanswered", kind: "choice", reason: "The model refused.", modelId: "m" },
+            });
+            const dataSource = new UaiDecisionServerDataSource(createHost());
+            result = await dataSource.ask({
+                question: { kind: "choice", instructions: "Pick one", candidates: [{ id: "a" }, { id: "b" }] },
+            });
+        });
+
+        it("returns an unanswered result with the question kind and reason", () => {
+            expect(result.data).toMatchObject({
+                kind: "unanswered",
+                questionKind: "choice",
+                reason: "The model refused.",
+                modelId: "m",
+            });
+        });
+    });
+
+    describe("Scenario: a binary question is sent with true and false descriptions", () => {
+        beforeEach(async () => {
+            sdkAsk.mockReset();
+            sdkAsk.mockResolvedValue({ data: { $type: "binary", trueProbability: 0.5 } });
+            const dataSource = new UaiDecisionServerDataSource(createHost());
+            await dataSource.ask({
+                question: { kind: "binary", instructions: "Spam?", trueDescription: "t", falseDescription: "f" },
+            });
+        });
+
+        it("sends them under the wire's names", () => {
+            expect(sdkAsk.mock.calls[0][0].body.question).toMatchObject({
+                trueDescription: "t",
+                falseDescription: "f",
+            });
         });
     });
 });

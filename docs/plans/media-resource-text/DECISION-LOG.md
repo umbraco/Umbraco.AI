@@ -78,3 +78,4 @@
 - **16-12-2026** NextOffset is the index of the line break, so the next page starts with a newline, matching the pointer note's offset (feature-build, task T12, agent)
 - **16-12-2026** Cut rule shared via internal AIInjectedTextCut between AIContextProcessor and MediaEntityAdapter; GetContextResourceTool's windowed cut left alone, different semantics (feature-build, task T13, agent)
 - **16-12-2026** Non-GUID entity Unique or non-Extracted status returns the metadata-only baseline (feature-build, task T13, agent)
+- **16-12-2026** AIModelInputSupport lives in Models/ beside AIModelSettingsSupport (namespace Umbraco.AI.Core.Models), not Providers/ as PLAN says (feature-build, task T14, agent)

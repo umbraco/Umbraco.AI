@@ -125,7 +125,7 @@ clean before the build starts.
 
 ## Core: chat PDFs
 
-- [ ] **T14** - story: MT9 (AC4). Add `Providers/AIModelInputSupport.cs` (`bool? Pdf`,
+- [x] **T14** - story: MT9 (AC4). Add `Providers/AIModelInputSupport.cs` (`bool? Pdf`,
   `ToMetadata()`), `GetInputSupport(string modelId)` as a default member on `IAICapability` and
   a virtual on both capability bases, `AIModelMetadataKeys.InputPdf = "input.pdf"`,
   `AIModelDescriptorExtensions.SupportsPdfInput()` returning `bool?`, and fold it into model

@@ -1,5 +1,6 @@
 #pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
+using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
@@ -7,7 +8,9 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Core.Decision;
 
 namespace Umbraco.AI.TypeSafe;
@@ -24,6 +27,7 @@ namespace Umbraco.AI.TypeSafe;
 /// no maximum number of questions per request (only per-question limits — 255 choice options, 10 score
 /// levels — already enforced by Core's <c>DecisionQuestionValidator</c>), so this client enforces none.
 /// </remarks>
+[Experimental(AIDecisionDiagnostics.DiagnosticId)]
 public sealed class TypeSafeDecisionClient : IDecisionClient
 {
     private const string ProviderName = "typesafe";

@@ -245,7 +245,7 @@ clean before the build starts.
   Acceptance: draft PR on `v19/dev` with build and tests green.
   depends-on: T28. parallel-group: C
 
-- [ ] **T31** - story: MT1 (AC1). Docs with `umbraco-docs-pr`: the Media resource reads files,
+- [x] **T31** - story: MT1 (AC1). Docs with `umbraco-docs-pr`: the Media resource reads files,
   PDF support, the size limits and settings, the `input.pdf` declaration for provider authors,
   on `17/`, `18/` and `19/ai-in-umbraco/`.
   Acceptance: draft docs PR open with local Vale and link checks passing.

@@ -1,6 +1,8 @@
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Observability;
 
-#pragma warning disable UMBRACOAI_DECISION // IAIDecisionClient is experimental
+#pragma warning disable UMBRACOAI_DECISION // The decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Core.Decision;
 
@@ -16,5 +18,5 @@ internal sealed class AITrackingDecisionMiddleware : IAIDecisionMiddleware
         => _tracker = tracker;
 
     /// <inheritdoc />
-    public IAIDecisionClient Apply(IAIDecisionClient client) => new AITrackingDecisionClient(client, _tracker);
+    public IDecisionClient Apply(IDecisionClient client) => new AITrackingDecisionClient(client, _tracker);
 }

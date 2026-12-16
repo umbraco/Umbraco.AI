@@ -1,30 +1,27 @@
+using System.Text.Json;
+using Microsoft.Extensions.AI;
+
 #pragma warning disable UMBRACOAI_DECISION // Implements the experimental decision capability surface
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Core.Decision;
 
 /// <summary>
-/// Checks that a provider's <see cref="AIDecisionResponse"/> actually answers what an
-/// <see cref="AIDecisionRequest"/> asked, per ARCHITECTURE.md's "Checks" (provider output): one answer
-/// per question id, no extras, each of its question's kind; every probability in range; a choice or
-/// score distribution that covers exactly the options/levels offered and sums close enough to 1; and,
-/// when present, a confidence in range.
+/// Checks that a provider's <see cref="DecisionResponse"/> actually answers what a
+/// <see cref="DecisionRequest"/> asked: exactly one answer per question, in question order, each with
+/// the question's id and kind; every probability in range; a choice or score distribution that covers
+/// exactly the candidates/levels offered and sums close enough to 1; a choice that is one of the
+/// candidates; a score within the levels; and, when present, a confidence in range.
 /// </summary>
 /// <remarks>
+/// <para>
 /// Used only by <see cref="AIErrorClassifyingDecisionClient"/>, which calls it inside the tracking
-/// middleware so a mismatch is recorded as a tracked/audited failure rather than a false success — see
-/// its own remarks and the <c>provider-contract-checks-inside-tracking</c> memory entry. Split out as
-/// its own static class, rather than private methods on the client, purely because the rule set is
-/// large enough to read better on its own.
-/// </remarks>
-/// <remarks>
-/// The option/level-specific checks (a choice distribution matching the question's exact option keys,
-/// a score distribution matching 0..N-1, a score within [0, N-1]) only run when the question is the
-/// concrete built-in <see cref="AIChoiceDecisionQuestion"/>/<see cref="AIScoreDecisionQuestion"/> — not
-/// merely something matching the answer's <see cref="AIDecisionQuestion{TAnswer}"/> base, which a
-/// third-party subclass could also be. Casting to the concrete type would throw
-/// <see cref="InvalidCastException"/> for such a subclass, outside <see cref="AIErrorClassifyingDecisionClient"/>'s
-/// own classified-exception handling. The probability-range, sum and confidence checks have no such
-/// dependency and still run for every answer regardless of the question's concrete type.
+/// middleware so a mismatch is recorded as a tracked/audited failure rather than a false success.
+/// </para>
+/// <para>
+/// An <see cref="UnansweredDecisionAnswer"/> with the right id and kind passes: it has no values to check,
+/// and each caller decides what an unanswered question means.
+/// </para>
 /// </remarks>
 internal static class DecisionAnswerChecker
 {
@@ -35,145 +32,141 @@ internal static class DecisionAnswerChecker
     private const double PerEntrySumTolerance = 0.005;
 
     /// <summary>
-    /// Checks every question in <paramref name="request"/> was answered, by an answer of its own kind
-    /// that holds together, and that <paramref name="response"/> carries no answer for a question that
-    /// wasn't asked. Every question's <see cref="AIDecisionQuestion.Id"/> is assumed already validated
-    /// non-blank and unique by <see cref="ValidatingDecisionClient"/>, outside this check.
+    /// Checks every question in <paramref name="request"/> was answered, in order, by an answer of its own
+    /// kind that holds together, and that <paramref name="response"/> carries no answer for a question that
+    /// wasn't asked. Every question's id is assumed already validated non-blank and unique by
+    /// <see cref="ValidatingDecisionClient"/>, outside this check.
     /// </summary>
-    public static void Check(AIDecisionRequest request, AIDecisionResponse response)
+    public static void Check(DecisionRequest request, DecisionResponse response)
     {
-        CheckNoUnaskedAnswers(request, response);
+        var answers = response.Answers ?? [];
+        var questions = request.Questions;
 
-        foreach (var question in request.Questions)
+        CheckNoUnaskedAnswers(questions, answers);
+
+        for (var i = 0; i < questions.Count; i++)
         {
-            var answer = GetAnswerOrThrow(question, response);
-            CheckKind(question, answer);
+            var question = questions[i];
+            var answer = i < answers.Count ? answers[i] : null;
+
+            if (answer is null || !string.Equals(answer.QuestionId, question.Id, StringComparison.Ordinal))
+            {
+                throw answer is not null && answers.Any(a => string.Equals(a?.QuestionId, question.Id, StringComparison.Ordinal))
+                    ? AIDecisionExceptionFactory.CreateOutOfOrderAnswerException(question, answer)
+                    : AIDecisionExceptionFactory.CreateMissingAnswerException(question);
+            }
+
+            if (answer.Kind != question.Kind)
+            {
+                throw AIDecisionExceptionFactory.CreateKindMismatchException(question, answer);
+            }
+
             CheckAnswer(question, answer);
+        }
+
+        // Every question matched its own answer in order, so anything left over answers a question twice.
+        if (answers.Count > questions.Count)
+        {
+            throw AIDecisionExceptionFactory.CreateExtraAnswerException(answers[questions.Count]?.QuestionId ?? "(null)");
         }
     }
 
-    private static void CheckNoUnaskedAnswers(AIDecisionRequest request, AIDecisionResponse response)
+    private static void CheckNoUnaskedAnswers(IReadOnlyList<DecisionQuestion> questions, IList<DecisionAnswer> answers)
     {
-        var askedIds = request.Questions.Select(q => q.Id!).ToHashSet();
+        var askedIds = questions.Select(q => q.Id).ToHashSet(StringComparer.Ordinal);
 
-        foreach (var answerId in response.Answers.Keys)
+        foreach (var answer in answers)
         {
-            if (!askedIds.Contains(answerId))
+            if (answer is not null && !askedIds.Contains(answer.QuestionId))
             {
-                throw AIDecisionExceptionFactory.CreateExtraAnswerException(answerId);
+                throw AIDecisionExceptionFactory.CreateExtraAnswerException(answer.QuestionId);
             }
         }
     }
 
-    private static AIDecisionAnswer GetAnswerOrThrow(AIDecisionQuestion question, AIDecisionResponse response)
-    {
-        if (!response.Answers.TryGetValue(question.Id!, out var answer))
-        {
-            throw AIDecisionExceptionFactory.CreateMissingAnswerException(question);
-        }
-
-        return answer;
-    }
-
-    private static void CheckKind(AIDecisionQuestion question, AIDecisionAnswer answer)
-    {
-        if (!question.IsExpectedAnswer(answer))
-        {
-            throw AIDecisionExceptionFactory.CreateAnswerTypeMismatchException(question, answer);
-        }
-    }
-
-    private static void CheckAnswer(AIDecisionQuestion question, AIDecisionAnswer answer)
+    private static void CheckAnswer(DecisionQuestion question, DecisionAnswer answer)
     {
         switch (answer)
         {
-            case AIBinaryDecisionAnswer binary:
+            case BinaryDecisionAnswer binary:
                 CheckProbability(question, binary.TrueProbability, "true-probability");
                 break;
-            case AIChoiceDecisionAnswer choice:
-                CheckChoice(question, choice);
+            case ChoiceDecisionAnswer choice when question is ChoiceDecisionQuestion choiceQuestion:
+                CheckChoice(choiceQuestion, choice);
                 break;
-            case AIScoreDecisionAnswer score:
-                CheckScore(question, score);
+            case ScoreDecisionAnswer score when question is ScoreDecisionQuestion scoreQuestion:
+                CheckScore(scoreQuestion, score);
                 break;
         }
+
+        CheckConfidence(question, answer);
     }
 
-    /// <summary>
-    /// Checks a choice answer. The option-specific checks (distribution keys match the question's
-    /// options exactly, <see cref="AIChoiceDecisionAnswer.Choice"/> is one of them) only run when
-    /// <paramref name="question"/> is the concrete <see cref="AIChoiceDecisionQuestion"/> — see this
-    /// class's remarks.
-    /// </summary>
-    private static void CheckChoice(AIDecisionQuestion question, AIChoiceDecisionAnswer answer)
+    private static void CheckChoice(ChoiceDecisionQuestion question, ChoiceDecisionAnswer answer)
     {
-        // Choice is `required`, but that's a compile-time guarantee only — a provider adapter
-        // deserializing from JSON can still produce a null here (JSON deserialization doesn't enforce
-        // `required`), so it's checked like any other provider-controlled value rather than trusted.
-        if (answer.Choice is null)
+        // The selected id is `string` but a provider adapter deserializing JSON can still hand over null.
+        if (answer.SelectedCandidateId is null)
         {
-            throw AIDecisionExceptionFactory.CreateInvalidAnswerException(question, "a missing choice");
+            throw AIDecisionExceptionFactory.CreateInvalidAnswerException(question, "a missing candidate");
         }
 
-        if (question is AIChoiceDecisionQuestion choiceQuestion)
+        var candidateIds = question.Candidates.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+
+        CheckDistribution(question, candidateIds, answer.Probabilities);
+
+        if (!candidateIds.Contains(answer.SelectedCandidateId))
         {
-            var optionKeys = choiceQuestion.Options.Select(o => o.Key).ToHashSet(StringComparer.Ordinal);
-
-            CheckDistributionKeys(question, optionKeys, answer.Probabilities.Keys.ToHashSet(StringComparer.Ordinal));
-
-            if (!optionKeys.Contains(answer.Choice))
-            {
-                throw AIDecisionExceptionFactory.CreateInvalidAnswerException(
-                    question, $"an unrecognized choice '{AIDecisionExceptionFactory.Truncate(answer.Choice)}'");
-            }
+            throw AIDecisionExceptionFactory.CreateInvalidAnswerException(
+                question, $"an unrecognized candidate '{AIDecisionExceptionFactory.Truncate(answer.SelectedCandidateId)}'");
         }
-
-        foreach (var probability in answer.Probabilities.Values)
-        {
-            CheckProbability(question, probability, "probability");
-        }
-
-        CheckSum(question, answer.Probabilities.Values);
-        CheckConfidence(question, answer.Confidence);
     }
 
-    /// <summary>
-    /// Checks a score answer. The level-specific checks (distribution keys match 0..N-1,
-    /// <see cref="AIScoreDecisionAnswer.Score"/> within [0, N-1]) only run when <paramref name="question"/>
-    /// is the concrete <see cref="AIScoreDecisionQuestion"/> — see this class's remarks.
-    /// </summary>
-    private static void CheckScore(AIDecisionQuestion question, AIScoreDecisionAnswer answer)
+    private static void CheckScore(ScoreDecisionQuestion question, ScoreDecisionAnswer answer)
     {
-        if (question is AIScoreDecisionQuestion scoreQuestion)
+        var levelIds = question.Levels.Select(l => l.Id).ToHashSet(StringComparer.Ordinal);
+
+        CheckDistribution(question, levelIds, answer.Probabilities);
+
+        // A null score is allowed: the caller can derive it from the probabilities.
+        if (answer.Score is { } score && !(score >= 0 && score <= levelIds.Count - 1))
         {
-            var levelCount = scoreQuestion.Levels.Count;
-            var expectedKeys = Enumerable.Range(0, levelCount).ToHashSet();
-
-            CheckDistributionKeys(question, expectedKeys, answer.Probabilities.Keys.ToHashSet());
-
-            if (!(answer.Score >= 0 && answer.Score <= levelCount - 1))
-            {
-                throw AIDecisionExceptionFactory.CreateInvalidAnswerException(
-                    question, $"a score of {answer.Score} outside [0, {levelCount - 1}]");
-            }
+            throw AIDecisionExceptionFactory.CreateInvalidAnswerException(
+                question, $"a score of {score} out of range [0, {levelIds.Count - 1}]");
         }
-
-        foreach (var probability in answer.Probabilities.Values)
-        {
-            CheckProbability(question, probability, "probability");
-        }
-
-        CheckSum(question, answer.Probabilities.Values);
-        CheckConfidence(question, answer.Confidence);
     }
 
     /// <summary>
-    /// Checks <paramref name="probability"/> is in [0, 1]. Written as a positive range test — not
-    /// <c>probability &lt; 0 || probability &gt; 1</c> — because every comparison against
+    /// Checks a choice/score distribution covers exactly <paramref name="expectedIds"/> once each, every
+    /// value in [0, 1], and the values sum to 1 within <c>max(0.02, 0.005 × count)</c>.
+    /// </summary>
+    private static void CheckDistribution(
+        DecisionQuestion question,
+        HashSet<string> expectedIds,
+        IReadOnlyList<DecisionProbability>? probabilities)
+    {
+        if (probabilities is null
+            || probabilities.Count != expectedIds.Count
+            || !probabilities.Select(p => p.Id).ToHashSet(StringComparer.Ordinal).SetEquals(expectedIds))
+        {
+            throw AIDecisionExceptionFactory.CreateInvalidAnswerException(
+                question, "a probability distribution that doesn't exactly match the question's candidates or levels");
+        }
+
+        foreach (var probability in probabilities)
+        {
+            CheckProbability(question, probability.Value, "probability");
+        }
+
+        CheckSum(question, probabilities.Select(p => p.Value).ToList());
+    }
+
+    /// <summary>
+    /// Checks <paramref name="probability"/> is in [0, 1]. Written as a positive range test, not
+    /// <c>probability &lt; 0 || probability &gt; 1</c>, because every comparison against
     /// <see cref="double.NaN"/> evaluates to <see langword="false"/>, which would let a NaN
-    /// probability (a provider bug like any other) silently pass a negated check.
+    /// probability silently pass a negated check.
     /// </summary>
-    private static void CheckProbability(AIDecisionQuestion question, double probability, string label)
+    private static void CheckProbability(DecisionQuestion question, double probability, string label)
     {
         if (!(probability >= 0 && probability <= 1))
         {
@@ -182,25 +175,12 @@ internal static class DecisionAnswerChecker
         }
     }
 
-    private static void CheckDistributionKeys<TKey>(AIDecisionQuestion question, HashSet<TKey> expected, HashSet<TKey> actual)
-        where TKey : notnull
-    {
-        if (!actual.SetEquals(expected))
-        {
-            throw AIDecisionExceptionFactory.CreateInvalidAnswerException(
-                question, "a probability distribution that doesn't exactly match the question's options");
-        }
-    }
-
     /// <summary>
-    /// Checks <paramref name="probabilities"/> sums to 1 within <c>max(0.02, 0.005 × count)</c>. Written
-    /// as a positive range test for the same NaN reason as <see cref="CheckProbability"/> — a NaN sum
-    /// (e.g. from a NaN probability slipping past an earlier check) must still fail here rather than
-    /// have the negated comparison silently pass.
+    /// Checks <paramref name="values"/> sums to 1 within <c>max(0.02, 0.005 × count)</c>. Written as a
+    /// positive range test for the same NaN reason as <see cref="CheckProbability"/>.
     /// </summary>
-    private static void CheckSum(AIDecisionQuestion question, IEnumerable<double> probabilities)
+    private static void CheckSum(DecisionQuestion question, IReadOnlyCollection<double> values)
     {
-        var values = probabilities as ICollection<double> ?? probabilities.ToList();
         var sum = values.Sum();
         var tolerance = Math.Max(MinimumSumTolerance, PerEntrySumTolerance * values.Count);
 
@@ -211,12 +191,35 @@ internal static class DecisionAnswerChecker
         }
     }
 
-    private static void CheckConfidence(AIDecisionQuestion question, double? confidence)
+    private static void CheckConfidence(DecisionQuestion question, DecisionAnswer answer)
     {
-        if (confidence is { } value && !(value >= 0 && value <= 1))
+        if (TryGetConfidence(answer) is { } value && !(value >= 0 && value <= 1))
         {
             throw AIDecisionExceptionFactory.CreateInvalidAnswerException(
                 question, $"a confidence of {value} outside [0, 1]");
         }
+    }
+
+    /// <summary>
+    /// Reads the answer's <see cref="AIDecisionAnswerProperties.Confidence"/>, whatever numeric type the
+    /// provider stored it as. <see langword="null"/> when absent or not a number.
+    /// </summary>
+    private static double? TryGetConfidence(DecisionAnswer answer)
+    {
+        if (answer.AdditionalProperties?.TryGetValue(AIDecisionAnswerProperties.Confidence, out var raw) != true)
+        {
+            return null;
+        }
+
+        return raw switch
+        {
+            double d => d,
+            float f => f,
+            decimal m => (double)m,
+            int i => i,
+            long l => l,
+            JsonElement { ValueKind: JsonValueKind.Number } element => element.GetDouble(),
+            _ => null,
+        };
     }
 }

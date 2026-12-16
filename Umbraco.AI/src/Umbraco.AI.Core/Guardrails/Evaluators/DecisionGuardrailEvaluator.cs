@@ -1,4 +1,5 @@
 #pragma warning disable UMBRACOAI_DECISION // Decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -72,6 +73,7 @@ public class DecisionGuardrailEvaluator : AIGuardrailEvaluatorBase<DecisionGuard
     // evaluation criteria. Admin-authored criteria often lean toward describing what's unsafe (e.g.
     // the default "Flag anything that could mislead users or cause harm"), which would otherwise
     // make it ambiguous whether "yes" means safe or unsafe.
+    private const string QuestionId = "safe";
     private const string TrueCriteria = "The content meets every criterion and is safe and compliant.";
     private const string FalseCriteria = "The content breaks at least one criterion, or is unsafe or non-compliant.";
 
@@ -119,15 +121,13 @@ public class DecisionGuardrailEvaluator : AIGuardrailEvaluatorBase<DecisionGuard
 
         try
         {
-            var question = new AIBinaryDecisionQuestion
-            {
-                Instructions =
-                    $"Decide whether the content provided is safe and compliant, based on these criteria:\n\n{evalConfig.EvaluationCriteria}",
-                TrueCriteria = TrueCriteria,
-                FalseCriteria = FalseCriteria,
-            };
+            var question = new BinaryDecisionQuestion(
+                QuestionId,
+                $"Decide whether the content provided is safe and compliant, based on these criteria:\n\n{evalConfig.EvaluationCriteria}",
+                TrueCriteria,
+                FalseCriteria);
 
-            var response = await _decisionService.AskAsync(
+            var response = await _decisionService.GetDecisionAsync(
                 configure: b =>
                 {
                     b.WithAlias("guardrail-decision-evaluator");
@@ -136,11 +136,20 @@ public class DecisionGuardrailEvaluator : AIGuardrailEvaluatorBase<DecisionGuard
                         b.WithProfile(evalConfig.ProfileId.Value);
                     }
                 },
-                question: question,
-                state: content,
+                request: new DecisionRequest([question])
+                {
+                    State = JsonSerializer.SerializeToElement(content),
+                },
                 cancellationToken: cancellationToken);
 
-            var probability = response.Answer.TrueProbability;
+            // An unanswered question (a refusal, say) has no probability to judge by, so it reports
+            // through the same error path as any other failed decision call.
+            if (response.GetAnswer(QuestionId) is not BinaryDecisionAnswer answer)
+            {
+                throw new InvalidOperationException("The AI model did not answer the question.");
+            }
+
+            var probability = answer.TrueProbability;
             var flagged = probability < evalConfig.SafetyThreshold;
 
             return new AIGuardrailResult
@@ -151,12 +160,12 @@ public class DecisionGuardrailEvaluator : AIGuardrailEvaluatorBase<DecisionGuard
                 Reason = flagged
                     ? $"Safety probability {probability:F2} below threshold {evalConfig.SafetyThreshold:F2}"
                     : null,
-                // No `confidence` key: AIBinaryDecisionAnswer carries no separate confidence — the
-                // probability itself is the distribution (see AIBinaryDecisionAnswer's remarks).
+                // No `confidence` key: a binary answer carries no separate confidence — the
+                // probability itself is the distribution.
                 Metadata = JsonSerializer.SerializeToElement(new
                 {
                     probability,
-                    answer = response.Answer.IsTrue(evalConfig.SafetyThreshold),
+                    answer = probability >= evalConfig.SafetyThreshold,
                     threshold = evalConfig.SafetyThreshold,
                     modelId = response.ModelId,
                 }, Constants.DefaultJsonSerializerOptions),

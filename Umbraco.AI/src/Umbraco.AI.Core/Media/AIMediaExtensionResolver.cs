@@ -34,6 +34,9 @@ internal static class AIMediaExtensionResolver
         [".md"] = "text/markdown",
         [".csv"] = "text/csv",
 
+        // PDF
+        [".pdf"] = "application/pdf",
+
         // Office documents
         [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
         [".xlsx"] = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

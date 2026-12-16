@@ -634,6 +634,47 @@ namespace Umbraco.AI.Persistence.Sqlite.Migrations
                     b.ToTable("umbracoAIGuardrailRule", (string)null);
                 });
 
+            modelBuilder.Entity("Umbraco.AI.Persistence.MediaText.AIMediaTextEntity", b =>
+                {
+                    b.Property<Guid>("MediaKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CharacterCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ExtractedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ExtractorVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PageCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("SourceBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourcePath")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("MediaKey");
+
+                    b.ToTable("umbracoAIMediaText", (string)null);
+                });
+
             modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", b =>
                 {
                     b.Property<Guid>("UserKey")

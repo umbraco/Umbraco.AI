@@ -84,6 +84,12 @@ public static partial class UmbracoBuilderExtensions
         // Bind AIMediaOptions from "Umbraco:AI:Media" section
         services.Configure<AIMediaOptions>(config.GetSection("Umbraco:AI:Media"));
 
+        // Bind AIMediaTextOptions from "Umbraco:AI:MediaText" section
+        services.Configure<AIMediaTextOptions>(config.GetSection("Umbraco:AI:MediaText"));
+
+        // Bind AIContextOptions from "Umbraco:AI:Contexts" section
+        services.Configure<AIContextOptions>(config.GetSection("Umbraco:AI:Contexts"));
+
         // Bind AIUsageTelemetryOptions from "Umbraco:AI:Telemetry" section
         services.Configure<AIUsageTelemetryOptions>(config.GetSection("Umbraco:AI:Telemetry"));
 
@@ -118,6 +124,7 @@ public static partial class UmbracoBuilderExtensions
         // File processing handlers (extensible - add custom handlers via AIFileProcessingHandlers())
         builder.AIFileProcessingHandlers()
             .Append<OpenXmlFileProcessingHandler>()
+            .Append<PdfFileProcessingHandler>()
             .Append<PlainTextFileProcessingHandler>()
             .Append<AudioTranscriptionFileProcessingHandler>();
 
@@ -261,6 +268,12 @@ public static partial class UmbracoBuilderExtensions
         services.AddSingleton<IAIImageGenerationService, AIImageGenerationService>();
         services.AddSingleton<IAIDecisionService, AIDecisionService>();
         services.AddSingleton<IAIExtractionService, AIExtractionService>();
+
+        // Media file text (read once, stored, cleaned up when the media item is deleted)
+        services.AddSingleton<AIMediaTextService>();
+        services.AddSingleton<IAIMediaTextService>(sp => sp.GetRequiredService<AIMediaTextService>());
+        services.AddSingleton<IAIMediaTextCleanup>(sp => sp.GetRequiredService<AIMediaTextService>());
+        builder.AddNotificationAsyncHandler<MediaDeletedNotification, AIMediaTextDeletedHandler>();
         // TODO: services.AddSingleton<IAIToolService, AIToolService>();
 
         // Context resource type infrastructure - auto-discover via [AIContextResourceType] attribute

@@ -79,6 +79,20 @@ public interface IAICapability
     AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
 
     /// <summary>
+    /// Declares which kinds of input the given model reads natively (for example PDF files).
+    /// </summary>
+    /// <param name="modelId">The model ID to describe.</param>
+    /// <returns>
+    /// The declaration. The default says nothing, so every value is <c>null</c> (undeclared). The
+    /// capability bases project it into <see cref="AIModelDescriptor.Metadata"/> as the model list is built.
+    /// </returns>
+    /// <remarks>
+    /// Like <see cref="GetSettingsSupport"/>, this must be a cheap, local, synchronous decision. It is
+    /// read per request as well as per model list, so it cannot depend on the model list having been fetched.
+    /// </remarks>
+    AIModelInputSupport GetInputSupport(string modelId) => AIModelInputSupport.Default;
+
+    /// <summary>
     /// Gets the available AI models for this capability.
     /// </summary>
     /// <param name="settings"></param>
@@ -340,6 +354,9 @@ public abstract class AICapabilityBase(IAIProvider provider) : IAICapability
     /// <inheritdoc />
     public virtual AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
 
+    /// <inheritdoc />
+    public virtual AIModelInputSupport GetInputSupport(string modelId) => AIModelInputSupport.Default;
+
     /// <summary>
     /// Gets the model the provider uses when a caller does not specify one, or <c>null</c> when unknown.
     /// </summary>
@@ -409,6 +426,9 @@ public abstract class AICapabilityBase<TSettings>(IAIProvider provider) : IAICap
     /// <inheritdoc />
     public virtual AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
 
+    /// <inheritdoc />
+    public virtual AIModelInputSupport GetInputSupport(string modelId) => AIModelInputSupport.Default;
+
     /// <summary>
     /// Gets the model the provider uses when a caller does not specify one, or <c>null</c> when unknown.
     /// </summary>
@@ -476,7 +496,14 @@ public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityB
 
         // Enforces this capability's own per-model declaration, so what the editor is told and what the
         // request carries cannot disagree. See DeclaredSettingsChatClient.
-        return new DeclaredSettingsChatClient(inner, this, modelId ?? DefaultModelId, Logger);
+        var boundModelId = modelId ?? DefaultModelId;
+
+        // Input declaration (e.g. PDF) is enforced beneath the settings filter; see DeclaredInputChatClient.
+        return new DeclaredSettingsChatClient(
+            new DeclaredInputChatClient(inner, this, boundModelId, Logger),
+            this,
+            boundModelId,
+            Logger);
     }
 }
 
@@ -536,7 +563,14 @@ public abstract class AIChatCapabilityBase<TSettings>(IAIProvider provider) : AI
     {
         var inner = await CreateClientAsync(settings, modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsChatClient(inner, this, modelId ?? DefaultModelId, Logger);
+        var boundModelId = modelId ?? DefaultModelId;
+
+        // Input declaration (e.g. PDF) is enforced beneath the settings filter; see DeclaredInputChatClient.
+        return new DeclaredSettingsChatClient(
+            new DeclaredInputChatClient(inner, this, boundModelId, Logger),
+            this,
+            boundModelId,
+            Logger);
     }
 }
 

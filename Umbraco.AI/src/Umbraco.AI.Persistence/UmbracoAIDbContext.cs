@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Umbraco.AI.Core.Configuration;
 using Umbraco.AI.Persistence.Connections;
 using Umbraco.AI.Persistence.Context;
+using Umbraco.AI.Persistence.MediaText;
 using Umbraco.AI.Persistence.PersonalContext;
 using Umbraco.AI.Persistence.Guardrails;
 using Umbraco.AI.Persistence.AuditLog;
@@ -49,6 +50,11 @@ public class UmbracoAIDbContext : DbContext
     /// Resources in users' personal contexts.
     /// </summary>
     internal DbSet<AIPersonalContextResourceEntity> PersonalContextResources { get; set; } = null!;
+
+    /// <summary>
+    /// Text read from media items' files.
+    /// </summary>
+    internal DbSet<AIMediaTextEntity> MediaTexts { get; set; } = null!;
 
     /// <summary>
     /// AI guardrails.
@@ -952,6 +958,36 @@ public class UmbracoAIDbContext : DbContext
 
             entity.HasIndex(e => e.RunId)
                 .IsUnique();
+        });
+
+        modelBuilder.Entity<AIMediaTextEntity>(entity =>
+        {
+            entity.ToTable("umbracoAIMediaText");
+            entity.HasKey(e => e.MediaKey);
+
+            // No foreign key to umbracoNode: the table must not block media deletes.
+            entity.Property(e => e.MediaKey)
+                .ValueGeneratedNever();
+
+            entity.Property(e => e.SourcePath)
+                .HasMaxLength(1000)
+                .IsRequired();
+
+            entity.Property(e => e.MediaType)
+                .HasMaxLength(255)
+                .IsRequired();
+
+            entity.Property(e => e.Status)
+                .IsRequired();
+
+            entity.Property(e => e.CharacterCount)
+                .IsRequired();
+
+            entity.Property(e => e.ExtractorVersion)
+                .IsRequired();
+
+            entity.Property(e => e.ExtractedUtc)
+                .IsRequired();
         });
     }
 }

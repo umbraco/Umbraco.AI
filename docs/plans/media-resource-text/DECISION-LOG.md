@@ -82,3 +82,7 @@
 - **16-12-2026** A PDF attachment whose handler throws (encrypted or damaged) or yields no text is sent as '[File: name]' plus 'No text could be read from this PDF.' and a warning is logged, so the chat turn never fails (feature-build, task 15, agent)
 - **16-12-2026** With no known model id, a PDF is treated as not natively supported and sent as text (feature-build, task 15, agent)
 - **16-12-2026** A PDF sent as application/octet-stream with a .pdf name still becomes text through the extension fallback, even for a model that reads PDFs; relabelling it as application/pdf is a possible follow-up (feature-build, task 15, agent)
+- **16-12-2026** T16 (feature-build, task 16, agent): Measure endpoint returns detail as the English string from core, with a camelCase status the frontend localizes; a code+numbers shape is only needed if the detail line must be localized.
+- **16-12-2026** T16 (feature-build, task 16, agent): POST measure needs back-office access only, no AI section policy, like shared lookups; media reads are gated per acting user inside MediaResourceType; recorded as an AreaWrite authorization-test exception.
+- **16-12-2026** T16 (feature-build, task 16, agent): defaultInjectionMode is a PascalCase string with [Required] and default Always, matching ContextResourceModel.InjectionMode, to avoid a breaking required member.
+- **16-12-2026** T16 (feature-build, task 16, agent): Controller binds settings only to return 400, then passes raw settings to MeasureAsync so settings resolve once, as AIContextProcessor does.

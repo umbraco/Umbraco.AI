@@ -144,7 +144,7 @@ clean before the build starts.
 
 ## Management API
 
-- [ ] **T16** - story: MT10 (AC1, AC8, AC10), MT11 (AC1, AC2). Add
+- [x] **T16** - story: MT10 (AC1, AC8, AC10), MT11 (AC1, AC2). Add
   `ContextResourceTypes/Controllers/MeasureContextResourceTypeController.cs`
   (`POST {id}/measure`), `MeasureContextResourceRequestModel`,
   `ContextResourceMeasurementResponseModel` (with `alwaysLimitCharacters` from

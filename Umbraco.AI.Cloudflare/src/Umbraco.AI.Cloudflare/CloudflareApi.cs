@@ -11,6 +11,7 @@ namespace Umbraco.AI.Cloudflare;
 internal static class CloudflareApi
 {
     private const string DefaultEndpoint = "https://api.cloudflare.com/client/v4";
+    private const string DefaultGatewayEndpoint = "https://gateway.ai.cloudflare.com/v1";
     private const int MaxFallbackBodyLength = 500;
 
     /// <summary>
@@ -33,6 +34,13 @@ internal static class CloudflareApi
         {
             throw new InvalidOperationException("Cloudflare API token contains invalid characters.");
         }
+
+        if (UsesGateway(settings)
+            && !string.IsNullOrWhiteSpace(settings.GatewayToken)
+            && settings.GatewayToken.Any(c => char.IsControl(c) || char.IsWhiteSpace(c)))
+        {
+            throw new InvalidOperationException("Cloudflare AI Gateway token contains invalid characters.");
+        }
     }
 
     /// <summary>
@@ -45,6 +53,36 @@ internal static class CloudflareApi
         return new Uri($"{endpoint}/accounts/{Uri.EscapeDataString(settings.AccountId!)}/{path}");
     }
 
+    /// <summary>
+    /// The header Cloudflare AI Gateway reads its own token from, when the gateway is authenticated.
+    /// </summary>
+    public const string GatewayAuthHeader = "cf-aig-authorization";
+
+    /// <summary>
+    /// True when a gateway ID is configured, so inference requests go through AI Gateway.
+    /// </summary>
+    public static bool UsesGateway(CloudflareProviderSettings settings)
+        => !string.IsNullOrWhiteSpace(settings.GatewayId);
+
+    /// <summary>
+    /// Builds the URL for an inference call. <paramref name="workersAiPath"/> is relative to the Workers AI
+    /// root: <c>v1</c> for the OpenAI-compatible route, or <c>@cf/vendor/model</c> for a model run. Without a
+    /// gateway this is <c>{Endpoint}/accounts/{AccountId}/ai/{path}</c> (run calls under <c>ai/run/</c>); with
+    /// one it is <c>{GatewayEndpoint}/{AccountId}/{GatewayId}/workers-ai/{path}</c>. Model listing and the
+    /// connection check are not inference, and keep using <see cref="BuildAccountUri"/>.
+    /// </summary>
+    public static Uri BuildInferenceUri(CloudflareProviderSettings settings, string workersAiPath, bool isRun)
+    {
+        if (!UsesGateway(settings))
+        {
+            return BuildAccountUri(settings, isRun ? $"ai/run/{workersAiPath}" : $"ai/{workersAiPath}");
+        }
+
+        var endpoint = string.IsNullOrWhiteSpace(settings.GatewayEndpoint) ? DefaultGatewayEndpoint : settings.GatewayEndpoint.TrimEnd('/');
+        return new Uri(
+            $"{endpoint}/{Uri.EscapeDataString(settings.AccountId!)}/{Uri.EscapeDataString(settings.GatewayId!.Trim())}/workers-ai/{workersAiPath}");
+    }
+
     public static HttpRequestMessage CreateRequest(HttpMethod method, Uri uri, CloudflareProviderSettings settings, string? json = null)
     {
         var request = new HttpRequestMessage(method, uri);
@@ -54,6 +92,11 @@ internal static class CloudflareApi
         }
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiToken);
+        if (UsesGateway(settings) && !string.IsNullOrWhiteSpace(settings.GatewayToken))
+        {
+            request.Headers.TryAddWithoutValidation(GatewayAuthHeader, $"Bearer {settings.GatewayToken}");
+        }
+
         return request;
     }
 
@@ -78,7 +121,7 @@ internal static class CloudflareApi
             response.Dispose();
         }
 
-        var detail = Describe(TryFormatErrors(body) ?? body, settings.ApiToken);
+        var detail = Describe(TryFormatErrors(body) ?? body, settings.ApiToken, settings.GatewayToken);
         return new HttpRequestException(
             $"Cloudflare returned {(int)statusCode} ({statusCode}). {detail}".TrimEnd(),
             inner: null,
@@ -136,9 +179,14 @@ internal static class CloudflareApi
     /// Makes Cloudflare-supplied text safe to put in a message: the token is masked first, then the length
     /// is capped, so a token straddling the cap can't leave a readable fragment behind.
     /// </summary>
-    public static string Describe(string text, string? token)
+    public static string Describe(string text, string? token, string? gatewayToken = null)
     {
         var redacted = string.IsNullOrEmpty(token) ? text : text.Replace(token, "***", StringComparison.Ordinal);
+        if (!string.IsNullOrEmpty(gatewayToken))
+        {
+            redacted = redacted.Replace(gatewayToken, "***", StringComparison.Ordinal);
+        }
+
         return redacted.Length <= MaxFallbackBodyLength ? redacted : redacted[..MaxFallbackBodyLength] + "...";
     }
 }

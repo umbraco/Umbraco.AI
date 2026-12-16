@@ -12,7 +12,8 @@ namespace Umbraco.AI.Cloudflare;
 
 /// <summary>
 /// Extraction client for Cloudflare's Clairic model. Sends every field, keyed by its own id, to a single
-/// <c>POST {Endpoint}/accounts/{AccountId}/ai/run/@cf/cloudflare/clairic</c> call and maps the answers back
+/// <c>POST {Endpoint}/accounts/{AccountId}/ai/run/@cf/cloudflare/clairic</c> call (or the equivalent AI Gateway
+/// <c>workers-ai</c> route when a gateway ID is set) and maps the answers back
 /// to typed <see cref="AIExtractionAnswer"/>s.
 /// </summary>
 /// <remarks>
@@ -23,7 +24,6 @@ namespace Umbraco.AI.Cloudflare;
 internal sealed partial class CloudflareExtractionClient : IAIExtractionClient
 {
     private const string Model = "@cf/cloudflare/clairic";
-    private const string RunPath = "ai/run/" + Model;
     private const int MaxAttempts = 3;
 
     private static readonly TimeSpan MaxRetryDelay = TimeSpan.FromSeconds(30);
@@ -65,7 +65,7 @@ internal sealed partial class CloudflareExtractionClient : IAIExtractionClient
         ArgumentNullException.ThrowIfNull(request);
 
         var requestJson = BuildRequest(request).ToJsonString();
-        var requestUri = CloudflareApi.BuildAccountUri(_settings, RunPath);
+        var requestUri = CloudflareApi.BuildInferenceUri(_settings, Model, isRun: true);
 
         using var response = await SendWithRetryAsync(requestJson, requestUri, cancellationToken);
         var responseJson = await response.Content.ReadAsStringAsync(cancellationToken);
@@ -239,7 +239,7 @@ internal sealed partial class CloudflareExtractionClient : IAIExtractionClient
             // Cloudflare did answer.
             var errors = CloudflareApi.TryFormatErrors(root);
             throw errors is not null
-                ? new InvalidOperationException($"Cloudflare reported a failure. {CloudflareApi.Describe(errors, _settings.ApiToken)}")
+                ? new InvalidOperationException($"Cloudflare reported a failure. {CloudflareApi.Describe(errors, _settings.ApiToken, _settings.GatewayToken)}")
                 : new JsonException("Cloudflare response did not include any answers.");
         }
 

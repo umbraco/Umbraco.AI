@@ -91,7 +91,7 @@ builds.
 
 ## Management API
 
-- [ ] **T8** - story: DEC-12 (AC1-AC3, AC5, AC6). Rework `AskDecisionController` and its
+- [x] **T8** - story: DEC-12 (AC1-AC3, AC5, AC6). Rework `AskDecisionController` and its
   models to the SPEC endpoint shape: `trueDescription`/`falseDescription`, `candidates`
   (`id`, `description`), `levels` with optional ids (positional default), `selectedCandidateId`,
   string-keyed score probabilities, `confidence` from `AdditionalProperties`, and the

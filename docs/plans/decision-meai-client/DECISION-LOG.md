@@ -67,3 +67,8 @@
 - **16-12-2026** TypeSafe refuses non-text content in any question part (instructions, descriptions), not just request.Contents, with NotSupportedException before HTTP; M.E.AI contract says throw for content it cannot represent (feature-build, task 6, agent)
 - **16-12-2026** Dropped [Experimental(UMBRACOAI_DECISION)] from TypeSafeDecisionClient: it no longer touches Core's experimental types, only MEAI001 ones (feature-build, task 6, agent)
 - **16-12-2026** OpenAI decision models matched by ^gpt-6-luna, so gpt-6-luna-healthcare is offered too (live list showed both) (feature-build, task 7, agent)
+- **16-12-2026** No old test cases deleted; Decision controller tests retyped to M.E.AI types, guardrail/judge tests already compiled (feature-build, task 8, agent)
+- **16-12-2026** A candidate with no description is sent to M.E.AI with its id as the description (feature-build, task 8, agent)
+- **16-12-2026** Unanswered response kind is the lowercase question kind and reason is Reason.ToString(); level ids are positional only when no level supplies an id, mixed gives 400 (feature-build, task 8, agent)
+- **16-12-2026** One internal confidence reader AIDecisionAnswerProperties.ReadConfidence shared by checker and controller; Automate (T10) should reuse it (feature-build, task 8, agent)
+- **16-12-2026** Live decision/ask smoke and host/DI integration test not done in T8; deferred to T14 because demo site cannot build until T9-T12 (feature-build, task 8, agent)

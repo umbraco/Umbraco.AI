@@ -101,7 +101,7 @@ builds.
 
 ## Agent
 
-- [ ] **T9** - story: DEC-9 (AC1, AC2, AC5, AC6). Move `DecisionAgentSelector` and
+- [x] **T9** - story: DEC-9 (AC1, AC2, AC5, AC6). Move `DecisionAgentSelector` and
   `DecisionMemorySaveCheck` to `ChoiceDecisionQuestion` via `GetDecisionAsync`; unanswered
   returns null so the next selector or check decides (SPEC R13).
   Acceptance: `dotnet build`/`dotnet test` for `Umbraco.AI.Agent.slnx` pass; listed DEC-9

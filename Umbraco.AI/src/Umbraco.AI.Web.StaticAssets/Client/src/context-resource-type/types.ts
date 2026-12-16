@@ -30,3 +30,24 @@ export interface UaiContextResourceTypeDetailModel {
     defaultInjectionMode: UaiContextResourceInjectionMode;
     settingsSchema?: UaiEditableModelSchemaModel | null;
 }
+
+export type UaiContextResourceMeasurementStatus =
+    | "ok"
+    | "empty"
+    | "unsupported"
+    | "unavailable"
+    | "tooLarge"
+    | "failed";
+
+/**
+ * How much text a resource gives the AI, as measured by the server.
+ * Maps from API's ContextResourceMeasurementResponseModel.
+ */
+export interface UaiContextResourceMeasurementModel {
+    status: UaiContextResourceMeasurementStatus;
+    characters: number | null;
+    words: number | null;
+    /** Human-readable line from the server, for example the file name and page count. */
+    detail: string | null;
+    alwaysLimitCharacters: number;
+}

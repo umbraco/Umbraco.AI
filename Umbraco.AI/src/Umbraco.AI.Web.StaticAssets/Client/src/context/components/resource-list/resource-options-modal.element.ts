@@ -1,6 +1,12 @@
-import { css, customElement, html, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, customElement, html, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbModalBaseElement } from "@umbraco-cms/backoffice/modal";
 import type { UaiContextResourceInjectionMode } from "../../types.js";
+import type { UaiContextResourceMeasurementModel } from "../../../context-resource-type/types.js";
+import {
+    UAI_MEDIA_RESOURCE_SETTINGS_KEY,
+    UAI_MEDIA_RESOURCE_TYPE_ID,
+} from "../../../context-resource-type/constants.js";
+import { UaiContextResourceTypeDetailRepository } from "../../../context-resource-type/repository/detail/context-resource-type-detail.repository.js";
 import type {
     UaiResourceOptionsModalData,
     UaiResourceOptionsModalValue,
@@ -9,6 +15,15 @@ import type {
 import type { UaiModelEditorChangeEventDetail } from "../../../core/components/exports.js";
 
 const elementName = "uai-resource-options-modal";
+
+/** How long the settings must be still before the size is measured again. */
+const MEASURE_DEBOUNCE_MS = 500;
+
+type UaiSizeState =
+    | { kind: "measuring" }
+    | { kind: "noFile" }
+    | { kind: "unknown" }
+    | { kind: "result"; measurement: UaiContextResourceMeasurementModel };
 
 @customElement(elementName)
 export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
@@ -27,6 +42,13 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
     @state()
     private _injectionMode: UaiContextResourceInjectionMode = "Always";
 
+    @state()
+    private _size: UaiSizeState = { kind: "measuring" };
+
+    #repository = new UaiContextResourceTypeDetailRepository(this);
+    #measureTimer?: ReturnType<typeof setTimeout>;
+    #measureSequence = 0;
+
     override connectedCallback() {
         super.connectedCallback();
 
@@ -41,6 +63,49 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
             this._resourceName = this.data?.resourceType?.name ?? "New Resource";
             this._injectionMode = this.data?.resourceType?.defaultInjectionMode ?? "Always";
         }
+
+        void this.#measure();
+    }
+
+    override disconnectedCallback() {
+        super.disconnectedCallback();
+        clearTimeout(this.#measureTimer);
+        // Invalidate any request still in flight.
+        this.#measureSequence++;
+    }
+
+    #hasNoFilePicked() {
+        if (this.data?.resourceType?.id !== UAI_MEDIA_RESOURCE_TYPE_ID) return false;
+        const media = this._resourceSettings[UAI_MEDIA_RESOURCE_SETTINGS_KEY];
+        return !Array.isArray(media) || media.length === 0;
+    }
+
+    async #measure() {
+        const sequence = ++this.#measureSequence;
+        const resourceTypeId = this.data?.resourceType?.id;
+        if (!resourceTypeId) {
+            this._size = { kind: "unknown" };
+            return;
+        }
+
+        if (this.#hasNoFilePicked()) {
+            this._size = { kind: "noFile" };
+            return;
+        }
+
+        this._size = { kind: "measuring" };
+
+        const { data, error } = await this.#repository.measure(resourceTypeId, this._resourceSettings);
+        const state: UaiSizeState = error || !data ? { kind: "unknown" } : { kind: "result", measurement: data };
+
+        // A newer check has started since this one; its answer is the one to show.
+        if (sequence !== this.#measureSequence) return;
+        this._size = state;
+    }
+
+    #scheduleMeasure() {
+        clearTimeout(this.#measureTimer);
+        this.#measureTimer = setTimeout(() => void this.#measure(), MEASURE_DEBOUNCE_MS);
     }
 
     #handleSubmit() {
@@ -71,10 +136,45 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
 
     #onSettingsChange(e: CustomEvent<UaiModelEditorChangeEventDetail>) {
         this._resourceSettings = e.detail.model;
+        this.#scheduleMeasure();
     }
 
     #onInjectionModeChange(e: Event) {
         this._injectionMode = (e.target as HTMLSelectElement).value as UaiContextResourceInjectionMode;
+    }
+
+    #renderSize() {
+        const size = this._size;
+        switch (size.kind) {
+            case "measuring":
+                return html`${this.localize.term("uaiContext_sizeMeasuring")}`;
+            case "noFile":
+                return html`${this.localize.term("uaiContext_sizePickFile")}`;
+            case "unknown":
+                return html`${this.localize.term("uaiContext_sizeUnknown")}`;
+            case "result":
+                return this.#renderMeasurement(size.measurement);
+        }
+    }
+
+    #renderMeasurement({ status, words, detail }: UaiContextResourceMeasurementModel) {
+        // The headline is localized from the status and numbers. The server's detail line names the
+        // file and page count, which the response has no numeric fields for, so it is shown as is.
+        const detailLine = detail ? html`<div class="size-detail">${detail}</div>` : nothing;
+        switch (status) {
+            case "ok":
+                return html`<strong>${this.localize.term("uaiContext_sizeWords", words ?? 0)}</strong>${detailLine}`;
+            case "empty":
+                return html`<strong>${this.localize.term("uaiContext_sizeEmpty")}</strong>${detailLine}`;
+            case "unsupported":
+                return html`<strong>${this.localize.term("uaiContext_sizeUnsupported")}</strong>${detailLine}`;
+            case "unavailable":
+                return html`${this.localize.term("uaiContext_sizeUnavailable")}`;
+            case "tooLarge":
+                return html`${this.localize.term("uaiContext_sizeTooLarge")}`;
+            default:
+                return html`${this.localize.term("uaiContext_sizeUnknown")}`;
+        }
     }
 
     override render() {
@@ -141,6 +241,13 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
                                 </uui-select>
                             </div>
                         </umb-property-layout>
+
+                        <umb-property-layout
+                            label=${this.localize.term("uaiContext_sizeLabel")}
+                            description=${this.localize.term("uaiContext_sizeDescription")}
+                        >
+                            <div slot="editor" id="size">${this.#renderSize()}</div>
+                        </umb-property-layout>
                     </uui-box>
 
                     <uai-model-editor
@@ -183,6 +290,11 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
 
             uui-form-layout-item {
                 margin-bottom: var(--uui-size-space-5);
+            }
+
+            .size-detail {
+                color: var(--uui-color-text-alt);
+                margin-top: var(--uui-size-space-1);
             }
 
             uui-input,

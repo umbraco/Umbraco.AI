@@ -1,5 +1,9 @@
-import type { UaiContextResourceTypeDetailModel, UaiContextResourceTypeItemModel } from "./types.js";
-import { ContextResourceTypeResponseModel } from "../api";
+import type {
+    UaiContextResourceMeasurementModel,
+    UaiContextResourceTypeDetailModel,
+    UaiContextResourceTypeItemModel,
+} from "./types.js";
+import { ContextResourceMeasurementResponseModel, ContextResourceTypeResponseModel } from "../api";
 import { UaiCommonTypeMapper } from "../core/type-mapper.js";
 import type { UaiContextResourceInjectionMode } from "../context/types.js";
 
@@ -18,6 +22,16 @@ export const UaiContextResourceTypeTypeMapper = {
             settingsSchema: response.settingsSchema
                 ? UaiCommonTypeMapper.toEditableModelSchemaModel(response.settingsSchema)
                 : null,
+        };
+    },
+
+    toMeasurementModel(response: ContextResourceMeasurementResponseModel): UaiContextResourceMeasurementModel {
+        return {
+            status: response.status,
+            characters: response.characters ?? null,
+            words: response.words ?? null,
+            detail: response.detail ?? null,
+            alwaysLimitCharacters: response.alwaysLimitCharacters,
         };
     },
 

@@ -3,7 +3,7 @@
 // The real <uai-resource-options-modal> is rendered and driven through its data and its settings editor's
 // change event. The size check is stubbed at the generated SDK, the boundary the other specs use.
 // Assumed names (rename here if the build differs):
-// - SDK call `ContextResourceTypesService.measureContextResourceType({ path: { id }, body: { settings } })`
+// - SDK call `ContextResourceTypesService.measureContextResource({ path: { id }, body: { settings } })`
 //   resolving `{ data: { characters, words, status, detail, alwaysLimitCharacters } }`
 // - resource type model gains `defaultInjectionMode: "Always" | "OnDemand"`
 // - the Size row is `#size`, the Always warning is `#always-warning`, the description's validation
@@ -13,17 +13,30 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const measure = vi.fn();
+const tryExecuteOptions = vi.fn();
 vi.mock("../../../api/sdk.gen.js", () => ({
-    ContextResourceTypesService: { measureContextResourceType: (...args: unknown[]) => measure(...args) },
+    ContextResourceTypesService: { measureContextResource: (...args: unknown[]) => measure(...args) },
 }));
 vi.mock("@umbraco-cms/backoffice/resources", () => ({
-    tryExecute: async (_host: unknown, promise: Promise<unknown>) => promise,
+    tryExecute: async (_host: unknown, promise: Promise<unknown>, options?: unknown) => {
+        tryExecuteOptions(options);
+        return promise;
+    },
 }));
 
+import { umbLocalizationManager } from "@umbraco-cms/backoffice/localization-api";
+import "@umbraco-cms/backoffice/localization";
+import en from "../../../lang/en.js";
 import "./resource-options-modal.element.js";
 import type { UaiResourceOptionsModalElement } from "./resource-options-modal.element.js";
 
 beforeAll(() => {
+    // Real English text, so the Size row reads as an editor sees it. The dictionary is flat: `section_key`.
+    const flat: Record<string, unknown> = { $code: "en", $dir: "ltr" };
+    for (const [section, terms] of Object.entries(en as Record<string, Record<string, unknown>>)) {
+        for (const [key, value] of Object.entries(terms)) flat[`${section}_${key}`] = value;
+    }
+    umbLocalizationManager.registerLocalization(flat as never);
     if (!HTMLElement.prototype.attachInternals) {
         HTMLElement.prototype.attachInternals = function () {
             return { setValidity: vi.fn(), setFormValue: vi.fn(), form: null } as unknown as ElementInternals;
@@ -82,6 +95,7 @@ describe("Feature: resource options modal", () => {
     beforeEach(() => {
         vi.useFakeTimers();
         measure.mockReset();
+        tryExecuteOptions.mockReset();
         measure.mockResolvedValue(measurement());
     });
 
@@ -104,17 +118,17 @@ describe("Feature: resource options modal", () => {
             });
         });
 
-        it.skip("pending: shows the word count in the Size row", () => {
+        it("shows the word count in the Size row", () => {
             expect(text(el, "#size")).toContain("About 800 words");
         });
 
-        it.skip("pending: shows the detail line in the Size row", () => {
+        it("shows the detail line in the Size row", () => {
             expect(text(el, "#size")).toContain("Read from Marketing-Playbook-2026.pdf, 42 pages.");
         });
     });
 
     describe("Scenario: the size check has not returned yet", () => {
-        it.skip('pending: shows "Measuring…"', async () => {
+        it('shows "Measuring…"', async () => {
             measure.mockReturnValue(new Promise(() => {}));
 
             const el = await openModal({
@@ -146,19 +160,19 @@ describe("Feature: resource options modal", () => {
             await changeSettings(el, pickedFile);
         });
 
-        it.skip("pending: does not check again before 500 ms have passed", async () => {
+        it("does not check again before 500 ms have passed", async () => {
             await vi.advanceTimersByTimeAsync(499);
 
             expect(measure).not.toHaveBeenCalled();
         });
 
-        it.skip("pending: checks again 500 ms after the last change", async () => {
+        it("checks again 500 ms after the last change", async () => {
             await vi.advanceTimersByTimeAsync(500);
 
             expect(measure).toHaveBeenCalledTimes(1);
         });
 
-        it.skip("pending: restarts the wait when the settings change again", async () => {
+        it("restarts the wait when the settings change again", async () => {
             await vi.advanceTimersByTimeAsync(300);
             await changeSettings(el, pickedFile);
             await vi.advanceTimersByTimeAsync(300);
@@ -168,7 +182,7 @@ describe("Feature: resource options modal", () => {
     });
 
     describe("Scenario: a Text resource is open", () => {
-        it.skip('pending: shows "About N words" in the Size row', async () => {
+        it('shows "About N words" in the Size row', async () => {
             measure.mockResolvedValue(measurement({ words: 120, detail: null }));
 
             const el = await openModal({
@@ -240,16 +254,100 @@ describe("Feature: resource options modal", () => {
 
     // Sad path
 
+    describe("Scenario: the size check returned a status with no words", () => {
+        const savedMedia = {
+            name: "Playbook",
+            description: "Brand rules",
+            settings: pickedFile,
+            injectionMode: "OnDemand",
+        };
+
+        it('shows "Too large to read (over 50 MB)" for tooLarge', async () => {
+            measure.mockResolvedValue(measurement({ status: "tooLarge", characters: null, words: null, detail: null }));
+
+            const el = await openModal({ resource: savedMedia });
+
+            expect(text(el, "#size")).toContain("Too large to read (over 50 MB)");
+        });
+
+        it('shows "Size unknown" for failed', async () => {
+            measure.mockResolvedValue(measurement({ status: "failed", characters: null, words: null, detail: null }));
+
+            const el = await openModal({ resource: savedMedia });
+
+            expect(text(el, "#size")).toContain("Size unknown");
+        });
+
+        it('shows "Size unknown" when the request errors', async () => {
+            measure.mockResolvedValue({ error: new Error("boom") });
+
+            const el = await openModal({ resource: savedMedia });
+
+            expect(text(el, "#size")).toContain("Size unknown");
+        });
+
+        it('shows "No text found" and the detail line for empty', async () => {
+            measure.mockResolvedValue(
+                measurement({ status: "empty", characters: 0, words: 0, detail: "Scanned.pdf has no text." }),
+            );
+
+            const el = await openModal({ resource: savedMedia });
+
+            expect(text(el, "#size")).toContain("No text found");
+            expect(text(el, "#size")).toContain("Scanned.pdf has no text.");
+        });
+    });
+
+    describe("Scenario: the size check is sent", () => {
+        const resource = { name: "Playbook", description: null, settings: pickedFile, injectionMode: "OnDemand" };
+
+        it("sends the resource type id and the current settings", async () => {
+            await openModal({ resource });
+
+            expect(measure).toHaveBeenCalledWith({ path: { id: "media" }, body: { settings: pickedFile } });
+        });
+
+        it("asks for no error toast", async () => {
+            await openModal({ resource });
+
+            expect(tryExecuteOptions).toHaveBeenCalledWith({ disableNotifications: true });
+        });
+    });
+
+    describe("Scenario: an older size check returns after a newer one", () => {
+        it("keeps the newer answer", async () => {
+            let resolveOld!: (value: unknown) => void;
+            measure.mockReturnValueOnce(new Promise((resolve) => (resolveOld = resolve)));
+            measure.mockResolvedValueOnce(measurement({ words: 800 }));
+
+            const el = await openModal({
+                resource: { name: "Playbook", description: null, settings: pickedFile, injectionMode: "OnDemand" },
+            });
+            await changeSettings(el, pickedFile);
+            await vi.advanceTimersByTimeAsync(500);
+            resolveOld(measurement({ words: 5 }));
+            await settle(el);
+
+            expect(text(el, "#size")).toContain("About 800 words");
+        });
+    });
+
     describe("Scenario: a Media resource with no file picked", () => {
-        it.skip('pending: shows "Pick a file to see its size"', async () => {
+        it('shows "Pick a file to see its size"', async () => {
             const el = await openModal({ resourceType: mediaType });
 
             expect(text(el, "#size")).toContain("Pick a file to see its size");
         });
+
+        it("does not ask the server for the size", async () => {
+            await openModal({ resourceType: mediaType });
+
+            expect(measure).not.toHaveBeenCalled();
+        });
     });
 
     describe("Scenario: the size check returned unavailable", () => {
-        it.skip('pending: shows "You can\'t read this file"', async () => {
+        it('shows "You can\'t read this file"', async () => {
             measure.mockResolvedValue(
                 measurement({ status: "unavailable", characters: null, words: null, detail: null }),
             );

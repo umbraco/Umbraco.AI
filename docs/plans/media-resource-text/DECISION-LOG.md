@@ -1,0 +1,64 @@
+# Decision log: Media resources that read the file
+
+- **08-12-2026** Extracted text lives in its own cache table keyed by media item, not on the
+  context. Why: one copy per file, contexts keep version history, and Deploy shouldn't move
+  large text. Rejected: storing it on the context; adding a property to the site's media types.
+- **08-12-2026** Reading a file is two steps: the media resolver loads it, a file handler turns
+  it into text. Built-in handlers need to return full text, not cut at 100,000 characters.
+- **16-12-2026** PDF reading goes in Core with PdfPig, not in an optional package. Why: Word,
+  Excel and PowerPoint reading already ships in Core with `DocumentFormat.OpenXml`, and PdfPig
+  is pure .NET with no dependencies on .NET 8+. Rejected: a separate `Umbraco.AI.Pdf` package;
+  Microsoft.Extensions.DataIngestion (preview, no pure .NET PDF reader).
+- **16-12-2026** No clash with Umbraco.ExaminePDF: same NuGet id `PdfPig`, floor no higher than
+  ExaminePDF's on each line, no tight upper cap, only the text API ExaminePDF uses, never
+  register its `IPdfTextExtractor`. Why: ExaminePDF skips its whole PDF index setup if one is
+  already registered.
+- **16-12-2026** Chat PDFs: providers declare per model whether it reads PDFs, through model
+  metadata. Declared yes passes the PDF through; no or not declared sends our text. Why: the AI
+  reads charts and scans better than we do when it can. Model metadata is the provider-owned
+  channel for facts that drive behaviour (model-facts decision log, 08-10-2026) and Core
+  enforces declarations itself (#283). Not chosen because image generation used it first.
+- **16-12-2026** No retry with text after a provider rejects a PDF. Why: keeps the rule simple;
+  the declaration is the whole rule.
+- **16-12-2026** Ships on v17, v18 and v19 together. Why: all three lines are in active support
+  for features, and the new Core table needs the same migration id on each line.
+- **16-12-2026** PDF is part of this feature's first release, not a later slice. Why: the case
+  that started it, a marketing playbook, is a PDF.
+- **16-12-2026** Brief approved with all 7 guesses as written (audience, on-demand measure, one
+  release with PDF, no chunked search, no scanned PDFs, no Content resource file text or old
+  Office formats, kill criterion).
+- **16-12-2026** (feature-design) Cache freshness by the media item's `umbracoFile` path and
+  `umbracoBytes`, checked on read. Rejected: a file hash updated by a media saved handler (needs
+  the file read on every save, and misses Deploy restores and other servers).
+- **16-12-2026** (feature-design) Extract on first use plus a warm-up from the modal's size
+  check. Rejected: a background job on media save (reads files no context uses; needs
+  run-once handling across servers).
+- **16-12-2026** (feature-design) Not building on `Microsoft.Extensions.DocumentExtraction`:
+  preview, experimental (`MEDE0001`), no PDF reader. Revisit when it ships stable; the service's
+  handler call has the same shape. Rejected for now, not forever.
+- **16-12-2026** (feature-design) Chat PDF rule in a capability-level `DeclaredInputChatClient`
+  with a new `GetInputSupport(modelId)` hook. Rejected: deciding in the outer file middleware
+  (it doesn't know the model).
+- **16-12-2026** (feature-design) Probe results: Anthropic (`document` block), OpenAI Responses
+  (`input_file`) and Google (`inlineData`) adapters all send a PDF `DataContent`; PdfPig
+  `[0.1.14, 0.999.999)` restores beside Umbraco.ExaminePDF 18.0.1 with one shared copy;
+  `ContentOrderTextExtractor` keeps lines and table rows, word joining doesn't.
+- **16-12-2026** (feature-design) Size check is generic (`MeasureAsync` on every resource type)
+  and default injection mode is declared per resource type. Rejected: a media-only endpoint and
+  a frontend check for the "media" type id.
+- **16-12-2026** ARCHITECTURE.md and SPEC.md approved in the preview, with their 9 guesses as written
+  (PDF-declaring providers, audio skipped, PDF page lines, size row for every type, unsupported
+  files not stored, 20,000 Always cap, 20,000/50,000 fetch pages, 50 MB / 2,000,000 limits,
+  5-second first read) and the three modal mockups.
+- **16-12-2026** (feature-plan) Build on `v18/dev` first, then port to v17 and v19 (T29, T30).
+  The migration id is recorded at T5 so both ports reuse it.
+- **16-12-2026** (feature-plan) Handler truncation moves (T2) before the PDF handler (T3) and
+  the text service (T4), so nothing is built on top of the 100,000 cut.
+- **16-12-2026** (feature-plan) The backoffice tasks (T22 to T26) wait for the generated client
+  (T17), so the modal is never built against hand-typed API shapes.
+- **16-12-2026** (feature-plan) Docs (T31) depend on the end-to-end check (T27), not the ports,
+  so they can be written while the ports are reviewed.
+- **16-12-2026** (feature-plan) Pending specs written to the plan folder's `specs/`, mirroring
+  repo paths, not straight into the test projects. `feature-build` needs a tree that's clean
+  apart from the plan folder before it commits the plan and cuts the worktree. Each task copies
+  its specs in first.

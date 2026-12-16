@@ -52,7 +52,7 @@ builds.
   Acceptance: DEC-3 AC2 and DEC-5 AC1-AC3 specs green; Core tests pass.
   depends-on: T2
 
-- [ ] **T4** - story: DEC-4 (AC1-AC3), DEC-5 (AC4, AC5). `AIErrorClassifyingDecisionClient`
+- [x] **T4** - story: DEC-4 (AC1-AC3), DEC-5 (AC4, AC5). `AIErrorClassifyingDecisionClient`
   maps `NotSupportedException` to `AIProviderException(InvalidRequest)` with the inner
   message (SPEC R6); other errors keep the provider's classification. Tracking prompt data
   lists each `Contents` item's media type, name and byte size, never data (SPEC R7). The

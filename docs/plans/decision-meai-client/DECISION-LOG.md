@@ -62,3 +62,5 @@
 - **16-12-2026** Deleted AskTypedDecision*Tests and dropped impossible-shape answer cases; M.E.AI closed hierarchy cannot represent them (feature-build, task T2, agent)
 - **16-12-2026** Guardrail/grader treat unanswered/wrong-kind via InvalidOperationException into existing error path; T5 refines (feature-build, task T2, agent)
 - **16-12-2026** DecisionAnswerChecker needed no change: matching unanswered already passes; T3 adds audit snapshot {Kind, Unanswered, Reason lowercase} (feature-build, task 3, agent)
+- **16-12-2026** UriContent summarised as MediaType + last path segment of absolute http(s) URIs only (name null otherwise, Size null) so no query/SAS token or data: payload reaches the audit log (feature-build, task 4, agent)
+- **16-12-2026** NotSupportedException mapped broadly to InvalidRequest as the plan says, not narrowed to requests with Contents (feature-build, task 4, agent)

@@ -164,7 +164,7 @@ builds.
 
 ## Docs
 
-- [ ] **T16** - story: DEC-1 (AC1-AC4). Update the v19 Decision pages in UmbracoDocs
+- [x] **T16** - story: DEC-1 (AC1-AC4). Update the v19 Decision pages in UmbracoDocs
   (`19/ai-in-umbraco/`) for M.E.AI types, `GetDecisionAsync`/`CreateDecisionClientAsync`,
   unanswered answers, images and the OpenAI provider, via `umbraco-docs-pr` as a separate
   PR.

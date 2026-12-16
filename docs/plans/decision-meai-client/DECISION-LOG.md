@@ -78,3 +78,4 @@
 - **16-12-2026** Kept old 4-arg Decision action ctors as [Obsolete(... Will be removed in v21.)] chaining via StaticServiceProvider; new ctor has [ActivatorUtilitiesConstructor] (feature-build, task 12, agent)
 - **16-12-2026** Public frontend Decision types follow the wire names with no shims: trueDescription/falseDescription, candidates{id}, selectedCandidateId, score probabilities keyed by level id string; new UaiUnansweredDecisionResult {kind:'unanswered', questionKind, reason} (feature-build, task 13, agent)
 - **16-12-2026** Decision audit snapshots were record ToString() garbage; tracking client now passes JSON strings (feature-build, task 14, agent)
+- **16-12-2026** Split the v19 Decision docs into two linked draft PRs (#8917, #8918) because 17 files needed changes and the limit is 10 (feature-build, task 16, agent)

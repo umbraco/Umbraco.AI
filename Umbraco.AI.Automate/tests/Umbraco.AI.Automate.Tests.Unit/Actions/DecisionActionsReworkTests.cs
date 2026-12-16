@@ -14,9 +14,12 @@ using Moq;
 using Shouldly;
 using Umbraco.AI.Automate.Actions;
 using Umbraco.AI.Core.Decision;
+using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Settings;
 using static Umbraco.AI.Automate.Tests.Unit.Actions.DecisionServiceSetup;
 using Umbraco.Automate.Core.Actions;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Automate.Core.Security;
 using Umbraco.Automate.Core.Settings;
 using Xunit;
 
@@ -287,13 +290,13 @@ public class DecisionActionsReworkTests
         => _decisionServiceMock.Answers(q => Binary(q.Id, trueProbability));
 
     private AskYesNoDecisionAction CreateYesNo()
-        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskYesNoDecisionAction>>());
+        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskYesNoDecisionAction>>());
 
     private AskChoiceDecisionAction CreateChoice()
-        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
+        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
     private AskScoreDecisionAction CreateScore()
-        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskScoreDecisionAction>>());
+        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskScoreDecisionAction>>());
 
     private static ActionContext YesNoContext(AskYesNoDecisionSettings settings)
         => new()

@@ -25,12 +25,15 @@ using Moq;
 using Shouldly;
 using Umbraco.AI.Automate.Actions;
 using Umbraco.AI.Core.Decision;
+using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Providers.Errors;
 using Umbraco.AI.Core.Settings;
 using static Umbraco.AI.Automate.Tests.Unit.Actions.DecisionServiceSetup;
 using Umbraco.Automate.Core.Actions;
+using Umbraco.Automate.Core.Security;
 using Umbraco.Automate.Core.Settings;
 using Umbraco.Automate.Core.StepTypes;
+using Umbraco.Cms.Core.Services;
 using Xunit;
 
 #pragma warning disable UMBRACOAI_DECISION
@@ -289,7 +292,7 @@ public class AskDecisionsActionTests
     #endregion
 
     private AskDecisionsAction CreateAction()
-        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskDecisionsAction>>());
+        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskDecisionsAction>>());
 
     private Task<ActionResult> RunAsync(AskDecisionsSettings settings)
         => CreateAction().ExecuteAsync(
@@ -326,6 +329,9 @@ public class AskDecisionsActionTests
             new ActionInfrastructure(CreateRoundTrippingModelResolver()),
             Mock.Of<IAIDecisionService>(),
             Mock.Of<IAIExperimentalFeatures>(),
+            Mock.Of<IMediaService>(),
+            Mock.Of<IAIUmbracoMediaResolver>(),
+            Mock.Of<IAutomationActionAuthorizer>(),
             Mock.Of<ILogger<AskDecisionsAction>>());
 
         var settings = JsonSerializer.Deserialize<Dictionary<string, object?>>(

@@ -19,8 +19,11 @@ using Moq;
 using Shouldly;
 using Umbraco.AI.Automate.Actions;
 using Umbraco.AI.Core.Decision;
+using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Settings;
 using Umbraco.Automate.Core.Actions;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Automate.Core.Security;
 using Umbraco.Automate.Core.Settings;
 using Xunit;
 
@@ -63,16 +66,16 @@ public class SavedDecisionStepsTests
     };
 
     private static AskYesNoDecisionAction CreateYesNo(Mock<IAIDecisionService> service)
-        => new(Infrastructure, service.Object, DecisionOn(), Mock.Of<ILogger<AskYesNoDecisionAction>>());
+        => new(Infrastructure, service.Object, DecisionOn(), Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskYesNoDecisionAction>>());
 
     private static AskChoiceDecisionAction CreateChoice(Mock<IAIDecisionService> service)
-        => new(Infrastructure, service.Object, DecisionOn(), Mock.Of<ILogger<AskChoiceDecisionAction>>());
+        => new(Infrastructure, service.Object, DecisionOn(), Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
     private static AskScoreDecisionAction CreateScore(Mock<IAIDecisionService> service)
-        => new(Infrastructure, service.Object, DecisionOn(), Mock.Of<ILogger<AskScoreDecisionAction>>());
+        => new(Infrastructure, service.Object, DecisionOn(), Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskScoreDecisionAction>>());
 
     private static AskDecisionsAction CreateDecisions(Mock<IAIDecisionService> service)
-        => new(Infrastructure, service.Object, DecisionOn(), Mock.Of<ILogger<AskDecisionsAction>>());
+        => new(Infrastructure, service.Object, DecisionOn(), Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskDecisionsAction>>());
 
     private static ActionContext Context(string alias, object settings) => new()
     {

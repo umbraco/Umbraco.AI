@@ -1,10 +1,16 @@
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Umbraco.AI.Automate.Helpers;
+using Umbraco.AI.Automate.Media;
 using Umbraco.AI.Core.Decision;
+using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Settings;
 using Umbraco.Automate.Core.Actions;
+using Umbraco.Automate.Core.Security;
+using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Services;
 
 #pragma warning disable UMBRACOAI_DECISION // Decision capability is experimental
 #pragma warning disable MEAI001 // M.E.AI's decision types are experimental
@@ -25,20 +31,50 @@ public sealed class AskScoreDecisionAction : ActionBase<AskScoreDecisionSettings
 
     private readonly IAIDecisionService _decisionService;
     private readonly IAIExperimentalFeatures _experimentalFeatures;
+    private readonly AIMediaAttachmentResolver _imageResolver;
     private readonly ILogger<AskScoreDecisionAction> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AskScoreDecisionAction"/> class.
     /// </summary>
+    [Obsolete("Use the constructor that accepts an IMediaService, IAIUmbracoMediaResolver and IAutomationActionAuthorizer so images can be sent. Will be removed in v21.")]
     public AskScoreDecisionAction(
         ActionInfrastructure infrastructure,
         IAIDecisionService decisionService,
         IAIExperimentalFeatures experimentalFeatures,
         ILogger<AskScoreDecisionAction> logger)
+        : this(
+            infrastructure,
+            decisionService,
+            experimentalFeatures,
+            StaticServiceProvider.Instance.GetRequiredService<IMediaService>(),
+            StaticServiceProvider.Instance.GetRequiredService<IAIUmbracoMediaResolver>(),
+            StaticServiceProvider.Instance.GetRequiredService<IAutomationActionAuthorizer>(),
+            logger)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AskScoreDecisionAction"/> class.
+    /// </summary>
+    /// <remarks>
+    /// Marked as the activation constructor so <c>ActivatorUtilities</c> doesn't find the
+    /// obsolete overload ambiguous.
+    /// </remarks>
+    [ActivatorUtilitiesConstructor]
+    public AskScoreDecisionAction(
+        ActionInfrastructure infrastructure,
+        IAIDecisionService decisionService,
+        IAIExperimentalFeatures experimentalFeatures,
+        IMediaService mediaService,
+        IAIUmbracoMediaResolver mediaResolver,
+        IAutomationActionAuthorizer authorizer,
+        ILogger<AskScoreDecisionAction> logger)
         : base(infrastructure)
     {
         _decisionService = decisionService;
         _experimentalFeatures = experimentalFeatures;
+        _imageResolver = new AIMediaAttachmentResolver(mediaService, mediaResolver, authorizer);
         _logger = logger;
     }
 
@@ -56,6 +92,13 @@ public sealed class AskScoreDecisionAction : ActionBase<AskScoreDecisionSettings
         }
 
         var settings = context.GetSettings<AskScoreDecisionSettings>();
+
+        // Images resolve before any provider call, so a bad reference fails the step up front.
+        var (images, imageFailure) = await _imageResolver.ResolveAsync(settings.Images, imagesOnly: true, cancellationToken);
+        if (imageFailure is not null)
+        {
+            return imageFailure;
+        }
 
         _logger.LogInformation(
             "Automation {AutomationId} / Run {RunId}: Asking score decision",
@@ -78,7 +121,7 @@ public sealed class AskScoreDecisionAction : ActionBase<AskScoreDecisionSettings
                         b.WithProfile(settings.ProfileId.Value);
                     }
                 },
-                request: new DecisionRequest([question]) { State = DecisionActionMapping.ToState(settings.Context) },
+                request: new DecisionRequest([question]) { State = DecisionActionMapping.ToState(settings.Context), Contents = [.. images] },
                 cancellationToken: cancellationToken);
 
             return response.GetAnswer(QuestionId) switch

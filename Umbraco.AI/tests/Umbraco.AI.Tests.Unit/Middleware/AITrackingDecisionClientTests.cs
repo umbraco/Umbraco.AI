@@ -2,9 +2,11 @@
 #pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Text.Json;
+
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+
 using Umbraco.AI.Core;
 using Umbraco.AI.Core.Analytics;
 using Umbraco.AI.Core.Analytics.Usage;
@@ -101,10 +103,10 @@ public class AITrackingDecisionClientTests
     }
 
     private static object? FirstQuestion(CapturedAudit captured)
-        => ((IEnumerable<object>)GetProperty(captured.Prompt?.Data, "Questions")!).Single();
+        => ((JsonElement)GetProperty(captured.Prompt?.Data, "Questions")!).EnumerateArray().Single();
 
     private static object? AnswerFor(CapturedAudit captured, string questionId)
-        => ((System.Collections.IDictionary)GetProperty(captured.Response?.Data, "Answers")!)[questionId];
+        => ((JsonElement)GetProperty(captured.Response?.Data, "Answers")!).GetProperty(questionId);
 
     [Fact]
     public async Task GetDecisionAsync_OnSuccess_QueuesCompleteAudit()
@@ -139,7 +141,7 @@ public class AITrackingDecisionClientTests
     {
         var captured = await TrackAsync(AnsweringSpam(), OneQuestion(SpamQuestion()));
 
-        ((JsonElement)GetProperty(captured.Prompt?.Data, "State")!).GetString().ShouldBe("text");
+        GetProperty(captured.Prompt?.Data, "State").ShouldBe("text");
     }
 
     [Fact]
@@ -172,7 +174,7 @@ public class AITrackingDecisionClientTests
                 State = JsonSerializer.SerializeToElement("text"),
             });
 
-        ((IEnumerable<object>)GetProperty(captured.Prompt?.Data, "Questions")!).Count().ShouldBe(2);
+        ((JsonElement)GetProperty(captured.Prompt?.Data, "Questions")!).GetArrayLength().ShouldBe(2);
     }
 
     [Fact]
@@ -284,7 +286,7 @@ public class AITrackingDecisionClientTests
     };
 
     private static object? FirstContent(CapturedAudit captured)
-        => ((IEnumerable<object>)GetProperty(captured.Prompt?.Data, "Contents")!).Single();
+        => ((JsonElement)GetProperty(captured.Prompt?.Data, "Contents")!).EnumerateArray().Single();
 
     [Fact]
     public async Task GetDecisionAsync_WithAnImage_RecordsItsMediaTypeInPromptData()
@@ -315,7 +317,7 @@ public class AITrackingDecisionClientTests
     {
         var captured = await TrackAsync(AnsweringSpam(), WithHeroImage());
 
-        JsonSerializer.Serialize(captured.Prompt!.Data).ShouldNotContain("data:image");
+        ((string)captured.Prompt!.Data!).ShouldNotContain("data:image");
     }
 
     [Fact]
@@ -324,7 +326,7 @@ public class AITrackingDecisionClientTests
         var captured = await TrackAsync(AnsweringSpam(), WithHeroImage());
 
         // 52 KB of zeros would be ~70 KB as base64; a summary is a few hundred bytes.
-        JsonSerializer.Serialize(captured.Prompt!.Data).Length.ShouldBeLessThan(2000);
+        ((string)captured.Prompt!.Data!).Length.ShouldBeLessThan(2000);
     }
 
     private static DecisionRequest WithUri(UriContent content) => new([SpamQuestion()])
@@ -346,7 +348,7 @@ public class AITrackingDecisionClientTests
     {
         var captured = await TrackAsync(AnsweringSpam(), WithUri(new UriContent(new Uri("https://cdn.example.com/hero.png?sig=SECRET-TOKEN"), "image/png")));
 
-        JsonSerializer.Serialize(captured.Prompt!.Data).ShouldNotContain("SECRET-TOKEN");
+        ((string)captured.Prompt!.Data!).ShouldNotContain("SECRET-TOKEN");
     }
 
     [Fact]
@@ -354,13 +356,67 @@ public class AITrackingDecisionClientTests
     {
         var captured = await TrackAsync(AnsweringSpam(), WithUri(new UriContent(new Uri("data:image/png;base64,SECRETPAYLOAD"), "image/png")));
 
-        JsonSerializer.Serialize(captured.Prompt!.Data).ShouldNotContain("SECRETPAYLOAD");
+        ((string)captured.Prompt!.Data!).ShouldNotContain("SECRETPAYLOAD");
     }
 
     [Fact]
     public async Task GetDecisionAsync_WithARelativeUri_DoesNotThrow()
     {
         await Should.NotThrowAsync(() => TrackAsync(AnsweringSpam(), WithUri(new UriContent(new Uri("media/hero.png", UriKind.Relative), "image/png"))));
+    }
+
+    // The audit pipeline ToString()s unknown objects, so the snapshots must be readable JSON text.
+
+    [Fact]
+    public async Task GetDecisionAsync_HandsThePromptToTheAuditAsJsonText()
+    {
+        var captured = await TrackAsync(AnsweringSpam(), WithHeroImage());
+
+        var json = captured.Prompt!.Data.ShouldBeOfType<string>();
+
+        json.ShouldSatisfyAllConditions(
+            () => json.ShouldContain("\"id\":\"q\""),
+            () => json.ShouldContain("\"mediaType\":\"image/png\""),
+            () => json.ShouldContain("\"name\":\"hero.png\""));
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_HandsTheAnswersToTheAuditAsJsonText()
+    {
+        var unanswered = new UnansweredDecisionAnswer("q", DecisionKind.Binary) { Reason = DecisionUnansweredReason.Refusal };
+
+        var captured = await TrackAsync(Answering(unanswered), OneQuestion(SpamQuestion()));
+
+        var json = captured.Response!.Data.ShouldBeOfType<string>();
+
+        json.ShouldSatisfyAllConditions(
+            () => json.ShouldContain("\"q\":{"),
+            () => json.ShouldContain("\"unanswered\":true"),
+            () => json.ShouldContain("\"reason\":\"refusal\""));
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_WhenTheInnerClientThrows_StillHasTheJsonPromptSnapshot()
+    {
+        var captured = CaptureFailedAudit();
+        var client = new AITrackingDecisionClient(new FakeDecisionClient(_ => throw new InvalidOperationException("boom")), CreateTracker());
+
+        await Should.ThrowAsync<InvalidOperationException>(() => client.GetDecisionAsync(OneQuestion(SpamQuestion())));
+
+        captured.Prompt!.Data.ShouldBeOfType<string>().ShouldContain("\"id\":\"q\"");
+    }
+
+    private CapturedAudit CaptureFailedAudit()
+    {
+        var captured = new CapturedAudit();
+
+        _auditLogServiceMock
+            .Setup(x => x.QueueRecordAuditLogFailureAsync(
+                It.IsAny<AIAuditLog>(), It.IsAny<AIAuditPrompt?>(), It.IsAny<Exception>(), It.IsAny<CancellationToken>()))
+            .Callback<AIAuditLog, AIAuditPrompt?, Exception, CancellationToken>((_, p, _, _) => captured.Prompt = p)
+            .Returns(ValueTask.CompletedTask);
+
+        return captured;
     }
 
     private AIOperationTracker CreateTracker() => new(
@@ -390,8 +446,27 @@ public class AITrackingDecisionClientTests
         return captured;
     }
 
-    /// <summary>Reads a public property off an anonymous <c>BuildPromptData</c>/<c>BuildResponseData</c> object.</summary>
-    private static object? GetProperty(object? data, string propertyName) => data?.GetType().GetProperty(propertyName)?.GetValue(data);
+    /// <summary>Reads a property off the JSON <c>BuildPromptData</c>/<c>BuildResponseData</c> snapshot.</summary>
+    private static object? GetProperty(object? data, string propertyName)
+    {
+        // The audit data is a JSON string (the audit pipeline would otherwise ToString() it); camelCase names.
+        var element = data is JsonElement e ? e : JsonDocument.Parse((string)data!).RootElement;
+        var name = char.ToLowerInvariant(propertyName[0]) + propertyName[1..];
+        if (!element.TryGetProperty(name, out var value))
+        {
+            return null;
+        }
+
+        return value.ValueKind switch
+        {
+            JsonValueKind.String => value.GetString(),
+            JsonValueKind.True => true,
+            JsonValueKind.False => false,
+            JsonValueKind.Number => value.TryGetInt32(out var i) ? i : value.GetDouble(),
+            JsonValueKind.Null => null,
+            _ => value.Clone(),
+        };
+    }
 
     private sealed class CapturedAudit
     {

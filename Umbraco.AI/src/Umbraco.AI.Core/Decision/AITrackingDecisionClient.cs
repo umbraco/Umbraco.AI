@@ -1,4 +1,8 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Observability;
 
@@ -15,6 +19,14 @@ namespace Umbraco.AI.Core.Decision;
 /// </summary>
 internal sealed class AITrackingDecisionClient : DelegatingDecisionClient
 {
+    // The audit pipeline stringifies unknown objects with ToString(), so the snapshots are handed over
+    // as readable JSON instead.
+    private static readonly JsonSerializerOptions s_jsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
     private readonly IAIOperationTracker _tracker;
 
     public AITrackingDecisionClient(IDecisionClient innerClient, IAIOperationTracker tracker)
@@ -55,15 +67,17 @@ internal sealed class AITrackingDecisionClient : DelegatingDecisionClient
     };
 
     /// <summary>
-    /// Builds a descriptive prompt data object for audit logging: the shared state plus one entry per
+    /// Builds a descriptive prompt data JSON string for audit logging: the shared state plus one entry per
     /// question (id, kind, instructions, and the kind's own descriptions/candidates/levels).
     /// </summary>
-    private static object BuildPromptData(DecisionRequest request) => new
-    {
-        request.State,
-        Contents = request.Contents?.Select(BuildContentSummary).ToList() ?? [],
-        Questions = request.Questions.Select(BuildQuestionSnapshot).ToList(),
-    };
+    private static string BuildPromptData(DecisionRequest request) => JsonSerializer.Serialize(
+        new
+        {
+            request.State,
+            Contents = request.Contents?.Select(BuildContentSummary).ToList() ?? [],
+            Questions = request.Questions.Select(BuildQuestionSnapshot).ToList(),
+        },
+        s_jsonOptions);
 
     /// <summary>
     /// Summarizes a request content item as its media type, name and byte size — never its data, which
@@ -118,13 +132,15 @@ internal sealed class AITrackingDecisionClient : DelegatingDecisionClient
     }
 
     /// <summary>
-    /// Builds a descriptive response data object for audit logging: one answer per question id.
+    /// Builds a descriptive response data JSON string for audit logging: one answer per question id.
     /// </summary>
-    private static object BuildResponseData(DecisionResponse response) => new
-    {
-        response.ModelId,
-        Answers = response.Answers.ToDictionary(a => a.QuestionId, BuildAnswerSnapshot),
-    };
+    private static string BuildResponseData(DecisionResponse response) => JsonSerializer.Serialize(
+        new
+        {
+            response.ModelId,
+            Answers = response.Answers.ToDictionary(a => a.QuestionId, BuildAnswerSnapshot),
+        },
+        s_jsonOptions);
 
     private static object BuildAnswerSnapshot(DecisionAnswer answer)
     {

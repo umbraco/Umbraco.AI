@@ -241,7 +241,7 @@ clean before the build starts.
   Acceptance: draft PR on `v17/dev` with build and tests green.
   depends-on: T28. parallel-group: C
 
-- [ ] **T30** - story: MT14 (AC1). Port to `v19/dev` with `change-backport`, same migration id.
+- [x] **T30** - story: MT14 (AC1). Port to `v19/dev` with `change-backport`, same migration id.
   Acceptance: draft PR on `v19/dev` with build and tests green.
   depends-on: T28. parallel-group: C
 

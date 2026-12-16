@@ -18,7 +18,7 @@ builds.
 
 ## Core
 
-- [ ] **T2** - story: DEC-1 (AC1-AC7), DEC-2 (AC1-AC7), DEC-3 (AC1, AC3-AC8), DEC-8 (AC1,
+- [x] **T2** - story: DEC-1 (AC1-AC7), DEC-2 (AC1-AC7), DEC-3 (AC1, AC3-AC8), DEC-8 (AC1,
   AC2). Swap Core onto M.E.AI's decision types, per ARCHITECTURE "Decisions" and "What
   changes → Core":
   - Delete `IAIDecisionClient`, `AIDecisionRequest`, `AIDecisionResponse(<T>)`,

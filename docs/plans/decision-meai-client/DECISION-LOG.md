@@ -58,3 +58,6 @@
 - **Unreadable media is an authentication error** for Decision actions too, as Run AI Agent
   reports it. Found while writing specs: SPEC R15 said validation, which would have made the
   shared resolver behave two ways. DEC-11 now splits missing (AC4) from unreadable (AC5).
+- **16-12-2026** Three BadDecisionQuestionsTests message specs (DEC-2 AC3, AC5, AC6) assert M.E.AI's own wording since its constructors throw before our validator; exception type and no-provider-call unchanged (feature-build, task T2, agent)
+- **16-12-2026** Deleted AskTypedDecision*Tests and dropped impossible-shape answer cases; M.E.AI closed hierarchy cannot represent them (feature-build, task T2, agent)
+- **16-12-2026** Guardrail/grader treat unanswered/wrong-kind via InvalidOperationException into existing error path; T5 refines (feature-build, task T2, agent)

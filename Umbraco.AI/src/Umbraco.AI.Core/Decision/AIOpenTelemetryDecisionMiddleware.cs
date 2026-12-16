@@ -70,6 +70,7 @@ public sealed class AIOpenTelemetryDecisionMiddleware : IAIDecisionMiddleware
             activity.SetTag("gen_ai.operation.name", "decision");
             AITraceTags.Apply(activity);
             activity.SetTag("gen_ai.decision.question_count", request.Questions.Count);
+            activity.SetTag("gen_ai.decision.content_count", request.Contents?.Count ?? 0);
 
             // Distinct kinds, in question order, comma-joined (e.g. "binary,score") — not one tag per
             // question, since gen_ai.response.confidence (per-answer, and binary has none) is dropped

@@ -61,8 +61,29 @@ internal sealed class AITrackingDecisionClient : DelegatingDecisionClient
     private static object BuildPromptData(DecisionRequest request) => new
     {
         request.State,
+        Contents = request.Contents?.Select(BuildContentSummary).ToList() ?? [],
         Questions = request.Questions.Select(BuildQuestionSnapshot).ToList(),
     };
+
+    /// <summary>
+    /// Summarizes a request content item as its media type, name and byte size — never its data, which
+    /// would bloat the audit log with image bytes.
+    /// </summary>
+    private static object BuildContentSummary(AIContent content) => content switch
+    {
+        DataContent data => new { data.MediaType, data.Name, Size = (int?)data.Data.Length },
+        UriContent uri => new { uri.MediaType, Name = UriFileName(uri.Uri), Size = (int?)null },
+        _ => new { MediaType = (string?)null, Name = (string?)content.GetType().Name, Size = (int?)null },
+    };
+
+    /// <summary>
+    /// The file name of an http(s) URI's path, or null for anything else — a data: URI carries its payload
+    /// in the path and a relative URI has no <see cref="Uri.AbsolutePath"/>. The query string is never read.
+    /// </summary>
+    private static string? UriFileName(Uri uri)
+        => uri.IsAbsoluteUri && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? Path.GetFileName(uri.AbsolutePath)
+            : null;
 
     private static object BuildQuestionSnapshot(DecisionQuestion question)
     {

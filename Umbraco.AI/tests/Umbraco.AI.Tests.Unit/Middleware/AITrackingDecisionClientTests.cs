@@ -275,6 +275,94 @@ public class AITrackingDecisionClientTests
         captured.Response!.Usage!.OutputTokenCount.ShouldBe(0);
     }
 
+    // DEC-5 AC4: images are summarized (media type, name, size), never stored.
+
+    private static DecisionRequest WithHeroImage() => new([SpamQuestion()])
+    {
+        State = JsonSerializer.SerializeToElement("text"),
+        Contents = [new DataContent(new byte[52 * 1024], "image/png") { Name = "hero.png" }],
+    };
+
+    private static object? FirstContent(CapturedAudit captured)
+        => ((IEnumerable<object>)GetProperty(captured.Prompt?.Data, "Contents")!).Single();
+
+    [Fact]
+    public async Task GetDecisionAsync_WithAnImage_RecordsItsMediaTypeInPromptData()
+    {
+        var captured = await TrackAsync(AnsweringSpam(), WithHeroImage());
+
+        GetProperty(FirstContent(captured), "MediaType").ShouldBe("image/png");
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_WithAnImage_RecordsItsNameInPromptData()
+    {
+        var captured = await TrackAsync(AnsweringSpam(), WithHeroImage());
+
+        GetProperty(FirstContent(captured), "Name").ShouldBe("hero.png");
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_WithAnImage_RecordsItsSizeInBytesInPromptData()
+    {
+        var captured = await TrackAsync(AnsweringSpam(), WithHeroImage());
+
+        GetProperty(FirstContent(captured), "Size").ShouldBe(52 * 1024);
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_WithAnImage_HoldsNoImageDataInPromptData()
+    {
+        var captured = await TrackAsync(AnsweringSpam(), WithHeroImage());
+
+        JsonSerializer.Serialize(captured.Prompt!.Data).ShouldNotContain("data:image");
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_WithAnImage_PromptDataStaysSmall()
+    {
+        var captured = await TrackAsync(AnsweringSpam(), WithHeroImage());
+
+        // 52 KB of zeros would be ~70 KB as base64; a summary is a few hundred bytes.
+        JsonSerializer.Serialize(captured.Prompt!.Data).Length.ShouldBeLessThan(2000);
+    }
+
+    private static DecisionRequest WithUri(UriContent content) => new([SpamQuestion()])
+    {
+        State = JsonSerializer.SerializeToElement("text"),
+        Contents = [content],
+    };
+
+    [Fact]
+    public async Task GetDecisionAsync_WithAnHttpsUri_RecordsItsFileNameInPromptData()
+    {
+        var captured = await TrackAsync(AnsweringSpam(), WithUri(new UriContent(new Uri("https://cdn.example.com/media/hero.png"), "image/png")));
+
+        GetProperty(FirstContent(captured), "Name").ShouldBe("hero.png");
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_WithASasStyleUri_HoldsNoQueryTokenInPromptData()
+    {
+        var captured = await TrackAsync(AnsweringSpam(), WithUri(new UriContent(new Uri("https://cdn.example.com/hero.png?sig=SECRET-TOKEN"), "image/png")));
+
+        JsonSerializer.Serialize(captured.Prompt!.Data).ShouldNotContain("SECRET-TOKEN");
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_WithADataUri_HoldsNoPayloadInPromptData()
+    {
+        var captured = await TrackAsync(AnsweringSpam(), WithUri(new UriContent(new Uri("data:image/png;base64,SECRETPAYLOAD"), "image/png")));
+
+        JsonSerializer.Serialize(captured.Prompt!.Data).ShouldNotContain("SECRETPAYLOAD");
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_WithARelativeUri_DoesNotThrow()
+    {
+        await Should.NotThrowAsync(() => TrackAsync(AnsweringSpam(), WithUri(new UriContent(new Uri("media/hero.png", UriKind.Relative), "image/png"))));
+    }
+
     private AIOperationTracker CreateTracker() => new(
         _contextAccessorMock.Object,
         TestOperationRecorders.Default(_auditLogServiceMock.Object, _auditLogFactoryMock.Object, _auditLogOptionsMock.Object, _usageRecordingServiceMock.Object, _usageRecordFactoryMock.Object, _analyticsOptionsMock.Object),

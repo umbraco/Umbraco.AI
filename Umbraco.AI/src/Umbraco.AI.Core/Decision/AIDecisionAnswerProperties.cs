@@ -1,4 +1,6 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+
 using Microsoft.Extensions.AI;
 
 #pragma warning disable MEAI001 // M.E.AI's decision types are experimental
@@ -8,6 +10,7 @@ namespace Umbraco.AI.Core.Decision;
 /// <summary>
 /// Well-known keys in a <see cref="Microsoft.Extensions.AI.DecisionAnswer.AdditionalProperties"/> bag.
 /// </summary>
+[Experimental(AIDecisionDiagnostics.DiagnosticId)]
 public static class AIDecisionAnswerProperties
 {
     /// <summary>

@@ -220,7 +220,7 @@ clean before the build starts.
 
 ## End to end
 
-- [ ] **T27** - **wire: a Media resource from upload to answer.** story: MT1 (AC2), MT2 (AC2),
+- [x] **T27** - **wire: a Media resource from upload to answer.** story: MT1 (AC2), MT2 (AC2),
   MT5 (AC3), MT6 (AC3). On the demo site with Anthropic: add a 40-page PDF as an On-Demand Media
   resource, ask a question only page 30 answers, replace the file and ask again, then set a
   large resource to Always.

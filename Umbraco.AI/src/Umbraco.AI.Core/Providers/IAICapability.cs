@@ -496,7 +496,14 @@ public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityB
 
         // Enforces this capability's own per-model declaration, so what the editor is told and what the
         // request carries cannot disagree. See DeclaredSettingsChatClient.
-        return new DeclaredSettingsChatClient(inner, this, modelId ?? DefaultModelId, Logger);
+        var boundModelId = modelId ?? DefaultModelId;
+
+        // Input declaration (e.g. PDF) is enforced beneath the settings filter; see DeclaredInputChatClient.
+        return new DeclaredSettingsChatClient(
+            new DeclaredInputChatClient(inner, this, boundModelId, Logger),
+            this,
+            boundModelId,
+            Logger);
     }
 }
 
@@ -556,7 +563,14 @@ public abstract class AIChatCapabilityBase<TSettings>(IAIProvider provider) : AI
     {
         var inner = await CreateClientAsync(settings, modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsChatClient(inner, this, modelId ?? DefaultModelId, Logger);
+        var boundModelId = modelId ?? DefaultModelId;
+
+        // Input declaration (e.g. PDF) is enforced beneath the settings filter; see DeclaredInputChatClient.
+        return new DeclaredSettingsChatClient(
+            new DeclaredInputChatClient(inner, this, boundModelId, Logger),
+            this,
+            boundModelId,
+            Logger);
     }
 }
 

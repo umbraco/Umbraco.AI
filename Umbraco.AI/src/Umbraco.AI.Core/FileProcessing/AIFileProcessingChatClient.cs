@@ -120,6 +120,13 @@ internal sealed class AIFileProcessingChatClient : DelegatingChatClient
                     }
                 }
 
+                // A PDF is left for DeclaredInputChatClient, which knows whether the model reads it natively.
+                if (string.Equals(dataContent.MediaType, "application/pdf", StringComparison.OrdinalIgnoreCase))
+                {
+                    processedContents.Add(content);
+                    continue;
+                }
+
                 var effectiveMimeType = dataContent.MediaType;
                 var handler = await FindHandlerAsync(effectiveMimeType, cancellationToken);
 
@@ -158,11 +165,7 @@ internal sealed class AIFileProcessingChatClient : DelegatingChatClient
                     ? $"[File: {filename}]\n"
                     : string.Empty;
 
-                var text = processingResult.Content;
-                if (text.Length > AIFileProcessingConstants.MaxExtractedCharacters)
-                {
-                    text = text[..AIFileProcessingConstants.MaxExtractedCharacters] + AIFileProcessingConstants.TruncationNote;
-                }
+                var text = AIFileProcessingText.TruncateForChat(processingResult.Content);
 
                 processedContents.Add(new TextContent($"{label}{text}"));
             }

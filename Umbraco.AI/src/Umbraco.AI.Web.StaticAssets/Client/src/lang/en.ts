@@ -145,6 +145,23 @@ export default {
         noContextsAvailable: "No AI contexts available. Create one in the AI section.",
         deleteConfirm: "Are you sure you want to delete this context?",
         bulkDeleteConfirm: (count: number) => `Are you sure you want to delete ${count} context(s)?`,
+        sizeLabel: "Size",
+        sizeDescription: "How much text the AI gets from this resource.",
+        sizeMeasuring: "Measuring…",
+        sizeWords: (count: number) => `About ${count.toLocaleString()} ${count === 1 ? "word" : "words"}`,
+        sizePickFile: "Pick a file to see its size",
+        sizeUnknown: "Size unknown",
+        sizeUnavailable: "You can't read this file",
+        sizeTooLarge: "Too large to read (over 50 MB)",
+        sizeEmpty: "No text found",
+        sizeUnsupported: "Can't read text from this file",
+        descriptionRequiredHelp:
+            "Required for On-Demand resources. It is all the AI sees when deciding whether to read this.",
+        descriptionRequiredError: "Add a description so the AI knows when to read this.",
+        alwaysTooBigWords: (words: number) =>
+            `Too big to send with every request. The AI gets the first ${words.toLocaleString()} ${words === 1 ? "word" : "words"} and reads the rest when it needs it. Choose On-Demand to send none of it until needed.`,
+        alwaysTooBigCharacters: (characters: number) =>
+            `Too big to send with every request. The AI gets the first ${characters.toLocaleString()} characters and reads the rest when it needs it. Choose On-Demand to send none of it until needed.`,
     },
     uaiKnowledgeSet: {
         label: "Knowledge Sets",

@@ -20,6 +20,7 @@ public class SharedLookupAuthorizationTests
         typeof(AllContextController),
         typeof(AllContextResourceTypeController),
         typeof(ByIdContextResourceTypeController),
+        typeof(MeasureContextResourceTypeController),
         typeof(AllProfileController),
     };
 

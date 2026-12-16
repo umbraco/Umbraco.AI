@@ -1,3 +1,5 @@
+using Microsoft.Extensions.Options;
+
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 
@@ -6,7 +8,7 @@ namespace Umbraco.AI.Tests.Unit.Contexts;
 public class AIContextProcessorTests
 {
     private static AIContextProcessor CreateProcessor()
-        => new(new AIContextResourceTypeCollection(() => []));
+        => new(new AIContextResourceTypeCollection(() => []), Options.Create(new AIContextOptions()));
 
     private static AIResolvedResource OnDemand(string name, string contextName, string? contextDescription = null, string? description = null)
         => new()

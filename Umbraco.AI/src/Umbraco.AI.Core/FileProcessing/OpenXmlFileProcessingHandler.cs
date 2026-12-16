@@ -49,13 +49,7 @@ internal sealed class OpenXmlFileProcessingHandler : IAIFileProcessingHandler
             _ => string.Empty,
         };
 
-        var wasTruncated = content.Length > AIFileProcessingConstants.MaxExtractedCharacters;
-        if (wasTruncated)
-        {
-            content = content[..AIFileProcessingConstants.MaxExtractedCharacters] + "\n\n[Content truncated due to size limits]";
-        }
-
-        return Task.FromResult(new AIFileProcessingResult(content, wasTruncated));
+        return Task.FromResult(new AIFileProcessingResult(content, WasTruncated: false));
     }
 
     private static string ExtractDocx(Stream stream)

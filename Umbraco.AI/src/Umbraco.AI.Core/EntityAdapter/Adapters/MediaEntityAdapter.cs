@@ -1,6 +1,8 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.Extensions.Logging;
-using Umbraco.AI.Core.FileProcessing;
+using Microsoft.Extensions.Options;
+
+using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Media;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
@@ -18,9 +20,9 @@ internal sealed class MediaEntityAdapter : AIEntityAdapterBase
     private readonly IMediaTypeService _mediaTypeService;
     private readonly IPublishedContentTypeCache _publishedContentTypeCache;
     private readonly IPropertyEditorSchemaService _propertyEditorSchemaService;
-    private readonly IAIUmbracoMediaResolver _mediaResolver;
-    private readonly AIFileProcessingHandlerCollection _fileProcessingHandlers;
+    private readonly IAIMediaTextService _mediaTextService;
     private readonly IHttpContextAccessor _httpContextAccessor;
+    private readonly AIContextOptions _options;
     private readonly ILogger<MediaEntityAdapter> _logger;
 
     /// <summary>
@@ -30,17 +32,17 @@ internal sealed class MediaEntityAdapter : AIEntityAdapterBase
         IMediaTypeService mediaTypeService,
         IPublishedContentTypeCache publishedContentTypeCache,
         IPropertyEditorSchemaService propertyEditorSchemaService,
-        IAIUmbracoMediaResolver mediaResolver,
-        AIFileProcessingHandlerCollection fileProcessingHandlers,
+        IAIMediaTextService mediaTextService,
         IHttpContextAccessor httpContextAccessor,
+        IOptions<AIContextOptions> options,
         ILogger<MediaEntityAdapter> logger)
     {
         _mediaTypeService = mediaTypeService;
         _publishedContentTypeCache = publishedContentTypeCache;
         _propertyEditorSchemaService = propertyEditorSchemaService;
-        _mediaResolver = mediaResolver;
-        _fileProcessingHandlers = fileProcessingHandlers;
+        _mediaTextService = mediaTextService;
         _httpContextAccessor = httpContextAccessor;
+        _options = options.Value;
         _logger = logger;
     }
 
@@ -57,20 +59,18 @@ internal sealed class MediaEntityAdapter : AIEntityAdapterBase
     public override bool HasSubTypes => true;
 
     /// <summary>
-    /// Formats a media entity for LLM consumption, appending extracted file text when the
-    /// underlying file is a supported format — reusing the same file-processing handler
-    /// pipeline that already services chat attachments (see
-    /// <c>Umbraco.AI.Core.FileProcessing.AIFileProcessingChatClient</c>). Falls back to the
-    /// metadata-only format when the media can't be resolved or no handler matches its MIME type.
+    /// Formats a media entity for LLM consumption, appending the text of its file when one can be
+    /// read, taken from <see cref="IAIMediaTextService"/> (which reuses stored text until the file
+    /// changes). The text is cut at <see cref="AIContextOptions.InjectedResourceMaxCharacters"/>.
+    /// Falls back to the metadata-only format when there is no text or it can't be read.
     /// </summary>
     /// <remarks>
-    /// The file-processing handler pipeline is async end-to-end (handler eligibility can depend
-    /// on runtime state, and processing may involve genuine I/O). <see cref="IAIEntityAdapter.FormatForLlm"/>
-    /// is sync, and this is the one adapter that needs to reach that pipeline, so the async calls
-    /// are blocked on here rather than threading an async overload through every runtime-context
-    /// call site. Safe in this host: ASP.NET Core / Kestrel requests don't run under a capturing
-    /// <see cref="SynchronizationContext"/>, so this can't deadlock — it just occupies a thread
-    /// pool thread for the duration of the file read/extraction.
+    /// <see cref="IAIMediaTextService"/> is async, but <see cref="IAIEntityAdapter.FormatForLlm"/>
+    /// is sync and this is the one adapter that needs it, so the call is blocked on here rather than
+    /// threading an async overload through every runtime-context call site. Safe in this host:
+    /// ASP.NET Core / Kestrel requests don't run under a capturing <see cref="SynchronizationContext"/>,
+    /// so this can't deadlock; it occupies a thread pool thread while a file that has no stored text
+    /// is read. Audio is never transcribed: the text service reports audio as unsupported.
     /// </remarks>
     public override string FormatForLlm(AISerializedEntity entity)
     {
@@ -82,73 +82,43 @@ internal sealed class MediaEntityAdapter : AIEntityAdapterBase
             _propertyEditorSchemaService,
             PublishedItemType.Media);
 
-        // This whole extraction path is only exercised by the interactive Copilot chat today (a live
-        // HTTP request), which is what makes blocking on the async calls below safe — but the runtime
-        // context contributor pipeline that calls in here is explicitly built to also run detached
-        // from any request (AIRuntimeContextScopeProvider holds the context per async flow, see also
-        // AIAgentExecutionOptions.ContextItems' "headless execution" use case for callers such as
-        // Umbraco.Automate). If a serialized media entity is ever supplied that way, there is no
-        // request pipeline underneath to absorb the blocked thread — for Automate specifically that
-        // thread belongs to OutboxDispatcher's single-message dispatch loop, so blocking it would
-        // stall every other pending automation for the duration of the file read, not just cost a
-        // thread pool thread. Bail out to the metadata-only baseline in that case rather than block.
-        if (_httpContextAccessor.HttpContext is null)
-        {
-            return baseline;
-        }
-
-        // Determine the file's real MIME type — sourced from the media node's actual umbracoFile
-        // property, not the (editable, unreliable) display name — so the handler check below
-        // costs no I/O beyond a single media-service lookup. This call is sync all the way down
-        // (no file read), so no blocking is needed here.
-        var mediaType = _mediaResolver.GetMediaType(entity.Unique);
-        if (mediaType is null || mediaType.StartsWith("audio/", StringComparison.OrdinalIgnoreCase))
-        {
-            // No recognized type, or an audio type — audio transcription is a paid, per-turn
-            // side effect this always-on context path must never trigger. Only resolve the file
-            // at all once we know a text-extraction handler actually wants it.
-            return baseline;
-        }
-
-        IAIFileProcessingHandler? handler = null;
-        foreach (var candidate in _fileProcessingHandlers)
-        {
-            if (candidate.CanHandleAsync(mediaType).GetAwaiter().GetResult())
-            {
-                handler = candidate;
-                break;
-            }
-        }
-
-        if (handler is null)
+        // The runtime context pipeline that calls in here can also run detached from any request
+        // (for example Umbraco.Automate's headless runs), where blocking would stall a dispatch loop
+        // rather than cost one request thread. Return the metadata-only baseline in that case.
+        if (_httpContextAccessor.HttpContext is null || !Guid.TryParse(entity.Unique, out var mediaKey))
         {
             return baseline;
         }
 
         try
         {
-            var media = _mediaResolver.ResolveAsync(entity.Unique).GetAwaiter().GetResult();
-            if (media is null)
+            var mediaText = _mediaTextService.GetMediaTextAsync(mediaKey).GetAwaiter().GetResult();
+            if (mediaText.Status != AIMediaTextStatus.Extracted || string.IsNullOrWhiteSpace(mediaText.Text))
             {
                 return baseline;
             }
 
-            var result = handler.ProcessAsync(media.Data, media.MediaType, entity.Name).GetAwaiter().GetResult();
-            if (string.IsNullOrWhiteSpace(result.Content))
-            {
-                return baseline;
-            }
-
-            return $"{baseline}\n\n### File Content\n\n{result.Content}";
+            return $"{baseline}\n\n### File Content\n\n{CutText(mediaText.Text)}";
         }
         catch (Exception ex)
         {
-            // This context path is always-on and repeats on every turn while this media item
-            // stays the active Copilot context — unlike deliberate chat attachments, a corrupted
-            // or malformed file here must not fail the whole request more than once per file.
-            _logger.LogWarning(ex, "Failed to extract file content for media entity {EntityUnique}; falling back to metadata-only context", entity.Unique);
+            // Always-on path that repeats every turn while this media item is the active context:
+            // a bad file must not fail the request.
+            _logger.LogWarning(ex, "Failed to read file text for media entity {EntityUnique}; falling back to metadata-only context", entity.Unique);
             return baseline;
         }
+    }
+
+    private string CutText(string text)
+    {
+        if (AIInjectedTextCut.GetCutLength(text, _options.InjectedResourceMaxCharacters) is not { } cutLength)
+        {
+            return text;
+        }
+
+        return text[..cutLength]
+            + Environment.NewLine
+            + $"[Showing the first {cutLength} of {text.Length} characters.]";
     }
 
     /// <inheritdoc />

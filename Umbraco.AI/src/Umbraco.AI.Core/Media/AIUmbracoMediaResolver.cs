@@ -1,9 +1,12 @@
 using System.Text.Json;
+
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
+
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Services;
+
 using CmsConstants = Umbraco.Cms.Core.Constants;
 
 namespace Umbraco.AI.Core.Media;
@@ -121,7 +124,7 @@ internal sealed class AIUmbracoMediaResolver : IAIUmbracoMediaResolver
             {
                 var media = _mediaService.GetById(mediaKey.Value);
                 var umbracoFile = media?.GetValue<string>("umbracoFile");
-                resolvedPath = string.IsNullOrEmpty(umbracoFile) ? null : ExtractFilePathFromUmbracoFileValue(umbracoFile);
+                resolvedPath = string.IsNullOrEmpty(umbracoFile) ? null : AIUmbracoFileValue.ExtractFilePath(umbracoFile);
             }
             else
             {
@@ -292,7 +295,7 @@ internal sealed class AIUmbracoMediaResolver : IAIUmbracoMediaResolver
             return null;
         }
 
-        var filePath = ExtractFilePathFromUmbracoFileValue(umbracoFile);
+        var filePath = AIUmbracoFileValue.ExtractFilePath(umbracoFile);
 
         if (string.IsNullOrEmpty(filePath))
         {
@@ -306,25 +309,6 @@ internal sealed class AIUmbracoMediaResolver : IAIUmbracoMediaResolver
             MediaType = content.MediaType,
             MediaKey = mediaKey,
         };
-    }
-
-    private static string? ExtractFilePathFromUmbracoFileValue(string umbracoFile)
-    {
-        // umbracoFile might be JSON (image cropper) or plain path
-        if (umbracoFile.StartsWith('{'))
-        {
-            try
-            {
-                using var doc = JsonDocument.Parse(umbracoFile);
-                return doc.RootElement.TryGetProperty("src", out var srcProp) ? srcProp.GetString() : null;
-            }
-            catch (JsonException)
-            {
-                return umbracoFile;
-            }
-        }
-
-        return umbracoFile;
     }
 
     private AIMediaContent? LoadFromPath(string filePath)

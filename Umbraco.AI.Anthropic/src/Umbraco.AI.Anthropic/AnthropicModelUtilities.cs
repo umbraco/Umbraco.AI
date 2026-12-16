@@ -48,6 +48,33 @@ internal static class AnthropicModelUtilities
         => level.Trim().ToLowerInvariant() is "low" or "medium" or "high";
 
     /// <summary>
+    /// Claude families that read PDF documents natively: Claude 3.5 and 3.7 Sonnet and Haiku, and every
+    /// family from Claude 4 onwards (Opus, Sonnet, Haiku).
+    /// </summary>
+    /// <remarks>
+    /// Only the fallback: the models endpoint reports <c>capabilities.pdf_input</c>, which the capability
+    /// reads first. This applies to a model the API said nothing about, and it fails safe: an unrecognised
+    /// model is treated as undeclared, so its PDFs are converted to text rather than sent in a form the
+    /// model might reject.
+    /// </remarks>
+    private static readonly Regex[] PdfInputModelPatterns =
+    [
+        // Claude 3.5 and 3.7 -- e.g. claude-3-5-sonnet-20241022, claude-3-7-sonnet-20250219.
+        new(@"^claude-3-[57]-", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+
+        // Claude 4 onwards -- e.g. claude-sonnet-4-6, claude-opus-4-8, claude-haiku-4-5-20251001.
+        new(@"^claude-(opus|sonnet|haiku)-\d", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+    ];
+
+    /// <summary>
+    /// Whether a Claude model reads PDF documents natively.
+    /// </summary>
+    /// <param name="modelId">The model ID, or <c>null</c> if no model has been resolved.</param>
+    public static bool SupportsPdfInput(string? modelId)
+        => !string.IsNullOrWhiteSpace(modelId)
+           && PdfInputModelPatterns.Any(p => p.IsMatch(modelId));
+
+    /// <summary>
     /// Formats a Claude model ID into a human-readable display name.
     /// </summary>
     /// <param name="modelId">The model ID (e.g., "claude-3-5-sonnet-20241022", "claude-sonnet-4-20250514").</param>

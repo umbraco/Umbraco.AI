@@ -148,6 +148,44 @@ public class AnthropicModelCapabilityTests
         provider.TryGetModelCapability("never-fetched-model").ShouldBeNull();
     }
 
+    [Fact]
+    public async Task GetInputSupport_ApiReportsPdfInput_DeclaresPdfTrueEvenWhenTheIdIsUnrecognised()
+    {
+        // Arrange — an ID the fallback predicate knows nothing about
+        var (provider, settings, _) = CreateProvider("""
+            { "data": [ { "type": "model", "id": "claude-mystery-9", "display_name": "Mystery", "created_at": "2026-06-09T00:00:00Z",
+                          "max_input_tokens": 1, "max_tokens": 1,
+                          "capabilities": { "pdf_input": { "supported": true } } } ],
+              "has_more": false }
+            """);
+        await provider.GetAvailableModelsAsync(settings);
+
+        // Act
+        var support = new AnthropicChatCapability(provider, logger: null).GetInputSupport("claude-mystery-9");
+
+        // Assert
+        support.Pdf.ShouldBe(true);
+    }
+
+    [Fact]
+    public async Task GetInputSupport_ApiReportsNoPdfInput_DoesNotDeclarePdfEvenWhenTheIdMatches()
+    {
+        // Arrange — an ID the fallback predicate would accept, but the API says the model reads no PDFs
+        var (provider, settings, _) = CreateProvider("""
+            { "data": [ { "type": "model", "id": "claude-sonnet-4-6", "display_name": "Sonnet", "created_at": "2026-02-04T00:00:00Z",
+                          "max_input_tokens": 1, "max_tokens": 1,
+                          "capabilities": { "pdf_input": { "supported": false } } } ],
+              "has_more": false }
+            """);
+        await provider.GetAvailableModelsAsync(settings);
+
+        // Act
+        var support = new AnthropicChatCapability(provider, logger: null).GetInputSupport("claude-sonnet-4-6");
+
+        // Assert — the API's word wins over the ID guess
+        support.Pdf.ShouldBeNull();
+    }
+
     private static (AnthropicProvider Provider, AnthropicProviderSettings Settings, StubHttpMessageHandler Handler)
         CreateProvider(params string[] responses)
     {

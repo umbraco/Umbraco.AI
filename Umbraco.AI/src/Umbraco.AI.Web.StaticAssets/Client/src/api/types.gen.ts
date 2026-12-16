@@ -209,6 +209,16 @@ export type ContextItemResponseModel = {
     dateModified: string;
 };
 
+export type ContextResourceMeasurementResponseModel = {
+    characters?: null | number;
+    words?: null | number;
+    status: ContextResourceMeasurementStatusModel;
+    detail?: null | string;
+    alwaysLimitCharacters: number;
+};
+
+export type ContextResourceMeasurementStatusModel = 'ok' | 'empty' | 'unsupported' | 'unavailable' | 'tooLarge' | 'failed';
+
 export type ContextResourceModel = {
     id: string;
     resourceTypeId: string;
@@ -224,6 +234,7 @@ export type ContextResourceTypeResponseModel = {
     name: string;
     description?: null | string;
     icon?: null | string;
+    defaultInjectionMode: string;
     settingsSchema?: null | EditableModelSchemaModel;
 };
 
@@ -612,6 +623,10 @@ export type ListExtractionFieldModel = {
     itemType?: null | string;
     id: string;
     instructions: string;
+};
+
+export type MeasureContextResourceRequestModel = {
+    settings?: unknown;
 };
 
 export type ModelDescriptorResponseModel = {
@@ -2150,6 +2165,41 @@ export type GetContextResourceTypeByIdResponses = {
 };
 
 export type GetContextResourceTypeByIdResponse = GetContextResourceTypeByIdResponses[keyof GetContextResourceTypeByIdResponses];
+
+export type MeasureContextResourceData = {
+    body: MeasureContextResourceRequestModel;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/context-resource-types/{id}/measure';
+};
+
+export type MeasureContextResourceErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type MeasureContextResourceError = MeasureContextResourceErrors[keyof MeasureContextResourceErrors];
+
+export type MeasureContextResourceResponses = {
+    /**
+     * OK
+     */
+    200: ContextResourceMeasurementResponseModel;
+};
+
+export type MeasureContextResourceResponse = MeasureContextResourceResponses[keyof MeasureContextResourceResponses];
 
 export type GetAllContextsData = {
     body?: never;

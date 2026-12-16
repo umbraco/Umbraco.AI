@@ -169,7 +169,7 @@ clean before the build starts.
   Acceptance: MT9 AC1 spec green in `Umbraco.AI.Anthropic.Tests.Unit`.
   depends-on: T14. parallel-group: B
 
-- [ ] **T19** - story: MT9 (AC2). `OpenAIChatCapability.GetInputSupport` for OpenAI models that
+- [x] **T19** - story: MT9 (AC2). `OpenAIChatCapability.GetInputSupport` for OpenAI models that
   take file input on the Responses API.
   Acceptance: MT9 AC2 spec green in `Umbraco.AI.OpenAI.Tests.Unit`.
   depends-on: T14. parallel-group: B

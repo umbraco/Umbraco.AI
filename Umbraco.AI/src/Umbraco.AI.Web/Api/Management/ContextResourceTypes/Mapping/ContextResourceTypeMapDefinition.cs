@@ -29,6 +29,7 @@ public class ContextResourceTypeMapDefinition : IMapDefinition
         target.Name = source.Name;
         target.Description = source.Description;
         target.Icon = source.Icon;
+        target.DefaultInjectionMode = source.DefaultInjectionMode.ToString();
         target.SettingsSchema = source.SettingsType is not null
             ? context.Map<EditableModelSchemaModel>(source.GetSettingsSchema())
             : null;

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations;
+
 using Umbraco.AI.Web.Api.Management.Common.Models;
 using Umbraco.AI.Web.Api.Management.Provider.Models;
 
@@ -27,6 +29,13 @@ public class ContextResourceTypeResponseModel
     /// The icon alias for the resource type.
     /// </summary>
     public string? Icon { get; set; }
+
+    /// <summary>
+    /// The injection mode a new resource of this type starts with ("Always" or "OnDemand"), matching
+    /// the <c>injectionMode</c> values on a context resource.
+    /// </summary>
+    [Required]
+    public string DefaultInjectionMode { get; set; } = "Always";
 
     /// <summary>
     /// The settings schema for this resource type, describing the fields configurable by the user.

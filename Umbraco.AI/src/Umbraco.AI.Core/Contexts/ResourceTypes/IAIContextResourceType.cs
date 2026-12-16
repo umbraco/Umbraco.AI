@@ -88,6 +88,10 @@ public interface IAIContextResourceType : IDiscoverable
     /// <param name="settings">The resource's settings, as the editor holds them.</param>
     /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
     /// <returns>The measurement. Resolves and formats the resource, then counts it, unless overridden.</returns>
+    /// <remarks>
+    /// Any backoffice user can call the measure endpoint, so implementations must apply their own
+    /// per-user access checks when reading a source (for example media the acting user cannot read).
+    /// </remarks>
     Task<AIContextResourceMeasurement> MeasureAsync(object? settings, CancellationToken cancellationToken = default)
         => AIContextResourceMeasurement.MeasureAsync(this, settings, cancellationToken);
 }

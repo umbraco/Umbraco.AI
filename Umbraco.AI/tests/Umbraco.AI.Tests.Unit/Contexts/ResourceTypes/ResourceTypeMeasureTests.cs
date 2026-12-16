@@ -143,4 +143,103 @@ public class ResourceTypeMeasureTests
             _harness.Text.Repository.Rows.ShouldBeEmpty();
         }
     }
+
+    // The statuses the measure endpoint exposes for a file that could not give text
+
+    [Collection(nameof(StaticServiceProviderTestCollection))]
+    public class GivenAMediaResourceOnASinglePagePdf
+    {
+        [Fact]
+        public async Task TheDetailSaysPageInTheSingular()
+        {
+            var text = new MediaTextHarness().WithFile("/media/a/one.pdf", 2048, Pdf);
+            text.WithHandler(Pdf, "one two", pageCount: 1);
+
+            (await new MediaResourceTypeHarness(text).MeasureAsync()).Detail.ShouldBe("Read from one.pdf, 1 page.");
+        }
+    }
+
+    [Collection(nameof(StaticServiceProviderTestCollection))]
+    public class GivenAMediaResourceOnAFileWithNoText
+    {
+        private readonly Task<AIContextResourceMeasurement> _measurement;
+
+        public GivenAMediaResourceOnAFileWithNoText()
+        {
+            var text = new MediaTextHarness().WithFile("/media/a/blank.pdf", 2048, Pdf);
+            text.WithHandler(Pdf, string.Empty);
+            _measurement = new MediaResourceTypeHarness(text).MeasureAsync();
+        }
+
+        [Fact]
+        public async Task TheStatusIsEmpty()
+            => (await _measurement).Status.ShouldBe(AIContextResourceMeasurementStatus.Empty);
+
+        [Fact]
+        public async Task TheDetailSaysNoTextWasFound()
+            => (await _measurement).Detail.ShouldBe("No text found in blank.pdf.");
+    }
+
+    [Collection(nameof(StaticServiceProviderTestCollection))]
+    public class GivenAMediaResourceOnAFileOverTheSizeLimit
+    {
+        private readonly Task<AIContextResourceMeasurement> _measurement;
+
+        public GivenAMediaResourceOnAFileOverTheSizeLimit()
+        {
+            var text = new MediaTextHarness();
+            text.WithFile("/media/a/huge.pdf", text.Options.MaxFileSizeBytes + 1, Pdf);
+            text.WithHandler(Pdf, "never read");
+            _measurement = new MediaResourceTypeHarness(text).MeasureAsync();
+        }
+
+        [Fact]
+        public async Task TheStatusIsTooLarge()
+            => (await _measurement).Status.ShouldBe(AIContextResourceMeasurementStatus.TooLarge);
+
+        [Fact]
+        public async Task TheDetailNamesTheFile()
+            => (await _measurement).Detail.ShouldBe("huge.pdf is too large to read.");
+    }
+
+    [Collection(nameof(StaticServiceProviderTestCollection))]
+    public class GivenAMediaResourceOnAFileNothingCanRead
+    {
+        private readonly Task<AIContextResourceMeasurement> _measurement;
+
+        public GivenAMediaResourceOnAFileNothingCanRead()
+        {
+            var text = new MediaTextHarness().WithFile("/media/a/clip.xyz", 2048, "application/x-unknown");
+            _measurement = new MediaResourceTypeHarness(text).MeasureAsync();
+        }
+
+        [Fact]
+        public async Task TheStatusIsUnsupported()
+            => (await _measurement).Status.ShouldBe(AIContextResourceMeasurementStatus.Unsupported);
+
+        [Fact]
+        public async Task TheDetailSaysTheTextCannotBeRead()
+            => (await _measurement).Detail.ShouldBe("Can't read text from clip.xyz.");
+    }
+
+    [Collection(nameof(StaticServiceProviderTestCollection))]
+    public class GivenAMediaResourceOnADamagedFile
+    {
+        private readonly Task<AIContextResourceMeasurement> _measurement;
+
+        public GivenAMediaResourceOnADamagedFile()
+        {
+            var text = new MediaTextHarness().WithFile("/media/a/broken.pdf", 2048, Pdf);
+            text.WithHandler(Pdf, "x").Throws = true;
+            _measurement = new MediaResourceTypeHarness(text).MeasureAsync();
+        }
+
+        [Fact]
+        public async Task TheStatusIsFailed()
+            => (await _measurement).Status.ShouldBe(AIContextResourceMeasurementStatus.Failed);
+
+        [Fact]
+        public async Task TheDetailSaysTheFileCouldNotBeRead()
+            => (await _measurement).Detail.ShouldBe("Couldn't read broken.pdf.");
+    }
 }

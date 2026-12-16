@@ -90,4 +90,42 @@ public class AIOpenTelemetryDecisionMiddlewareTagsTests
         captured.ShouldNotBeNull();
         captured.GetTagItem(AITelemetry.Tags.ProfileAlias).ShouldBeNull();
     }
+
+    // DEC-5 AC5
+    [Fact]
+    public async Task GetDecisionAsync_WithTwoImages_TagsTheContentCount()
+    {
+        // Arrange
+        Activity? captured = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == AITelemetry.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                if (activity.OperationName == DecisionSpanName)
+                {
+                    captured = activity;
+                }
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var client = new AIOpenTelemetryDecisionMiddleware().Apply(new FakeDecisionClient());
+
+        // Act
+        await client.GetDecisionAsync(new DecisionRequest([new BinaryDecisionQuestion("spam", "Is this on brand?", "Yes", "No")])
+        {
+            State = JsonSerializer.SerializeToElement("text"),
+            Contents =
+            [
+                new DataContent(new byte[] { 1 }, "image/png"),
+                new DataContent(new byte[] { 2 }, "image/png"),
+            ],
+        });
+
+        // Assert
+        captured.ShouldNotBeNull();
+        captured.GetTagItem("gen_ai.decision.content_count").ShouldBe(2);
+    }
 }

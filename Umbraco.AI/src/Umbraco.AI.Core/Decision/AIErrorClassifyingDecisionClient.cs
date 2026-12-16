@@ -66,6 +66,14 @@ internal sealed class AIErrorClassifyingDecisionClient : DelegatingDecisionClien
         {
             throw;
         }
+        catch (NotSupportedException ex)
+        {
+            // A provider that can't take part of the request (e.g. images in Contents) says so with
+            // NotSupportedException; its message is already written for the caller.
+            throw new AIProviderException(
+                new AIProviderErrorInfo(AIProviderErrorCategory.InvalidRequest, ex.Message, null, ex.Message),
+                ex);
+        }
         catch (Exception ex)
         {
             throw Classify(ex);

@@ -236,7 +236,7 @@ clean before the build starts.
   resource on it sends its text.
   depends-on: T27
 
-- [ ] **T29** - story: MT14 (AC1). Port to `v17/dev` with `change-backport`: PdfPig floor
+- [x] **T29** - story: MT14 (AC1). Port to `v17/dev` with `change-backport`: PdfPig floor
   `0.1.12`, the same `UmbracoAI_AddMediaText` migration id, UUI 1 differences in the modal.
   Acceptance: draft PR on `v17/dev` with build and tests green.
   depends-on: T28. parallel-group: C

@@ -114,6 +114,8 @@ public sealed class MediaResourceType : AIContextResourceTypeBase<MediaResourceS
             Json = JsonSerializer.Serialize(item, Constants.DefaultJsonSerializerOptions),
             FileText = fileText.Status == AIMediaTextStatus.Extracted ? fileText.Text : null,
             FileStatus = fileText.Status,
+            FileName = fileText.FileName ?? media.Name,
+            FilePageCount = fileText.PageCount,
         };
     }
 
@@ -145,5 +147,40 @@ public sealed class MediaResourceType : AIContextResourceTypeBase<MediaResourceS
         }
 
         return sb.ToString().Trim();
+    }
+
+    /// <inheritdoc />
+    public override async Task<AIContextResourceMeasurement> MeasureAsync(
+        object? settings,
+        CancellationToken cancellationToken = default)
+    {
+        if (await ResolveDataAsync(settings, cancellationToken) is not MediaResourceData data)
+        {
+            return AIContextResourceMeasurement.WithoutCounts(AIContextResourceMeasurementStatus.Unavailable);
+        }
+
+        // Count the formatted resource; what the file read returned decides the status and the line
+        // shown beside the count.
+        var measurement = AIContextResourceMeasurement.FromText(FormatDataForLlm(data));
+        if (data.FileStatus is not { } fileStatus)
+        {
+            return measurement;
+        }
+
+        var fileName = data.FileName ?? data.Name;
+        (measurement.Status, measurement.Detail) = fileStatus switch
+        {
+            AIMediaTextStatus.Extracted => (
+                AIContextResourceMeasurementStatus.Ok,
+                data.FilePageCount is { } pages
+                    ? $"Read from {fileName}, {pages} {(pages == 1 ? "page" : "pages")}."
+                    : $"Read from {fileName}."),
+            AIMediaTextStatus.Empty => (AIContextResourceMeasurementStatus.Empty, $"No text found in {fileName}."),
+            AIMediaTextStatus.TooLarge => (AIContextResourceMeasurementStatus.TooLarge, $"{fileName} is too large to read."),
+            AIMediaTextStatus.Unsupported => (AIContextResourceMeasurementStatus.Unsupported, $"Can't read text from {fileName}."),
+            _ => (AIContextResourceMeasurementStatus.Failed, $"Couldn't read {fileName}."),
+        };
+
+        return measurement;
     }
 }

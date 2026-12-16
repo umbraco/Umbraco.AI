@@ -138,4 +138,8 @@ public abstract class AIContextResourceTypeBase<TSettings, TData> : IAIContextRe
 
         return FormatDataForLlm(typedData);
     }
+
+    /// <inheritdoc />
+    public virtual Task<AIContextResourceMeasurement> MeasureAsync(object? settings, CancellationToken cancellationToken = default)
+        => AIContextResourceMeasurement.MeasureAsync(this, settings, cancellationToken);
 }

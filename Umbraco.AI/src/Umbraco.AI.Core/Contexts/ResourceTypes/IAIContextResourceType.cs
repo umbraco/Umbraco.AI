@@ -81,4 +81,13 @@ public interface IAIContextResourceType : IDiscoverable
     /// <param name="data"></param>
     /// <returns></returns>
     string FormatDataForLlm(object? data);
+
+    /// <summary>
+    /// Measures how much text this resource would give the AI for the given settings.
+    /// </summary>
+    /// <param name="settings">The resource's settings, as the editor holds them.</param>
+    /// <param name="cancellationToken">A token to monitor for cancellation requests.</param>
+    /// <returns>The measurement. Resolves and formats the resource, then counts it, unless overridden.</returns>
+    Task<AIContextResourceMeasurement> MeasureAsync(object? settings, CancellationToken cancellationToken = default)
+        => AIContextResourceMeasurement.MeasureAsync(this, settings, cancellationToken);
 }

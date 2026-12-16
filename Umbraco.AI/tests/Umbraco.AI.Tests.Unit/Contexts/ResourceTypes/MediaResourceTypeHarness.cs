@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.Contexts.ResourceTypes.BuiltIn;
+using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Tests.Unit.Media;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models.Membership;
@@ -61,24 +62,34 @@ internal sealed class MediaResourceTypeHarness
 
     public MediaResourceType CreateSut()
         => new(
-            new Mock<IAIContextResourceTypeInfrastructure>().Object,
+            PassThroughInfrastructure.Create(),
             _umbracoContextAccessor.Object,
             _authorizer.Object,
             _securityAccessor.Object,
             Text.CreateService());
 
     /// <summary>Resolves the resource as a request would, and returns what the AI is sent (null when nothing resolves).</summary>
-    public async Task<string?> ResolveFormattedAsync()
-    {
-        // Building the item reads Url() and Parent(), which go through StaticServiceProvider. The specs
-        // that call this join the collection that owns swapping it.
-        var original = StaticServiceProvider.Instance;
-        StaticServiceProvider.Instance = BuildStaticServices();
-        try
+    public Task<string?> ResolveFormattedAsync()
+        => WithStaticServicesAsync(async () =>
         {
             var sut = CreateSut();
             var data = await sut.ResolveDataAsync(Settings);
             return data is null ? null : sut.FormatDataForLlm(data);
+        });
+
+    /// <summary>Measures the resource as the modal's size check does.</summary>
+    public Task<AIContextResourceMeasurement> MeasureAsync()
+        => WithStaticServicesAsync(() => CreateSut().MeasureAsync(Settings, CancellationToken.None));
+
+    // Building the item reads Url() and Parent(), which go through StaticServiceProvider. The specs
+    // that call this join the collection that owns swapping it.
+    private static async Task<T> WithStaticServicesAsync<T>(Func<Task<T>> action)
+    {
+        var original = StaticServiceProvider.Instance;
+        StaticServiceProvider.Instance = BuildStaticServices();
+        try
+        {
+            return await action();
         }
         finally
         {
@@ -118,5 +129,23 @@ internal sealed class MediaResourceTypeHarness
         contentType.SetupGet(t => t.ItemType).Returns(PublishedItemType.Media);
         media.SetupGet(m => m.ContentType).Returns(contentType.Object);
         return media.Object;
+    }
+}
+
+/// <summary>An infrastructure whose model resolver hands typed settings straight back, for specs that go through the untyped <c>object?</c> entry points.</summary>
+internal static class PassThroughInfrastructure
+{
+    public static IAIContextResourceTypeInfrastructure Create()
+    {
+        var infrastructure = new Mock<IAIContextResourceTypeInfrastructure>();
+        infrastructure.SetupGet(i => i.ModelResolver).Returns(new PassThroughResolver());
+        return infrastructure.Object;
+    }
+
+    private sealed class PassThroughResolver : IAIEditableModelResolver
+    {
+        public TModel? ResolveModel<TModel>(object? data, AIEditableModelSchema? schema = null)
+            where TModel : class, new()
+            => data as TModel;
     }
 }

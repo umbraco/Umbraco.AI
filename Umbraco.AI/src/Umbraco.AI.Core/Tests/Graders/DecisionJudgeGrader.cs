@@ -1,7 +1,9 @@
 #pragma warning disable UMBRACOAI_DECISION // Decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.Models;
@@ -67,6 +69,7 @@ public class DecisionJudgeGrader : AITestGraderBase<DecisionJudgeGraderConfig>
 {
     // Fixed, not admin-configurable: the yes/no meaning must not depend on how an admin words their
     // evaluation criteria. See DecisionGuardrailEvaluator for the same reasoning.
+    private const string QuestionId = "meets-criteria";
     private const string TrueCriteria = "The content meets every criterion.";
     private const string FalseCriteria = "The content fails at least one criterion.";
 
@@ -118,15 +121,13 @@ public class DecisionJudgeGrader : AITestGraderBase<DecisionJudgeGraderConfig>
 
         try
         {
-            var question = new AIBinaryDecisionQuestion
-            {
-                Instructions =
-                    $"Decide whether the content provided meets these criteria:\n\n{config.EvaluationCriteria}",
-                TrueCriteria = TrueCriteria,
-                FalseCriteria = FalseCriteria,
-            };
+            var question = new BinaryDecisionQuestion(
+                QuestionId,
+                $"Decide whether the content provided meets these criteria:\n\n{config.EvaluationCriteria}",
+                TrueCriteria,
+                FalseCriteria);
 
-            var response = await _decisionService.AskAsync(
+            var response = await _decisionService.GetDecisionAsync(
                 configure: b =>
                 {
                     b.WithAlias("test-decision-judge-grader");
@@ -135,11 +136,20 @@ public class DecisionJudgeGrader : AITestGraderBase<DecisionJudgeGraderConfig>
                         b.WithProfile(config.ProfileId.Value);
                     }
                 },
-                question: question,
-                state: actualValue,
+                request: new DecisionRequest([question])
+                {
+                    State = JsonSerializer.SerializeToElement(actualValue),
+                },
                 cancellationToken: cancellationToken);
 
-            var probability = response.Answer.TrueProbability;
+            // An unanswered question (a refusal, say) has no probability to judge by, so it reports
+            // through the same error path as any other failed decision call.
+            if (response.GetAnswer(QuestionId) is not BinaryDecisionAnswer answer)
+            {
+                throw new InvalidOperationException("The AI model did not answer the question.");
+            }
+
+            var probability = answer.TrueProbability;
             var passed = probability >= config.PassThreshold;
 
             return new AITestGraderResult
@@ -152,12 +162,12 @@ public class DecisionJudgeGrader : AITestGraderBase<DecisionJudgeGraderConfig>
                 FailureMessage = passed
                     ? null
                     : $"Score {probability:F2} below threshold {config.PassThreshold:F2}",
-                // No `confidence` key: AIBinaryDecisionAnswer carries no separate confidence — the
-                // probability itself is the distribution (see AIBinaryDecisionAnswer's remarks).
+                // No `confidence` key: a binary answer carries no separate confidence — the
+                // probability itself is the distribution.
                 Metadata = JsonSerializer.SerializeToElement(new
                 {
                     probability,
-                    answer = response.Answer.IsTrue(config.PassThreshold),
+                    answer = probability >= config.PassThreshold,
                     threshold = config.PassThreshold,
                     modelId = response.ModelId,
                 }, Constants.DefaultJsonSerializerOptions),

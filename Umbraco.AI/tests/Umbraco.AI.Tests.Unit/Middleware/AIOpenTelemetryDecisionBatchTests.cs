@@ -1,12 +1,13 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 // DR-14 — Ask several questions in one call from C# (AC4): batch telemetry tags.
 //
-// ASSUMPTIONS (T29 builder confirms/adjusts): FakeDecisionClient takes
-// Func<AIDecisionRequest, AIDecisionResponse>; the middleware's client exposes GetResponseAsync.
 // Replaces the per-kind "gen_ai.request.kind" tests in AIOpenTelemetryDecisionMiddlewareTests.
 
 using System.Diagnostics;
+using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Telemetry;
 using Umbraco.AI.Tests.Common.Fakes;
@@ -18,35 +19,23 @@ public class AIOpenTelemetryDecisionBatchTests
     /// <summary>Filter the process-wide listener to this middleware's span (see otel-test-shared-activity-source).</summary>
     private const string DecisionSpanName = "gen_ai.decision";
 
-    private static AIDecisionRequest BinaryAndScore() => new()
+    private static BinaryDecisionQuestion Binary(string id) => new(id, $"Question {id}?", "Yes", "No");
+
+    private static ScoreDecisionQuestion Quality()
+        => new("quality", [new DecisionScoreLevel("poor", "Poor"), new DecisionScoreLevel("good", "Good")], "How good?");
+
+    private static DecisionRequest BinaryAndScore() => new([Binary("spam"), Quality()])
     {
-        State = "text",
-        Questions =
-        [
-            new AIBinaryDecisionQuestion { Id = "spam", Instructions = "Is this spam?" },
-            new AIScoreDecisionQuestion
-            {
-                Id = "quality",
-                Instructions = "How good?",
-                Levels = [new AIDecisionScoreLevel("poor"), new AIDecisionScoreLevel("good")],
-            },
-        ],
+        State = JsonSerializer.SerializeToElement("text"),
     };
 
-    private static FakeDecisionClient AnsweringBoth() => new(_ => new AIDecisionResponse
-    {
-        Answers = new Dictionary<string, AIDecisionAnswer>
-        {
-            ["spam"] = new AIBinaryDecisionAnswer { TrueProbability = 0.9 },
-            ["quality"] = new AIScoreDecisionAnswer
-            {
-                Score = 1,
-                Probabilities = new Dictionary<int, double> { [0] = 0.0, [1] = 1.0 },
-            },
-        },
-    });
+    private static ScoreDecisionAnswer QualityAnswer()
+        => new("quality", 1, [new DecisionProbability("poor", 0.0), new DecisionProbability("good", 1.0)]);
 
-    private static async Task<Activity?> CaptureActivityAsync(FakeDecisionClient innerClient, AIDecisionRequest request)
+    private static FakeDecisionClient AnsweringBoth() => new(_ => new DecisionResponse(
+        [new BinaryDecisionAnswer("spam", 0.9), QualityAnswer()]));
+
+    private static async Task<Activity?> CaptureActivityAsync(FakeDecisionClient innerClient, DecisionRequest request)
     {
         Activity? captured = null;
         using var listener = new ActivityListener
@@ -64,7 +53,7 @@ public class AIOpenTelemetryDecisionBatchTests
         ActivitySource.AddActivityListener(listener);
 
         var client = new AIOpenTelemetryDecisionMiddleware().Apply(innerClient);
-        await client.GetResponseAsync(request);
+        await client.GetDecisionAsync(request);
 
         return captured;
     }
@@ -87,35 +76,13 @@ public class AIOpenTelemetryDecisionBatchTests
 
     public class GivenTwoBinaryQuestionsAndAScoreQuestion
     {
-        private static AIDecisionRequest Request() => new()
+        private static DecisionRequest Request() => new([Binary("spam"), Binary("urgent"), Quality()])
         {
-            State = "text",
-            Questions =
-            [
-                new AIBinaryDecisionQuestion { Id = "spam", Instructions = "Is this spam?" },
-                new AIBinaryDecisionQuestion { Id = "urgent", Instructions = "Is this urgent?" },
-                new AIScoreDecisionQuestion
-                {
-                    Id = "quality",
-                    Instructions = "How good?",
-                    Levels = [new AIDecisionScoreLevel("poor"), new AIDecisionScoreLevel("good")],
-                },
-            ],
+            State = JsonSerializer.SerializeToElement("text"),
         };
 
-        private static FakeDecisionClient AnsweringAll() => new(_ => new AIDecisionResponse
-        {
-            Answers = new Dictionary<string, AIDecisionAnswer>
-            {
-                ["spam"] = new AIBinaryDecisionAnswer { TrueProbability = 0.9 },
-                ["urgent"] = new AIBinaryDecisionAnswer { TrueProbability = 0.1 },
-                ["quality"] = new AIScoreDecisionAnswer
-                {
-                    Score = 1,
-                    Probabilities = new Dictionary<int, double> { [0] = 0.0, [1] = 1.0 },
-                },
-            },
-        });
+        private static FakeDecisionClient AnsweringAll() => new(_ => new DecisionResponse(
+            [new BinaryDecisionAnswer("spam", 0.9), new BinaryDecisionAnswer("urgent", 0.1), QualityAnswer()]));
 
         private readonly Activity? _activity = CaptureActivityAsync(AnsweringAll(), Request()).GetAwaiter().GetResult();
 

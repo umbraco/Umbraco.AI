@@ -5,7 +5,7 @@ using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Providers;
 using Umbraco.AI.Tests.Common.Fakes;
 
-#pragma warning disable MEAI001 // ISpeechToTextClient / IImageGenerator are experimental in M.E.AI
+#pragma warning disable MEAI001 // ISpeechToTextClient / IImageGenerator / IDecisionClient are experimental in M.E.AI
 #pragma warning disable UMBRACOAI_IMAGEGEN // Exercises the experimental image-generation capability
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability
 
@@ -212,11 +212,11 @@ public class DeclaredSettingsEnforcementTests
         recorder.ReceivedOptions.ShouldHaveSingleItem()!.MediaType.ShouldBe("image/png");
     }
 
-    // DC-3 AC1. Unlike Chat/Embedding/SpeechToText/ImageGeneration, AIDecisionOptions currently
+    // DC-3 AC1. Unlike Chat/Embedding/SpeechToText/ImageGeneration, DecisionOptions currently
     // declares no strippable per-request settings (no shipped provider declares any sampling-style
     // knobs yet) — so there is nothing yet to prove gets removed. This proves the wrapper still
     // exists and participates in the same pattern; a "declared unsupported X is removed" test can be
-    // added once/if AIDecisionOptions grows a settable field a provider can decline.
+    // added once/if DecisionOptions grows a settable field a provider can decline.
     [Fact]
     public async Task Decision_ModelWithNoDeclaration_OptionsAreUntouched()
     {
@@ -225,9 +225,9 @@ public class DeclaredSettingsEnforcementTests
 
         var client = await ((IAIDecisionCapability)capability)
             .CreateClientAsync(Settings, "any-model", CancellationToken.None);
-        var options = new AIDecisionOptions { ModelId = "any-model" };
-        await client.GetResponseAsync(
-            new AIDecisionRequest { Questions = [new AIBinaryDecisionQuestion { Id = "q", Instructions = "is this spam?" }] },
+        var options = new DecisionOptions { ModelId = "any-model" };
+        await client.GetDecisionAsync(
+            new DecisionRequest([new BinaryDecisionQuestion("q", "is this spam?", "Yes", "No")]),
             options);
 
         // The very same instance, not a filtered copy: nothing needed changing.
@@ -315,7 +315,7 @@ public class DeclaredSettingsEnforcementTests
         protected override IImageGenerator CreateGenerator(FakeProviderSettings settings, string? modelId) => inner;
     }
 
-    private sealed class DeclaringDecisionCapability(IAIDecisionClient inner)
+    private sealed class DeclaringDecisionCapability(IDecisionClient inner)
         : AIDecisionCapabilityBase<FakeProviderSettings>(new FakeAIProvider())
     {
         protected override Task<IReadOnlyList<AIModelDescriptor>> GetModelsAsync(
@@ -323,6 +323,6 @@ public class DeclaredSettingsEnforcementTests
             CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<AIModelDescriptor>>([]);
 
-        protected override IAIDecisionClient CreateClient(FakeProviderSettings settings, string? modelId) => inner;
+        protected override IDecisionClient CreateClient(FakeProviderSettings settings, string? modelId) => inner;
     }
 }

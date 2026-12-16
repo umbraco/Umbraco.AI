@@ -1,9 +1,11 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability surface
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 // DR-14 — Ask several questions in one call from C# (AC2): one model call, one usage record.
 
+using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Analytics.Usage;
-using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Tests.Common.Fakes;
 
 namespace Umbraco.AI.Tests.Unit.Decision;
@@ -17,25 +19,21 @@ public class DecisionBatchUsageTests
         [Fact]
         public async Task WritesExactlyOneUsageRecord()
         {
-            var harness = await DecisionTrackingAndChecksHarness.CreateAsync(new FakeDecisionClient(_ => new AIDecisionResponse
-            {
-                Answers = new Dictionary<string, AIDecisionAnswer>
-                {
-                    ["a"] = new AIBinaryDecisionAnswer { TrueProbability = 0.9 },
-                    ["b"] = new AIBinaryDecisionAnswer { TrueProbability = 0.1 },
-                    ["c"] = new AIBinaryDecisionAnswer { TrueProbability = 0.5 },
-                },
-            }));
+            var harness = await DecisionTrackingAndChecksHarness.CreateAsync(new FakeDecisionClient(_ => new DecisionResponse(
+            [
+                new BinaryDecisionAnswer("a", 0.9),
+                new BinaryDecisionAnswer("b", 0.1),
+                new BinaryDecisionAnswer("c", 0.5),
+            ])));
 
-            await harness.Client.GetResponseAsync(new AIDecisionRequest
+            await harness.Client.GetDecisionAsync(new DecisionRequest(
+            [
+                new BinaryDecisionQuestion("a", "A?", "Yes", "No"),
+                new BinaryDecisionQuestion("b", "B?", "Yes", "No"),
+                new BinaryDecisionQuestion("c", "C?", "Yes", "No"),
+            ])
             {
-                State = "text",
-                Questions =
-                [
-                    new AIBinaryDecisionQuestion { Id = "a", Instructions = "A?" },
-                    new AIBinaryDecisionQuestion { Id = "b", Instructions = "B?" },
-                    new AIBinaryDecisionQuestion { Id = "c", Instructions = "C?" },
-                ],
+                State = JsonSerializer.SerializeToElement("text"),
             });
 
             harness.UsageRecordingServiceMock.Verify(

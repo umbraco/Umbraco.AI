@@ -124,6 +124,41 @@ internal static class OpenAIModelUtilities
         => !string.IsNullOrWhiteSpace(modelId)
            && SamplingParameterModelPatterns.Any(p => p.IsMatch(modelId));
     /// <summary>
+    /// Chat model families that accept PDF file input on the Responses API: those that take image input,
+    /// because the API sends a PDF's extracted text and its page images to the model.
+    /// </summary>
+    /// <remarks>
+    /// OpenAI's models endpoint reports only an ID, owner and creation date, so there is no capability to
+    /// read and a pattern is the fallback. It is a positive list and fails safe: an unrecognised model is
+    /// treated as undeclared, so its PDFs are converted to text rather than sent in a form the model might
+    /// reject. Text-only models (gpt-3.5, gpt-4 and gpt-4-turbo-preview era, o1-mini, o3-mini, o1-preview)
+    /// are deliberately left out.
+    /// </remarks>
+    private static readonly Regex[] PdfInputModelPatterns =
+    [
+        // GPT-4o and GPT-4o mini, plus the chatgpt-4o snapshots; GPT-4.1 and GPT-4.5.
+        new(@"^gpt-4o", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"^chatgpt-4o", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"^gpt-4\.[15]", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+
+        // GPT-5 and GPT-6 lines, including dotted releases such as gpt-5.6-sol and gpt-6-luna.
+        new(@"^gpt-[56]", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+
+        // The full o-series reasoning models, not o1-mini, o1-preview or o3-mini, which take no images.
+        new(@"^o1(?!-mini|-preview)", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"^o3(?!-mini)", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"^o4", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+    ];
+
+    /// <summary>
+    /// Whether an OpenAI chat model reads PDF files natively.
+    /// </summary>
+    /// <param name="modelId">The model ID, or <c>null</c> if no model has been resolved.</param>
+    public static bool SupportsPdfInput(string? modelId)
+        => !string.IsNullOrWhiteSpace(modelId)
+           && PdfInputModelPatterns.Any(p => p.IsMatch(modelId));
+
+    /// <summary>
     /// Formats a model ID into a human-readable display name.
     /// </summary>
     /// <param name="modelId">The model ID (e.g., "gpt-4o-mini", "text-embedding-3-large").</param>

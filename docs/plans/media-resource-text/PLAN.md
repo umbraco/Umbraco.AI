@@ -174,7 +174,7 @@ clean before the build starts.
   Acceptance: MT9 AC2 spec green in `Umbraco.AI.OpenAI.Tests.Unit`.
   depends-on: T14. parallel-group: B
 
-- [ ] **T20** - story: MT9 (AC3). `GoogleChatCapability.GetInputSupport` for Gemini models.
+- [x] **T20** - story: MT9 (AC3). `GoogleChatCapability.GetInputSupport` for Gemini models.
   Acceptance: MT9 AC3 spec green in `Umbraco.AI.Google.Tests.Unit`.
   depends-on: T14. parallel-group: B
 

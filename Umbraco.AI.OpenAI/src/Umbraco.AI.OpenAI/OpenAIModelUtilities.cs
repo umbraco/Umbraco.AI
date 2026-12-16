@@ -137,7 +137,7 @@ internal static class OpenAIModelUtilities
     private static readonly Regex[] PdfInputModelPatterns =
     [
         // GPT-4o and GPT-4o mini, plus the chatgpt-4o snapshots; GPT-4.1 and GPT-4.5.
-        new(@"^gpt-4o", RegexOptions.IgnoreCase | RegexOptions.Compiled),
+        new(@"^gpt-4o(?!-(mini-)?(audio|search))", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"^chatgpt-4o", RegexOptions.IgnoreCase | RegexOptions.Compiled),
         new(@"^gpt-4\.[15]", RegexOptions.IgnoreCase | RegexOptions.Compiled),
 

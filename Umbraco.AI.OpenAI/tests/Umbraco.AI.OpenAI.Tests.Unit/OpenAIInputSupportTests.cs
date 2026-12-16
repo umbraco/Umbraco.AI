@@ -19,6 +19,10 @@ public class OpenAIInputSupportTests
         [InlineData("o1-preview")]
         [InlineData("o3-mini")]
         [InlineData("some-future-model")]
+        [InlineData("gpt-4o-audio-preview")]
+        [InlineData("gpt-4o-search-preview")]
+        [InlineData("gpt-4o-mini-search-preview")]
+        [InlineData("gpt-4o-mini-audio-preview")]
         public void ItsInputSupportSaysNothingAboutPdfs(string modelId)
             => CreateCapability().GetInputSupport(modelId).Pdf.ShouldBeNull();
     }

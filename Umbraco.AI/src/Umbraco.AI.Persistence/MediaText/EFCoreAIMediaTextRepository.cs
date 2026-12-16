@@ -54,14 +54,14 @@ internal sealed class EFCoreAIMediaTextRepository : IAIMediaTextRepository
             {
                 await db.SaveChangesAsync(cancellationToken);
             }
-            catch (DbUpdateException)
+            catch (DbUpdateException ex)
             {
                 // A concurrent writer inserted the row first. Last write wins: drop the failed insert,
                 // reload the row they wrote and overwrite it. If there is still no row, the failure was something else.
                 db.ChangeTracker.Clear();
                 AIMediaTextEntity winner = await db.MediaTexts
                     .FirstOrDefaultAsync(e => e.MediaKey == row.MediaKey, cancellationToken)
-                    ?? throw new InvalidOperationException($"Could not store the media text for {row.MediaKey}.");
+                    ?? throw new InvalidOperationException($"Could not store the media text for {row.MediaKey}.", ex);
 
                 Apply(winner, row);
                 await db.SaveChangesAsync(cancellationToken);

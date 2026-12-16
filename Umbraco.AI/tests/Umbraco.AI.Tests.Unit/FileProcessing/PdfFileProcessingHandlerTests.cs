@@ -78,4 +78,31 @@ public class PdfFileProcessingHandlerTests
         public async Task ThePageCountIsThree()
             => (await ReadAsync(_pdf)).PageCount.ShouldBe(3);
     }
+
+    public class GivenAHundredPageTextPdf
+    {
+        // SPEC target 4: the first read of a 100-page text PDF takes under 5 seconds.
+        [Fact]
+        public async Task ItIsReadInUnderFiveSeconds()
+        {
+            var pages = Enumerable.Range(1, 100)
+                .Select(n => (Action<PdfPageBuilder, PdfDocumentBuilder.AddedFont>)((page, font) =>
+                {
+                    for (var line = 0; line < 45; line++)
+                    {
+                        page.AddText($"Page {n} line {line}: the quick brown fox jumps over the lazy dog.", 10, new PdfPoint(50, 800 - (line * 16)), font);
+                    }
+                }))
+                .ToArray();
+            var pdf = BuildPdf(pages);
+
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+            var result = await ReadAsync(pdf);
+            stopwatch.Stop();
+
+            Console.WriteLine($"100-page PDF text extraction: {stopwatch.ElapsedMilliseconds} ms");
+            result.PageCount.ShouldBe(100);
+            stopwatch.Elapsed.ShouldBeLessThan(TimeSpan.FromSeconds(5));
+        }
+    }
 }

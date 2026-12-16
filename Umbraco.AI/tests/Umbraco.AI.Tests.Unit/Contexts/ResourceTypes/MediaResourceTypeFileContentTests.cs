@@ -22,7 +22,7 @@ public class MediaResourceTypeFileContentTests
 
         [Fact]
         public async Task SendsTheDetailsThenAFileContentSectionWithTheDocumentText()
-            => (await _formatted).ShouldMatch(@"(?s)Marketing playbook.*## File content\s+Our brand voice is warm\.");
+            => (await _formatted).ShouldNotBeNull().ShouldMatch(@"(?s)Marketing playbook.*## File content\s+Our brand voice is warm\.");
     }
 
     [Collection(nameof(StaticServiceProviderTestCollection))]
@@ -32,7 +32,7 @@ public class MediaResourceTypeFileContentTests
 
         [Fact]
         public async Task TheFileContentSectionHoldsThePdfText()
-            => (await _formatted).ShouldMatch(@"(?s)## File content\s+Page one text");
+            => (await _formatted).ShouldNotBeNull().ShouldMatch(@"(?s)## File content\s+Page one text");
     }
 
     [Collection(nameof(StaticServiceProviderTestCollection))]
@@ -43,7 +43,7 @@ public class MediaResourceTypeFileContentTests
         [InlineData("/media/abc/notes.md", "text/markdown")]
         [InlineData("/media/abc/notes.csv", "text/csv")]
         public async Task TheFileContentSectionHoldsTheFileText(string path, string mime)
-            => (await Arrange(path, mime, "a,b,c").ResolveFormattedAsync()).ShouldMatch(@"(?s)## File content\s+a,b,c");
+            => (await Arrange(path, mime, "a,b,c").ResolveFormattedAsync()).ShouldNotBeNull().ShouldMatch(@"(?s)## File content\s+a,b,c");
     }
 
     [Collection(nameof(StaticServiceProviderTestCollection))]
@@ -53,7 +53,7 @@ public class MediaResourceTypeFileContentTests
 
         [Fact]
         public async Task TheFileContentSectionHoldsThatHandlersText()
-            => (await _formatted).ShouldMatch(@"(?s)## File content\s+Custom handler text");
+            => (await _formatted).ShouldNotBeNull().ShouldMatch(@"(?s)## File content\s+Custom handler text");
     }
 
     // Sad path
@@ -71,7 +71,7 @@ public class MediaResourceTypeFileContentTests
     {
         [Fact]
         public async Task SendsTheDetailsWithNoFileContentSection()
-            => (await Arrange("/media/abc/call.mp3", "audio/mpeg", "transcript").ResolveFormattedAsync()).ShouldNotContain("## File content");
+            => (await Arrange("/media/abc/call.mp3", "audio/mpeg", "transcript").ResolveFormattedAsync()).ShouldNotBeNull().ShouldNotContain("## File content");
     }
 
     [Collection(nameof(StaticServiceProviderTestCollection))]
@@ -82,7 +82,7 @@ public class MediaResourceTypeFileContentTests
         {
             var harness = new MediaResourceTypeHarness(new MediaTextHarness().WithFile("/media/abc/pack.zip", 2048, "application/zip"));
 
-            (await harness.ResolveFormattedAsync()).ShouldNotContain("## File content");
+            (await harness.ResolveFormattedAsync()).ShouldNotBeNull().ShouldNotContain("## File content");
         }
     }
 }

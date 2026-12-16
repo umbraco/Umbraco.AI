@@ -7,6 +7,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
+
 using Umbraco.AI.Core.FileProcessing;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Providers;

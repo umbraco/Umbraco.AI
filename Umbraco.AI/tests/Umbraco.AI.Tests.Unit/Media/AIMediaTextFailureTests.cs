@@ -135,7 +135,7 @@ public class AIMediaTextFailureTests
 
         [Fact]
         public async Task TheResourceSendsTheDetailsOnly()
-            => (await new MediaResourceTypeHarness(_harness).ResolveFormattedAsync()).ShouldNotContain("## File content");
+            => (await new MediaResourceTypeHarness(_harness).ResolveFormattedAsync()).ShouldNotBeNull().ShouldNotContain("## File content");
 
         [Fact]
         public async Task StatusFailedIsStored()

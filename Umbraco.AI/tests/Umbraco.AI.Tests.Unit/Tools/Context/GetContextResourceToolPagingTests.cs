@@ -207,7 +207,7 @@ public class GetContextResourceToolPagingTests
 
         [Fact]
         public async Task TheErrorGivesTheResourcesLength()
-            => (await _result).Error.ShouldContain("50000");
+            => (await _result).Error.ShouldNotBeNull().ShouldContain("50000");
     }
 
     public class GivenFetchPageMaxCharactersIs50000AndTheCallAsksForMore

@@ -65,3 +65,6 @@
 - **16-12-2026** Handlers return full text and the 100,000-char cut lives only in AIFileProcessingChatClient; MediaEntityAdapter calls handlers directly with no cap until T13, so do not release or port between T2 and T13 (feature-build, task T2, agent)
 - **16-12-2026** PDF handler registered now, so chat PDFs become text via AIFileProcessingChatClient until T15 restores pass-through for models that read PDFs; do not release or port between T3 and T15 (feature-build, task 3, agent)
 - **16-12-2026** T15 DeclaredInputChatClient must catch a throwing PDF handler (encrypted/damaged) when falling back to text, or the whole chat turn fails (feature-build, task 3, reviewer finding, agent)
+- **16-12-2026** Unreadable file (resolver returns null) returns Failed without storing, so it heals after Deploy restores; only handler exceptions store Failed (feature-build, task T4, agent)
+- **16-12-2026** When umbracoBytes is missing, size is checked on the loaded bytes before the handler runs and TooLarge is stored (feature-build, task T4, agent)
+- **16-12-2026** AIMediaText bookkeeping fields use internal set; T5 needs Persistence in Core InternalsVisibleTo (feature-build, task T4, agent)

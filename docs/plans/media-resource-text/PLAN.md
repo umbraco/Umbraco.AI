@@ -40,7 +40,7 @@ clean before the build starts.
   Acceptance: MT4 specs green against PDFs built in the test with `PdfDocumentBuilder`.
   depends-on: T1, T2
 
-- [ ] **T4** - story: MT1 (AC6, AC7), MT2 (AC1–AC4), MT3 (AC1–AC7). Add the media text service
+- [x] **T4** - story: MT1 (AC6, AC7), MT2 (AC1–AC4), MT3 (AC1–AC7). Add the media text service
   in `Umbraco.AI.Core/Media/`: `IAIMediaTextService` (public, `GetMediaTextAsync(Guid
   mediaKey, CancellationToken)`), `AIMediaTextService` (internal), `AIMediaText`,
   `AIMediaTextStatus` (Extracted, Empty, Unsupported, TooLarge, Failed), `AIMediaTextOptions`

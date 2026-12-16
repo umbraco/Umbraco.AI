@@ -142,11 +142,23 @@ public class DecisionGuardrailEvaluator : AIGuardrailEvaluatorBase<DecisionGuard
                 },
                 cancellationToken: cancellationToken);
 
-            // An unanswered question (a refusal, say) has no probability to judge by, so it reports
-            // through the same error path as any other failed decision call.
-            if (response.GetAnswer(QuestionId) is not BinaryDecisionAnswer answer)
+            // An unanswered question (a refusal, say) has no probability to judge by. It is an
+            // evaluator error, so the rule's existing error handling applies (flagged, score 0).
+            var decisionAnswer = response.GetAnswer(QuestionId);
+            if (decisionAnswer is UnansweredDecisionAnswer unanswered)
             {
-                throw new InvalidOperationException("The AI model did not answer the question.");
+                return new AIGuardrailResult
+                {
+                    EvaluatorId = Id,
+                    Flagged = true,
+                    Score = 0,
+                    Reason = $"Decision safety evaluation failed: the AI model did not answer the question ({unanswered.Reason}).",
+                };
+            }
+
+            if (decisionAnswer is not BinaryDecisionAnswer answer)
+            {
+                throw new InvalidOperationException("The AI model returned an unexpected answer type.");
             }
 
             var probability = answer.TrueProbability;

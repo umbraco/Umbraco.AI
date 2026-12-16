@@ -144,7 +144,7 @@ builds.
 
 ## Wire
 
-- [ ] **T14** - **wire: OpenAI and TypeSafe Decision capabilities into the v19 demo site.**
+- [x] **T14** - **wire: OpenAI and TypeSafe Decision capabilities into the v19 demo site.**
   story: DEC-6 (AC1, AC6), DEC-7 (AC1-AC4). On the running site: create an OpenAI Decision
   profile (model list shows `gpt-6-luna`), test the TypeSafe connection, and ask each
   profile a binary, choice, score and mixed batch through `POST decision/ask` and the

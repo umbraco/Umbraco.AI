@@ -133,7 +133,7 @@ clean before the build starts.
   Acceptance: MT9 AC4 spec green with a test capability; silence leaves the key absent.
   depends-on: none. parallel-group: A
 
-- [ ] **T15** - story: MT8 (AC1–AC5). Add `Providers/DeclaredInputChatClient.cs` (internal):
+- [x] **T15** - story: MT8 (AC1–AC5). Add `Providers/DeclaredInputChatClient.cs` (internal):
   reads `GetInputSupport` for the request's model (options model id, else the bound one, as
   `DeclaredSettingsChatClient` does) and swaps PDF `DataContent` for `[File: <name>]` plus the
   PDF handler's text when not declared true. Install it in both `AIChatCapabilityBase`

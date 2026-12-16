@@ -79,3 +79,6 @@
 - **16-12-2026** Cut rule shared via internal AIInjectedTextCut between AIContextProcessor and MediaEntityAdapter; GetContextResourceTool's windowed cut left alone, different semantics (feature-build, task T13, agent)
 - **16-12-2026** Non-GUID entity Unique or non-Extracted status returns the metadata-only baseline (feature-build, task T13, agent)
 - **16-12-2026** AIModelInputSupport lives in Models/ beside AIModelSettingsSupport (namespace Umbraco.AI.Core.Models), not Providers/ as PLAN says (feature-build, task T14, agent)
+- **16-12-2026** A PDF attachment whose handler throws (encrypted or damaged) or yields no text is sent as '[File: name]' plus 'No text could be read from this PDF.' and a warning is logged, so the chat turn never fails (feature-build, task 15, agent)
+- **16-12-2026** With no known model id, a PDF is treated as not natively supported and sent as text (feature-build, task 15, agent)
+- **16-12-2026** A PDF sent as application/octet-stream with a .pdf name still becomes text through the extension fallback, even for a model that reads PDFs; relabelling it as application/pdf is a possible follow-up (feature-build, task 15, agent)

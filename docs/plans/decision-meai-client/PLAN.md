@@ -127,7 +127,7 @@ builds.
   AC4-AC6 green.
   depends-on: T10
 
-- [ ] **T12** - story: DEC-11 (AC1-AC3, AC7). Add the optional **Images** field (same
+- [x] **T12** - story: DEC-11 (AC1-AC3, AC7). Add the optional **Images** field (same
   `[Field]` shape as Run AI Agent's **Attachments**, bindings on) to the four Decision
   settings classes; actions resolve it images-only and assign it to `DecisionRequest.Contents`
   (SPEC R14-R16). Provider image errors surface as the step's failure message.

@@ -193,33 +193,10 @@ internal static class DecisionAnswerChecker
 
     private static void CheckConfidence(DecisionQuestion question, DecisionAnswer answer)
     {
-        if (TryGetConfidence(answer) is { } value && !(value >= 0 && value <= 1))
+        if (AIDecisionAnswerProperties.ReadConfidence(answer) is { } value && !(value >= 0 && value <= 1))
         {
             throw AIDecisionExceptionFactory.CreateInvalidAnswerException(
                 question, $"a confidence of {value} outside [0, 1]");
         }
-    }
-
-    /// <summary>
-    /// Reads the answer's <see cref="AIDecisionAnswerProperties.Confidence"/>, whatever numeric type the
-    /// provider stored it as. <see langword="null"/> when absent or not a number.
-    /// </summary>
-    private static double? TryGetConfidence(DecisionAnswer answer)
-    {
-        if (answer.AdditionalProperties?.TryGetValue(AIDecisionAnswerProperties.Confidence, out var raw) != true)
-        {
-            return null;
-        }
-
-        return raw switch
-        {
-            double d => d,
-            float f => f,
-            decimal m => (double)m,
-            int i => i,
-            long l => l,
-            JsonElement { ValueKind: JsonValueKind.Number } element => element.GetDouble(),
-            _ => null,
-        };
     }
 }

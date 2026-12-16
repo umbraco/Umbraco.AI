@@ -6,7 +6,7 @@
 // Every spec goes through the real AIDecisionService over the real AIDecisionClientFactory pipeline
 // (DecisionPipelineHarness); only the provider client is faked.
 //
-// ASSUMPTIONS (T2 builder confirms/adjusts, see specs/README.md "Fake and harness changes"):
+// Assumes (see the Fake and harness changes in the shared test harness):
 // - IAIDecisionService.GetDecisionAsync(Action<AIDecisionBuilder>, DecisionRequest, CancellationToken)
 //   and CreateDecisionClientAsync(Action<AIDecisionBuilder>, CancellationToken) -> IDecisionClient.
 // - FakeDecisionClient implements IDecisionClient, takes Func<DecisionRequest, DecisionResponse>, and

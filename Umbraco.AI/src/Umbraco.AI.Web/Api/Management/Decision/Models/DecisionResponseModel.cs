@@ -12,6 +12,7 @@ namespace Umbraco.AI.Web.Api.Management.Decision.Models;
 [JsonDerivedType(typeof(BinaryDecisionResponseModel), "binary")]
 [JsonDerivedType(typeof(ChoiceDecisionResponseModel), "choice")]
 [JsonDerivedType(typeof(ScoreDecisionResponseModel), "score")]
+[JsonDerivedType(typeof(UnansweredDecisionResponseModel), "unanswered")]
 public abstract class DecisionResponseModel
 {
     /// <summary>
@@ -43,19 +44,19 @@ public sealed class BinaryDecisionResponseModel : DecisionResponseModel
 public sealed class ChoiceDecisionResponseModel : DecisionResponseModel
 {
     /// <summary>
-    /// The selected option's key.
+    /// The selected candidate's id.
     /// </summary>
-    public required string Choice { get; init; }
+    public required string SelectedCandidateId { get; init; }
 
     /// <summary>
-    /// The provider's summary confidence in <see cref="Choice"/>, from 0.0 to 1.0, when reported. Not
+    /// The provider's summary confidence in <see cref="SelectedCandidateId"/>, from 0.0 to 1.0, when reported. Not
     /// comparable across providers. Omitted entirely when the provider gives none.
     /// </summary>
     [JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)]
     public double? Confidence { get; init; }
 
     /// <summary>
-    /// The model's estimated probability for every option, keyed by option key. Keys are written exactly
+    /// The model's estimated probability for every candidate, keyed by candidate id. Keys are written exactly
     /// as the caller sent them, not camel-cased like other dictionary keys in this API.
     /// </summary>
     [JsonConverter(typeof(ExactKeyDictionaryJsonConverter<double>))]
@@ -68,7 +69,8 @@ public sealed class ChoiceDecisionResponseModel : DecisionResponseModel
 public sealed class ScoreDecisionResponseModel : DecisionResponseModel
 {
     /// <summary>
-    /// The 0-based, fractional index into the question's levels the model landed on.
+    /// The 0-based, fractional position in the question's levels the model landed on: the provider's
+    /// score, or the expected score from the distribution when the provider gives none.
     /// </summary>
     public required double Score { get; init; }
 
@@ -80,8 +82,25 @@ public sealed class ScoreDecisionResponseModel : DecisionResponseModel
     public double? Confidence { get; init; }
 
     /// <summary>
-    /// The model's estimated probability for every level, keyed by its 0-based index
-    /// (<c>"0"</c>..<c>"N-1"</c>).
+    /// The model's estimated probability for every level, keyed by level id (the level's position,
+    /// <c>"0"</c>..<c>"N-1"</c>, when the caller sent no ids).
     /// </summary>
-    public required IReadOnlyDictionary<int, double> Probabilities { get; init; }
+    [JsonConverter(typeof(ExactKeyDictionaryJsonConverter<double>))]
+    public required IReadOnlyDictionary<string, double> Probabilities { get; init; }
+}
+
+/// <summary>
+/// The model did not answer the question, for example because it refused.
+/// </summary>
+public sealed class UnansweredDecisionResponseModel : DecisionResponseModel
+{
+    /// <summary>
+    /// The kind of question that went unanswered: <c>binary</c>, <c>choice</c> or <c>score</c>.
+    /// </summary>
+    public required string Kind { get; init; }
+
+    /// <summary>
+    /// Why the question went unanswered, e.g. <c>refusal</c>.
+    /// </summary>
+    public required string Reason { get; init; }
 }

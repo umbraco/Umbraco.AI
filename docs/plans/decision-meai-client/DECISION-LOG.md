@@ -66,3 +66,4 @@
 - **16-12-2026** NotSupportedException mapped broadly to InvalidRequest as the plan says, not narrowed to requests with Contents (feature-build, task 4, agent)
 - **16-12-2026** TypeSafe refuses non-text content in any question part (instructions, descriptions), not just request.Contents, with NotSupportedException before HTTP; M.E.AI contract says throw for content it cannot represent (feature-build, task 6, agent)
 - **16-12-2026** Dropped [Experimental(UMBRACOAI_DECISION)] from TypeSafeDecisionClient: it no longer touches Core's experimental types, only MEAI001 ones (feature-build, task 6, agent)
+- **16-12-2026** OpenAI decision models matched by ^gpt-6-luna, so gpt-6-luna-healthcare is offered too (live list showed both) (feature-build, task 7, agent)

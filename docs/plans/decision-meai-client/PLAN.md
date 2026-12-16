@@ -79,7 +79,7 @@ builds.
   green.
   depends-on: T2. parallel-group: B
 
-- [ ] **T7** - story: DEC-7 (AC1-AC4). Add `OpenAIDecisionCapability` in `Umbraco.AI.OpenAI`:
+- [x] **T7** - story: DEC-7 (AC1-AC4). Add `OpenAIDecisionCapability` in `Umbraco.AI.OpenAI`:
   models matching `^gpt-6-luna` from `GetAvailableModelIdsAsync`, default `gpt-6-luna`,
   client `OpenAIProvider.CreateOpenAIClient(settings).GetDecisionsClient()
   .AsIDecisionClient(modelId)`. Register with `WithCapability<OpenAIDecisionCapability>()`

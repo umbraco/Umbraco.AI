@@ -80,7 +80,7 @@ public sealed class TypeSafeDecisionClient : IDecisionClient
         if (request.Contents is { Count: > 0 } || request.Questions.Any(HasNonTextContent))
         {
             throw new NotSupportedException(
-                "TypeSafe AI (Jev) doesn't accept images or other content with a decision request, only text. "
+                "TypeSafe Jev doesn't accept images or other content with a decision request, only text. "
                 + "Use a provider that does, such as OpenAI.");
         }
 

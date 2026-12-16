@@ -1,8 +1,8 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability
 #pragma warning disable MEAI001 // M.E.AI decision types are experimental
 
-using Microsoft.Extensions.Caching.Memory;
 using Microsoft.Extensions.AI;
+using Microsoft.Extensions.Caching.Memory;
 using Moq;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.EditableModels;

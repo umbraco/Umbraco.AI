@@ -192,6 +192,20 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
         }
     }
 
+    #renderAlwaysWarning() {
+        if (this._injectionMode !== "Always" || this._size.kind !== "result") return nothing;
+        const { characters, words, alwaysLimitCharacters } = this._size.measurement;
+        if (typeof characters !== "number" || characters <= alwaysLimitCharacters) return nothing;
+
+        // Express the character limit in words using this file's own words-per-character ratio.
+        const limitWords = words && words > 0 ? Math.round((alwaysLimitCharacters * words) / characters) : null;
+        const message =
+            limitWords !== null
+                ? this.localize.term("uaiContext_alwaysTooBigWords", limitWords)
+                : this.localize.term("uaiContext_alwaysTooBigCharacters", alwaysLimitCharacters);
+        return html`<div id="always-warning" class="always-warning-text">${message}</div>`;
+    }
+
     override render() {
         const isEditing = !!this.data?.resource;
         const headline = isEditing
@@ -267,6 +281,7 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
                                     @change=${this.#onInjectionModeChange}
                                 >
                                 </uui-select>
+                                ${this.#renderAlwaysWarning()}
                             </div>
                         </umb-property-layout>
 
@@ -326,6 +341,11 @@ export class UaiResourceOptionsModalElement extends UmbModalBaseElement<
             }
 
             .description-error {
+                color: var(--uui-color-danger);
+                margin-top: var(--uui-size-space-1);
+            }
+
+            .always-warning-text {
                 color: var(--uui-color-danger);
                 margin-top: var(--uui-size-space-1);
             }

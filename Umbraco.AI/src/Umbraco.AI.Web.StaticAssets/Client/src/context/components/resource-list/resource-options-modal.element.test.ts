@@ -245,8 +245,20 @@ describe("Feature: resource options modal", () => {
         });
     });
 
+    describe("Scenario: Always and the measured size is under the limit", () => {
+        it("shows no warning", async () => {
+            measure.mockResolvedValue(measurement({ characters: 5000, words: 800 }));
+
+            const el = await openModal({
+                resource: { name: "Playbook", description: null, settings: pickedFile, injectionMode: "Always" },
+            });
+
+            expect(el.shadowRoot!.querySelector("#always-warning")).toBeNull();
+        });
+    });
+
     describe("Scenario: Always and the measured size is over the limit", () => {
-        it.skip("pending: shows the warning under Injection Mode", async () => {
+        it("shows the warning under Injection Mode", async () => {
             measure.mockResolvedValue(measurement({ characters: 112350, words: 18412 }));
 
             const el = await openModal({
@@ -393,8 +405,35 @@ describe("Feature: resource options modal", () => {
         });
     });
 
+    describe("Scenario: Always and over the limit, the warning text", () => {
+        const alwaysResource = {
+            name: "Playbook",
+            description: null,
+            settings: pickedFile,
+            injectionMode: "Always",
+        };
+
+        it("states the limit in words", async () => {
+            measure.mockResolvedValue(measurement({ characters: 112350, words: 18412 }));
+
+            const el = await openModal({ resource: alwaysResource });
+
+            const text = el.shadowRoot!.querySelector("#always-warning")!.textContent!;
+            expect(text).toContain(`first ${(3278).toLocaleString()} words`);
+        });
+
+        it("states the limit in characters when there is no word count", async () => {
+            measure.mockResolvedValue(measurement({ characters: 112350, words: null }));
+
+            const el = await openModal({ resource: alwaysResource });
+
+            const text = el.shadowRoot!.querySelector("#always-warning")!.textContent!;
+            expect(text).toContain(`first ${(20000).toLocaleString()} characters`);
+        });
+    });
+
     describe("Scenario: the same oversized resource set to On-Demand", () => {
-        it.skip("pending: shows no warning", async () => {
+        it("shows no warning", async () => {
             measure.mockResolvedValue(measurement({ characters: 112350, words: 18412 }));
 
             const el = await openModal({

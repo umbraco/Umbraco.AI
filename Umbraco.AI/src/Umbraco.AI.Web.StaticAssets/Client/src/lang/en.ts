@@ -154,6 +154,10 @@ export default {
         descriptionRequiredHelp:
             "Required for On-Demand resources. It is all the AI sees when deciding whether to read this.",
         descriptionRequiredError: "Add a description so the AI knows when to read this.",
+        alwaysTooBigWords: (words: number) =>
+            `Too big to send with every request. The AI gets the first ${words.toLocaleString()} ${words === 1 ? "word" : "words"} and reads the rest when it needs it. Choose On-Demand to send none of it until needed.`,
+        alwaysTooBigCharacters: (characters: number) =>
+            `Too big to send with every request. The AI gets the first ${characters.toLocaleString()} characters and reads the rest when it needs it. Choose On-Demand to send none of it until needed.`,
     },
     uaiKnowledgeSet: {
         label: "Knowledge Sets",

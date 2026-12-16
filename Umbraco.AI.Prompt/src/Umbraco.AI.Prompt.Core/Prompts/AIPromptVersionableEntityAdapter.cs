@@ -45,6 +45,7 @@ internal sealed class AIPromptVersionableEntityAdapter : AIVersionableEntityAdap
             Tags = entity.Tags.Count > 0 ? string.Join(',', entity.Tags) : null,
             entity.IsActive,
             entity.IncludeEntityContext,
+            entity.IncludePersonalContext,
             Scope = entity.Scope is not null ? SerializeScope(entity.Scope) : null,
             entity.Version,
             entity.DateCreated,
@@ -129,6 +130,8 @@ internal sealed class AIPromptVersionableEntityAdapter : AIVersionableEntityAdap
                 IsActive = root.GetProperty("isActive").GetBoolean(),
                 IncludeEntityContext = root.TryGetProperty("includeEntityContext", out var iecEl)
                     ? iecEl.GetBoolean() : true,
+                IncludePersonalContext = root.TryGetProperty("includePersonalContext", out var ipcEl)
+                    && ipcEl.ValueKind == JsonValueKind.True,
                 Scope = scope,
                 Version = root.GetProperty("version").GetInt32(),
                 DateCreated = root.GetProperty("dateCreated").GetDateTime(),
@@ -207,6 +210,11 @@ internal sealed class AIPromptVersionableEntityAdapter : AIVersionableEntityAdap
         if (from.IncludeEntityContext != to.IncludeEntityContext)
         {
             changes.Add(new AIValueChange("IncludeEntityContext", from.IncludeEntityContext.ToString(), to.IncludeEntityContext.ToString()));
+        }
+
+        if (from.IncludePersonalContext != to.IncludePersonalContext)
+        {
+            changes.Add(new AIValueChange("IncludePersonalContext", from.IncludePersonalContext.ToString(), to.IncludePersonalContext.ToString()));
         }
 
         // Compare scope

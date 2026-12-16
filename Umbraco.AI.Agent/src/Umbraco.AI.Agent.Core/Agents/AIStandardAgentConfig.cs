@@ -36,6 +36,18 @@ public sealed class AIStandardAgentConfig : IAIAgentConfig
     public JsonElement? OutputSchema { get; set; }
 
     /// <summary>
+    /// How much of a user's memory this agent uses. Defaults to <see cref="AIAgentMemoryMode.Off"/>,
+    /// which is also what a config saved without the value reads as.
+    /// </summary>
+    public AIAgentMemoryMode MemoryMode { get; set; } = AIAgentMemoryMode.Off;
+
+    /// <summary>
+    /// Whether the signed-in user's personal context (their picked AI Contexts and own resources) is added to
+    /// this agent's runs. Defaults to <c>true</c>, which is also what a config saved without the value reads as.
+    /// </summary>
+    public bool IncludePersonalContext { get; set; } = true;
+
+    /// <summary>
     /// User group-specific permission overrides.
     /// Dictionary key is UserGroupId (Guid).
     /// </summary>

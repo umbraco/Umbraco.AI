@@ -38,6 +38,9 @@ public class DefaultExtractionProfileSettingsTests
         public GivenAnExtractionProfileIsPutAsTheDefault()
         {
             _settingsService
+                .Setup(x => x.GetSettingsAsync(It.IsAny<CancellationToken>()))
+                .ReturnsAsync(new AISettings());
+            _settingsService
                 .Setup(x => x.SaveSettingsAsync(It.IsAny<AISettings>(), It.IsAny<CancellationToken>()))
                 .Callback<AISettings, CancellationToken>((s, _) => _saved = s)
                 .ReturnsAsync((AISettings s, CancellationToken _) => s);
@@ -86,6 +89,13 @@ public class DefaultExtractionProfileSettingsTests
 
     public class GivenAChatProfileIsPutAsTheDefaultExtractionProfile
     {
+        private static IAISettingsService SettingsServiceReturningDefaults()
+        {
+            var service = new Mock<IAISettingsService>();
+            service.Setup(x => x.GetSettingsAsync(It.IsAny<CancellationToken>())).ReturnsAsync(new AISettings());
+            return service.Object;
+        }
+
         [Fact]
         public async Task ReturnsBadRequest()
         {
@@ -95,7 +105,7 @@ public class DefaultExtractionProfileSettingsTests
                 .Setup(x => x.GetProfileAsync(profileId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new AIProfileBuilder().WithId(profileId).WithCapability(AICapability.Chat).Build());
 
-            var result = await new UpdateSettingsController(new Mock<IAISettingsService>().Object, profileService.Object, CreateMapper())
+            var result = await new UpdateSettingsController(SettingsServiceReturningDefaults(), profileService.Object, CreateMapper())
                 .UpdateSettings(new UpdateSettingsRequestModel { DefaultExtractionProfileId = profileId });
 
             result.ShouldBeOfType<BadRequestObjectResult>();

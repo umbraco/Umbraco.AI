@@ -1,9 +1,14 @@
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.Settings;
 using Umbraco.AI.Deploy.Artifacts;
 using Umbraco.AI.Deploy.Configuration;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Deploy;
 
 namespace Umbraco.AI.Deploy.Connectors.ServiceConnectors;
@@ -13,12 +18,49 @@ namespace Umbraco.AI.Deploy.Connectors.ServiceConnectors;
 /// Settings is a singleton entity with a fixed GUID.
 /// </summary>
 [UdiDefinition(UmbracoAIConstants.UdiEntityType.Settings, UdiType.GuidUdi)]
-public class UmbracoAISettingsServiceConnector(
-    IAISettingsService settingsService,
-    IAIProfileService profileService,
-    UmbracoAIDeploySettingsAccessor settingsAccessor)
-    : UmbracoAIEntityServiceConnectorBase<AISettingsArtifact, AISettings>(settingsAccessor)
+public class UmbracoAISettingsServiceConnector
+    : UmbracoAIEntityServiceConnectorBase<AISettingsArtifact, AISettings>
 {
+    private readonly IAISettingsService _settingsService;
+    private readonly IAIProfileService _profileService;
+    private readonly AISettingsProviderCollection _settingsProviders;
+    private readonly ILogger<UmbracoAISettingsServiceConnector> _logger;
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UmbracoAISettingsServiceConnector"/> class.
+    /// </summary>
+    [Obsolete("Use the constructor that accepts an AISettingsProviderCollection and ILogger. Will be removed in v20.")]
+    public UmbracoAISettingsServiceConnector(
+        IAISettingsService settingsService,
+        IAIProfileService profileService,
+        UmbracoAIDeploySettingsAccessor settingsAccessor)
+        : this(
+            settingsService,
+            profileService,
+            settingsAccessor,
+            StaticServiceProvider.Instance.GetRequiredService<AISettingsProviderCollection>(),
+            StaticServiceProvider.Instance.GetService<ILogger<UmbracoAISettingsServiceConnector>>()
+                ?? NullLogger<UmbracoAISettingsServiceConnector>.Instance)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="UmbracoAISettingsServiceConnector"/> class.
+    /// </summary>
+    public UmbracoAISettingsServiceConnector(
+        IAISettingsService settingsService,
+        IAIProfileService profileService,
+        UmbracoAIDeploySettingsAccessor settingsAccessor,
+        AISettingsProviderCollection settingsProviders,
+        ILogger<UmbracoAISettingsServiceConnector> logger)
+        : base(settingsAccessor)
+    {
+        _logger = logger;
+        _settingsService = settingsService;
+        _profileService = profileService;
+        _settingsProviders = settingsProviders;
+    }
+
     /// <inheritdoc />
     public override string UdiEntityType => UmbracoAIConstants.UdiEntityType.Settings;
 
@@ -42,7 +84,7 @@ public class UmbracoAISettingsServiceConnector(
             return null;
         }
 
-        return await settingsService.GetSettingsAsync(ct);
+        return await _settingsService.GetSettingsAsync(ct);
     }
 
     /// <inheritdoc />
@@ -54,7 +96,7 @@ public class UmbracoAISettingsServiceConnector(
 
     private async IAsyncEnumerable<AISettings> GetSingletonAsync(CancellationToken ct)
     {
-        var settings = await settingsService.GetSettingsAsync(ct);
+        var settings = await _settingsService.GetSettingsAsync(ct);
         yield return settings;
     }
 
@@ -133,7 +175,10 @@ public class UmbracoAISettingsServiceConnector(
             DefaultDecisionProfileUdi = decisionProfileUdi,
             DefaultExtractionProfileUdi = extractionProfileUdi,
             ClassifierChatProfileUdi = classifierChatProfileUdi,
-            DisclosureNoticeMode = entity.DisclosureNoticeMode.ToString()
+            DisclosureNoticeMode = entity.DisclosureNoticeMode.ToString(),
+            PersonalContextEnabled = entity.PersonalContextEnabled,
+            // Sorted so the same settings always export to the same bytes.
+            Additional = new SortedDictionary<string, object?>(entity.AdditionalValues, StringComparer.Ordinal)
         };
 
         return artifact;
@@ -161,7 +206,7 @@ public class UmbracoAISettingsServiceConnector(
         IDeployContext context,
         CancellationToken ct)
     {
-        var settings = await settingsService.GetSettingsAsync(ct);
+        var settings = await _settingsService.GetSettingsAsync(ct);
 
         // Resolve each optional default-profile dependency. A profile that no longer exists, or whose
         // capability no longer matches the slot (e.g. an artifact edited by hand, or the profile's
@@ -183,7 +228,58 @@ public class UmbracoAISettingsServiceConnector(
             settings.DisclosureNoticeMode = disclosureNoticeMode;
         }
 
-        await settingsService.SaveSettingsAsync(settings, ct);
+        // Artifacts written before these existed carry no value, so keep the target's own.
+        if (state.Artifact.PersonalContextEnabled.HasValue)
+        {
+            settings.PersonalContextEnabled = state.Artifact.PersonalContextEnabled.Value;
+        }
+
+        ApplyAdditionalValues(settings, state.Artifact.Additional);
+
+        await _settingsService.SaveSettingsAsync(settings, ct);
+    }
+
+    /// <summary>
+    /// Copies each add-on value the target has registered, and that has the right type, onto the settings.
+    /// The settings service rejects a whole save for an unregistered key or a wrong-typed value, so
+    /// anything else is skipped here and the target keeps its own value for it.
+    /// </summary>
+    private void ApplyAdditionalValues(AISettings settings, IDictionary<string, object?>? additional)
+    {
+        if (additional is null || additional.Count == 0)
+        {
+            return;
+        }
+
+        var definitions = _settingsProviders.GetDefinitions();
+
+        // Falls back to a case-insensitive match so a serializer that changes key casing can't drop a value.
+        // TryAdd keeps this safe if two registered keys differ only by case; the exact key is tried first.
+        var byIgnoreCase = new Dictionary<string, AISettingDefinition>(StringComparer.OrdinalIgnoreCase);
+        foreach (var registered in definitions.Values)
+        {
+            byIgnoreCase.TryAdd(registered.Key, registered);
+        }
+
+        foreach (var (key, raw) in additional)
+        {
+            if (!definitions.TryGetValue(key, out var definition) && !byIgnoreCase.TryGetValue(key, out definition))
+            {
+                _logger.LogWarning("Skipping AI setting '{Key}' from the artifact: the target has not registered it.", key);
+                continue;
+            }
+
+            if (!definition.TryConvert(raw, out var value))
+            {
+                _logger.LogWarning(
+                    "Skipping AI setting '{Key}' from the artifact: its value is not a valid {Type}.",
+                    definition.Key,
+                    definition.Type.Name);
+                continue;
+            }
+
+            settings.AdditionalValues[definition.Key] = value;
+        }
     }
 
     /// <summary>
@@ -198,7 +294,7 @@ public class UmbracoAISettingsServiceConnector(
         }
 
         profileUdi.EnsureType(UmbracoAIConstants.UdiEntityType.Profile);
-        var profile = await profileService.GetProfileAsync(profileUdi.Guid, ct);
+        var profile = await _profileService.GetProfileAsync(profileUdi.Guid, ct);
         return profile is not null && profile.Capability == requiredCapability ? profile.Id : null;
     }
 }

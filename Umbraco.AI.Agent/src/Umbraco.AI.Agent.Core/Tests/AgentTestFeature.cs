@@ -135,6 +135,8 @@ public class AgentTestFeature : AITestFeatureBase<AgentTestFeatureConfig>
         var requestContextItems = _contextConverter.ConvertToRequestContextItems(mergedContext);
         using (var scope = _scopeProvider.CreateScope(requestContextItems))
         {
+            // A test run is unattended: it never loads the runner's memories or personal context.
+            scope.Context.SetValue(AIConstants.ContextKeys.UnattendedRun, true);
             _contributors.Populate(scope.Context);
 
             var systemParts = new List<string>();
@@ -163,7 +165,8 @@ public class AgentTestFeature : AITestFeatureBase<AgentTestFeatureConfig>
             {
                 ProfileIdOverride = profileIdOverride,
                 ContextIdsOverride = contextIdsOverride?.ToList(),
-                GuardrailIdsOverride = guardrailIdsOverride?.ToList()
+                GuardrailIdsOverride = guardrailIdsOverride?.ToList(),
+                AdditionalProperties = new Dictionary<string, object?> { [AIConstants.ContextKeys.UnattendedRun] = true }
             };
 
             await foreach (var evt in _agentService.StreamAgentAGUIAsync(agentId, request, null, options, cancellationToken))

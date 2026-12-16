@@ -65,9 +65,9 @@
         }
     },
     "peerDependencyVersions": {
-        "@umbraco-ai/core": "^17.10.0",
-        "@umbraco-ai/agent": "^17.5.1",
-        "@umbraco-ai/agent-ui": "^17.4.2",
+        "@umbraco-ai/core": "^17.11.0",
+        "@umbraco-ai/agent": "^17.6.0",
+        "@umbraco-ai/agent-ui": "^17.5.0",
         "@umbraco-ai/agent-copilot": "^17.2.4",
         "@umbraco-ai/agent-copilot-workspace": "^17.4.1",
         "@umbraco-cms/backoffice": "^17.4.0"

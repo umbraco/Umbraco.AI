@@ -11,7 +11,7 @@ clean before the build starts.
 
 ## Setup
 
-- [ ] **T1** - story: MT14 (AC2). Add `PdfPig` to the root `Directory.Packages.props` as
+- [x] **T1** - story: MT14 (AC2). Add `PdfPig` to the root `Directory.Packages.props` as
   `[0.1.14, 0.999.999)` under "Shared dependencies", next to `DocumentFormat.OpenXml`, and
   reference it from `Umbraco.AI/src/Umbraco.AI.Core/Umbraco.AI.Core.csproj`. NuGet id `PdfPig`,
   never `UglyToad.PdfPig`.

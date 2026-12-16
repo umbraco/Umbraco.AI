@@ -1,7 +1,10 @@
 using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Agent.Core.Agents;
-using Umbraco.AI.Agent.Persistence.Notifications;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Agent.Persistence.Agents;
+using Umbraco.AI.Agent.Persistence.Memory;
+using Umbraco.AI.Agent.Persistence.Notifications;
 using Umbraco.AI.Core.Configuration;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
@@ -33,6 +36,7 @@ public static class UmbracoBuilderExtensions
 
         // Replace in-memory repository with EF Core implementation
         builder.Services.AddSingleton<IAIAgentRepository, EFCoreAIAgentRepository>();
+        builder.Services.AddSingleton<IAIMemoryRepository, EFCoreAIMemoryRepository>();
 
         // Register migration notification handler
         builder.AddNotificationAsyncHandler<PostRuntimePremigrationsUpgradeNotification, RunAgentMigrationNotificationHandler>();

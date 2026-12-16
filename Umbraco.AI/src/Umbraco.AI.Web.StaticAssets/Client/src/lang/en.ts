@@ -89,7 +89,30 @@ export default {
         systemSettings: "System Settings",
         noSettingsAvailable: "This capability has no additional settings to configure.",
     },
+    uaiPersonalContext: {
+        yourAiHeadline: "Your AI",
+        contextsLabel: "Contexts",
+        contextsDescription: "AI Contexts your agents and prompts can use.",
+        resourcesLabel: "Resources",
+        resourcesDescription: "Your own notes and files. Always: read every time. On-Demand: looked up when needed.",
+        disabledNote: "Your admin has turned off personal context",
+        loadFailed: "Your AI settings could not be loaded",
+        saveFailed: "Your change could not be saved. The list was put back.",
+    },
+    uaiUserData: {
+        eraseAction: "Erase AI memory and personal context…",
+        eraseHeadline: "Erase AI memory and personal context",
+        eraseConfirm: "Erase AI data for <strong>{0}</strong>? This permanently deletes their {1}.",
+        eraseIrreversible: "This can't be undone.",
+        eraseButton: "Erase",
+        eraseItemPersonalContext: "personal contexts and resources",
+        erased: "AI data erased for {0}",
+        eraseFailed: "AI data could not be erased for {0}. Try again.",
+    },
     uaiSettings: {
+        personalContextLabel: "Personal Context",
+        personalContextDescription:
+            "Let users add their own AI Contexts and resources in their profile, for prompts and agents that include personal context. Turning this off stops every prompt and agent using them. Saved contexts and resources are kept.",
         defaultChatProfileLabel: "Default Chat Profile",
         defaultChatProfileDescription:
             "The default profile to use for chat completions when no profile is specified in API calls.",

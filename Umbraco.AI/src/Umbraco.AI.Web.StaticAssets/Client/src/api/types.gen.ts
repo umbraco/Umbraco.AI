@@ -675,6 +675,12 @@ export type PagedTestItemResponseModel = {
     items: Array<TestItemResponseModel>;
 };
 
+export type PersonalContextResponseModel = {
+    contextIds: Array<string>;
+    resources: Array<ContextResourceModel>;
+    personalContextEnabled: boolean;
+};
+
 export type ProblemDetails = {
     type?: null | string;
     title?: null | string;
@@ -800,6 +806,10 @@ export type SettingsResponseModel = {
     defaultDecisionProfileId?: null | string;
     defaultExtractionProfileId?: null | string;
     disclosureNoticeMode: string;
+    personalContextEnabled: boolean;
+    additional: {
+        [key: string]: unknown;
+    };
 };
 
 export type SpeechToTextProfileSettingsModel = {
@@ -1166,6 +1176,11 @@ export type UpdateGuardrailRequestModel = {
     rules: Array<GuardrailRuleModel>;
 };
 
+export type UpdatePersonalContextRequestModel = {
+    contextIds: Array<string>;
+    resources: Array<ContextResourceModel>;
+};
+
 export type UpdateProfileRequestModel = {
     alias: string;
     name: string;
@@ -1185,6 +1200,10 @@ export type UpdateSettingsRequestModel = {
     defaultDecisionProfileId?: null | string;
     defaultExtractionProfileId?: null | string;
     disclosureNoticeMode?: null | string;
+    personalContextEnabled?: null | boolean;
+    additional?: null | {
+        [key: string]: unknown;
+    };
 };
 
 export type UpdateTestRequestModel = {
@@ -2556,6 +2575,58 @@ export type GetKnowledgeSetItemContentResponses = {
 
 export type GetKnowledgeSetItemContentResponse = GetKnowledgeSetItemContentResponses[keyof GetKnowledgeSetItemContentResponses];
 
+export type GetPersonalContextData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/personal-context';
+};
+
+export type GetPersonalContextErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+};
+
+export type GetPersonalContextResponses = {
+    /**
+     * OK
+     */
+    200: PersonalContextResponseModel;
+};
+
+export type GetPersonalContextResponse = GetPersonalContextResponses[keyof GetPersonalContextResponses];
+
+export type UpdatePersonalContextData = {
+    body: UpdatePersonalContextRequestModel;
+    path?: never;
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/personal-context';
+};
+
+export type UpdatePersonalContextErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+};
+
+export type UpdatePersonalContextError = UpdatePersonalContextErrors[keyof UpdatePersonalContextErrors];
+
+export type UpdatePersonalContextResponses = {
+    /**
+     * OK
+     */
+    200: PersonalContextResponseModel;
+};
+
+export type UpdatePersonalContextResponse = UpdatePersonalContextResponses[keyof UpdatePersonalContextResponses];
+
 export type GetAllProfilesData = {
     body?: never;
     path?: never;
@@ -3650,6 +3721,39 @@ export type GetAllToolScopesResponses = {
 };
 
 export type GetAllToolScopesResponse = GetAllToolScopesResponses[keyof GetAllToolScopesResponses];
+
+export type EraseUserAiDataData = {
+    body?: never;
+    path: {
+        userKey: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/users/{userKey}/ai-data';
+};
+
+export type EraseUserAiDataErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * The authenticated user does not have access to this resource
+     */
+    403: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type EraseUserAiDataError = EraseUserAiDataErrors[keyof EraseUserAiDataErrors];
+
+export type EraseUserAiDataResponses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
 
 export type GetVersionHistoryData = {
     body?: never;

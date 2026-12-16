@@ -60,6 +60,11 @@ public class AIPromptArtifact(GuidUdi udi, IEnumerable<ArtifactDependency>? depe
     public bool IncludeEntityContext { get; set; }
 
     /// <summary>
+    /// Whether the prompt may use the signed-in user's personal context. Missing in older artifacts, which read as false.
+    /// </summary>
+    public bool IncludePersonalContext { get; set; }
+
+    /// <summary>
     /// Number of response options to generate.
     /// </summary>
     public int OptionCount { get; set; }

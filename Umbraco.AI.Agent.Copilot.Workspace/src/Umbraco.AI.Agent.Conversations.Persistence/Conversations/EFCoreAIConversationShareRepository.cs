@@ -60,6 +60,18 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         return entities.Select(AIConversationShareEntityFactory.BuildDomain).ToList();
     }
 
+    public async Task<bool> AnyByConversationAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var any = await scope.ExecuteWithContextAsync(async db =>
+            await db.ConversationShares.AsNoTracking()
+                .AnyAsync(e => e.ConversationId == conversationId, cancellationToken));
+        scope.Complete();
+        return any;
+    }
+
     public async Task<AIConversationShare?> GetActiveShareAsync(
         Guid conversationId,
         Guid viewerUserKey,

@@ -65,6 +65,8 @@ export interface UaiAgentToolElementProps {
     status: UaiAgentToolStatus;
     /** Result from tool execution (when completed) */
     result?: unknown;
+    /** The chat is read-only for this viewer (a recipient, or an archived chat). */
+    readonly?: boolean;
 }
 
 /**

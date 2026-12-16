@@ -46,6 +46,9 @@ public abstract class AIContextResourceTypeBase<TSettings, TData> : IAIContextRe
     /// <inheritdoc />
     public string? Icon { get; }
 
+    /// <inheritdoc />
+    public AIContextResourceInjectionMode DefaultInjectionMode { get; }
+
     /// <summary>
     /// Gets the data model type for this resource type.
     /// </summary>
@@ -83,6 +86,7 @@ public abstract class AIContextResourceTypeBase<TSettings, TData> : IAIContextRe
         Name = attribute.Name;
         Description = attribute.Description;
         Icon = attribute.Icon;
+        DefaultInjectionMode = attribute.DefaultInjectionMode;
     }
 
     /// <summary>

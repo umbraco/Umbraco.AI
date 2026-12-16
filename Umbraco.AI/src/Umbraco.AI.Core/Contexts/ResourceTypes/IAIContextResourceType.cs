@@ -45,6 +45,12 @@ public interface IAIContextResourceType : IDiscoverable
     bool IsInternal => false;
 
     /// <summary>
+    /// Gets the injection mode a new resource of this type starts with in the UI.
+    /// </summary>
+    /// <remarks>Defaults to <see cref="AIContextResourceInjectionMode.Always"/>.</remarks>
+    AIContextResourceInjectionMode DefaultInjectionMode => AIContextResourceInjectionMode.Always;
+
+    /// <summary>
     /// Gets the type that represents the settings model for this resource type.
     /// </summary>
     Type? SettingsType { get; }

@@ -22,7 +22,8 @@ namespace Umbraco.AI.Core.Contexts.ResourceTypes.BuiltIn;
 /// </summary>
 [AIContextResourceType("media", "Media",
     Description = "Grounds the AI with a media item's details (respecting the user's read permissions)",
-    Icon = "icon-picture")]
+    Icon = "icon-picture",
+    DefaultInjectionMode = AIContextResourceInjectionMode.OnDemand)]
 public sealed class MediaResourceType : AIContextResourceTypeBase<MediaResourceSettings, MediaResourceData>
 {
     private readonly IUmbracoContextAccessor _umbracoContextAccessor;

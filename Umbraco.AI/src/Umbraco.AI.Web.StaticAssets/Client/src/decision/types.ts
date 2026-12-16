@@ -5,27 +5,27 @@
 export interface UaiBinaryDecisionQuestion {
     kind: "binary";
     instructions: string;
-    trueCriteria?: string;
-    falseCriteria?: string;
+    trueDescription?: string;
+    falseDescription?: string;
 }
 
 /**
- * One selectable option for a {@link UaiChoiceDecisionQuestion}.
+ * One selectable candidate for a {@link UaiChoiceDecisionQuestion}.
  * @public
  */
-export interface UaiDecisionOption {
-    key: string;
+export interface UaiDecisionCandidate {
+    id: string;
     description?: string;
 }
 
 /**
- * A pick-one-of-N question, answered with the chosen option's key.
+ * A pick-one-of-N question, answered with the chosen candidate's id.
  * @public
  */
 export interface UaiChoiceDecisionQuestion {
     kind: "choice";
     instructions: string;
-    options: UaiDecisionOption[];
+    candidates: UaiDecisionCandidate[];
 }
 
 /**
@@ -33,6 +33,8 @@ export interface UaiChoiceDecisionQuestion {
  * @public
  */
 export interface UaiDecisionScoreLevel {
+    /** Optional. A level with no id is identified by its position (`"0"`, `"1"`, ...). */
+    id?: string;
     description: string;
 }
 
@@ -80,7 +82,7 @@ export interface UaiBinaryDecisionResult {
  */
 export interface UaiChoiceDecisionResult {
     kind: "choice";
-    choice: string;
+    selectedCandidateId: string;
     probabilities: Record<string, number>;
     confidence?: number | null;
     modelId?: string | null;
@@ -88,25 +90,44 @@ export interface UaiChoiceDecisionResult {
 }
 
 /**
- * Result of a {@link UaiScoreDecisionQuestion}. `probabilities` is keyed by level index
- * (`0` is the lowest level), not by the level's description.
+ * Result of a {@link UaiScoreDecisionQuestion}. `score` is a 0-based position in the question's
+ * levels. `probabilities` is keyed by level id (the level's position as a string, when the
+ * level has no id).
  * @public
  */
 export interface UaiScoreDecisionResult {
     kind: "score";
     score: number;
-    probabilities: Record<number, number>;
+    probabilities: Record<string, number>;
     confidence?: number | null;
     modelId?: string | null;
     usage?: UaiDecisionUsage | null;
 }
 
 /**
- * Result of a decision request. Which shape comes back is determined by the question's
- * `kind`, not by inspecting this type alone.
+ * The model declined or couldn't answer the question (for example a refusal). Any question
+ * kind can come back as this instead of its usual result.
  * @public
  */
-export type UaiDecisionResult = UaiBinaryDecisionResult | UaiChoiceDecisionResult | UaiScoreDecisionResult;
+export interface UaiUnansweredDecisionResult {
+    kind: "unanswered";
+    /** The kind of the question that went unanswered. */
+    questionKind: UaiDecisionQuestion["kind"];
+    reason: string;
+    modelId?: string | null;
+    usage?: UaiDecisionUsage | null;
+}
+
+/**
+ * Result of a decision request. Which shape comes back is determined by the question's
+ * `kind`, or is {@link UaiUnansweredDecisionResult} when the model didn't answer.
+ * @public
+ */
+export type UaiDecisionResult =
+    | UaiBinaryDecisionResult
+    | UaiChoiceDecisionResult
+    | UaiScoreDecisionResult
+    | UaiUnansweredDecisionResult;
 
 /**
  * Options for a decision request (public API).

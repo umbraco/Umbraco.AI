@@ -1,6 +1,8 @@
-using Umbraco.AI.Tests.Unit.Observability;
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability surface
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
+using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Umbraco.AI.Core.Analytics;
@@ -17,6 +19,7 @@ using Umbraco.AI.Core.Providers.Errors;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Tests.Common.Builders;
 using Umbraco.AI.Tests.Common.Fakes;
+using Umbraco.AI.Tests.Unit.Observability;
 
 namespace Umbraco.AI.Tests.Unit.Decision;
 
@@ -71,7 +74,7 @@ public class AIDecisionClientFactoryTests
         var client = await factory.CreateClientAsync(profile);
 
         // Act
-        var act = () => client.GetResponseAsync(InvalidRequest());
+        var act = () => client.GetDecisionAsync(InvalidRequest());
 
         // Assert — rejected as the caller's mistake, not misreported as a provider failure.
         await Should.ThrowAsync<ArgumentException>(act);
@@ -87,7 +90,7 @@ public class AIDecisionClientFactoryTests
         var client = await factory.CreateClientAsync(profile);
 
         // Act
-        await Should.ThrowAsync<ArgumentException>(() => client.GetResponseAsync(InvalidRequest()));
+        await Should.ThrowAsync<ArgumentException>(() => client.GetDecisionAsync(InvalidRequest()));
 
         // Assert — ValidatingDecisionClient (outermost) rejected the request before it ever reached
         // the provider's client.
@@ -109,14 +112,14 @@ public class AIDecisionClientFactoryTests
         var client = await factory.CreateClientAsync(profile);
 
         // Act
-        await Should.ThrowAsync<ArgumentException>(() => client.GetResponseAsync(InvalidRequest()));
+        await Should.ThrowAsync<ArgumentException>(() => client.GetDecisionAsync(InvalidRequest()));
 
         // Assert — tracking middleware sits inside ValidatingDecisionClient, so a caller error must
         // never reach it; a caller mistake must not be recorded as a tracked/audited operation.
         trackerMock.Verify(
-            x => x.TrackAsync<AIDecisionResponse>(
+            x => x.TrackAsync<DecisionResponse>(
                 It.IsAny<AIOperationDescriptor>(),
-                It.IsAny<Func<CancellationToken, Task<AITrackedOperationResult<AIDecisionResponse>>>>(),
+                It.IsAny<Func<CancellationToken, Task<AITrackedOperationResult<DecisionResponse>>>>(),
                 It.IsAny<CancellationToken>()),
             Times.Never);
     }
@@ -131,7 +134,7 @@ public class AIDecisionClientFactoryTests
         var client = await factory.CreateClientAsync(profile);
 
         // Act
-        var act = () => client.GetResponseAsync(ValidRequest());
+        var act = () => client.GetDecisionAsync(ValidRequest());
 
         // Assert — a real SDK failure (not a caller error) still comes out classified, proving
         // AIErrorClassifyingDecisionClient still does its job for genuine provider failures.
@@ -148,18 +151,15 @@ public class AIDecisionClientFactoryTests
     public async Task GetResponseAsync_WithMismatchedAnswerType_ThrowsAIProviderException()
     {
         // Arrange — a binary question answered with a choice answer.
-        var mismatchedClient = new FakeDecisionClient(_ => new AIDecisionResponse
-        {
-            Answers = new Dictionary<string, AIDecisionAnswer>
-            {
-                ["q"] = new AIChoiceDecisionAnswer { Choice = "a", Probabilities = new Dictionary<string, double> { ["a"] = 1 } },
-            },
-        });
+        var mismatchedClient = new FakeDecisionClient(_ => new DecisionResponse(
+        [
+            new ChoiceDecisionAnswer("q", "a", [new DecisionProbability("a", 1)]),
+        ]));
         var (factory, profile) = ArrangeFactory(mismatchedClient);
         var client = await factory.CreateClientAsync(profile);
 
         // Act
-        var act = () => client.GetResponseAsync(ValidRequest());
+        var act = () => client.GetDecisionAsync(ValidRequest());
 
         // Assert
         await Should.ThrowAsync<AIProviderException>(act);
@@ -176,17 +176,14 @@ public class AIDecisionClientFactoryTests
     public async Task GetResponseAsync_WithMismatchedAnswerType_RecordsAuditFailure()
     {
         // Arrange
-        var mismatchedClient = new FakeDecisionClient(_ => new AIDecisionResponse
-        {
-            Answers = new Dictionary<string, AIDecisionAnswer>
-            {
-                ["q"] = new AIChoiceDecisionAnswer { Choice = "a", Probabilities = new Dictionary<string, double> { ["a"] = 1 } },
-            },
-        });
+        var mismatchedClient = new FakeDecisionClient(_ => new DecisionResponse(
+        [
+            new ChoiceDecisionAnswer("q", "a", [new DecisionProbability("a", 1)]),
+        ]));
         var (client, auditLogServiceMock) = await ArrangeFactoryWithTrackingAsync(mismatchedClient);
 
         // Act
-        await Should.ThrowAsync<AIProviderException>(() => client.GetResponseAsync(ValidRequest()));
+        await Should.ThrowAsync<AIProviderException>(() => client.GetDecisionAsync(ValidRequest()));
 
         // Assert
         auditLogServiceMock.Verify(
@@ -199,17 +196,14 @@ public class AIDecisionClientFactoryTests
     public async Task GetResponseAsync_WithMismatchedAnswerType_NeverRecordsAuditSuccess()
     {
         // Arrange
-        var mismatchedClient = new FakeDecisionClient(_ => new AIDecisionResponse
-        {
-            Answers = new Dictionary<string, AIDecisionAnswer>
-            {
-                ["q"] = new AIChoiceDecisionAnswer { Choice = "a", Probabilities = new Dictionary<string, double> { ["a"] = 1 } },
-            },
-        });
+        var mismatchedClient = new FakeDecisionClient(_ => new DecisionResponse(
+        [
+            new ChoiceDecisionAnswer("q", "a", [new DecisionProbability("a", 1)]),
+        ]));
         var (client, auditLogServiceMock) = await ArrangeFactoryWithTrackingAsync(mismatchedClient);
 
         // Act
-        await Should.ThrowAsync<AIProviderException>(() => client.GetResponseAsync(ValidRequest()));
+        await Should.ThrowAsync<AIProviderException>(() => client.GetDecisionAsync(ValidRequest()));
 
         // Assert
         auditLogServiceMock.Verify(
@@ -218,16 +212,17 @@ public class AIDecisionClientFactoryTests
             Times.Never);
     }
 
-    private static AIDecisionRequest InvalidRequest() => new()
+    private static DecisionRequest InvalidRequest() => new(
+    [
+        new ChoiceDecisionQuestion("q", [new DecisionCandidate("only-one", "Only one")], "pick one"),
+    ])
     {
-        State = "text",
-        Questions = [new AIChoiceDecisionQuestion { Id = "q", Instructions = "pick one", Options = [new AIDecisionOption("only-one")] }],
+        State = JsonSerializer.SerializeToElement("text"),
     };
 
-    private static AIDecisionRequest ValidRequest() => new()
+    private static DecisionRequest ValidRequest() => new([new BinaryDecisionQuestion("q", "is this spam?", "Spam", "Not spam")])
     {
-        State = "text",
-        Questions = [new AIBinaryDecisionQuestion { Id = "q", Instructions = "is this spam?" }],
+        State = JsonSerializer.SerializeToElement("text"),
     };
 
     /// <summary>
@@ -236,7 +231,7 @@ public class AIDecisionClientFactoryTests
     /// <paramref name="innerClient"/> — the earliest point at which each test's fake takes over.
     /// </summary>
     private (AIDecisionClientFactory Factory, AIProfile Profile) ArrangeFactory(
-        IAIDecisionClient innerClient,
+        IDecisionClient innerClient,
         AIDecisionMiddlewareCollection? middleware = null)
     {
         var connectionId = Guid.NewGuid();
@@ -285,8 +280,8 @@ public class AIDecisionClientFactoryTests
     /// collaborator is mocked, so calls to it can be observed) wired into the middleware pipeline —
     /// mirrors <c>AITrackingDecisionClientTests.CreateTracker</c> — and returns the client it produces.
     /// </summary>
-    private async Task<(IAIDecisionClient Client, Mock<IAIAuditLogService> AuditLogServiceMock)> ArrangeFactoryWithTrackingAsync(
-        IAIDecisionClient innerClient)
+    private async Task<(IDecisionClient Client, Mock<IAIAuditLogService> AuditLogServiceMock)> ArrangeFactoryWithTrackingAsync(
+        IDecisionClient innerClient)
     {
         var auditLogServiceMock = new Mock<IAIAuditLogService>();
         auditLogServiceMock
@@ -329,7 +324,7 @@ public class AIDecisionClientFactoryTests
     /// <summary>The minimal real <see cref="IAIDecisionCapability"/> a provider package would define,
     /// with no provider-declared capability settings — this test is about wrapping order, not the
     /// capability-settings round trip <c>CapabilitySettingsRoundTripTests</c> already covers.</summary>
-    private sealed class SingleSettingsDecisionCapability(IAIProvider provider, IAIDecisionClient inner)
+    private sealed class SingleSettingsDecisionCapability(IAIProvider provider, IDecisionClient inner)
         : AIDecisionCapabilityBase<FakeProviderSettings>(provider)
     {
         protected override Task<IReadOnlyList<AIModelDescriptor>> GetModelsAsync(
@@ -337,7 +332,7 @@ public class AIDecisionClientFactoryTests
             CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<AIModelDescriptor>>([]);
 
-        protected override IAIDecisionClient CreateClient(FakeProviderSettings settings, string? modelId)
+        protected override IDecisionClient CreateClient(FakeProviderSettings settings, string? modelId)
             => inner;
     }
 }

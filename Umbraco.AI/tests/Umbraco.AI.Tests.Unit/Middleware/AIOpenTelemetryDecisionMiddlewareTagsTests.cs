@@ -1,6 +1,9 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Diagnostics;
+using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Telemetry;
 using Umbraco.AI.Tests.Common.Fakes;
@@ -16,7 +19,7 @@ public class AIOpenTelemetryDecisionMiddlewareTagsTests
     private const string DecisionSpanName = "gen_ai.decision";
 
     [Fact]
-    public async Task GetResponseAsync_TagsTheGenAiSpan()
+    public async Task GetDecisionAsync_TagsTheGenAiSpan()
     {
         // Arrange
         Activity? captured = null;
@@ -40,10 +43,9 @@ public class AIOpenTelemetryDecisionMiddlewareTagsTests
         // Act
         using (AITraceTags.Enter(tags))
         {
-            await client.GetResponseAsync(new AIDecisionRequest
+            await client.GetDecisionAsync(new DecisionRequest([new BinaryDecisionQuestion("spam", "Is this spam?", "Spam", "Not spam")])
             {
-                State = "text",
-                Questions = [new AIBinaryDecisionQuestion { Id = "spam", Instructions = "Is this spam?" }],
+                State = JsonSerializer.SerializeToElement("text"),
             });
         }
 
@@ -54,7 +56,7 @@ public class AIOpenTelemetryDecisionMiddlewareTagsTests
     }
 
     [Fact]
-    public async Task GetResponseAsync_NestedCallWithNoTags_DoesNotShowItsParentsTags()
+    public async Task GetDecisionAsync_NestedCallWithNoTags_DoesNotShowItsParentsTags()
     {
         // Arrange
         Activity? captured = null;
@@ -78,10 +80,9 @@ public class AIOpenTelemetryDecisionMiddlewareTagsTests
         using (AITraceTags.Enter(new Dictionary<string, string> { [AITelemetry.Tags.ProfileAlias] = "parent" }))
         using (AITraceTags.Enter(new Dictionary<string, string>()))
         {
-            await client.GetResponseAsync(new AIDecisionRequest
+            await client.GetDecisionAsync(new DecisionRequest([new BinaryDecisionQuestion("spam", "Is this spam?", "Spam", "Not spam")])
             {
-                State = "text",
-                Questions = [new AIBinaryDecisionQuestion { Id = "spam", Instructions = "Is this spam?" }],
+                State = JsonSerializer.SerializeToElement("text"),
             });
         }
 

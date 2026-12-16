@@ -13,7 +13,7 @@ using Umbraco.AI.Core.SpeechToText;
 using Umbraco.AI.Tests.Common.Builders;
 using Umbraco.AI.Tests.Common.Fakes;
 
-#pragma warning disable MEAI001 // ISpeechToTextClient / IImageGenerator are experimental in M.E.AI
+#pragma warning disable MEAI001 // ISpeechToTextClient / IImageGenerator / IDecisionClient are experimental in M.E.AI
 #pragma warning disable UMBRACOAI_IMAGEGEN // Exercises the experimental image-generation capability surface
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability surface
 
@@ -186,12 +186,12 @@ public class CapabilitySettingsRoundTripTests
             _contributors,
             _modelResolver.Object);
 
-        var callerOptions = new AIDecisionOptions();
+        var callerOptions = new DecisionOptions();
 
         // Act
         var client = await factory.CreateClientAsync(profile);
-        await client.GetResponseAsync(
-            new AIDecisionRequest { Questions = [new AIBinaryDecisionQuestion { Id = "q", Instructions = "is this spam?" }] },
+        await client.GetDecisionAsync(
+            new DecisionRequest([new BinaryDecisionQuestion("q", "is this spam?", "Yes", "No")]),
             callerOptions);
 
         // Assert — the hook ran once, and fell back to the model the client was created for since the
@@ -368,11 +368,11 @@ public class CapabilitySettingsRoundTripTests
             => Record(options.AdditionalProperties ??= new AdditionalPropertiesDictionary(), capabilitySettings, modelId);
     }
 
-    private sealed class TestDecisionCapability(IAIProvider provider, IAIDecisionClient inner)
+    private sealed class TestDecisionCapability(IAIProvider provider, IDecisionClient inner)
         : AIDecisionCapabilityBase<FakeProviderSettings, TestCapabilitySettings>(provider)
     {
         /// <summary>Every (settings, modelId) pair the hook was called with — the observable side
-        /// channel this test asserts on, since <see cref="AIDecisionOptions"/> carries no bag of its
+        /// channel this test asserts on, since <see cref="DecisionOptions"/> carries no bag of its
         /// own for a provider to stash a value into (unlike the other capabilities' request options).</summary>
         public List<(TestCapabilitySettings Settings, string? ModelId)> AppliedCalls { get; } = [];
 
@@ -381,20 +381,20 @@ public class CapabilitySettingsRoundTripTests
             CancellationToken cancellationToken = default)
             => Task.FromResult(Models);
 
-        protected override IAIDecisionClient CreateClient(FakeProviderSettings settings, string? modelId)
+        protected override IDecisionClient CreateClient(FakeProviderSettings settings, string? modelId)
             => inner;
 
         protected override void ApplyCapabilitySettings(
             TestCapabilitySettings capabilitySettings,
             string? modelId,
-            AIDecisionOptions options)
+            DecisionOptions options)
         {
             AppliedCalls.Add((capabilitySettings, modelId));
 
             // Mutate the per-request copy in place, exactly like the other capabilities' fixtures mutate
-            // their options' AdditionalProperties — AIDecisionOptions is a mutable class (mirroring
+            // their options' AdditionalProperties — DecisionOptions is a mutable class (mirroring
             // M.E.AI's own ChatOptions/SpeechToTextOptions), not an immutable record. ModelId is
-            // repurposed here purely as the fixture's stand-in "applied" slot, since AIDecisionOptions
+            // repurposed here purely as the fixture's stand-in "applied" slot, since DecisionOptions
             // carries no other bag of its own to stash a value into.
             options.ModelId = AppliedModelId;
         }

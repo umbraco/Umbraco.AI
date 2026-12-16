@@ -1,13 +1,15 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability surface
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 // DR-15 — Provider answers are complete and consistent (AC1-AC9).
 //
-// The checks live in AIErrorClassifyingDecisionClient, inside tracking (ARCHITECTURE "Checks"), so
-// every spec goes through the real factory pipeline (DecisionTrackingAndChecksHarness) rather than
-// newing the classifier directly. Tolerance under test: |sum - 1| <= max(0.02, 0.005 x count).
+// The checks live in AIErrorClassifyingDecisionClient, inside tracking, so every spec goes through the
+// real factory pipeline (DecisionTrackingAndChecksHarness). Tolerance under test:
+// |sum - 1| <= max(0.02, 0.005 x count).
 
+using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.AuditLog;
-using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Providers.Errors;
 using Umbraco.AI.Tests.Common.Fakes;
 
@@ -15,43 +17,35 @@ namespace Umbraco.AI.Tests.Unit.Decision;
 
 public class ProviderAnswerChecksTests
 {
-    private static AIDecisionRequest One(AIDecisionQuestion question) => new() { State = "text", Questions = [question] };
+    private static DecisionRequest One(DecisionQuestion question) => new([question]) { State = JsonSerializer.SerializeToElement("text") };
 
-    private static AIDecisionQuestion Binary() => new AIBinaryDecisionQuestion { Id = "q", Instructions = "Is it?" };
+    private static DecisionQuestion Binary() => new BinaryDecisionQuestion("q", "Is it?", "Yes", "No");
 
-    private static AIDecisionQuestion Choice(params string[] keys) => new AIChoiceDecisionQuestion
+    private static DecisionQuestion Choice(params string[] ids) => new ChoiceDecisionQuestion(
+        "q",
+        ids.Select(k => new DecisionCandidate(k, $"Candidate {k}")).ToList(),
+        "Which?");
+
+    private static DecisionQuestion Score(int levels) => new ScoreDecisionQuestion(
+        "q",
+        Enumerable.Range(0, levels).Select(i => new DecisionScoreLevel($"{i}", $"Level {i}")).ToList(),
+        "How much?");
+
+    private static DecisionAnswer ChoiceAnswer(string selected, params (string Id, double Value)[] probabilities)
+        => new ChoiceDecisionAnswer("q", selected, probabilities.Select(p => new DecisionProbability(p.Id, p.Value)).ToList());
+
+    private static DecisionAnswer ScoreAnswer(double? score, params (string Id, double Value)[] probabilities)
+        => new ScoreDecisionAnswer("q", score, probabilities.Select(p => new DecisionProbability(p.Id, p.Value)).ToList());
+
+    private static async Task<Func<Task<DecisionResponse>>> ArrangeAsync(DecisionQuestion question, DecisionAnswer answer)
     {
-        Id = "q",
-        Instructions = "Which?",
-        Options = keys.Select(k => new AIDecisionOption(k)).ToList(),
-    };
-
-    private static AIDecisionQuestion Score(int levels) => new AIScoreDecisionQuestion
-    {
-        Id = "q",
-        Instructions = "How much?",
-        Levels = Enumerable.Range(0, levels).Select(i => new AIDecisionScoreLevel($"level {i}")).ToList(),
-    };
-
-    private static async Task<Func<Task<AIDecisionResponse>>> ArrangeAsync(AIDecisionQuestion question, AIDecisionAnswer answer)
-    {
-        var harness = await DecisionTrackingAndChecksHarness.CreateAsync(new FakeDecisionClient(_ => new AIDecisionResponse
-        {
-            Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = answer },
-        }));
-        return () => harness.Client.GetResponseAsync(One(question));
+        var harness = await DecisionTrackingAndChecksHarness.CreateAsync(new FakeDecisionClient(_ => new DecisionResponse([answer])));
+        return () => harness.Client.GetDecisionAsync(One(question));
     }
 
-    /// <summary>A probability distribution over 0..<paramref name="levels"/>-1, all mass on index 0.</summary>
-    private static Dictionary<int, double> ScoreProbabilities(int levels, double indexZeroMass) =>
-        Enumerable.Range(0, levels).ToDictionary(i => i, i => i == 0 ? indexZeroMass : 0.0);
-
-    /// <summary>
-    /// A question asking for an <see cref="AIChoiceDecisionAnswer"/> that isn't the concrete, built-in
-    /// <see cref="AIChoiceDecisionQuestion"/> — standing in for a third-party subclass of
-    /// <see cref="AIDecisionQuestion{TAnswer}"/> directly (see that type's own remarks).
-    /// </summary>
-    private sealed class CustomChoiceDecisionQuestion : AIDecisionQuestion<AIChoiceDecisionAnswer>;
+    /// <summary>A distribution over levels "0".."levels-1", all mass on level 0 except what's left over.</summary>
+    private static (string Id, double Value)[] ScoreProbabilities(int levels, double levelZeroMass)
+        => Enumerable.Range(0, levels).Select(i => ($"{i}", i == 0 ? levelZeroMass : 0.0)).ToArray();
 
     #region Happy path
 
@@ -60,11 +54,7 @@ public class ProviderAnswerChecksTests
         [Fact]
         public async Task Passes()
         {
-            var act = await ArrangeAsync(Choice("a", "b", "c"), new AIChoiceDecisionAnswer
-            {
-                Choice = "a",
-                Probabilities = new Dictionary<string, double> { ["a"] = 0.33, ["b"] = 0.33, ["c"] = 0.33 },
-            });
+            var act = await ArrangeAsync(Choice("a", "b", "c"), ChoiceAnswer("a", ("a", 0.33), ("b", 0.33), ("c", 0.33)));
 
             await Should.NotThrowAsync(act);
         }
@@ -75,27 +65,18 @@ public class ProviderAnswerChecksTests
         [Fact]
         public async Task Passes()
         {
-            var act = await ArrangeAsync(Score(10), new AIScoreDecisionAnswer
-            {
-                Score = 0,
-                Probabilities = ScoreProbabilities(10, indexZeroMass: 0.96),
-            });
+            var act = await ArrangeAsync(Score(10), ScoreAnswer(0, ScoreProbabilities(10, levelZeroMass: 0.96)));
 
             await Should.NotThrowAsync(act);
         }
     }
 
-    public class GivenACustomChoiceQuestionSubclass
+    public class GivenAScoreWithNoScoreValue
     {
         [Fact]
-        public async Task PassesAValidAnswerWithoutCheckingItsOptions()
+        public async Task Passes()
         {
-            var question = new CustomChoiceDecisionQuestion { Id = "q", Instructions = "Which?" };
-            var act = await ArrangeAsync(question, new AIChoiceDecisionAnswer
-            {
-                Choice = "anything",
-                Probabilities = new Dictionary<string, double> { ["anything"] = 1.0 },
-            });
+            var act = await ArrangeAsync(Score(3), ScoreAnswer(null, ("0", 0.2), ("1", 0.5), ("2", 0.3)));
 
             await Should.NotThrowAsync(act);
         }
@@ -105,61 +86,31 @@ public class ProviderAnswerChecksTests
 
     #region Sad path
 
+    // M.E.AI's own constructors reject a probability outside [0, 1] or NaN, so those shapes can't be
+    // built here; the checker's range test stays as a guard for answers built another way.
     public class GivenAnInconsistentAnswer
     {
-        public static TheoryData<string, AIDecisionQuestion, AIDecisionAnswer> Cases => new()
+        private static DecisionAnswer WithConfidence(DecisionAnswer answer, double confidence)
         {
-            { "true-probability above 1", Binary(), new AIBinaryDecisionAnswer { TrueProbability = 1.2 } },
-            {
-                "choice distribution missing an option", Choice("a", "b", "c"),
-                new AIChoiceDecisionAnswer { Choice = "a", Probabilities = new Dictionary<string, double> { ["a"] = 0.6, ["b"] = 0.4 } }
-            },
-            {
-                "choice that wasn't offered", Choice("a", "b"),
-                new AIChoiceDecisionAnswer { Choice = "z", Probabilities = new Dictionary<string, double> { ["a"] = 0.5, ["b"] = 0.5 } }
-            },
-            {
-                "choice probabilities summing to 0.8", Choice("a", "b"),
-                new AIChoiceDecisionAnswer { Choice = "a", Probabilities = new Dictionary<string, double> { ["a"] = 0.5, ["b"] = 0.3 } }
-            },
-            {
-                "score above the top level", Score(3),
-                new AIScoreDecisionAnswer { Score = 2.5, Probabilities = new Dictionary<int, double> { [0] = 0.0, [1] = 0.0, [2] = 1.0 } }
-            },
-            {
-                "score distribution with the wrong keys", Score(3),
-                new AIScoreDecisionAnswer { Score = 1.0, Probabilities = new Dictionary<int, double> { [0] = 0.2, [1] = 0.6, [3] = 0.2 } }
-            },
-            {
-                "confidence below 0", Choice("a", "b"),
-                new AIChoiceDecisionAnswer { Choice = "a", Confidence = -0.1, Probabilities = new Dictionary<string, double> { ["a"] = 0.6, ["b"] = 0.4 } }
-            },
-            { "true-probability is NaN", Binary(), new AIBinaryDecisionAnswer { TrueProbability = double.NaN } },
-            {
-                "a choice probability is NaN", Choice("a", "b"),
-                new AIChoiceDecisionAnswer { Choice = "a", Probabilities = new Dictionary<string, double> { ["a"] = double.NaN, ["b"] = 0.5 } }
-            },
-            {
-                "score is NaN", Score(3),
-                new AIScoreDecisionAnswer { Score = double.NaN, Probabilities = new Dictionary<int, double> { [0] = 0.0, [1] = 0.0, [2] = 1.0 } }
-            },
-            {
-                "confidence is NaN", Choice("a", "b"),
-                new AIChoiceDecisionAnswer { Choice = "a", Confidence = double.NaN, Probabilities = new Dictionary<string, double> { ["a"] = 0.6, ["b"] = 0.4 } }
-            },
-            {
-                "ten-level score summing to 0.94, outside the per-entry tolerance", Score(10),
-                new AIScoreDecisionAnswer { Score = 0, Probabilities = ScoreProbabilities(10, indexZeroMass: 0.94) }
-            },
-            {
-                "choice is null", Choice("a", "b"),
-                new AIChoiceDecisionAnswer { Choice = null!, Probabilities = new Dictionary<string, double> { ["a"] = 0.5, ["b"] = 0.5 } }
-            },
+            answer.AdditionalProperties = new AdditionalPropertiesDictionary { ["confidence"] = confidence };
+            return answer;
+        }
+
+        public static TheoryData<string, DecisionQuestion, DecisionAnswer> Cases => new()
+        {
+            { "choice distribution missing a candidate", Choice("a", "b", "c"), ChoiceAnswer("a", ("a", 0.6), ("b", 0.4)) },
+            { "choice that wasn't offered", Choice("a", "b"), ChoiceAnswer("z", ("a", 0.5), ("b", 0.5)) },
+            { "choice probabilities summing to 0.8", Choice("a", "b"), ChoiceAnswer("a", ("a", 0.5), ("b", 0.3)) },
+            { "score above the top level", Score(3), ScoreAnswer(2.5, ("0", 0.0), ("1", 0.0), ("2", 1.0)) },
+            { "score distribution with the wrong ids", Score(3), ScoreAnswer(1.0, ("0", 0.2), ("1", 0.6), ("3", 0.2)) },
+            { "confidence below 0", Choice("a", "b"), WithConfidence(ChoiceAnswer("a", ("a", 0.6), ("b", 0.4)), -0.1) },
+            { "confidence is NaN", Choice("a", "b"), WithConfidence(ChoiceAnswer("a", ("a", 0.6), ("b", 0.4)), double.NaN) },
+            { "ten-level score summing to 0.94, outside the per-entry tolerance", Score(10), ScoreAnswer(0, ScoreProbabilities(10, levelZeroMass: 0.94)) },
         };
 
         [Theory]
         [MemberData(nameof(Cases))]
-        public async Task ThrowsAIProviderException(string _, AIDecisionQuestion question, AIDecisionAnswer answer)
+        public async Task ThrowsAIProviderException(string _, DecisionQuestion question, DecisionAnswer answer)
         {
             var act = await ArrangeAsync(question, answer);
 
@@ -168,14 +119,11 @@ public class ProviderAnswerChecksTests
 
         [Theory]
         [MemberData(nameof(Cases))]
-        public async Task RecordsAFailedCall(string _, AIDecisionQuestion question, AIDecisionAnswer answer)
+        public async Task RecordsAFailedCall(string _, DecisionQuestion question, DecisionAnswer answer)
         {
-            var harness = await DecisionTrackingAndChecksHarness.CreateAsync(new FakeDecisionClient(_ => new AIDecisionResponse
-            {
-                Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = answer },
-            }));
+            var harness = await DecisionTrackingAndChecksHarness.CreateAsync(new FakeDecisionClient(_ => new DecisionResponse([answer])));
 
-            await Should.ThrowAsync<AIProviderException>(() => harness.Client.GetResponseAsync(One(question)));
+            await Should.ThrowAsync<AIProviderException>(() => harness.Client.GetDecisionAsync(One(question)));
 
             harness.AuditLogServiceMock.Verify(
                 x => x.QueueRecordAuditLogFailureAsync(
@@ -191,22 +139,19 @@ public class ProviderAnswerChecksTests
         [Fact]
         public async Task RecordsAFailedCall()
         {
-            var request = new AIDecisionRequest
+            var request = new DecisionRequest(
+            [
+                new BinaryDecisionQuestion("a", "Is it?", "Yes", "No"),
+                new BinaryDecisionQuestion("b", "Is it also?", "Yes", "No"),
+            ])
             {
-                State = "text",
-                Questions =
-                [
-                    new AIBinaryDecisionQuestion { Id = "a", Instructions = "Is it?" },
-                    new AIBinaryDecisionQuestion { Id = "b", Instructions = "Is it also?" },
-                ],
+                State = JsonSerializer.SerializeToElement("text"),
             };
 
-            var harness = await DecisionTrackingAndChecksHarness.CreateAsync(new FakeDecisionClient(_ => new AIDecisionResponse
-            {
-                Answers = new Dictionary<string, AIDecisionAnswer> { ["a"] = new AIBinaryDecisionAnswer { TrueProbability = 0.5 } },
-            }));
+            var harness = await DecisionTrackingAndChecksHarness.CreateAsync(
+                new FakeDecisionClient(_ => new DecisionResponse([new BinaryDecisionAnswer("a", 0.5)])));
 
-            await Should.ThrowAsync<AIProviderException>(() => harness.Client.GetResponseAsync(request));
+            await Should.ThrowAsync<AIProviderException>(() => harness.Client.GetDecisionAsync(request));
 
             harness.AuditLogServiceMock.Verify(
                 x => x.QueueRecordAuditLogFailureAsync(

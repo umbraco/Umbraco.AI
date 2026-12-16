@@ -88,6 +88,9 @@ public static partial class UmbracoBuilderExtensions
         // Bind AIMediaTextOptions from "Umbraco:AI:MediaText" section
         services.Configure<AIMediaTextOptions>(config.GetSection("Umbraco:AI:MediaText"));
 
+        // Bind AIContextOptions from "Umbraco:AI:Contexts" section
+        services.Configure<AIContextOptions>(config.GetSection("Umbraco:AI:Contexts"));
+
         // Bind AIUsageTelemetryOptions from "Umbraco:AI:Telemetry" section
         services.Configure<AIUsageTelemetryOptions>(config.GetSection("Umbraco:AI:Telemetry"));
 

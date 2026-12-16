@@ -1,5 +1,8 @@
 using System.Text;
 using System.Text.Json;
+
+using Microsoft.Extensions.Options;
+
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 
 namespace Umbraco.AI.Core.Contexts;
@@ -10,14 +13,17 @@ namespace Umbraco.AI.Core.Contexts;
 internal sealed class AIContextProcessor : IAIContextProcessor
 {
     private readonly AIContextResourceTypeCollection _resourceTypes;
+    private readonly AIContextOptions _options;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AIContextProcessor"/> class.
     /// </summary>
     /// <param name="resourceTypes">The collection of resource types.</param>
-    public AIContextProcessor(AIContextResourceTypeCollection resourceTypes)
+    /// <param name="options">The context options.</param>
+    public AIContextProcessor(AIContextResourceTypeCollection resourceTypes, IOptions<AIContextOptions> options)
     {
         _resourceTypes = resourceTypes;
+        _options = options.Value;
     }
 
     /// <inheritdoc />
@@ -40,6 +46,7 @@ internal sealed class AIContextProcessor : IAIContextProcessor
             foreach (var resource in context.InjectedResources)
             {
                 var formatted = await ProcessResourceForLlmAsync(resource, cancellationToken);
+                formatted = CutInjectedText(context, resource, formatted);
                 if (!string.IsNullOrWhiteSpace(formatted))
                 {
                     sb.AppendLine($"### {resource.Name}");
@@ -85,6 +92,23 @@ internal sealed class AIContextProcessor : IAIContextProcessor
         }
 
         return sb.ToString().TrimEnd();
+    }
+
+    private string CutInjectedText(AIResolvedContext context, AIResolvedResource resource, string text)
+    {
+        var limit = _options.InjectedResourceMaxCharacters;
+        if (limit <= 0 || text.Length <= limit)
+            return text;
+
+        // Cut at the last line break within the limit so a line isn't split; with none, cut at the limit.
+        var lineBreak = text.LastIndexOf('\n', limit - 1);
+        var cutLength = lineBreak > 0 ? lineBreak : limit;
+
+        context.MarkCut(resource.Id);
+
+        return text[..cutLength]
+            + Environment.NewLine
+            + $"[Showing the first {cutLength} of {text.Length} characters. Call get_context_resource with ID `{resource.Id}` and offset {cutLength} to read on.]";
     }
 
     /// <inheritdoc />

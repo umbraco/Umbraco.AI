@@ -1,6 +1,4 @@
-using Umbraco.AI.Core.Tools.Context;
-
-namespace Umbraco.AI.Core.Contexts;
+namespace Umbraco.AI.Core.Tools.Context;
 
 /// <summary>
 /// Finds the Markdown heading lines in a resource's text, so an agent can jump to a section by offset.

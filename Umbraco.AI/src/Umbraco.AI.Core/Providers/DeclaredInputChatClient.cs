@@ -1,9 +1,7 @@
 using Microsoft.Extensions.AI;
-using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using Umbraco.AI.Core.FileProcessing;
-using Umbraco.Cms.Core.DependencyInjection;
 
 namespace Umbraco.AI.Core.Providers;
 
@@ -20,13 +18,14 @@ namespace Umbraco.AI.Core.Providers;
 /// </para>
 /// <para>
 /// Wrapped innermost next to <see cref="DeclaredSettingsChatClient"/>, so every caller is covered. The
-/// handlers are resolved at call time, and a PDF is left unchanged when none handles it.
+/// handler collection is passed in, and a PDF is left unchanged when none handles it.
 /// </para>
 /// </remarks>
 internal sealed class DeclaredInputChatClient(
     IChatClient innerClient,
     IAICapability capability,
     string? boundModelId,
+    AIFileProcessingHandlerCollection? handlers,
     ILogger? logger)
     : DelegatingChatClient(innerClient)
 {
@@ -76,7 +75,6 @@ internal sealed class DeclaredInputChatClient(
             return list;
         }
 
-        var handlers = StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
         var handler = await FindPdfHandlerAsync(handlers, cancellationToken).ConfigureAwait(false);
         if (handler is null)
         {

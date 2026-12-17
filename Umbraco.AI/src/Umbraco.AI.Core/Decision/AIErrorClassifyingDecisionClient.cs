@@ -1,4 +1,5 @@
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Core.Providers;
 using Umbraco.AI.Core.Providers.Errors;
 
@@ -18,7 +19,9 @@ namespace Umbraco.AI.Core.Decision;
 /// and beneath the middleware pipeline, mirroring <c>AIErrorClassifyingSpeechToTextClient</c>.
 /// The caller's own cancellation propagates untouched (any other cancellation, such as an HTTP
 /// timeout, is classified); an already-classified <see cref="AIProviderException"/> passes through
-/// unchanged.
+/// unchanged. Unlike the other <c>AIErrorClassifying*</c> clients it deliberately maps a provider's
+/// <see cref="ArgumentException"/> to <see cref="AIProviderErrorCategory.InvalidRequest"/>, because M.E.AI's
+/// decision clients report a bad request shape that way.
 /// </remarks>
 /// <remarks>
 /// Unlike <see cref="ValidatingDecisionClient"/>, this class does not sit in front of every provider
@@ -71,6 +74,16 @@ internal sealed class AIErrorClassifyingDecisionClient : DelegatingDecisionClien
             // A provider that can't take non-text input (e.g. images in Contents) says so with
             // NotSupportedException; its message is already written for the caller. Any other
             // NotSupportedException is a provider fault and goes through normal classification.
+            throw new AIProviderException(
+                new AIProviderErrorInfo(AIProviderErrorCategory.InvalidRequest, ex.Message, null, ex.Message),
+                ex);
+        }
+        catch (ArgumentException ex)
+        {
+            // Our own request validation runs outside this client (ValidatingDecisionClient), so an
+            // ArgumentException here is the provider's SDK rejecting the request (e.g. M.E.AI's OpenAI client
+            // when a request has neither state nor contents). It's a caller-fixable error whose message is
+            // written for the caller, so keep it as the detail.
             throw new AIProviderException(
                 new AIProviderErrorInfo(AIProviderErrorCategory.InvalidRequest, ex.Message, null, ex.Message),
                 ex);

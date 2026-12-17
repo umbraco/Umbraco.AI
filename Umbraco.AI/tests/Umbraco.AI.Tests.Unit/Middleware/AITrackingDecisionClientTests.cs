@@ -253,6 +253,31 @@ public class AITrackingDecisionClientTests
         GetProperty(AnswerFor(captured, "q"), "Reason").ShouldBe("refusal");
     }
 
+    [Fact]
+    public async Task GetDecisionAsync_WithAnUnansweredAnswerAndNoReason_RecordsANullReasonNotAnEmptyString()
+    {
+        var unanswered = new UnansweredDecisionAnswer("q", DecisionKind.Binary);
+
+        var captured = await TrackAsync(Answering(unanswered), OneQuestion(SpamQuestion()));
+
+        captured.Response!.Data.ShouldBeOfType<string>().ShouldContain("\"reason\":null");
+    }
+
+    [Fact]
+    public async Task GetDecisionAsync_WithANonFileContent_RecordsItsClrTypeInTypeNotName()
+    {
+        var request = new DecisionRequest([SpamQuestion()])
+        {
+            State = JsonSerializer.SerializeToElement("text"),
+            Contents = [new TextContent("hello")],
+        };
+
+        var captured = await TrackAsync(AnsweringSpam(), request);
+
+        GetProperty(FirstContent(captured), "Type").ShouldBe("TextContent");
+        GetProperty(FirstContent(captured), "Name").ShouldBeNull();
+    }
+
     // DEC-5 AC1: usage of 412 input and 0 output tokens is recorded as is.
 
     [Fact]

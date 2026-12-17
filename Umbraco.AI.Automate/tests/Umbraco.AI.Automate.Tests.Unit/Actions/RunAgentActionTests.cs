@@ -516,6 +516,7 @@ public class RunAgentActionTests
         // Assert
         result.Status.ShouldBe(ActionResultStatus.Failed);
         result.ErrorCategory.ShouldBe(StepRunErrorCategory.Validation);
+        result.Exception!.Message.ShouldBe("Attachments exceed the maximum combined size of 20 MB.");
         VerifyAgentNeverRun();
     }
 
@@ -554,6 +555,7 @@ public class RunAgentActionTests
         // Assert
         result.Status.ShouldBe(ActionResultStatus.Failed);
         result.ErrorCategory.ShouldBe(StepRunErrorCategory.Validation);
+        result.Exception!.Message.ShouldBe($"{RunAgentAction.MaxAttachments + 1} attachments were supplied; the maximum is {RunAgentAction.MaxAttachments}.");
         VerifyAgentNeverRun();
     }
 

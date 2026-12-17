@@ -1,4 +1,3 @@
-using System.Globalization;
 using System.Text.Json;
 using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
@@ -221,7 +220,7 @@ public class AskDecisionController : DecisionControllerBase
         ChoiceDecisionQuestionModel choice => new ChoiceDecisionQuestion(
             QuestionId,
             // A candidate with no description is described by its id: M.E.AI needs a non-empty one.
-            choice.Candidates?.Select(c => c is null ? null! : new DecisionCandidate(c.Id, NullIfBlank(c.Description) ?? c.Id)).ToList()!,
+            choice.Candidates?.Select(c => c is null ? null! : new DecisionCandidate(c.Id, DecisionQuestionDefaults.DescriptionOrId(c.Description, c.Id))).ToList()!,
             choice.Instructions),
         ScoreDecisionQuestionModel score => new ScoreDecisionQuestion(
             QuestionId,
@@ -243,7 +242,7 @@ public class AskDecisionController : DecisionControllerBase
         return levels
             .Select((l, i) => l is null
                 ? null!
-                : new DecisionScoreLevel(positional ? i.ToString(CultureInfo.InvariantCulture) : l.Id ?? string.Empty, l.Description))
+                : new DecisionScoreLevel(positional ? DecisionQuestionDefaults.PositionalLevelId(i) : l.Id ?? string.Empty, l.Description))
             .ToList();
     }
 

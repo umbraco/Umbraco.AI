@@ -150,6 +150,20 @@ public class AskDecisionsActionTests
     public async Task OutputSchemaMakesAnswerFieldsNullable()
         => (await SchemaAsync())!.GetProperties()!["category"].GetProperties()!["choice"].GetJsonType().ShouldBe(SchemaValueType.String | SchemaValueType.Null);
 
+    [Theory]
+    [InlineData("refund", "answered", SchemaValueType.Boolean)]
+    [InlineData("refund", "answer", SchemaValueType.Boolean | SchemaValueType.Null)]
+    [InlineData("refund", "probability", SchemaValueType.Number | SchemaValueType.Null)]
+    [InlineData("category", "answered", SchemaValueType.Boolean)]
+    [InlineData("category", "choice", SchemaValueType.String | SchemaValueType.Null)]
+    [InlineData("category", "confidence", SchemaValueType.Number | SchemaValueType.Null)]
+    [InlineData("mood", "answered", SchemaValueType.Boolean)]
+    [InlineData("mood", "score", SchemaValueType.Number | SchemaValueType.Null)]
+    [InlineData("mood", "level", SchemaValueType.String | SchemaValueType.Null)]
+    [InlineData("mood", "confidence", SchemaValueType.Number | SchemaValueType.Null)]
+    public async Task OutputSchemaTypesEveryField(string alias, string field, SchemaValueType expected)
+        => (await SchemaAsync())!.GetProperties()![alias].GetProperties()![field].GetJsonType().ShouldBe(expected);
+
     #endregion
 
     #region Sad path: invalid settings

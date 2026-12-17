@@ -1,11 +1,19 @@
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Umbraco.AI.Automate.Helpers;
+using Umbraco.AI.Automate.Media;
 using Umbraco.AI.Core.Decision;
+using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Settings;
 using Umbraco.Automate.Core.Actions;
+using Umbraco.Automate.Core.Security;
+using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Services;
 
 #pragma warning disable UMBRACOAI_DECISION // Decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Automate.Actions;
 
@@ -19,22 +27,54 @@ namespace Umbraco.AI.Automate.Actions;
     Icon = "icon-speed-gauge")]
 public sealed class AskScoreDecisionAction : ActionBase<AskScoreDecisionSettings, AskScoreDecisionOutput>
 {
+    private const string QuestionId = "question";
+
     private readonly IAIDecisionService _decisionService;
     private readonly IAIExperimentalFeatures _experimentalFeatures;
+    private readonly AIMediaAttachmentResolver _imageResolver;
     private readonly ILogger<AskScoreDecisionAction> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AskScoreDecisionAction"/> class.
     /// </summary>
+    [Obsolete("Use the constructor that accepts an IMediaService, IAIUmbracoMediaResolver and IAutomationActionAuthorizer so images can be sent. Will be removed in v21.")]
     public AskScoreDecisionAction(
         ActionInfrastructure infrastructure,
         IAIDecisionService decisionService,
         IAIExperimentalFeatures experimentalFeatures,
         ILogger<AskScoreDecisionAction> logger)
+        : this(
+            infrastructure,
+            decisionService,
+            experimentalFeatures,
+            StaticServiceProvider.Instance.GetRequiredService<IMediaService>(),
+            StaticServiceProvider.Instance.GetRequiredService<IAIUmbracoMediaResolver>(),
+            StaticServiceProvider.Instance.GetRequiredService<IAutomationActionAuthorizer>(),
+            logger)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AskScoreDecisionAction"/> class.
+    /// </summary>
+    /// <remarks>
+    /// Marked as the activation constructor so <c>ActivatorUtilities</c> doesn't find the
+    /// obsolete overload ambiguous.
+    /// </remarks>
+    [ActivatorUtilitiesConstructor]
+    public AskScoreDecisionAction(
+        ActionInfrastructure infrastructure,
+        IAIDecisionService decisionService,
+        IAIExperimentalFeatures experimentalFeatures,
+        IMediaService mediaService,
+        IAIUmbracoMediaResolver mediaResolver,
+        IAutomationActionAuthorizer authorizer,
+        ILogger<AskScoreDecisionAction> logger)
         : base(infrastructure)
     {
         _decisionService = decisionService;
         _experimentalFeatures = experimentalFeatures;
+        _imageResolver = new AIMediaAttachmentResolver(mediaService, mediaResolver, authorizer);
         _logger = logger;
     }
 
@@ -53,21 +93,25 @@ public sealed class AskScoreDecisionAction : ActionBase<AskScoreDecisionSettings
 
         var settings = context.GetSettings<AskScoreDecisionSettings>();
 
+        // Images resolve before any provider call, so a bad reference fails the step up front.
+        var (images, imageFailure) = await _imageResolver.ResolveAsync(settings.Images, imagesOnly: true, cancellationToken);
+        if (imageFailure is not null)
+        {
+            return imageFailure;
+        }
+
         _logger.LogInformation(
             "Automation {AutomationId} / Run {RunId}: Asking score decision",
             context.AutomationId, context.RunId);
 
         try
         {
-            var levels = MapLevels(settings.Levels);
+            var question = new ScoreDecisionQuestion(
+                QuestionId,
+                DecisionActionMapping.ToLevels(settings.Levels),
+                settings.Instructions);
 
-            var question = new AIScoreDecisionQuestion
-            {
-                Instructions = settings.Instructions,
-                Levels = levels,
-            };
-
-            var response = await _decisionService.AskAsync(
+            var response = await _decisionService.GetDecisionAsync(
                 configure: b =>
                 {
                     b.WithAlias("automate-ask-score-decision");
@@ -77,20 +121,19 @@ public sealed class AskScoreDecisionAction : ActionBase<AskScoreDecisionSettings
                         b.WithProfile(settings.ProfileId.Value);
                     }
                 },
-                question: question,
-                state: settings.Context,
+                request: new DecisionRequest([question]) { State = DecisionActionMapping.ToState(settings.Context), Contents = [.. images] },
                 cancellationToken: cancellationToken);
 
-            return Success(new AskScoreDecisionOutput
+            return response.GetAnswer(QuestionId) switch
             {
-                Score = response.Answer.Score,
-                Level = NearestLevelLabel(levels, response.Answer.Score),
-                Confidence = response.Answer.Confidence,
-            });
+                ScoreDecisionAnswer answer => ScoreSuccess(answer, question, settings.Levels),
+                UnansweredDecisionAnswer unanswered => DecisionActionMapping.UnansweredFailure(settings.Instructions, unanswered),
+                _ => throw new InvalidOperationException("The AI provider did not answer the question."),
+            };
         }
         catch (ArgumentException ex)
         {
-            // Thrown by Core's ValidatingDecisionClient (e.g. fewer than 2 levels).
+            // Thrown by Core's validation or M.E.AI's question types (e.g. fewer than 2 levels).
             return ActionResult.Failed(ex, StepRunErrorCategory.Validation);
         }
         catch (InvalidOperationException ex)
@@ -112,40 +155,14 @@ public sealed class AskScoreDecisionAction : ActionBase<AskScoreDecisionSettings
         }
     }
 
-    /// <summary>
-    /// Maps <see cref="AskScoreDecisionSettings.Levels"/>'s labels, lowest first, into
-    /// <see cref="AIDecisionScoreLevel"/> entries in the same order. Entry count and blank-label
-    /// checks happen downstream, in Core's Decision validator, when the resulting question
-    /// reaches <see cref="IAIDecisionService"/>.
-    /// </summary>
-    private static IReadOnlyList<AIDecisionScoreLevel> MapLevels(IReadOnlyList<string>? levels)
+    private ActionResult ScoreSuccess(ScoreDecisionAnswer answer, ScoreDecisionQuestion question, IReadOnlyList<string>? labels)
     {
-        if (levels is null || levels.Count == 0)
+        var score = DecisionActionMapping.ScoreOf(answer, question);
+        return Success(new AskScoreDecisionOutput
         {
-            return [];
-        }
-
-        var mapped = new List<AIDecisionScoreLevel>(levels.Count);
-        foreach (var level in levels)
-        {
-            mapped.Add(new AIDecisionScoreLevel(level ?? string.Empty));
-        }
-
-        return mapped;
-    }
-
-    /// <summary>
-    /// Returns the label of the level in <paramref name="levels"/> nearest to
-    /// <paramref name="score"/> — the fractional index rounded to the nearest whole index,
-    /// clamped to a valid position.
-    /// </summary>
-    private static string NearestLevelLabel(IReadOnlyList<AIDecisionScoreLevel> levels, double score)
-    {
-        var nearestIndex = Math.Clamp(
-            (int)Math.Round(score, MidpointRounding.AwayFromZero),
-            0,
-            levels.Count - 1);
-
-        return levels[nearestIndex].Description;
+            Score = score,
+            Level = DecisionActionMapping.NearestLevelLabel(labels, score),
+            Confidence = AIDecisionAnswerProperties.ReadConfidence(answer),
+        });
     }
 }

@@ -98,8 +98,8 @@ export type BinaryChatContentPartModel = {
 
 export type BinaryDecisionQuestionModel = {
     $type: 'binary';
-    trueCriteria?: null | string;
-    falseCriteria?: null | string;
+    trueDescription?: null | string;
+    falseDescription?: null | string;
     instructions: string;
 };
 
@@ -143,13 +143,13 @@ export type ChatResponseModel = {
 
 export type ChoiceDecisionQuestionModel = {
     $type: 'choice';
-    options: Array<DecisionOptionModel>;
+    candidates: Array<DecisionCandidateModel>;
     instructions: string;
 };
 
 export type ChoiceDecisionResponseModel = {
     $type: 'choice';
-    choice: string;
+    selectedCandidateId: string;
     confidence?: null | number;
     probabilities: {
         [key: string]: number;
@@ -319,8 +319,8 @@ export type DateTimeExtractionFieldModel = {
     instructions: string;
 };
 
-export type DecisionOptionModel = {
-    key: string;
+export type DecisionCandidateModel = {
+    id: string;
     description?: null | string;
 };
 
@@ -342,9 +342,12 @@ export type DecisionResponseModel = ({
     $type?: 'choice';
 } & ChoiceDecisionResponseModel) | ({
     $type?: 'score';
-} & ScoreDecisionResponseModel);
+} & ScoreDecisionResponseModel) | ({
+    $type?: 'unanswered';
+} & UnansweredDecisionResponseModel);
 
 export type DecisionScoreLevelModel = {
+    id?: null | string;
     description: string;
 };
 
@@ -1171,6 +1174,14 @@ export type ToolScopeItemResponseModel = {
 };
 
 export type Type = string;
+
+export type UnansweredDecisionResponseModel = {
+    $type: 'unanswered';
+    kind: string;
+    reason: string;
+    modelId?: null | string;
+    usage?: null | UsageModel;
+};
 
 export type UpdateConnectionRequestModel = {
     alias: string;

@@ -5,7 +5,7 @@ using Umbraco.AI.Core.Extraction;
 using Umbraco.AI.Core.ImageGeneration;
 using Umbraco.AI.Core.Models;
 
-#pragma warning disable MEAI001 // ISpeechToTextClient / IImageGenerator are experimental in M.E.AI
+#pragma warning disable MEAI001 // ISpeechToTextClient / IImageGenerator / IDecisionClient are experimental in M.E.AI
 #pragma warning disable UMBRACOAI_IMAGEGEN // Defining the experimental image-generation capability surface
 #pragma warning disable UMBRACOAI_DECISION // Defining the experimental decision capability surface
 #pragma warning disable UMBRACOAI_EXTRACTION // Defining the experimental extraction capability surface
@@ -134,7 +134,7 @@ public interface IAIConfiguredDecisionCapability : IAIConfiguredCapability
     /// <param name="modelId">Optional model ID to use. If null, the provider's default model is used.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A configured decision client.</returns>
-    Task<IAIDecisionClient> CreateClientAsync(string? modelId = null, CancellationToken cancellationToken = default);
+    Task<IDecisionClient> CreateClientAsync(string? modelId = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Creates a decision client with the baked-in connection settings and resolved,
@@ -148,7 +148,7 @@ public interface IAIConfiguredDecisionCapability : IAIConfiguredCapability
     /// Default implementation ignores <paramref name="capabilitySettings"/> and delegates to
     /// <see cref="CreateClientAsync(string?, CancellationToken)"/> so existing callers/implementations keep working.
     /// </remarks>
-    Task<IAIDecisionClient> CreateClientAsync(
+    Task<IDecisionClient> CreateClientAsync(
         object? capabilitySettings,
         string? modelId,
         CancellationToken cancellationToken)

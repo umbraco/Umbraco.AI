@@ -21,3 +21,4 @@ One line per file in this folder, newest relevant first. See `README.md` for the
 - [Knowledge sets are opt-in](knowledge-sets-opt-in.md) — from v19 a set reaches a run only when assigned to the agent, prompt or test (or passed from code); attaches where contexts do
 - [Seed data after startup, not in migrations](seed-data-after-startup-not-in-migrations.md) — a package migration records a cutoff; a startup handler saves through the services so Deploy sees it
 - [Test run overrides record](test-run-overrides-record.md) — a new test run override is a property on `AITestRunOverrides`, never another overload
+- [Decision on M.E.AI IDecisionClient](decision-on-meai-decision-client.md) — experimental MEAI001 types; pipeline wraps them; provider ArgumentException → InvalidRequest

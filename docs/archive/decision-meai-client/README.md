@@ -1,5 +1,7 @@
 # Decision on Microsoft's IDecisionClient
 
+> **Status:** Shipped in #884 into `v19/dev`, ported to `v18/dev` (#889) and `v17/dev` (#890). v17/v18 docs not written; v19 docs in UmbracoDocs #8917/#8918.
+
 | File | In one line | Needs you |
 |---|---|---|
 | ✅ [Brief](./BRIEF.md) | Replace our Decision types with M.E.AI's | |

@@ -1,6 +1,9 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Diagnostics;
+using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Telemetry;
 using Umbraco.AI.Tests.Common.Fakes;
@@ -16,7 +19,7 @@ public class AIOpenTelemetryDecisionMiddlewareTagsTests
     private const string DecisionSpanName = "gen_ai.decision";
 
     [Fact]
-    public async Task GetResponseAsync_TagsTheGenAiSpan()
+    public async Task GetDecisionAsync_TagsTheGenAiSpan()
     {
         // Arrange
         Activity? captured = null;
@@ -40,10 +43,9 @@ public class AIOpenTelemetryDecisionMiddlewareTagsTests
         // Act
         using (AITraceTags.Enter(tags))
         {
-            await client.GetResponseAsync(new AIDecisionRequest
+            await client.GetDecisionAsync(new DecisionRequest([new BinaryDecisionQuestion("spam", "Is this spam?", "Spam", "Not spam")])
             {
-                State = "text",
-                Questions = [new AIBinaryDecisionQuestion { Id = "spam", Instructions = "Is this spam?" }],
+                State = JsonSerializer.SerializeToElement("text"),
             });
         }
 
@@ -54,7 +56,7 @@ public class AIOpenTelemetryDecisionMiddlewareTagsTests
     }
 
     [Fact]
-    public async Task GetResponseAsync_NestedCallWithNoTags_DoesNotShowItsParentsTags()
+    public async Task GetDecisionAsync_NestedCallWithNoTags_DoesNotShowItsParentsTags()
     {
         // Arrange
         Activity? captured = null;
@@ -78,15 +80,52 @@ public class AIOpenTelemetryDecisionMiddlewareTagsTests
         using (AITraceTags.Enter(new Dictionary<string, string> { [AITelemetry.Tags.ProfileAlias] = "parent" }))
         using (AITraceTags.Enter(new Dictionary<string, string>()))
         {
-            await client.GetResponseAsync(new AIDecisionRequest
+            await client.GetDecisionAsync(new DecisionRequest([new BinaryDecisionQuestion("spam", "Is this spam?", "Spam", "Not spam")])
             {
-                State = "text",
-                Questions = [new AIBinaryDecisionQuestion { Id = "spam", Instructions = "Is this spam?" }],
+                State = JsonSerializer.SerializeToElement("text"),
             });
         }
 
         // Assert
         captured.ShouldNotBeNull();
         captured.GetTagItem(AITelemetry.Tags.ProfileAlias).ShouldBeNull();
+    }
+
+    // DEC-5 AC5
+    [Fact]
+    public async Task GetDecisionAsync_WithTwoImages_TagsTheContentCount()
+    {
+        // Arrange
+        Activity? captured = null;
+        using var listener = new ActivityListener
+        {
+            ShouldListenTo = source => source.Name == AITelemetry.SourceName,
+            Sample = (ref ActivityCreationOptions<ActivityContext> _) => ActivitySamplingResult.AllDataAndRecorded,
+            ActivityStopped = activity =>
+            {
+                if (activity.OperationName == DecisionSpanName)
+                {
+                    captured = activity;
+                }
+            },
+        };
+        ActivitySource.AddActivityListener(listener);
+
+        var client = new AIOpenTelemetryDecisionMiddleware().Apply(new FakeDecisionClient());
+
+        // Act
+        await client.GetDecisionAsync(new DecisionRequest([new BinaryDecisionQuestion("spam", "Is this on brand?", "Yes", "No")])
+        {
+            State = JsonSerializer.SerializeToElement("text"),
+            Contents =
+            [
+                new DataContent(new byte[] { 1 }, "image/png"),
+                new DataContent(new byte[] { 2 }, "image/png"),
+            ],
+        });
+
+        // Assert
+        captured.ShouldNotBeNull();
+        captured.GetTagItem("gen_ai.decision.content_count").ShouldBe(2);
     }
 }

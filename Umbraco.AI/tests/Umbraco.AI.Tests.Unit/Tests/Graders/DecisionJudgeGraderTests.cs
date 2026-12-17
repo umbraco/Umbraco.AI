@@ -6,9 +6,11 @@
 // call is read by invoking the captured Action on a real AIDecisionBuilder and reading its
 // internal ProfileId (Umbraco.AI.Core grants InternalsVisibleTo this project).
 #pragma warning disable UMBRACOAI_DECISION
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Reflection;
 using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.EditableModels;
@@ -35,11 +37,13 @@ public class DecisionJudgeGraderTests
 
         public DecisionJudgeGrader Grader { get; }
 
-        public AIDecisionQuestion<AIBinaryDecisionAnswer>? SentQuestion { get; private set; }
+        public DecisionRequest? SentRequest { get; private set; }
+
+        public DecisionQuestion? SentQuestion => SentRequest?.Questions.Single();
 
         public Action<AIDecisionBuilder>? SentConfigure { get; private set; }
 
-        public string? SentState { get; private set; }
+        public string? SentState => SentRequest?.State?.GetString();
 
         public Harness(bool decisionEnabled = true)
         {
@@ -55,34 +59,26 @@ public class DecisionJudgeGraderTests
         public Harness Answers(double probability, string? modelId = null)
         {
             DecisionService
-                .Setup(s => s.AskAsync(
+                .Setup(s => s.GetDecisionAsync(
                     It.IsAny<Action<AIDecisionBuilder>>(),
-                    It.IsAny<AIBinaryDecisionQuestion>(),
-                    It.IsAny<string?>(),
+                    It.IsAny<DecisionRequest>(),
                     It.IsAny<CancellationToken>()))
-                // Callback generics must match AskAsync<TAnswer>'s declared parameter types.
-                .Callback<Action<AIDecisionBuilder>, AIDecisionQuestion<AIBinaryDecisionAnswer>, string?, CancellationToken>((b, q, s, _) =>
+                .Callback<Action<AIDecisionBuilder>, DecisionRequest, CancellationToken>((b, r, _) =>
                 {
                     SentConfigure = b;
-                    SentQuestion = q;
-                    SentState = s;
+                    SentRequest = r;
                 })
-                .ReturnsAsync(new AIDecisionResponse<AIBinaryDecisionAnswer>
-                {
-                    Answer = new AIBinaryDecisionAnswer { TrueProbability = probability },
-                    Answers = new Dictionary<string, AIDecisionAnswer>(),
-                    ModelId = modelId,
-                });
+                .ReturnsAsync((Action<AIDecisionBuilder> _, DecisionRequest r, CancellationToken _) =>
+                    new DecisionResponse([new BinaryDecisionAnswer(r.Questions[0].Id, probability)]) { ModelId = modelId });
             return this;
         }
 
         public Harness Throws(Exception exception)
         {
             DecisionService
-                .Setup(s => s.AskAsync(
+                .Setup(s => s.GetDecisionAsync(
                     It.IsAny<Action<AIDecisionBuilder>>(),
-                    It.IsAny<AIBinaryDecisionQuestion>(),
-                    It.IsAny<string?>(),
+                    It.IsAny<DecisionRequest>(),
                     It.IsAny<CancellationToken>()))
                 .ThrowsAsync(exception);
             return this;
@@ -127,10 +123,9 @@ public class DecisionJudgeGraderTests
         [Fact]
         public void AsksExactlyOneBinaryQuestion()
             => _harness.DecisionService.Verify(
-                s => s.AskAsync(
+                s => s.GetDecisionAsync(
                     It.IsAny<Action<AIDecisionBuilder>>(),
-                    It.IsAny<AIBinaryDecisionQuestion>(),
-                    It.IsAny<string?>(),
+                    It.IsAny<DecisionRequest>(),
                     It.IsAny<CancellationToken>()),
                 Times.Once);
 
@@ -138,7 +133,7 @@ public class DecisionJudgeGraderTests
         public void PutsTheOutputInState() => _harness.SentState.ShouldBe(Output);
 
         [Fact]
-        public void PutsTheCriteriaInInstructions() => _harness.SentQuestion!.Instructions.ShouldContain(Criteria);
+        public void PutsTheCriteriaInInstructions() => DecisionContentText.Of(_harness.SentQuestion!.Instructions).ShouldContain(Criteria);
 
         [Fact]
         public void Passes() => _result.Passed.ShouldBeTrue();
@@ -157,11 +152,11 @@ public class DecisionJudgeGraderTests
 
         [Fact]
         public void PinsTheTrueCriteriaSoItDoesNotDependOnAdminWording()
-            => _harness.SentQuestion!.ShouldBeOfType<AIBinaryDecisionQuestion>().TrueCriteria.ShouldNotBeNullOrWhiteSpace();
+            => DecisionContentText.Of(_harness.SentQuestion!.ShouldBeOfType<BinaryDecisionQuestion>().TrueDescription).ShouldNotBeNullOrWhiteSpace();
 
         [Fact]
         public void PinsTheFalseCriteriaSoItDoesNotDependOnAdminWording()
-            => _harness.SentQuestion!.ShouldBeOfType<AIBinaryDecisionQuestion>().FalseCriteria.ShouldNotBeNullOrWhiteSpace();
+            => DecisionContentText.Of(_harness.SentQuestion!.ShouldBeOfType<BinaryDecisionQuestion>().FalseDescription).ShouldNotBeNullOrWhiteSpace();
     }
 
     public class GivenANullOutput
@@ -259,7 +254,7 @@ public class DecisionJudgeGraderTests
             var harness = new Harness().Answers(0.9);
             harness.Grade(config: null);
 
-            harness.SentQuestion!.Instructions.ShouldContain(new LLMJudgeGraderConfig().EvaluationCriteria);
+            DecisionContentText.Of(harness.SentQuestion!.Instructions).ShouldContain(new LLMJudgeGraderConfig().EvaluationCriteria);
         }
     }
 

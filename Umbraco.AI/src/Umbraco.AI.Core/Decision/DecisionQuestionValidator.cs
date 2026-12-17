@@ -1,19 +1,22 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.AI;
+
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Core.Decision;
 
 /// <summary>
-/// Structural validation for an <see cref="AIDecisionRequest"/>, shared between
+/// Structural validation for a <see cref="DecisionRequest"/>, shared between
 /// <see cref="ValidatingDecisionClient"/> (the last line of defence for any C# caller) and the
 /// Management API's <c>AskDecisionController</c> (front-line validation that must run before profile
-/// resolution and any provider call — see ARCHITECTURE.md's Security section and SPEC.md's guarantees
-/// for <c>POST decision/ask</c>). A single set of rules means the two call sites can never drift.
+/// resolution and any provider call). A single set of rules means the two call sites can never drift.
+/// M.E.AI doesn't enforce these limits and some providers do, so they stay ours.
 /// </summary>
 [Experimental(AIDecisionDiagnostics.DiagnosticId)]
 internal static class DecisionQuestionValidator
 {
-    private const int MinChoiceOptions = 2;
-    private const int MaxChoiceOptions = 255;
+    private const int MinChoiceCandidates = 2;
+    private const int MaxChoiceCandidates = 255;
     private const int MinScoreLevels = 2;
     private const int MaxScoreLevels = 10;
 
@@ -25,7 +28,7 @@ internal static class DecisionQuestionValidator
     /// A description of the first rule <paramref name="request"/> breaks, or <see langword="null"/>
     /// when it's valid.
     /// </returns>
-    public static string? ValidateRequest(AIDecisionRequest request)
+    public static string? ValidateRequest(DecisionRequest request)
     {
         ArgumentNullException.ThrowIfNull(request);
 
@@ -37,6 +40,11 @@ internal static class DecisionQuestionValidator
         var seenIds = new HashSet<string>(StringComparer.Ordinal);
         foreach (var question in request.Questions)
         {
+            if (question is null)
+            {
+                return "Questions must not contain null entries.";
+            }
+
             if (string.IsNullOrWhiteSpace(question.Id))
             {
                 return "Every question's Id must be non-blank.";
@@ -61,69 +69,95 @@ internal static class DecisionQuestionValidator
     }
 
     /// <summary>
-    /// Validates <paramref name="question"/> against its shape's structural rules.
+    /// Validates <paramref name="question"/> against its kind's structural rules.
     /// </summary>
     /// <param name="question">The question to validate.</param>
     /// <returns>
     /// A description of the first rule <paramref name="question"/> breaks, or <see langword="null"/>
     /// when it's valid.
     /// </returns>
-    public static string? ValidateQuestion(AIDecisionQuestion question)
+    public static string? ValidateQuestion(DecisionQuestion question)
     {
         ArgumentNullException.ThrowIfNull(question);
 
-        if (string.IsNullOrWhiteSpace(question.Instructions))
+        if (IsBlank(question.Instructions))
         {
             return "Instructions must not be empty or whitespace.";
         }
 
         return question switch
         {
-            AIChoiceDecisionQuestion choiceQuestion => ValidateChoice(choiceQuestion),
-            AIScoreDecisionQuestion scoreQuestion => ValidateScore(scoreQuestion),
+            ChoiceDecisionQuestion choiceQuestion => ValidateChoice(choiceQuestion),
+            ScoreDecisionQuestion scoreQuestion => ValidateScore(scoreQuestion),
             _ => null
         };
     }
 
-    private static string? ValidateChoice(AIChoiceDecisionQuestion question)
+    /// <summary>
+    /// Whether <paramref name="contents"/> holds nothing to read: no items, or only whitespace text.
+    /// </summary>
+    internal static bool IsBlank(IList<AIContent>? contents)
+        => contents is null
+           || contents.All(c => c is null || (c is TextContent text && string.IsNullOrWhiteSpace(text.Text)));
+
+    private static string? ValidateChoice(ChoiceDecisionQuestion question)
     {
-        if (question.Options is null || question.Options.Count is < MinChoiceOptions or > MaxChoiceOptions)
+        if (question.Candidates is null || question.Candidates.Count is < MinChoiceCandidates or > MaxChoiceCandidates)
         {
-            return $"Options must contain between {MinChoiceOptions} and {MaxChoiceOptions} entries.";
+            return $"Candidates must contain between {MinChoiceCandidates} and {MaxChoiceCandidates} entries.";
         }
 
-        var seenKeys = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var option in question.Options)
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var candidate in question.Candidates)
         {
-            if (option is null)
+            if (candidate is null)
             {
-                return "Options must not contain null entries.";
+                return "Candidates must not contain null entries.";
             }
 
-            if (string.IsNullOrWhiteSpace(option.Key))
+            if (string.IsNullOrWhiteSpace(candidate.Id))
             {
-                return "Option keys must not be empty or whitespace.";
+                return "Candidate ids must not be empty or whitespace.";
             }
 
-            if (!seenKeys.Add(option.Key))
+            if (!seenIds.Add(candidate.Id))
             {
-                return $"Duplicate option key '{option.Key}'.";
+                return $"Duplicate candidate id '{candidate.Id}'.";
             }
         }
 
         return null;
     }
 
-    private static string? ValidateScore(AIScoreDecisionQuestion question)
+    private static string? ValidateScore(ScoreDecisionQuestion question)
     {
         if (question.Levels is null || question.Levels.Count is < MinScoreLevels or > MaxScoreLevels)
         {
             return $"Levels must contain between {MinScoreLevels} and {MaxScoreLevels} entries.";
         }
 
-        if (question.Levels.Any(l => l is null || string.IsNullOrWhiteSpace(l.Description)))
+        var seenIds = new HashSet<string>(StringComparer.Ordinal);
+        foreach (var level in question.Levels)
         {
-            return "Levels must not contain empty or whitespace descriptions.";
+            if (level is null)
+            {
+                return "Levels must not contain null entries.";
+            }
+
+            if (string.IsNullOrWhiteSpace(level.Id))
+            {
+                return "Level ids must not be empty or whitespace.";
+            }
+
+            if (!seenIds.Add(level.Id))
+            {
+                return $"Duplicate level id '{level.Id}'.";
+            }
+
+            if (IsBlank(level.Description))
+            {
+                return "Levels must not contain empty or whitespace descriptions.";
+            }
         }
 
         return null;

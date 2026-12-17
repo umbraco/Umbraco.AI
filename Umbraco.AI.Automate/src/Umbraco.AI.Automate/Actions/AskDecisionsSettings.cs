@@ -39,4 +39,14 @@ public sealed class AskDecisionsSettings
         EditorUiAlias = "Uai.PropertyEditorUi.ProfilePicker",
         EditorConfig = """[{ "alias": "capability", "value": "Decision" }]""")]
     public Guid? ProfileId { get; set; }
+
+    /// <summary>
+    /// Gets or sets the images to send with the request. Accepts media keys, <c>umb://media/…</c>
+    /// UDIs, or a media picker value, comma or newline separated. Supports binding syntax.
+    /// </summary>
+    [Field(Label = "Images",
+        Description = "Optional images to send with the request: media keys, media UDIs, or a media picker value, comma or newline separated. Supports ${ binding } syntax.",
+        SortOrder = 3,
+        SupportsBindings = true)]
+    public string? Images { get; set; }
 }

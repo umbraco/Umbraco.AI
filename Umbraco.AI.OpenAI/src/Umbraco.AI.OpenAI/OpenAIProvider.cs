@@ -32,6 +32,9 @@ public class OpenAIProvider : AIProviderBase<OpenAIProviderSettings>
 #pragma warning disable UMBRACOAI_IMAGEGEN // Registers the experimental image-generation capability
         WithCapability<OpenAIImageGeneratorCapability>();
 #pragma warning restore UMBRACOAI_IMAGEGEN
+#pragma warning disable UMBRACOAI_DECISION // Registers the experimental decision capability
+        WithCapability<OpenAIDecisionCapability>();
+#pragma warning restore UMBRACOAI_DECISION
     }
 
     /// <summary>
@@ -90,7 +93,7 @@ public class OpenAIProvider : AIProviderBase<OpenAIProviderSettings>
         return new OpenAIClient(credential, options);
     }
 
-    private static string GetCacheKey(OpenAIProviderSettings settings)
+    internal static string GetCacheKey(OpenAIProviderSettings settings)
     {
         // Cache per API key + endpoint combination
         var endpoint = settings.Endpoint ?? "default";

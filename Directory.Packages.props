@@ -56,15 +56,17 @@
   </ItemGroup>
 
   <!-- Inter-product dependencies (version ranges for NuGet packages).
-       The Umbraco.AI.Core floor (19.1.0) is the first release with the capability DefaultModelId
-       member, which every provider overrides. Every other floor is the latest release of that product
+       The Umbraco.AI.Core/Web/Startup floor (19.2.0) is the first release built on M.E.AI's IDecisionClient
+       (IAIDecisionService and the internal AIDecisionAnswerProperties.ReadConfidence, used by Agent,
+       Automate, TypeSafe and OpenAI). It also includes the capability DefaultModelId member, which every
+       provider overrides. Every other floor is the latest release of that product
        (release 2026.12.6). Add-ons and Deploy packages use internal contracts shared via
        InternalsVisibleTo, so do not lower them. -->
   <ItemGroup>
-    <PackageVersion Include="Umbraco.AI.Core" Version="[19.1.0, 19.999.999)" />
-    <PackageVersion Include="Umbraco.AI.Web" Version="[19.1.0, 19.999.999)" />
+    <PackageVersion Include="Umbraco.AI.Core" Version="[19.2.0, 19.999.999)" />
+    <PackageVersion Include="Umbraco.AI.Web" Version="[19.2.0, 19.999.999)" />
     <PackageVersion Include="Umbraco.AI.AGUI" Version="[19.0.1, 19.999.999)" />
-    <PackageVersion Include="Umbraco.AI.Startup" Version="[19.1.0, 19.999.999)" />
+    <PackageVersion Include="Umbraco.AI.Startup" Version="[19.2.0, 19.999.999)" />
     <PackageVersion Include="Umbraco.AI.Agent" Version="[19.0.1, 19.999.999)" />
     <PackageVersion Include="Umbraco.AI.Agent.Core" Version="[19.0.1, 19.999.999)" />
     <PackageVersion Include="Umbraco.AI.Agent.Startup" Version="[19.0.1, 19.999.999)" />

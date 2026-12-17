@@ -1,8 +1,10 @@
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Extensions;
 
-#pragma warning disable UMBRACOAI_DECISION // IAIDecisionClient is experimental
+#pragma warning disable UMBRACOAI_DECISION // The decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Core.Decision;
 
@@ -11,27 +13,26 @@ namespace Umbraco.AI.Core.Decision;
 /// </summary>
 /// <remarks>
 /// <para>
-/// This client wraps a base <see cref="IAIDecisionClient"/> and automatically populates runtime context
+/// This client wraps a base <see cref="IDecisionClient"/> and automatically populates runtime context
 /// with profile metadata (ProfileId, ProfileAlias, ProviderId, ModelId) whenever a decision is asked.
 /// Mirrors <c>ScopedProfileSpeechToTextClient</c>.
 /// </para>
 /// </remarks>
-internal sealed class ScopedProfileDecisionClient : IAIDecisionClient
+internal sealed class ScopedProfileDecisionClient : DelegatingDecisionClient
 {
-    private readonly IAIDecisionClient _innerClient;
     private readonly AIProfile _profile;
     private readonly IAIRuntimeContextAccessor _contextAccessor;
     private readonly IAIRuntimeContextScopeProvider _scopeProvider;
     private readonly AIRuntimeContextContributorCollection _contributors;
 
     public ScopedProfileDecisionClient(
-        IAIDecisionClient innerClient,
+        IDecisionClient innerClient,
         AIProfile profile,
         IAIRuntimeContextAccessor contextAccessor,
         IAIRuntimeContextScopeProvider scopeProvider,
         AIRuntimeContextContributorCollection contributors)
+        : base(innerClient ?? throw new ArgumentNullException(nameof(innerClient)))
     {
-        _innerClient = innerClient ?? throw new ArgumentNullException(nameof(innerClient));
         _profile = profile ?? throw new ArgumentNullException(nameof(profile));
         _contextAccessor = contextAccessor ?? throw new ArgumentNullException(nameof(contextAccessor));
         _scopeProvider = scopeProvider ?? throw new ArgumentNullException(nameof(scopeProvider));
@@ -39,9 +40,9 @@ internal sealed class ScopedProfileDecisionClient : IAIDecisionClient
     }
 
     /// <inheritdoc />
-    public async Task<AIDecisionResponse> GetResponseAsync(
-        AIDecisionRequest request,
-        AIDecisionOptions? options = null,
+    public override async Task<DecisionResponse> GetDecisionAsync(
+        DecisionRequest request,
+        DecisionOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         IAIRuntimeContextScope? createdScope = null;
@@ -51,27 +52,13 @@ internal sealed class ScopedProfileDecisionClient : IAIDecisionClient
             createdScope = AIRuntimeContextCallScope.Begin(_contextAccessor, _scopeProvider, _contributors, []);
 
             PopulateProfileMetadata();
-            return await _innerClient.GetResponseAsync(request, options, cancellationToken);
+            return await base.GetDecisionAsync(request, options, cancellationToken);
         }
         finally
         {
             createdScope?.Dispose();
         }
     }
-
-    /// <inheritdoc />
-    public object? GetService(Type serviceType, object? serviceKey = null)
-    {
-        if (serviceType == GetType())
-        {
-            return this;
-        }
-
-        return _innerClient.GetService(serviceType, serviceKey);
-    }
-
-    /// <inheritdoc />
-    public void Dispose() => _innerClient.Dispose();
 
     private void PopulateProfileMetadata()
     {

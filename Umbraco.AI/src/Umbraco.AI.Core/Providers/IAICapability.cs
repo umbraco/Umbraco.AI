@@ -1,8 +1,10 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Extraction;
 using Umbraco.AI.Core.FileProcessing;
@@ -340,12 +342,6 @@ public abstract class AICapabilityBase(IAIProvider provider) : IAICapability
     private ILogger? _logger;
 
     /// <summary>
-    /// The file-processing handlers, resolved through the service locator for the same reason as <see cref="Logger"/>.
-    /// </summary>
-    private protected AIFileProcessingHandlerCollection? FileProcessingHandlers
-        => StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
-
-    /// <summary>
     /// Gets the kind of AI capability.
     /// </summary>
     public abstract AICapability Kind { get; }
@@ -418,12 +414,6 @@ public abstract class AICapabilityBase<TSettings>(IAIProvider provider) : IAICap
     private ILogger? _logger;
 
     /// <summary>
-    /// The file-processing handlers, resolved through the service locator for the same reason as <see cref="Logger"/>.
-    /// </summary>
-    private protected AIFileProcessingHandlerCollection? FileProcessingHandlers
-        => StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
-
-    /// <summary>
     /// Gets the kind of AI capability.
     /// </summary>
     public abstract AICapability Kind { get; }
@@ -479,6 +469,12 @@ public abstract class AICapabilityBase<TSettings>(IAIProvider provider) : IAICap
 /// </summary>
 public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityBase(provider), IAIChatCapability
 {
+    /// <summary>
+    /// The file-processing handlers, resolved through the service locator for the same reason as <see cref="Logger"/>.
+    /// </summary>
+    private protected AIFileProcessingHandlerCollection? FileProcessingHandlers
+        => StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
+
     /// <inheritdoc />
     public override AICapability Kind => AICapability.Chat;
 
@@ -527,6 +523,12 @@ public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityB
 public abstract class AIChatCapabilityBase<TSettings>(IAIProvider provider) : AICapabilityBase<TSettings>(provider), IAICapability<TSettings>, IAIChatCapability
     where TSettings : class
 {
+    /// <summary>
+    /// The file-processing handlers, resolved through the service locator for the same reason as <see cref="Logger"/>.
+    /// </summary>
+    private protected AIFileProcessingHandlerCollection? FileProcessingHandlers
+        => StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
+
     /// <inheritdoc />
     public override AICapability Kind => AICapability.Chat;
 

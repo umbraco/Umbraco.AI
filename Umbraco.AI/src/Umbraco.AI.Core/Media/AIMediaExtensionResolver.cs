@@ -1,4 +1,5 @@
 using System.Diagnostics.CodeAnalysis;
+using Umbraco.AI.Core.FileProcessing;
 
 namespace Umbraco.AI.Core.Media;
 
@@ -35,7 +36,7 @@ internal static class AIMediaExtensionResolver
         [".csv"] = "text/csv",
 
         // PDF
-        [".pdf"] = "application/pdf",
+        [".pdf"] = AIFileProcessingConstants.PdfMimeType,
 
         // Office documents
         [".docx"] = "application/vnd.openxmlformats-officedocument.wordprocessingml.document",

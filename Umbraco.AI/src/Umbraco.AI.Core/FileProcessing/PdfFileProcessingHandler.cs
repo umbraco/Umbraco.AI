@@ -14,11 +14,9 @@ namespace Umbraco.AI.Core.FileProcessing;
 /// </summary>
 internal sealed class PdfFileProcessingHandler : IAIFileProcessingHandler
 {
-    private const string PdfMimeType = "application/pdf";
-
     /// <inheritdoc />
     public Task<bool> CanHandleAsync(string mimeType, CancellationToken cancellationToken = default)
-        => Task.FromResult(string.Equals(mimeType, PdfMimeType, StringComparison.OrdinalIgnoreCase));
+        => Task.FromResult(string.Equals(mimeType, AIFileProcessingConstants.PdfMimeType, StringComparison.OrdinalIgnoreCase));
 
     /// <inheritdoc />
     public Task<AIFileProcessingResult> ProcessAsync(

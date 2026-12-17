@@ -61,7 +61,7 @@ public class MediaEntityAdapterTests
 
         var result = CreateAdapter(harness.CreateService()).FormatForLlm(entity);
 
-        result.ShouldContain("### File Content"); // extracted text is delimited from the metadata
+        result.ShouldContain("### File content"); // extracted text is delimited from the metadata
         result.ShouldContain("a,b\n1,2");
         result.ShouldContain(entity.Unique); // still includes the metadata line
     }
@@ -82,7 +82,7 @@ public class MediaEntityAdapterTests
         var harness = CsvHarness().WithUnloadableFile();
 
         CreateAdapter(harness.CreateService()).FormatForLlm(CreateEntity(harness.MediaKey))
-            .ShouldNotContain("### File Content");
+            .ShouldNotContain("### File content");
     }
 
     [Fact]
@@ -92,7 +92,7 @@ public class MediaEntityAdapterTests
         var harness = new MediaTextHarness().WithFile("/media/a/photo.png", 10, "image/png");
 
         CreateAdapter(harness.CreateService()).FormatForLlm(CreateEntity(harness.MediaKey))
-            .ShouldNotContain("### File Content");
+            .ShouldNotContain("### File content");
     }
 
     [Fact]
@@ -105,7 +105,7 @@ public class MediaEntityAdapterTests
 
         var result = CreateAdapter(harness.CreateService()).FormatForLlm(CreateEntity(harness.MediaKey));
 
-        result.ShouldNotContain("### File Content");
+        result.ShouldNotContain("### File content");
         handler.ReadCount.ShouldBe(0);
     }
 
@@ -117,7 +117,7 @@ public class MediaEntityAdapterTests
         ((MediaTextHarness.CountingHandler)harness.Handlers[0]).Throws = true;
 
         CreateAdapter(harness.CreateService()).FormatForLlm(CreateEntity(harness.MediaKey))
-            .ShouldNotContain("### File Content");
+            .ShouldNotContain("### File content");
     }
 
     [Fact]
@@ -128,7 +128,7 @@ public class MediaEntityAdapterTests
             .ThrowsAsync(new InvalidOperationException("Simulated failure."));
 
         CreateAdapter(_textServiceMock.Object).FormatForLlm(CreateEntity(Guid.NewGuid()))
-            .ShouldNotContain("### File Content");
+            .ShouldNotContain("### File content");
     }
 
     [Fact]
@@ -139,7 +139,7 @@ public class MediaEntityAdapterTests
 
         var result = CreateAdapter(_textServiceMock.Object).FormatForLlm(CreateEntity(Guid.NewGuid()));
 
-        result.ShouldNotContain("### File Content");
+        result.ShouldNotContain("### File content");
         _textServiceMock.Verify(
             s => s.GetMediaTextAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
             Times.Never);

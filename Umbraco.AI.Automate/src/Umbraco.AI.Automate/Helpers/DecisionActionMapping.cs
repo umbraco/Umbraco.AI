@@ -32,7 +32,7 @@ internal static class DecisionActionMapping
         {
             var key = option?.Key?.Trim() ?? string.Empty;
             var value = option?.Value?.Trim();
-            candidates.Add(new DecisionCandidate(key, string.IsNullOrEmpty(value) ? key : value));
+            candidates.Add(new DecisionCandidate(key, DecisionQuestionDefaults.DescriptionOrId(value, key)));
         }
 
         return candidates;
@@ -47,7 +47,7 @@ internal static class DecisionActionMapping
         var levels = new List<DecisionScoreLevel>(labels?.Count ?? 0);
         for (var i = 0; i < (labels?.Count ?? 0); i++)
         {
-            levels.Add(new DecisionScoreLevel(i.ToString(System.Globalization.CultureInfo.InvariantCulture), labels![i] ?? string.Empty));
+            levels.Add(new DecisionScoreLevel(DecisionQuestionDefaults.PositionalLevelId(i), labels![i] ?? string.Empty));
         }
 
         return levels;

@@ -66,10 +66,11 @@ internal sealed class AIErrorClassifyingDecisionClient : DelegatingDecisionClien
         {
             throw;
         }
-        catch (NotSupportedException ex)
+        catch (NotSupportedException ex) when (CarriesNonTextContent(request))
         {
-            // A provider that can't take part of the request (e.g. images in Contents) says so with
-            // NotSupportedException; its message is already written for the caller.
+            // A provider that can't take non-text input (e.g. images in Contents) says so with
+            // NotSupportedException; its message is already written for the caller. Any other
+            // NotSupportedException is a provider fault and goes through normal classification.
             throw new AIProviderException(
                 new AIProviderErrorInfo(AIProviderErrorCategory.InvalidRequest, ex.Message, null, ex.Message),
                 ex);
@@ -83,6 +84,19 @@ internal sealed class AIErrorClassifyingDecisionClient : DelegatingDecisionClien
 
         return response;
     }
+
+    private static bool CarriesNonTextContent(DecisionRequest request)
+        => request.Contents.Count > 0
+            || request.Questions.Any(q => HasNonText(q.Instructions)
+                || q switch
+                {
+                    BinaryDecisionQuestion b => HasNonText(b.TrueDescription) || HasNonText(b.FalseDescription),
+                    ChoiceDecisionQuestion c => c.Candidates.Any(x => HasNonText(x.Description)),
+                    ScoreDecisionQuestion sc => sc.Levels.Any(x => HasNonText(x.Description)),
+                    _ => false,
+                });
+
+    private static bool HasNonText(IEnumerable<AIContent>? parts) => parts?.Any(p => p is not TextContent) == true;
 
     private AIProviderException Classify(Exception ex) => new(_provider.ClassifyError(ex), ex);
 }

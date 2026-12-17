@@ -16,4 +16,14 @@ internal static class AIFileProcessingConstants
     /// The note appended to a chat attachment's text when it is cut at <see cref="MaxExtractedCharacters"/>.
     /// </summary>
     public const string TruncationNote = "\n\n[Content truncated due to size limits]";
+
+    /// <summary>
+    /// The MIME type of a PDF document.
+    /// </summary>
+    public const string PdfMimeType = "application/pdf";
+
+    /// <summary>
+    /// The heading text that labels a file's extracted text wherever it is shown to a model.
+    /// </summary>
+    public const string FileContentLabel = "File content";
 }

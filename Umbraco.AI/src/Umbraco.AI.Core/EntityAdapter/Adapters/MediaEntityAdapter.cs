@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Umbraco.AI.Core.Contexts;
+using Umbraco.AI.Core.FileProcessing;
 using Umbraco.AI.Core.Media;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PublishedCache;
@@ -98,7 +99,7 @@ internal sealed class MediaEntityAdapter : AIEntityAdapterBase
                 return baseline;
             }
 
-            return $"{baseline}\n\n### File Content\n\n{CutText(mediaText.Text)}";
+            return $"{baseline}\n\n### {AIFileProcessingConstants.FileContentLabel}\n\n{CutText(mediaText.Text)}";
         }
         catch (Exception ex)
         {

@@ -3,6 +3,7 @@ using System.Text.Json;
 
 using Microsoft.Extensions.DependencyInjection;
 
+using Umbraco.AI.Core.FileProcessing;
 using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -135,7 +136,7 @@ public sealed class MediaResourceType : AIContextResourceTypeBase<MediaResourceS
 
         if (!string.IsNullOrEmpty(data.FileText))
         {
-            sb.AppendLine().AppendLine("## File content").AppendLine().AppendLine(data.FileText);
+            sb.AppendLine().AppendLine($"## {AIFileProcessingConstants.FileContentLabel}").AppendLine().AppendLine(data.FileText);
         }
         else if (data.FileStatus == AIMediaTextStatus.TooLarge)
         {

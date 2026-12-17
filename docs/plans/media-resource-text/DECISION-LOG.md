@@ -104,3 +104,5 @@
 - **17-12-2026** Add a contents list (`sections`) to `get_context_resource`, built from Markdown headings in the final text, with PDF bookmarks written in as headings; built on this PR and ported (user)
 - **17-12-2026** Scanner returns the tool's ContextResourceSection record, so it is tied to the tool result shape; revisit if reused outside the tool (feature-build, task T32, agent)
 - **17-12-2026** Over the cap, the deepest levels are dropped until the rest fit; if the shallowest level alone overflows, the first N of it are kept (feature-build, task T32, agent)
+- **17-12-2026** Heading level is bookmark tree depth + 1 (capped at 6), so a skipped non-document parent still counts a level (feature-build, task T33, agent)
+- **17-12-2026** A broken bookmark outline falls back to no headings instead of failing the PDF read (feature-build, task T33, agent)

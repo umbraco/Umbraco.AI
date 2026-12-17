@@ -262,7 +262,7 @@ clean before the build starts.
   Acceptance: unit tests for each AC; offsets land on the heading line.
   depends-on: T12
 
-- [ ] **T33** - story: MT15 (AC3). The PDF reader writes each bookmark (PdfPig
+- [x] **T33** - story: MT15 (AC3). The PDF reader writes each bookmark (PdfPig
   `TryGetBookmarks`, nested, document bookmarks only) as a Markdown heading at the top of its
   page, after that page's `--- Page N ---` marker, level from nesting depth. No bookmarks: text
   unchanged. Bump `AIMediaTextService.ExtractorVersion` to 2 so stored text is read again.

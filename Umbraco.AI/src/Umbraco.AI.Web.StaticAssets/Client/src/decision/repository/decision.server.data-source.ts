@@ -1,10 +1,20 @@
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { tryExecute } from "@umbraco-cms/backoffice/resources";
 import { DecisionService } from "../../api/sdk.gen.js";
-import type { DecisionQuestionModel, DecisionResponseModel } from "../../api/types.gen.js";
+// On v17, the generated `DecisionQuestionModel`/`DecisionResponseModel` aliases are plain base
+// types with no `$type` discriminator, so they can't be narrowed by kind. This uses the concrete
+// Binary/Choice/Score/Unanswered member types (and `AskResponse`) directly instead.
+import type {
+    AskResponse,
+    BinaryDecisionQuestionModel,
+    ChoiceDecisionQuestionModel,
+    ScoreDecisionQuestionModel,
+} from "../../api/types.gen.js";
 import type { UaiDecisionQuestion, UaiDecisionRequest, UaiDecisionResult } from "../types.js";
 
-function toQuestionModel(question: UaiDecisionQuestion): DecisionQuestionModel {
+function toQuestionModel(
+    question: UaiDecisionQuestion,
+): BinaryDecisionQuestionModel | ChoiceDecisionQuestionModel | ScoreDecisionQuestionModel {
     switch (question.kind) {
         case "binary":
             return {
@@ -37,7 +47,7 @@ function toQuestionKind(kind: string): UaiDecisionQuestion["kind"] | undefined {
     return kind === "binary" || kind === "choice" || kind === "score" ? kind : undefined;
 }
 
-function toResult(response: DecisionResponseModel): { data?: UaiDecisionResult; error?: unknown } {
+function toResult(response: AskResponse): { data?: UaiDecisionResult; error?: unknown } {
     switch (response.$type) {
         case "binary":
             return {

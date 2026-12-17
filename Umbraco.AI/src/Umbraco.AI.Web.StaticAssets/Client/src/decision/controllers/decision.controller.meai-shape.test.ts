@@ -1,6 +1,6 @@
 // DEC-12 — The decision/ask endpoint on the new shape (AC4)
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { UmbElementControllerHost } from "@umbraco-cms/backoffice/controller-api";
+import { UmbElementControllerHost } from "../../testing/element-controller-host.js";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 
 // Stub at the outermost boundary: the regenerated OpenAPI SDK call. Unlike decision.controller.test.ts,

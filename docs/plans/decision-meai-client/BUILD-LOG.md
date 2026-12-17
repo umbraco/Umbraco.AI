@@ -27,3 +27,4 @@ Demo site: https://localhost:44307 | start: cd demos/v19/Umbraco.AI.DemoSite && 
 
 - Viewing an AI test run can 500 when graders have no ids: https://github.com/umbraco/Umbraco.AI/issues/887
 - Extraction audit snapshots stored as ToString() text: https://github.com/umbraco/Umbraco.AI/issues/888
+- **Empty-ask fix** 93590d390: provider ArgumentException → InvalidRequest with the provider's message (found in the v18 port smoke, #889). Reviewed on v18 (2 rounds, PASS); v19 Umbraco.AI unit 2962 / integration 42 / Cms 1 passing, format clean. Ported to v18 in https://github.com/umbraco/Umbraco.AI/pull/889.

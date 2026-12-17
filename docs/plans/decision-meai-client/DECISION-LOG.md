@@ -83,3 +83,4 @@
 - **17-12-2026** An unanswered answer skips the confidence range check: its confidence describes a refusal, and callers already handle unanswered (feature-build, follow-ups, agent)
 - **17-12-2026** A null unanswered Reason is audited as JSON null, not omitted (feature-build, follow-ups, agent)
 - **17-12-2026** OpenAI Decision 0 output tokens come from OpenAI's own response (raw body output_tokens 0); "Unknown" failures most likely came from answer-check failures, which use Unknown by design. No code change (feature-build, follow-ups, agent)
+- **17-12-2026** Empty decision requests stay allowed (TypeSafe answers from question text); a provider's ArgumentException about request shape is shown as InvalidRequest with its message, not Unknown (backport smoke, agent)

@@ -8,8 +8,8 @@ using UglyToad.PdfPig.Core;
 using UglyToad.PdfPig.Fonts.Standard14Fonts;
 using UglyToad.PdfPig.Writer;
 
-using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.FileProcessing;
+using Umbraco.AI.Core.Tools.Context;
 
 namespace Umbraco.AI.Tests.Unit.FileProcessing;
 

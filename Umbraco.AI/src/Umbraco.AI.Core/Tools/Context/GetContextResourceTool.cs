@@ -39,7 +39,7 @@ public record GetContextResourceArgs(
     /// Deconstructs the resource ID, as the earlier single-parameter record did.
     /// </summary>
     /// <param name="ResourceId">The ID of the resource to retrieve.</param>
-    [Obsolete("Will be removed in v20.")]
+    [Obsolete("Will be removed in v21.")]
     public void Deconstruct(out Guid ResourceId) => ResourceId = this.ResourceId;
 }
 
@@ -79,7 +79,7 @@ public class GetContextResourceTool : AIToolBase<GetContextResourceArgs>, IAISys
     /// </summary>
     /// <param name="contextAccessor">The context accessor.</param>
     /// <param name="processor">The context processor.</param>
-    [Obsolete("Use the constructor that accepts IOptions<AIContextOptions>. Will be removed in v20.")]
+    [Obsolete("Use the constructor that accepts IOptions<AIContextOptions>. Will be removed in v21.")]
     public GetContextResourceTool(
         IAIContextAccessor contextAccessor,
         IAIContextProcessor processor)

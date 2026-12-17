@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Extraction;
+using Umbraco.AI.Core.FileProcessing;
 using Umbraco.AI.Core.ImageGeneration;
 using Umbraco.AI.Core.Models;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -339,6 +340,12 @@ public abstract class AICapabilityBase(IAIProvider provider) : IAICapability
     private ILogger? _logger;
 
     /// <summary>
+    /// The file-processing handlers, resolved through the service locator for the same reason as <see cref="Logger"/>.
+    /// </summary>
+    private protected AIFileProcessingHandlerCollection? FileProcessingHandlers
+        => StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
+
+    /// <summary>
     /// Gets the kind of AI capability.
     /// </summary>
     public abstract AICapability Kind { get; }
@@ -409,6 +416,12 @@ public abstract class AICapabilityBase<TSettings>(IAIProvider provider) : IAICap
         ?.CreateLogger(GetType());
 
     private ILogger? _logger;
+
+    /// <summary>
+    /// The file-processing handlers, resolved through the service locator for the same reason as <see cref="Logger"/>.
+    /// </summary>
+    private protected AIFileProcessingHandlerCollection? FileProcessingHandlers
+        => StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
 
     /// <summary>
     /// Gets the kind of AI capability.
@@ -500,7 +513,7 @@ public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityB
 
         // Input declaration (e.g. PDF) is enforced beneath the settings filter; see DeclaredInputChatClient.
         return new DeclaredSettingsChatClient(
-            new DeclaredInputChatClient(inner, this, boundModelId, Logger),
+            new DeclaredInputChatClient(inner, this, boundModelId, FileProcessingHandlers, Logger),
             this,
             boundModelId,
             Logger);
@@ -567,7 +580,7 @@ public abstract class AIChatCapabilityBase<TSettings>(IAIProvider provider) : AI
 
         // Input declaration (e.g. PDF) is enforced beneath the settings filter; see DeclaredInputChatClient.
         return new DeclaredSettingsChatClient(
-            new DeclaredInputChatClient(inner, this, boundModelId, Logger),
+            new DeclaredInputChatClient(inner, this, boundModelId, FileProcessingHandlers, Logger),
             this,
             boundModelId,
             Logger);

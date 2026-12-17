@@ -21,7 +21,7 @@
 >
 > **3. Design: public API added**\
 > Plan said: A read-only `IAIMediaTextService`, `GetInputSupport` on chat capabilities, `MeasureAsync` on resource types.\
-> Built: [`MediaResourceType`](https://github.com/umbraco/Umbraco.AI/blob/3eab931d3c46e18660d94aafb919b7639ed352e6/Umbraco.AI/src/Umbraco.AI.Core/Contexts/ResourceTypes/BuiltIn/MediaResourceType.cs#L27) has a new 5-argument constructor. The old one stays, marked obsolete ("Will be removed in v20"), and proxies through the service locator.
+> Built: [`MediaResourceType`](https://github.com/umbraco/Umbraco.AI/blob/3eab931d3c46e18660d94aafb919b7639ed352e6/Umbraco.AI/src/Umbraco.AI.Core/Contexts/ResourceTypes/BuiltIn/MediaResourceType.cs#L27) has a new 5-argument constructor. The old one stays, marked obsolete ("Will be removed in v21"), and proxies through the service locator.
 >
 > - **A. Keep as built** *(recommended)*
 > - B. Make the new types internal until a second consumer needs them

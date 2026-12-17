@@ -253,7 +253,7 @@ clean before the build starts.
 
 ## Sections (added after the first build)
 
-- [ ] **T32** - story: MT15 (AC1, AC2, AC5, AC6). `get_context_resource` returns `sections` on
+- [x] **T32** - story: MT15 (AC1, AC2, AC5, AC6). `get_context_resource` returns `sections` on
   the first read of a resource longer than one page: one shared internal scan of the final text
   the tool pages over for Markdown heading lines (`#` to `######`, skipping fenced code), giving
   title, level and offset. Capped (keep the top levels, at most 100 entries; the cap as an

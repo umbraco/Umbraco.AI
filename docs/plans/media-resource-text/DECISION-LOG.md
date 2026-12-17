@@ -102,3 +102,5 @@
 - **16-12-2026** Your AI personal resources offer the Media type, answering the BRIEF open question (feature-build, task T26, agent)
 - **16-12-2026** v19 port: ExaminePDF has no CMS 19 release, so the PdfPig floor stays [0.1.14, 0.999.999) on v19 (feature-build, T30, agent)
 - **17-12-2026** Add a contents list (`sections`) to `get_context_resource`, built from Markdown headings in the final text, with PDF bookmarks written in as headings; built on this PR and ported (user)
+- **17-12-2026** Scanner returns the tool's ContextResourceSection record, so it is tied to the tool result shape; revisit if reused outside the tool (feature-build, task T32, agent)
+- **17-12-2026** Over the cap, the deepest levels are dropped until the rest fit; if the shallowest level alone overflows, the first N of it are kept (feature-build, task T32, agent)

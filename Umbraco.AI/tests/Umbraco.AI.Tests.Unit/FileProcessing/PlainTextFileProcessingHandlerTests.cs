@@ -99,7 +99,7 @@ public class PlainTextFileProcessingHandlerTests
     }
 
     [Fact]
-    public async Task ProcessAsync_WithLargeContent_TruncatesAndIndicates()
+    public async Task ProcessAsync_WithLargeContent_ReturnsFullText()
     {
         // Arrange - content exceeding 100K characters
         var data = Encoding.UTF8.GetBytes(new string('A', 110_000));
@@ -108,9 +108,9 @@ public class PlainTextFileProcessingHandlerTests
         var result = await _handler.ProcessAsync(data, "text/plain", "big.txt");
 
         // Assert
-        result.WasTruncated.ShouldBeTrue();
-        result.Content.ShouldContain("[Content truncated due to size limits]");
-        result.Content.Length.ShouldBeLessThan(110_000);
+        result.WasTruncated.ShouldBeFalse();
+        result.Content.ShouldNotContain("[Content truncated due to size limits]");
+        result.Content.Length.ShouldBe(110_000);
     }
 
     #endregion

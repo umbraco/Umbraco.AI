@@ -4,6 +4,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 
 using Umbraco.AI.Core.FileProcessing;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.Services;
 
 namespace Umbraco.AI.Core.Media;
@@ -65,7 +66,7 @@ internal sealed class AIMediaTextService : IAIMediaTextService, IAIMediaTextClea
             return Unsupported(mediaKey, mediaType, media.Name);
         }
 
-        var handler = await FindHandlerAsync(mediaType, cancellationToken);
+        var handler = await _handlers.FindHandlerAsync(mediaType, cancellationToken);
         if (handler is null)
         {
             return Unsupported(mediaKey, mediaType, media.Name);
@@ -158,19 +159,6 @@ internal sealed class AIMediaTextService : IAIMediaTextService, IAIMediaTextClea
         return string.Concat(
             text.AsSpan(0, length),
             string.Format(CultureInfo.InvariantCulture, "\n\n[Text cut at {0:N0} characters.]", max));
-    }
-
-    private async Task<IAIFileProcessingHandler?> FindHandlerAsync(string mediaType, CancellationToken cancellationToken)
-    {
-        foreach (var handler in _handlers)
-        {
-            if (await handler.CanHandleAsync(mediaType, cancellationToken))
-            {
-                return handler;
-            }
-        }
-
-        return null;
     }
 
     private static AIMediaText Unsupported(Guid mediaKey, string? mediaType, string? fileName)

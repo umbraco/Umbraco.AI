@@ -2,6 +2,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
 using Umbraco.AI.Core.FileProcessing;
+using Umbraco.AI.Extensions;
 
 namespace Umbraco.AI.Core.Providers;
 
@@ -29,7 +30,6 @@ internal sealed class DeclaredInputChatClient(
     ILogger? logger)
     : DelegatingChatClient(innerClient)
 {
-    private const string PdfMimeType = "application/pdf";
     private const string NoTextMessage = "No text could be read from this PDF.";
 
     /// <inheritdoc />
@@ -75,7 +75,7 @@ internal sealed class DeclaredInputChatClient(
             return list;
         }
 
-        var handler = await FindPdfHandlerAsync(handlers, cancellationToken).ConfigureAwait(false);
+        var handler = handlers is null ? null : await handlers.FindHandlerAsync(AIFileProcessingConstants.PdfMimeType, cancellationToken).ConfigureAwait(false);
         if (handler is null)
         {
             return list;
@@ -118,7 +118,7 @@ internal sealed class DeclaredInputChatClient(
 
         try
         {
-            var processed = await handler.ProcessAsync(pdf.Data, PdfMimeType, pdf.Name, cancellationToken).ConfigureAwait(false);
+            var processed = await handler.ProcessAsync(pdf.Data, AIFileProcessingConstants.PdfMimeType, pdf.Name, cancellationToken).ConfigureAwait(false);
             var text = string.IsNullOrWhiteSpace(processed.Content)
                 ? NoTextMessage
                 : AIFileProcessingText.TruncateForChat(processed.Content);
@@ -132,27 +132,7 @@ internal sealed class DeclaredInputChatClient(
         }
     }
 
-    private static async Task<IAIFileProcessingHandler?> FindPdfHandlerAsync(
-        AIFileProcessingHandlerCollection? handlers,
-        CancellationToken cancellationToken)
-    {
-        if (handlers is null)
-        {
-            return null;
-        }
-
-        foreach (var handler in handlers)
-        {
-            if (await handler.CanHandleAsync(PdfMimeType, cancellationToken).ConfigureAwait(false))
-            {
-                return handler;
-            }
-        }
-
-        return null;
-    }
-
     private static bool IsPdf(AIContent content)
         => content is DataContent { MediaType: { } mediaType }
-           && string.Equals(mediaType, PdfMimeType, StringComparison.OrdinalIgnoreCase);
+           && string.Equals(mediaType, AIFileProcessingConstants.PdfMimeType, StringComparison.OrdinalIgnoreCase);
 }

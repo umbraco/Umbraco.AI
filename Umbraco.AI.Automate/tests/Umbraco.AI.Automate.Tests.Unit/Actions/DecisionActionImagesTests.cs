@@ -1,4 +1,4 @@
-// DEC-11 — Images in Automate Decision actions (AC1-AC3, AC7: the actions).
+// DEC-11 — Images in Automate Decision actions (AC1-AC3, AC7: the actions, on all four Decision actions).
 //
 // Drives the real "Ask yes/no" action through ExecuteAsync. IAIDecisionService is mocked; media comes from
 // mocked IAIUmbracoMediaResolver/IMediaService/IAutomationActionAuthorizer, exactly as RunAgentActionTests
@@ -7,7 +7,7 @@
 //
 // AC2's binding (`${ trigger.mediaKey }`) is resolved by Automate before ExecuteAsync runs, so the action
 // sees the trigger's media key; the specs pin that the field accepts bindings and that the resolved key's
-// image is sent. "On an OpenAI Decision profile" (AC1) and "a TypeSafe Decision profile" (AC6) are the
+// image is sent. "On an OpenAI Decision profile" (AC1) and "a TypeSafe Decision profile" (AC7) are the
 // provider behind the service: the mocked service stands in for each, and the real providers are run in
 // the T15 smoke.
 using System.Reflection;
@@ -51,8 +51,18 @@ public class DecisionActionImagesTests
                 .Setup(s => s.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()))
                 .Callback<Action<AIDecisionBuilder>, DecisionRequest, CancellationToken>((_, r, _) => Sent = r)
                 .ReturnsAsync((Action<AIDecisionBuilder> _, DecisionRequest r, CancellationToken _) =>
-                    new DecisionResponse([new BinaryDecisionAnswer(r.Questions[0].Id, 0.2)]));
+                    new DecisionResponse(r.Questions.Select(Answer).ToList()));
         }
+
+        // An answer of each question's own kind, so every action maps it without failing.
+        private static DecisionAnswer Answer(DecisionQuestion question) => question switch
+        {
+            ChoiceDecisionQuestion c => new ChoiceDecisionAnswer(
+                c.Id, c.Candidates[0].Id, c.Candidates.Select((x, i) => new DecisionProbability(x.Id, i == 0 ? 1.0 : 0.0)).ToList()),
+            ScoreDecisionQuestion sc => new ScoreDecisionAnswer(
+                sc.Id, 0, sc.Levels.Select((x, i) => new DecisionProbability(x.Id, i == 0 ? 1.0 : 0.0)).ToList()),
+            _ => new BinaryDecisionAnswer(question.Id, 0.2),
+        };
 
         public Mock<IAIDecisionService> DecisionService { get; } = new();
 
@@ -77,7 +87,59 @@ public class DecisionActionImagesTests
             return this;
         }
 
-        public ActionResult Run(string images)
+        public ActionResult Run(string images) => RunYesNo(images);
+
+        public ActionResult RunChoice(string images) => Execute(
+            experimental => new AskChoiceDecisionAction(
+                Infrastructure, DecisionService.Object, experimental, _mediaService.Object, _mediaResolver.Object, _authorizer.Object,
+                Mock.Of<ILogger<AskChoiceDecisionAction>>()),
+            UmbracoAIAutomateConstants.ActionTypes.AskChoiceDecision,
+            new AskChoiceDecisionSettings
+            {
+                Instructions = "Which room is this?",
+                Options = [new AskChoiceDecisionOption { Key = "kitchen" }, new AskChoiceDecisionOption { Key = "bath", Value = "A bathroom" }],
+                Images = images,
+            });
+
+        public ActionResult RunScore(string images) => Execute(
+            experimental => new AskScoreDecisionAction(
+                Infrastructure, DecisionService.Object, experimental, _mediaService.Object, _mediaResolver.Object, _authorizer.Object,
+                Mock.Of<ILogger<AskScoreDecisionAction>>()),
+            UmbracoAIAutomateConstants.ActionTypes.AskScoreDecision,
+            new AskScoreDecisionSettings { Instructions = "How tidy is it?", Levels = ["Messy", "Fine", "Spotless"], Images = images });
+
+        public ActionResult RunAsk(string images) => Execute(
+            experimental => new AskDecisionsAction(
+                Infrastructure, DecisionService.Object, experimental, _mediaService.Object, _mediaResolver.Object, _authorizer.Object,
+                Mock.Of<ILogger<AskDecisionsAction>>()),
+            UmbracoAIAutomateConstants.ActionTypes.AskDecisions,
+            new AskDecisionsSettings
+            {
+                Questions = [new AskDecisionsQuestion { Kind = "binary", Alias = "tidy", Instructions = "Is it tidy?" }],
+                Images = images,
+            });
+
+        private static ActionInfrastructure Infrastructure => new(new Mock<IEditableModelResolver>().Object);
+
+        private ActionResult Execute(Func<IAIExperimentalFeatures, IAction> create, string actionAlias, object settings)
+        {
+            var experimental = new Mock<IAIExperimentalFeatures>();
+            experimental.Setup(x => x.IsCapabilityEnabled(It.IsAny<Umbraco.AI.Core.Models.AICapability>())).Returns(true);
+
+            return create(experimental.Object).ExecuteAsync(
+                    new ActionContext
+                    {
+                        AutomationId = Guid.NewGuid(),
+                        RunId = Guid.NewGuid(),
+                        StepId = Guid.NewGuid(),
+                        ActionAlias = actionAlias,
+                        Settings = settings,
+                    },
+                    CancellationToken.None)
+                .GetAwaiter().GetResult();
+        }
+
+        private ActionResult RunYesNo(string images)
         {
             var experimental = new Mock<IAIExperimentalFeatures>();
             experimental.Setup(x => x.IsCapabilityEnabled(It.IsAny<Umbraco.AI.Core.Models.AICapability>())).Returns(true);
@@ -144,6 +206,28 @@ public class DecisionActionImagesTests
         }
     }
 
+    // AC1 on the other three Decision actions: each sends the image in Contents.
+    public class GivenAnImageOnTheOtherDecisionActions
+    {
+        private static readonly Guid Photo = Guid.NewGuid();
+
+        private static IReadOnlyList<DataContent> SentBy(Func<Rig, string, ActionResult> run)
+        {
+            var rig = new Rig().WithMedia(Photo, "image/png", "Room");
+            run(rig, Photo.ToString());
+            return rig.Sent!.Contents.OfType<DataContent>().ToList();
+        }
+
+        [Fact]
+        public void TheChoiceActionSendsTheImage() => SentBy((r, i) => r.RunChoice(i)).Single().Name.ShouldBe("Room");
+
+        [Fact]
+        public void TheScoreActionSendsTheImage() => SentBy((r, i) => r.RunScore(i)).Single().Name.ShouldBe("Room");
+
+        [Fact]
+        public void TheAskQuestionsActionSendsTheImage() => SentBy((r, i) => r.RunAsk(i)).Single().Name.ShouldBe("Room");
+    }
+
     #endregion
 
     #region Sad path
@@ -168,7 +252,7 @@ public class DecisionActionImagesTests
         public void MakesNoProviderCall() => _rig.DecisionService.Invocations.ShouldBeEmpty();
     }
 
-    // AC6
+    // AC7
     public class GivenATypeSafeProfileAndOneImage
     {
         private static readonly Guid Photo = Guid.NewGuid();

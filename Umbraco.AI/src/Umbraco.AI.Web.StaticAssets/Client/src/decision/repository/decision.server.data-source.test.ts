@@ -271,4 +271,23 @@ describe("Feature: decision server data source", () => {
             });
         });
     });
+
+    describe("Scenario: an unanswered response names a question kind the client does not know", () => {
+        let result: Awaited<ReturnType<UaiDecisionServerDataSource["ask"]>>;
+
+        beforeEach(async () => {
+            sdkAsk.mockReset();
+            sdkAsk.mockResolvedValue({ data: { $type: "unanswered", kind: "ranking", reason: "Refusal" } });
+            const dataSource = new UaiDecisionServerDataSource(createHost());
+            result = await dataSource.ask({ question: { kind: "binary", instructions: "Is this spam?" } });
+        });
+
+        it("returns an error naming the unknown kind", () => {
+            expect((result.error as Error).message).toBe("Unknown decision question kind: ranking");
+        });
+
+        it("returns no data", () => {
+            expect(result.data).toBeUndefined();
+        });
+    });
 });

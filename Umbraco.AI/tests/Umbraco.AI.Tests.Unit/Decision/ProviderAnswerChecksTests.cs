@@ -82,6 +82,20 @@ public class ProviderAnswerChecksTests
         }
     }
 
+    // An unanswered answer has nothing to range-check, even when the provider still reports a stray confidence.
+    public class GivenAnUnansweredAnswerWithAnOutOfRangeConfidence
+    {
+        [Fact]
+        public async Task Passes()
+        {
+            var unanswered = new UnansweredDecisionAnswer("q", DecisionKind.Binary) { Reason = DecisionUnansweredReason.Refusal };
+            unanswered.AdditionalProperties = new AdditionalPropertiesDictionary { ["confidence"] = 7.0 };
+            var act = await ArrangeAsync(Binary(), unanswered);
+
+            await Should.NotThrowAsync(act);
+        }
+    }
+
     #endregion
 
     #region Sad path

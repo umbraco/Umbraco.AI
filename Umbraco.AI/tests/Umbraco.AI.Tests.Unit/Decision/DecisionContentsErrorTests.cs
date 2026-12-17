@@ -71,6 +71,25 @@ public class DecisionContentsErrorTests
         }
     }
 
+    // A NotSupportedException on a text-only request is not "can't take images": it is classified normally.
+    public class GivenATextOnlyRequestThatTheProviderRejectsAsNotSupported
+    {
+        [Fact]
+        public async Task TheCategoryIsNotInvalidRequest()
+        {
+            var harness = await DecisionTrackingAndChecksHarness.CreateAsync(
+                new FakeDecisionClient(_ => throw new NotSupportedException("bug in the adapter")));
+
+            var ex = await Should.ThrowAsync<AIProviderException>(() => harness.Client.GetDecisionAsync(
+                new DecisionRequest([new BinaryDecisionQuestion("q", "Is it on brand?", "Yes", "No")])
+                {
+                    State = JsonSerializer.SerializeToElement("text"),
+                }));
+
+            ex.Category.ShouldBe(AIProviderErrorCategory.Unknown);
+        }
+    }
+
     // AC3
     public class GivenAProviderThatIsRateLimited
     {

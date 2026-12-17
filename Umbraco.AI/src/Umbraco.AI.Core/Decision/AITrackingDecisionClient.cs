@@ -87,7 +87,7 @@ internal sealed class AITrackingDecisionClient : DelegatingDecisionClient
     {
         DataContent data => new { data.MediaType, data.Name, Size = (int?)data.Data.Length },
         UriContent uri => new { uri.MediaType, Name = UriFileName(uri.Uri), Size = (int?)null },
-        _ => new { MediaType = (string?)null, Name = (string?)content.GetType().Name, Size = (int?)null },
+        _ => new { MediaType = (string?)null, Name = (string?)null, Size = (int?)null, Type = (string?)content.GetType().Name },
     };
 
     /// <summary>
@@ -153,7 +153,7 @@ internal sealed class AITrackingDecisionClient : DelegatingDecisionClient
             BinaryDecisionAnswer a => new { Kind = kind, a.TrueProbability },
             ChoiceDecisionAnswer a => new { Kind = kind, Choice = a.SelectedCandidateId, Confidence = confidence, a.Probabilities },
             ScoreDecisionAnswer a => new { Kind = kind, a.Score, Confidence = confidence, a.Probabilities },
-            UnansweredDecisionAnswer a => new { Kind = kind, Unanswered = true, Reason = a.Reason.ToString().ToLowerInvariant() },
+            UnansweredDecisionAnswer a => new { Kind = kind, Unanswered = true, Reason = a.Reason?.ToString().ToLowerInvariant() },
             _ => new { Kind = answer.GetType().Name },
         };
     }

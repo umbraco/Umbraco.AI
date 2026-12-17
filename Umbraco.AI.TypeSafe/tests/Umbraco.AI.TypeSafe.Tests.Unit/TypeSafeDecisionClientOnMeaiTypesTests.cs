@@ -13,7 +13,9 @@
 //
 
 using System.Text.Json;
+
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Core.Providers;
 using Umbraco.AI.TypeSafe.Tests.Unit.Fakes;
 
@@ -84,11 +86,20 @@ public class TypeSafeDecisionClientOnMeaiTypesTests
     // AC1
     public class GivenAMixedBatch
     {
-        private readonly DecisionResponse _response = SendAsync(
-                Request(Text("Some article"), Spam(), Topic(), Quality()),
-                // Jev's answers object is keyed, not ordered; returned here out of question order on purpose.
-                JevAnswers(("quality", ScoreJev), ("spam", BinaryJev), ("topic", ChoiceJev)))
-            .GetAwaiter().GetResult().Response;
+        private readonly ScriptedHttpMessageHandler _handler;
+        private readonly DecisionResponse _response;
+
+        public GivenAMixedBatch()
+        {
+            (_handler, _response) = SendAsync(
+                    Request(Text("Some article"), Spam(), Topic(), Quality()),
+                    // Jev's answers object is keyed, not ordered; returned here out of question order on purpose.
+                    JevAnswers(("quality", ScoreJev), ("spam", BinaryJev), ("topic", ChoiceJev)))
+                .GetAwaiter().GetResult();
+        }
+
+        [Fact]
+        public void MakesOneHttpCall() => _handler.Requests.Count.ShouldBe(1);
 
         [Fact]
         public void AnswersEachQuestionWithItsKind()

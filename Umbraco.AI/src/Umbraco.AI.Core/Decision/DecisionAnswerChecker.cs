@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Microsoft.Extensions.AI;
 
 #pragma warning disable UMBRACOAI_DECISION // Implements the experimental decision capability surface
@@ -86,6 +85,13 @@ internal static class DecisionAnswerChecker
 
     private static void CheckAnswer(DecisionQuestion question, DecisionAnswer answer)
     {
+        // An unanswered answer has no values to range-check, and its confidence (if the provider still
+        // reports one) describes a refusal, not an answer; the caller decides what unanswered means.
+        if (answer is UnansweredDecisionAnswer)
+        {
+            return;
+        }
+
         switch (answer)
         {
             case BinaryDecisionAnswer binary:

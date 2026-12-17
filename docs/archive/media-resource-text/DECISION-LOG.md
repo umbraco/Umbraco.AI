@@ -110,3 +110,4 @@
 - **17-12-2026** Obsoletions added by this branch say "Will be removed in v21." now v19 is released (PR review, user)
 - **17-12-2026** The file handler collection is passed through the DeclaredInputChatClient constructor, resolved once in the capability base (PR review, user)
 - **17-12-2026** AIContextSectionScanner moved from Contexts to Tools/Context so Contexts no longer imports Tools.Context (PR review, user)
+- **17-12-2026** Follow-up cleanup: one internal handler lookup and shared PDF/"File content" constants, FileProcessingHandlers moved to chat capability bases only, import grouping fixed. The 100-page PDF timing test (SPEC target 4, under 5 s) became a page count assertion, so the speed target is now checked by hand only. No items skipped (PR follow-up, agent)

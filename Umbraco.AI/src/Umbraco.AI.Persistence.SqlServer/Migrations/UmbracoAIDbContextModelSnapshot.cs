@@ -641,6 +641,47 @@ namespace Umbraco.AI.Persistence.SqlServer.Migrations
                     b.ToTable("umbracoAIGuardrailRule", (string)null);
                 });
 
+            modelBuilder.Entity("Umbraco.AI.Persistence.MediaText.AIMediaTextEntity", b =>
+                {
+                    b.Property<Guid>("MediaKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int>("CharacterCount")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("ExtractedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("ExtractorVersion")
+                        .HasColumnType("int");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("nvarchar(255)");
+
+                    b.Property<int?>("PageCount")
+                        .HasColumnType("int");
+
+                    b.Property<long?>("SourceBytes")
+                        .HasColumnType("bigint");
+
+                    b.Property<string>("SourcePath")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("nvarchar(1000)");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("int");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("nvarchar(max)");
+
+                    b.HasKey("MediaKey");
+
+                    b.ToTable("umbracoAIMediaText", (string)null);
+                });
+
             modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", b =>
                 {
                     b.Property<Guid>("UserKey")

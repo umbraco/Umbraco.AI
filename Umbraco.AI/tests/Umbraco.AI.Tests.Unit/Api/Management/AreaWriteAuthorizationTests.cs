@@ -42,6 +42,7 @@ public class AreaWriteAuthorizationTests
     // Controllers with a POST/PUT/PATCH/DELETE action that may carry only the section policy, each with why.
     private static readonly Dictionary<string, string> WriteControllersWithSectionPolicyOnly = new()
     {
+        ["MeasureContextResourceTypeController"] = "POST only because it takes a body; it measures and changes nothing, and reads media with the acting user's own permissions.",
         ["CompareRunsController"] = "POST only because it takes a body; it computes a comparison and changes nothing.",
         ["CompareVariationsController"] = "POST only because it takes a body; it computes a comparison and changes nothing.",
         ["CompleteChatController"] = "Runs an AI call for the caller (a POST because it takes a body); SPEC leaves it open to every backoffice user.",

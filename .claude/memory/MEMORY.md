@@ -20,3 +20,5 @@ One line per file in this folder, newest relevant first. See `README.md` for the
 - [Workspace resent-turn merge](workspace-resent-turn-merge.md) — server merges a browser-resent frontend-tool turn by user msg id + tool call ids; old chats repaired on read
 - [Zod 3 Accepted Risk](zod-3-accepted-risk.md) — v17/v18 keep zod 3 (GHSA-mrhx-c7xc-m3w5): the fix needs the breaking AG-UI 1.x move, and exposure is one editor tab; revisit triggers listed
 - [AI permissions model](ai-permissions-model.md) — area rights are CMS fallback permissions `Uai.<Area>.<Action>`; agent/prompt group limits stored on the item; one internal `AIPermissionService`
+- [File text extraction](file-text-extraction.md) — Core reads PDF/Office text; extractors emit Markdown headings (feeds `sections`); bump ExtractorVersion on output change; PdfPig coexists with ExaminePDF
+- [Model input support](model-input-support.md) — providers declare native PDF input per model via GetInputSupport; undeclared models get extracted text

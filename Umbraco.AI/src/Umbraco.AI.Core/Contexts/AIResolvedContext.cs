@@ -1,3 +1,5 @@
+using System.Collections.Concurrent;
+
 namespace Umbraco.AI.Core.Contexts;
 
 /// <summary>
@@ -28,6 +30,18 @@ public sealed class AIResolvedContext
     /// Tracking information showing where each context was resolved from.
     /// </summary>
     public IReadOnlyList<AIContextSource> Sources { get; init; } = [];
+
+    private readonly ConcurrentDictionary<Guid, byte> _cutResourceIds = new();
+
+    /// <summary>
+    /// Records that an injected resource was cut to fit the limit, so the read tool knows it can be paged.
+    /// </summary>
+    internal void MarkCut(Guid resourceId) => _cutResourceIds[resourceId] = 0;
+
+    /// <summary>
+    /// Gets whether an injected resource was cut to fit the limit.
+    /// </summary>
+    internal bool IsCut(Guid resourceId) => _cutResourceIds.ContainsKey(resourceId);
 
     /// <summary>
     /// Returns an empty resolved context.

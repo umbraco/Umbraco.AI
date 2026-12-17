@@ -3,6 +3,7 @@ using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Options;
 using Umbraco.AI.Core.Media;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Extensions;
 
@@ -120,8 +121,15 @@ internal sealed class AIFileProcessingChatClient : DelegatingChatClient
                     }
                 }
 
+                // A PDF is left for DeclaredInputChatClient, which knows whether the model reads it natively.
+                if (string.Equals(dataContent.MediaType, AIFileProcessingConstants.PdfMimeType, StringComparison.OrdinalIgnoreCase))
+                {
+                    processedContents.Add(content);
+                    continue;
+                }
+
                 var effectiveMimeType = dataContent.MediaType;
-                var handler = await FindHandlerAsync(effectiveMimeType, cancellationToken);
+                var handler = await _handlers.FindHandlerAsync(effectiveMimeType, cancellationToken);
 
                 if (handler is null && filename is not null)
                 {
@@ -132,7 +140,7 @@ internal sealed class AIFileProcessingChatClient : DelegatingChatClient
                     var extension = Path.GetExtension(filename);
                     if (AIMediaExtensionResolver.TryGetMediaType(extension, out var extensionMimeType))
                     {
-                        var extensionHandler = await FindHandlerAsync(extensionMimeType, cancellationToken);
+                        var extensionHandler = await _handlers.FindHandlerAsync(extensionMimeType, cancellationToken);
                         if (extensionHandler is not null)
                         {
                             handler = extensionHandler;
@@ -158,7 +166,9 @@ internal sealed class AIFileProcessingChatClient : DelegatingChatClient
                     ? $"[File: {filename}]\n"
                     : string.Empty;
 
-                processedContents.Add(new TextContent($"{label}{processingResult.Content}"));
+                var text = AIFileProcessingText.TruncateForChat(processingResult.Content);
+
+                processedContents.Add(new TextContent($"{label}{text}"));
             }
 
             var processedMessage = new ChatMessage(message.Role, processedContents)
@@ -177,18 +187,5 @@ internal sealed class AIFileProcessingChatClient : DelegatingChatClient
         }
 
         return result;
-    }
-
-    private async Task<IAIFileProcessingHandler?> FindHandlerAsync(string mimeType, CancellationToken cancellationToken)
-    {
-        foreach (var handler in _handlers)
-        {
-            if (await handler.CanHandleAsync(mimeType, cancellationToken))
-            {
-                return handler;
-            }
-        }
-
-        return null;
     }
 }

@@ -1,10 +1,13 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Extraction;
+using Umbraco.AI.Core.FileProcessing;
 using Umbraco.AI.Core.ImageGeneration;
 using Umbraco.AI.Core.Models;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -77,6 +80,20 @@ public interface IAICapability
     /// </para>
     /// </remarks>
     AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
+
+    /// <summary>
+    /// Declares which kinds of input the given model reads natively (for example PDF files).
+    /// </summary>
+    /// <param name="modelId">The model ID to describe.</param>
+    /// <returns>
+    /// The declaration. The default says nothing, so every value is <c>null</c> (undeclared). The
+    /// capability bases project it into <see cref="AIModelDescriptor.Metadata"/> as the model list is built.
+    /// </returns>
+    /// <remarks>
+    /// Like <see cref="GetSettingsSupport"/>, this must be a cheap, local, synchronous decision. It is
+    /// read per request as well as per model list, so it cannot depend on the model list having been fetched.
+    /// </remarks>
+    AIModelInputSupport GetInputSupport(string modelId) => AIModelInputSupport.Default;
 
     /// <summary>
     /// Gets the available AI models for this capability.
@@ -340,6 +357,9 @@ public abstract class AICapabilityBase(IAIProvider provider) : IAICapability
     /// <inheritdoc />
     public virtual AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
 
+    /// <inheritdoc />
+    public virtual AIModelInputSupport GetInputSupport(string modelId) => AIModelInputSupport.Default;
+
     /// <summary>
     /// Gets the model the provider uses when a caller does not specify one, or <c>null</c> when unknown.
     /// </summary>
@@ -409,6 +429,9 @@ public abstract class AICapabilityBase<TSettings>(IAIProvider provider) : IAICap
     /// <inheritdoc />
     public virtual AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
 
+    /// <inheritdoc />
+    public virtual AIModelInputSupport GetInputSupport(string modelId) => AIModelInputSupport.Default;
+
     /// <summary>
     /// Gets the model the provider uses when a caller does not specify one, or <c>null</c> when unknown.
     /// </summary>
@@ -446,6 +469,12 @@ public abstract class AICapabilityBase<TSettings>(IAIProvider provider) : IAICap
 /// </summary>
 public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityBase(provider), IAIChatCapability
 {
+    /// <summary>
+    /// The file-processing handlers, resolved through the service locator for the same reason as <see cref="Logger"/>.
+    /// </summary>
+    private protected AIFileProcessingHandlerCollection? FileProcessingHandlers
+        => StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
+
     /// <inheritdoc />
     public override AICapability Kind => AICapability.Chat;
 
@@ -476,7 +505,14 @@ public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityB
 
         // Enforces this capability's own per-model declaration, so what the editor is told and what the
         // request carries cannot disagree. See DeclaredSettingsChatClient.
-        return new DeclaredSettingsChatClient(inner, this, modelId ?? DefaultModelId, Logger);
+        var boundModelId = modelId ?? DefaultModelId;
+
+        // Input declaration (e.g. PDF) is enforced beneath the settings filter; see DeclaredInputChatClient.
+        return new DeclaredSettingsChatClient(
+            new DeclaredInputChatClient(inner, this, boundModelId, FileProcessingHandlers, Logger),
+            this,
+            boundModelId,
+            Logger);
     }
 }
 
@@ -487,6 +523,12 @@ public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityB
 public abstract class AIChatCapabilityBase<TSettings>(IAIProvider provider) : AICapabilityBase<TSettings>(provider), IAICapability<TSettings>, IAIChatCapability
     where TSettings : class
 {
+    /// <summary>
+    /// The file-processing handlers, resolved through the service locator for the same reason as <see cref="Logger"/>.
+    /// </summary>
+    private protected AIFileProcessingHandlerCollection? FileProcessingHandlers
+        => StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
+
     /// <inheritdoc />
     public override AICapability Kind => AICapability.Chat;
 
@@ -536,7 +578,14 @@ public abstract class AIChatCapabilityBase<TSettings>(IAIProvider provider) : AI
     {
         var inner = await CreateClientAsync(settings, modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsChatClient(inner, this, modelId ?? DefaultModelId, Logger);
+        var boundModelId = modelId ?? DefaultModelId;
+
+        // Input declaration (e.g. PDF) is enforced beneath the settings filter; see DeclaredInputChatClient.
+        return new DeclaredSettingsChatClient(
+            new DeclaredInputChatClient(inner, this, boundModelId, FileProcessingHandlers, Logger),
+            this,
+            boundModelId,
+            Logger);
     }
 }
 

@@ -107,3 +107,6 @@
 - **17-12-2026** Heading level is bookmark tree depth + 1 (capped at 6), so a skipped non-document parent still counts a level (feature-build, task T33, agent)
 - **17-12-2026** A broken bookmark outline falls back to no headings instead of failing the PDF read (feature-build, task T33, agent)
 - **17-12-2026** T34 smoke: sections list includes media wrapper headings, accepted (feature-build, task T34, user)
+- **17-12-2026** Obsoletions added by this branch say "Will be removed in v21." now v19 is released (PR review, user)
+- **17-12-2026** The file handler collection is passed through the DeclaredInputChatClient constructor, resolved once in the capability base (PR review, user)
+- **17-12-2026** AIContextSectionScanner moved from Contexts to Tools/Context so Contexts no longer imports Tools.Context (PR review, user)

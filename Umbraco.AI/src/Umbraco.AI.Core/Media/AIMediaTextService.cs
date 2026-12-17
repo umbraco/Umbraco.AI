@@ -11,7 +11,7 @@ namespace Umbraco.AI.Core.Media;
 internal sealed class AIMediaTextService : IAIMediaTextService, IAIMediaTextCleanup
 {
     /// <summary>Raise when a change to the readers means stored text must be read again.</summary>
-    internal const int ExtractorVersion = 1;
+    internal const int ExtractorVersion = 2;
 
     private readonly IAIMediaTextRepository _repository;
     private readonly IMediaService _mediaService;

@@ -250,3 +250,34 @@ clean before the build starts.
   on `17/`, `18/` and `19/ai-in-umbraco/`.
   Acceptance: draft docs PR open with local Vale and link checks passing.
   depends-on: T27
+
+## Sections (added after the first build)
+
+- [ ] **T32** - story: MT15 (AC1, AC2, AC5, AC6). `get_context_resource` returns `sections` on
+  the first read of a resource longer than one page: one shared internal scan of the final text
+  the tool pages over for Markdown heading lines (`#` to `######`, skipping fenced code), giving
+  title, level and offset. Capped (keep the top levels, at most 100 entries; the cap as an
+  `AIContextOptions` setting). Left out when there's an offset, one page, or no headings. New
+  optional `Sections` on `ContextResourceContent` (additive). Tool description says to use it.
+  Acceptance: unit tests for each AC; offsets land on the heading line.
+  depends-on: T12
+
+- [ ] **T33** - story: MT15 (AC3). The PDF reader writes each bookmark (PdfPig
+  `TryGetBookmarks`, nested, document bookmarks only) as a Markdown heading at the top of its
+  page, after that page's `--- Page N ---` marker, level from nesting depth. No bookmarks: text
+  unchanged. Bump `AIMediaTextService.ExtractorVersion` to 2 so stored text is read again.
+  Acceptance: unit test with a bookmarked PDF; a PDF with no bookmarks gives the same text as
+  before.
+  depends-on: T32
+
+- [ ] **T34** - **wire: the agent jumps to a section.** story: MT15 (AC1 to AC4). On the demo
+  site with Anthropic: a bookmarked 40-page PDF and a Word file with heading styles as
+  On-Demand Media resources; ask a question only one late section answers.
+  Acceptance: the first read returns `sections`; the agent's next call uses a section's offset
+  and answers from it.
+  depends-on: T33
+
+- [ ] **T35** - story: MT14 (AC1). Port T32 and T33 to the open v17 PR #885 and v19 PR #886
+  branches with `change-backport`'s rules, and add a line on sections to the docs PR #8916.
+  Acceptance: both port PRs build and test green with the new commits; docs PR updated.
+  depends-on: T34

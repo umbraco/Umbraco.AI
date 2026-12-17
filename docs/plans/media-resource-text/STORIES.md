@@ -34,6 +34,7 @@ conversation's context panel or "Your AI".
 **Shipping**
 
 - [MT14](#mt14-it-works-on-every-active-line-and-beside-examinepdf) It works on every active line and beside ExaminePDF, 3 criteria
+- [MT15](#mt15-the-agent-jumps-to-a-section) The agent jumps to a section, 6 criteria
 
 <details>
 <summary>Ready and Done</summary>
@@ -278,6 +279,46 @@ AC8: Page size clamped
   Given `FetchPageMaxCharacters` is 50,000
   When `get_context_resource` is called with `maxCharacters` 200,000
   Then it returns at most 50,000 characters
+
+## MT15: The agent jumps to a section
+
+As an agent working for an editor,
+I want a contents list for a long resource,
+so that I can go straight to the part I need instead of reading from the start.
+
+**Happy path**
+
+AC1: Contents on the first read
+  Given an On-Demand resource longer than one page whose text has Markdown headings
+  When `get_context_resource` is called with only its ID
+  Then the result carries `sections`, each with a title, a level and the offset where it starts
+
+AC2: Jump to a section
+  Given a section's offset from AC1
+  When `get_context_resource` is called with that offset
+  Then the text returned starts with that section's heading
+
+AC3: PDF bookmarks become sections
+  Given a PDF with bookmarks
+  When its text is read
+  Then each bookmark is a Markdown heading at the top of its page, so AC1 lists it
+
+AC4: Word headings become sections
+  Given a Word file whose headings use heading styles
+  When it is used as a resource
+  Then AC1 lists those headings
+
+**Sad path**
+
+AC5: No contents when there's nothing to list
+  Given a resource that fits in one page, or has no headings, or the call has an offset
+  When `get_context_resource` is called
+  Then `sections` is left out
+
+AC6: Long contents are capped
+  Given a resource with more headings than the cap
+  When `get_context_resource` is called with only its ID
+  Then `sections` keeps the top levels and stays within the cap
 
 ## MT7: Copilot reads the open media file within the limit
 

@@ -101,3 +101,4 @@
 - **16-12-2026** Media item in the options modal uses the standard media picker card, without the mockup's path and file size (size shows in the Size line) (feature-build, task T26, agent)
 - **16-12-2026** Your AI personal resources offer the Media type, answering the BRIEF open question (feature-build, task T26, agent)
 - **16-12-2026** v19 port: ExaminePDF has no CMS 19 release, so the PdfPig floor stays [0.1.14, 0.999.999) on v19 (feature-build, T30, agent)
+- **17-12-2026** Add a contents list (`sections`) to `get_context_resource`, built from Markdown headings in the final text, with PDF bookmarks written in as headings; built on this PR and ported (user)

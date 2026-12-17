@@ -1,5 +1,7 @@
 # Media resources that read the file
 
+> **Status:** Shipped in #883 into `v18/dev` (ports #885 `v17/dev`, #886 `v19/dev`). Docs UmbracoDocs#8916 waits for the release.
+
 | File | In one line | Needs you |
 |---|---|---|
 | ✅ [Brief](./BRIEF.md) | Media resources send file text, plus PDF | |

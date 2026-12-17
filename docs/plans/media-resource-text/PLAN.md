@@ -277,7 +277,7 @@ clean before the build starts.
   and answers from it.
   depends-on: T33
 
-- [ ] **T35** - story: MT14 (AC1). Port T32 and T33 to the open v17 PR #885 and v19 PR #886
+- [x] **T35** - story: MT14 (AC1). Port T32 and T33 to the open v17 PR #885 and v19 PR #886
   branches with `change-backport`'s rules, and add a line on sections to the docs PR #8916.
   Acceptance: both port PRs build and test green with the new commits; docs PR updated.
   depends-on: T34

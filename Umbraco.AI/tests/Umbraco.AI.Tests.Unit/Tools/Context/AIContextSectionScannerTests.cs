@@ -1,7 +1,7 @@
 // MT15 — The section scanner finds Markdown heading lines in a resource's text (AC1, AC6)
-using Umbraco.AI.Core.Contexts;
+using Umbraco.AI.Core.Tools.Context;
 
-namespace Umbraco.AI.Tests.Unit.Contexts;
+namespace Umbraco.AI.Tests.Unit.Tools.Context;
 
 public class AIContextSectionScannerTests
 {

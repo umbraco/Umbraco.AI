@@ -34,7 +34,7 @@ public sealed class MediaResourceType : AIContextResourceTypeBase<MediaResourceS
     /// <summary>
     /// Initializes a new instance of the <see cref="MediaResourceType"/> class.
     /// </summary>
-    [Obsolete("Use the constructor that accepts an IAIMediaTextService. Will be removed in v20.")]
+    [Obsolete("Use the constructor that accepts an IAIMediaTextService. Will be removed in v21.")]
     public MediaResourceType(
         IAIContextResourceTypeInfrastructure infrastructure,
         IUmbracoContextAccessor umbracoContextAccessor,

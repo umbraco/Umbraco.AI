@@ -1,5 +1,8 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability surface
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
+using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Models;
@@ -10,8 +13,7 @@ using Umbraco.AI.Tests.Unit.Decision;
 namespace Umbraco.AI.Tests.Unit.Services;
 
 /// <summary>
-/// PLAN.md T8's added requirement: proves T7's wrapping order (<see cref="ValidatingDecisionClient"/>
-/// outermost) actually holds at the real entry point a caller uses — <c>IAIDecisionService.AskAsync</c>
+/// Proves the service's wiring holds at the real entry point a caller uses, <c>IAIDecisionService.GetDecisionAsync</c>
 /// — not just at the factory's own seam (<c>AIDecisionClientFactoryTests</c> already covers that). Uses
 /// the real <see cref="AIDecisionClientFactory"/>/pipeline underneath <see cref="AIDecisionService"/> via
 /// <see cref="DecisionPipelineHarness"/> — only <see cref="Umbraco.AI.Core.Profiles.IAIProfileService"/>,
@@ -21,50 +23,6 @@ namespace Umbraco.AI.Tests.Unit.Services;
 public class AIDecisionServiceRealPipelineTests
 {
     private const string ProfileAlias = DecisionPipelineHarness.ProfileAlias;
-
-    [Fact]
-    public async Task AskAsync_WithInvalidQuestion_ThrowsArgumentException()
-    {
-        // Arrange
-        var throwingClient = new FakeDecisionClient(_ => throw new InvalidOperationException(
-            "The provider client must never be reached for a caller error."));
-        var harness = new DecisionPipelineHarness(throwingClient);
-        var invalidQuestion = new AIChoiceDecisionQuestion
-        {
-            Id = "q",
-            Instructions = "pick one",
-            Options = [new AIDecisionOption("only-one")],
-        };
-
-        // Act
-        var act = () => harness.Service.AskAsync(ProfileAlias, invalidQuestion);
-
-        // Assert
-        await Should.ThrowAsync<ArgumentException>(act);
-    }
-
-    [Fact]
-    public async Task AskAsync_WithInvalidQuestion_NeverInvokesProviderClient()
-    {
-        // Arrange
-        var throwingClient = new FakeDecisionClient(_ => throw new InvalidOperationException(
-            "The provider client must never be reached for a caller error."));
-        var harness = new DecisionPipelineHarness(throwingClient);
-        var invalidQuestion = new AIChoiceDecisionQuestion
-        {
-            Id = "q",
-            Instructions = "pick one",
-            Options = [new AIDecisionOption("only-one")],
-        };
-
-        // Act
-        await Should.ThrowAsync<ArgumentException>(
-            () => harness.Service.AskAsync(ProfileAlias, invalidQuestion));
-
-        // Assert — ValidatingDecisionClient (outermost, wrapped by the real AIDecisionClientFactory)
-        // rejected the question before it ever reached the provider's client.
-        throwingClient.ReceivedRequests.ShouldBeEmpty();
-    }
 
     /// <summary>
     /// T8 Finding 2 — the inline builder-based entry point (<c>IAIDecisionService.AskAsync</c>'s
@@ -76,20 +34,20 @@ public class AIDecisionServiceRealPipelineTests
     /// notifications are published.
     /// </summary>
     [Fact]
-    public async Task AskAsync_WithBuilder_PublishesNotificationsAndReturnsResponse()
+    public async Task GetDecisionAsync_WithBuilder_PublishesNotificationsAndReturnsResponse()
     {
         // Arrange
-        var respondingClient = new FakeDecisionClient(_ => new AIDecisionResponse { Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = new AIBinaryDecisionAnswer { TrueProbability = 0.87 } } });
+        var respondingClient = new FakeDecisionClient(_ => new DecisionResponse([new BinaryDecisionAnswer("q", 0.87)]));
         var harness = new DecisionPipelineHarness(respondingClient);
-        var question = new AIBinaryDecisionQuestion { Id = "q", Instructions = "is this spam?" };
+        var request = new DecisionRequest([new BinaryDecisionQuestion("q", "is this spam?", "Spam", "Not spam")]) { State = JsonSerializer.SerializeToElement("text") };
 
         // Act
-        var response = await harness.Service.AskAsync(
+        var response = await harness.Service.GetDecisionAsync(
             b => b.WithAlias("inline-spam-check").WithProfile(ProfileAlias),
-            question);
+            request);
 
         // Assert
-        response.Answer.IsTrue().ShouldBeTrue();
+        response.Answers.Single().ShouldBeOfType<BinaryDecisionAnswer>().TrueProbability.ShouldBe(0.87);
         harness.EventAggregatorMock.Verify(
             x => x.PublishAsync(It.IsAny<AIDecisionExecutingNotification>(), It.IsAny<CancellationToken>()),
             Times.Once);
@@ -108,17 +66,17 @@ public class AIDecisionServiceRealPipelineTests
     /// pass-through", so a pass-through call with no parent scope wrongly stamped metadata anyway.
     /// </summary>
     [Fact]
-    public async Task AskAsync_WithBuilder_AsPassThrough_SkipsNotificationsAndFeatureMetadata()
+    public async Task GetDecisionAsync_WithBuilder_AsPassThrough_SkipsNotificationsAndFeatureMetadata()
     {
         // Arrange
-        var respondingClient = new FakeDecisionClient(_ => new AIDecisionResponse { Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = new AIBinaryDecisionAnswer { TrueProbability = 0.87 } } });
+        var respondingClient = new FakeDecisionClient(_ => new DecisionResponse([new BinaryDecisionAnswer("q", 0.87)]));
         var harness = new DecisionPipelineHarness(respondingClient);
-        var question = new AIBinaryDecisionQuestion { Id = "q", Instructions = "is this spam?" };
+        var request = new DecisionRequest([new BinaryDecisionQuestion("q", "is this spam?", "Spam", "Not spam")]) { State = JsonSerializer.SerializeToElement("text") };
 
         // Act
-        await harness.Service.AskAsync(
+        await harness.Service.GetDecisionAsync(
             b => b.WithAlias("passthrough-spam-check").WithProfile(ProfileAlias).AsPassThrough(),
-            question);
+            request);
 
         // Assert
         harness.EventAggregatorMock.Verify(
@@ -139,22 +97,22 @@ public class AIDecisionServiceRealPipelineTests
     /// would wrongly skip metadata here.
     /// </summary>
     [Fact]
-    public async Task AskAsync_WithBuilder_CalledFromExistingScope_StampsMetadataWithoutCreatingNewScope()
+    public async Task GetDecisionAsync_WithBuilder_CalledFromExistingScope_StampsMetadataWithoutCreatingNewScope()
     {
         // Arrange
-        var respondingClient = new FakeDecisionClient(_ => new AIDecisionResponse { Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = new AIBinaryDecisionAnswer { TrueProbability = 0.87 } } });
+        var respondingClient = new FakeDecisionClient(_ => new DecisionResponse([new BinaryDecisionAnswer("q", 0.87)]));
         var harness = new DecisionPipelineHarness(respondingClient);
 
         // Simulate a parent scope already open (e.g. an agent run) before this call is made.
         var parentContext = new AIRuntimeContext([]);
         harness.ContextAccessorMock.Setup(x => x.Context).Returns(parentContext);
 
-        var question = new AIBinaryDecisionQuestion { Id = "q", Instructions = "is this spam?" };
+        var request = new DecisionRequest([new BinaryDecisionQuestion("q", "is this spam?", "Spam", "Not spam")]) { State = JsonSerializer.SerializeToElement("text") };
 
         // Act
-        await harness.Service.AskAsync(
+        await harness.Service.GetDecisionAsync(
             b => b.WithAlias("nested-spam-check").WithProfile(ProfileAlias),
-            question);
+            request);
 
         // Assert
         parentContext.GetValue<string>(Constants.ContextKeys.FeatureType).ShouldBe(Constants.FeatureTypes.InlineDecision);
@@ -169,18 +127,18 @@ public class AIDecisionServiceRealPipelineTests
     /// a builder with no profile ID/alias configured falls back to the default Decision profile.
     /// </summary>
     [Fact]
-    public async Task AskAsync_WithBuilder_NoProfileConfigured_UsesDefaultProfile()
+    public async Task GetDecisionAsync_WithBuilder_NoProfileConfigured_UsesDefaultProfile()
     {
         // Arrange
-        var respondingClient = new FakeDecisionClient(_ => new AIDecisionResponse { Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = new AIBinaryDecisionAnswer { TrueProbability = 0.87 } } });
+        var respondingClient = new FakeDecisionClient(_ => new DecisionResponse([new BinaryDecisionAnswer("q", 0.87)]));
         var harness = new DecisionPipelineHarness(respondingClient);
-        var question = new AIBinaryDecisionQuestion { Id = "q", Instructions = "is this spam?" };
+        var request = new DecisionRequest([new BinaryDecisionQuestion("q", "is this spam?", "Spam", "Not spam")]) { State = JsonSerializer.SerializeToElement("text") };
 
         // Act
-        var response = await harness.Service.AskAsync(b => b.WithAlias("default-profile-check"), question);
+        var response = await harness.Service.GetDecisionAsync(b => b.WithAlias("default-profile-check"), request);
 
         // Assert
-        response.Answer.IsTrue().ShouldBeTrue();
+        response.Answers.Single().ShouldBeOfType<BinaryDecisionAnswer>().TrueProbability.ShouldBe(0.87);
         harness.ProfileServiceMock.Verify(
             x => x.GetDefaultProfileAsync(AICapability.Decision, It.IsAny<CancellationToken>()),
             Times.Once);
@@ -192,18 +150,18 @@ public class AIDecisionServiceRealPipelineTests
     /// <see cref="AICapability.Decision"/> is rejected before any provider client is reached.
     /// </summary>
     [Fact]
-    public async Task AskAsync_WithBuilder_ProfileWithWrongCapability_ThrowsInvalidOperationException()
+    public async Task GetDecisionAsync_WithBuilder_ProfileWithWrongCapability_ThrowsInvalidOperationException()
     {
         // Arrange
         var throwingClient = new FakeDecisionClient(_ => throw new InvalidOperationException(
             "The provider client must never be reached when the resolved profile is the wrong capability."));
         var harness = new DecisionPipelineHarness(throwingClient, profileCapability: AICapability.Chat);
-        var question = new AIBinaryDecisionQuestion { Id = "q", Instructions = "is this spam?" };
+        var request = new DecisionRequest([new BinaryDecisionQuestion("q", "is this spam?", "Spam", "Not spam")]) { State = JsonSerializer.SerializeToElement("text") };
 
         // Act
-        var act = () => harness.Service.AskAsync(
+        var act = () => harness.Service.GetDecisionAsync(
             b => b.WithAlias("wrong-capability-check").WithProfile(ProfileAlias),
-            question);
+            request);
 
         // Assert
         var exception = await Should.ThrowAsync<InvalidOperationException>(act);

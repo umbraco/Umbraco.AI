@@ -40,7 +40,7 @@
 
   <!-- Microsoft.Extensions.AI -->
   <ItemGroup>
-    <PackageVersion Include="Microsoft.Extensions.AI" Version="[10.7.0, 10.999.999)" />
+    <PackageVersion Include="Microsoft.Extensions.AI" Version="[11.1.0, 11.999.999)" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="[10.0.9, 10.999.999)" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="[10.0.9, 10.999.999)" />
     <!-- Base library for typed SDK exceptions (ClientResultException). Used by Core's provider
@@ -53,8 +53,10 @@
        Floors match the versions in release 2026.12.5, except where agent memory needs newer ones.
        The Umbraco.AI Core/Web/Startup (17.11.0), Agent* (17.6.0), Agent.UI (17.5.0, for the
        remember/forget notes Workspace and Copilot use) and Prompt.Startup (17.6.0) floors are the
-       first releases with agent memory and the personal context switch. Core 17.10.0 added the
-       capability DefaultModelId member, which every provider overrides. Add-ons and Deploy packages
+       first releases with agent memory and the personal context switch. Core/Web/Startup 17.11.0 is
+       also the first release built on M.E.AI's IDecisionClient (IAIDecisionService and the internal
+       AIDecisionAnswerProperties.ReadConfidence, used by Agent, Automate, TypeSafe and OpenAI).
+       Core 17.10.0 added the capability DefaultModelId member, which every provider overrides. Add-ons and Deploy packages
        use internal contracts shared via InternalsVisibleTo, so do not lower them. -->
   <ItemGroup>
     <PackageVersion Include="Umbraco.AI.Core" Version="[17.11.0, 17.999.999)" />
@@ -86,7 +88,7 @@
     <PackageVersion Include="Azure.AI.OpenAI" Version="[2.1.0, 2.999.999)" />
     <PackageVersion Include="Azure.Identity" Version="[1.21.0, 1.999.999)" />
     <PackageVersion Include="Google.GenAI" Version="[1.22.0, 1.999.999)" />
-    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="[10.7.0, 10.999.999)" />
+    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="[11.1.0, 11.999.999)" />
     <PackageVersion Include="Mistral.SDK" Version="[2.3.1, 2.999.999)" />
   </ItemGroup>
 

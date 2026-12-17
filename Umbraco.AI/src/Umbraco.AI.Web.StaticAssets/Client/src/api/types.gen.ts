@@ -104,8 +104,8 @@ export type BinaryChatContentPartModel = ChatContentPartModel & {
 
 export type BinaryDecisionQuestionModel = DecisionQuestionModel & {
     $type: 'binary';
-    trueCriteria?: string | null;
-    falseCriteria?: string | null;
+    trueDescription?: string | null;
+    falseDescription?: string | null;
 };
 
 export type BinaryDecisionResponseModel = DecisionResponseModel & {
@@ -147,12 +147,12 @@ export type ChatResponseModel = {
 
 export type ChoiceDecisionQuestionModel = DecisionQuestionModel & {
     $type: 'choice';
-    options: Array<DecisionOptionModel>;
+    candidates: Array<DecisionCandidateModel>;
 };
 
 export type ChoiceDecisionResponseModel = DecisionResponseModel & {
     $type: 'choice';
-    choice: string;
+    selectedCandidateId: string;
     confidence?: number | null;
     probabilities: {
         [key: string]: number;
@@ -299,8 +299,8 @@ export type DateTimeExtractionFieldModel = ExtractionFieldModel & {
     $type: 'datetime';
 };
 
-export type DecisionOptionModel = {
-    key: string;
+export type DecisionCandidateModel = {
+    id: string;
     description?: string | null;
 };
 
@@ -318,6 +318,7 @@ export type DecisionResponseModel = {
 };
 
 export type DecisionScoreLevelModel = {
+    id?: string | null;
     description: string;
 };
 
@@ -1080,6 +1081,12 @@ export type ToolScopeItemResponseModel = {
     icon: string;
     isDestructive: boolean;
     domain: string;
+};
+
+export type UnansweredDecisionResponseModel = DecisionResponseModel & {
+    $type: 'unanswered';
+    kind: string;
+    reason: string;
 };
 
 export type UpdateConnectionRequestModel = {
@@ -2156,7 +2163,7 @@ export type AskResponses = {
     /**
      * OK
      */
-    200: BinaryDecisionResponseModel | ChoiceDecisionResponseModel | ScoreDecisionResponseModel;
+    200: BinaryDecisionResponseModel | ChoiceDecisionResponseModel | ScoreDecisionResponseModel | UnansweredDecisionResponseModel;
 };
 
 export type AskResponse = AskResponses[keyof AskResponses];

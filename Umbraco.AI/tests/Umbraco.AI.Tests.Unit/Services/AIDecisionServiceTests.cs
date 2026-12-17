@@ -1,5 +1,8 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
+using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Profiles;
@@ -13,17 +16,15 @@ using Umbraco.Cms.Core.Notifications;
 namespace Umbraco.AI.Tests.Unit.Services;
 
 /// <summary>
-/// DC-3 (AC3) — real entry point. <see cref="IAIDecisionService.AskAsync{TResponse}(string, AIDecisionQuestion{TResponse}, AIDecisionOptions?, CancellationToken)"/>
-/// resolved exactly as a caller would use it (alias in, typed response out), not the capability/client
-/// directly.
+/// DC-3 (AC3) — real entry point. <see cref="IAIDecisionService.GetDecisionAsync"/> and
+/// <see cref="IAIDecisionService.CreateDecisionClientAsync"/> resolved exactly as a caller would use
+/// them (builder in, response out), not the capability/client directly.
 /// </summary>
 /// <remarks>
-/// The profile-alias overload delegates internally to the builder-based main path (T8's inline execution
-/// pipeline — see <see cref="AIDecisionServiceRealPipelineTests"/> for coverage of that pipeline's
-/// notification/scope wiring against a real factory), so this only needs to pin the two collaborators
-/// the contract in <c>SPEC.md</c> requires (<see cref="IAIProfileService"/> for alias resolution,
-/// <see cref="IAIDecisionClientFactory"/> for building the client) plus the runtime-context/event
-/// plumbing the delegated builder path now also depends on.
+/// See <see cref="AIDecisionServiceRealPipelineTests"/> for the notification/scope wiring against a real
+/// factory. This only pins the two collaborators the service resolves (<see cref="IAIProfileService"/>
+/// for profile lookup, <see cref="IAIDecisionClientFactory"/> for building the client) plus the
+/// runtime-context/event plumbing.
 /// </remarks>
 public class AIDecisionServiceTests
 {
@@ -70,14 +71,30 @@ public class AIDecisionServiceTests
             _experimentalFeaturesMock.Object);
     }
 
+    private static DecisionRequest Request() => new([new BinaryDecisionQuestion("q", "is this spam?", "Spam", "Not spam")])
+    {
+        State = JsonSerializer.SerializeToElement("text"),
+    };
+
+    private static FakeDecisionClient Answering() => new(request => new DecisionResponse(
+        [new BinaryDecisionAnswer(request.Questions[0].Id, 0.95)]));
+
+    private static AIProfile DecisionProfile(string alias)
+        => new AIProfileBuilder().WithAlias(alias).WithCapability(AICapability.Decision).Build();
+
+    private void FactoryReturns(AIProfile profile, IDecisionClient client)
+        => _clientFactoryMock
+            .Setup(x => x.CreateClientAsync(profile, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(client);
+
     [Fact]
-    public async Task AskAsync_FlagOff_RefusesBeforeProfileLookup()
+    public async Task GetDecisionAsync_FlagOff_RefusesBeforeProfileLookup()
     {
         _experimentalFeaturesMock.Setup(x => x.IsCapabilityEnabled(AICapability.Decision)).Returns(false);
         var service = CreateService();
 
         var ex = await Should.ThrowAsync<InvalidOperationException>(
-            () => service.AskAsync("spam-check", new AIBinaryDecisionQuestion { Instructions = "is this spam?" }));
+            () => service.GetDecisionAsync(b => b.WithAlias("spam").WithProfile("spam-check"), Request()));
 
         ex.Message.ShouldContain("Umbraco:AI:Experimental:Decision");
         _profileServiceMock.VerifyNoOtherCalls();
@@ -85,126 +102,91 @@ public class AIDecisionServiceTests
     }
 
     [Fact]
-    public async Task GetDecisionResponseAsync_FlagOff_RefusesBeforeProfileLookup()
+    public async Task CreateDecisionClientAsync_FlagOff_RefusesBeforeProfileLookup()
     {
         _experimentalFeaturesMock.Setup(x => x.IsCapabilityEnabled(AICapability.Decision)).Returns(false);
         var service = CreateService();
 
         await Should.ThrowAsync<InvalidOperationException>(
-            () => service.GetDecisionResponseAsync(b => b.WithAlias("spam").WithProfile("spam-check"), new AIDecisionRequest { Questions = [] }));
+            () => service.CreateDecisionClientAsync(b => b.WithAlias("spam").WithProfile("spam-check")));
 
         _profileServiceMock.VerifyNoOtherCalls();
     }
 
     [Fact]
-    public async Task AskAsync_WithKnownAlias_ResolvesProfileAndReturnsResponse()
+    public async Task GetDecisionAsync_WithKnownAlias_ResolvesProfileAndReturnsResponse()
     {
-        // Arrange
-        var profile = new AIProfileBuilder()
-            .WithAlias("spam-check")
-            .WithCapability(AICapability.Decision)
-            .Build();
-        var fakeClient = new FakeDecisionClient(request => new AIDecisionResponse
-        {
-            Answers = new Dictionary<string, AIDecisionAnswer> { [request.Questions[0].Id!] = new AIBinaryDecisionAnswer { TrueProbability = 0.95 } },
-        });
-
+        var profile = DecisionProfile("spam-check");
         _profileServiceMock
             .Setup(x => x.GetProfileByAliasAsync("spam-check", It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
         _profileServiceMock
             .Setup(x => x.GetProfileAsync(profile.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
-        _clientFactoryMock
-            .Setup(x => x.CreateClientAsync(profile, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(fakeClient);
+        FactoryReturns(profile, Answering());
 
-        var service = CreateService();
-        var question = new AIBinaryDecisionQuestion { Instructions = "is this spam?" };
+        var response = await CreateService().GetDecisionAsync(b => b.WithAlias("spam").WithProfile("spam-check"), Request());
 
-        // Act
-        var response = await service.AskAsync("spam-check", question);
-
-        // Assert
-        response.Answer.IsTrue().ShouldBeTrue();
+        response.Answers.Single().ShouldBeOfType<BinaryDecisionAnswer>().TrueProbability.ShouldBe(0.95);
     }
 
     [Fact]
-    public async Task AskAsync_WithProfileId_ResolvesProfileAndReturnsResponse()
+    public async Task GetDecisionAsync_WithProfileId_ResolvesProfileAndReturnsResponse()
     {
-        // Arrange
-        var profile = new AIProfileBuilder()
-            .WithAlias("spam-check")
-            .WithCapability(AICapability.Decision)
-            .Build();
-        var fakeClient = new FakeDecisionClient(request => new AIDecisionResponse
-        {
-            Answers = new Dictionary<string, AIDecisionAnswer> { [request.Questions[0].Id!] = new AIBinaryDecisionAnswer { TrueProbability = 0.95 } },
-        });
-
+        var profile = DecisionProfile("spam-check");
         _profileServiceMock
             .Setup(x => x.GetProfileAsync(profile.Id, It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
-        _clientFactoryMock
-            .Setup(x => x.CreateClientAsync(profile, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(fakeClient);
+        FactoryReturns(profile, Answering());
 
-        var service = CreateService();
-        var question = new AIBinaryDecisionQuestion { Instructions = "is this spam?" };
+        var response = await CreateService().GetDecisionAsync(b => b.WithAlias("spam").WithProfile(profile.Id), Request());
 
-        // Act
-        var response = await service.AskAsync(profile.Id, question);
-
-        // Assert
-        response.Answer.IsTrue().ShouldBeTrue();
+        response.Answers.Single().QuestionId.ShouldBe("q");
     }
 
     [Fact]
-    public async Task AskAsync_WithUnknownAlias_ThrowsInvalidOperationException()
+    public async Task GetDecisionAsync_WithUnknownAlias_ThrowsInvalidOperationException()
     {
-        // Arrange
         _profileServiceMock
             .Setup(x => x.GetProfileByAliasAsync("missing", It.IsAny<CancellationToken>()))
             .ReturnsAsync((AIProfile?)null);
 
-        var service = CreateService();
-        var question = new AIBinaryDecisionQuestion { Instructions = "is this spam?" };
-
-        // Act & Assert
         await Should.ThrowAsync<InvalidOperationException>(
-            () => service.AskAsync("missing", question));
+            () => CreateService().GetDecisionAsync(b => b.WithAlias("spam").WithProfile("missing"), Request()));
+
         _profileServiceMock.Verify(
             x => x.GetDefaultProfileAsync(It.IsAny<AICapability>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
     [Fact]
-    public async Task AskAsync_WithNoProfile_UsesDefaultProfile()
+    public async Task GetDecisionAsync_WithNoProfile_UsesDefaultProfile()
     {
-        // Arrange
-        var profile = new AIProfileBuilder()
-            .WithAlias("default-decision")
-            .WithCapability(AICapability.Decision)
-            .Build();
-        var fakeClient = new FakeDecisionClient(request => new AIDecisionResponse
-        {
-            Answers = new Dictionary<string, AIDecisionAnswer> { [request.Questions[0].Id!] = new AIBinaryDecisionAnswer { TrueProbability = 0.95 } },
-        });
-
+        var profile = DecisionProfile("default-decision");
         _profileServiceMock
             .Setup(x => x.GetDefaultProfileAsync(AICapability.Decision, It.IsAny<CancellationToken>()))
             .ReturnsAsync(profile);
-        _clientFactoryMock
-            .Setup(x => x.CreateClientAsync(profile, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(fakeClient);
+        FactoryReturns(profile, Answering());
 
-        var service = CreateService();
-        var question = new AIBinaryDecisionQuestion { Instructions = "is this spam?" };
+        var response = await CreateService().GetDecisionAsync(b => b.WithAlias("spam"), Request());
 
-        // Act
-        var response = await service.AskAsync(question);
+        response.Answers.Single().QuestionId.ShouldBe("q");
+    }
 
-        // Assert
-        response.Answer.IsTrue().ShouldBeTrue();
+    [Fact]
+    public async Task CreateDecisionClientAsync_WithBuilderOptions_AppliesThemToACallThatPassesNone()
+    {
+        var profile = DecisionProfile("default-decision");
+        _profileServiceMock
+            .Setup(x => x.GetDefaultProfileAsync(AICapability.Decision, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(profile);
+        var fake = Answering();
+        FactoryReturns(profile, fake);
+
+        var client = await CreateService().CreateDecisionClientAsync(
+            b => b.WithAlias("spam").WithDecisionOptions(new DecisionOptions { ModelId = "jev-mini" }));
+        await client.GetDecisionAsync(Request());
+
+        fake.ReceivedRequests.Single().Options!.ModelId.ShouldBe("jev-mini");
     }
 }

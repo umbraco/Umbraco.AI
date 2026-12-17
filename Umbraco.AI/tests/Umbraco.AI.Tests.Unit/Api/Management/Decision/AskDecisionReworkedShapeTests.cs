@@ -1,16 +1,11 @@
-// DR-4 — Ask decisions over the Management API (AC1, AC3, AC11b): the reworked request/response shapes.
+// Ask decisions over the Management API: binary and score response details (state as a JSON string,
+// confidence from the answer's AdditionalProperties, expected score when the provider gives none).
 #pragma warning disable UMBRACOAI_DECISION // Tests the experimental Decision controller
-
-// The controller calls IAIDecisionService.GetDecisionResponseAsync(Action<AIDecisionBuilder>,
-// AIDecisionRequest, CancellationToken) with one question and flattens the single answer.
-// AskDecisionRequestModel has a top-level `State`; question models have no `Context`; score levels
-// are DecisionScoreLevelModel { Description }. BinaryDecisionResponseModel has TrueProbability (no
-// Answer/Confidence); ScoreDecisionResponseModel has Score, Confidence?, Probabilities keyed by level
-// index (no Level). Replaces the binary/score scenarios in AskDecisionControllerTests that asserted
-// the old fields.
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Text.Json;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Profiles;
@@ -33,18 +28,13 @@ public class AskDecisionReworkedShapeTests
     }
 
     /// <summary>Answers the only question in whatever request the controller sends.</summary>
-    private static Mock<IAIDecisionService> ServiceAnswering(AIDecisionAnswer answer, Action<AIDecisionRequest>? capture = null)
+    private static Mock<IAIDecisionService> ServiceAnswering(DecisionAnswer answer, Action<DecisionRequest>? capture = null)
     {
         var service = new Mock<IAIDecisionService>();
         service
-            .Setup(x => x.GetDecisionResponseAsync(
-                It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIDecisionRequest>(), It.IsAny<CancellationToken>()))
-            .Callback<Action<AIDecisionBuilder>, AIDecisionRequest, CancellationToken>((_, r, _) => capture?.Invoke(r))
-            .ReturnsAsync((Action<AIDecisionBuilder> _, AIDecisionRequest r, CancellationToken _) => new AIDecisionResponse
-            {
-                Answers = new Dictionary<string, AIDecisionAnswer> { [r.Questions[0].Id!] = answer },
-                ModelId = "jev-1.13.0",
-            });
+            .Setup(x => x.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()))
+            .Callback<Action<AIDecisionBuilder>, DecisionRequest, CancellationToken>((_, r, _) => capture?.Invoke(r))
+            .ReturnsAsync(new DecisionResponse([answer]) { ModelId = "jev-1.13.0" });
         return service;
     }
 
@@ -63,21 +53,28 @@ public class AskDecisionReworkedShapeTests
         },
     };
 
+    private static string Json(IActionResult result)
+        => JsonSerializer.Serialize<DecisionResponseModel>((DecisionResponseModel)((OkObjectResult)result).Value!);
+
     #region Happy path
 
     public class GivenABinaryQuestionWithState
     {
         private readonly IActionResult _result;
-        private AIDecisionRequest? _sent;
+        private DecisionRequest? _sent;
 
         public GivenABinaryQuestionWithState()
         {
-            var service = ServiceAnswering(new AIBinaryDecisionAnswer { TrueProbability = 0.97 }, r => _sent = r);
+            var service = ServiceAnswering(new BinaryDecisionAnswer("ask", 0.97), r => _sent = r);
             _result = CreateController(service).Ask(Binary()).GetAwaiter().GetResult();
         }
 
         [Fact]
-        public void SendsTheStateOnTheRequest() => _sent!.State.ShouldBe("Buy cheap watches");
+        public void SendsTheStateAsAJsonString()
+        {
+            _sent!.State!.Value.ValueKind.ShouldBe(JsonValueKind.String);
+            _sent.State.Value.GetString().ShouldBe("Buy cheap watches");
+        }
 
         [Fact]
         public void MapsTheTrueProbability()
@@ -88,22 +85,18 @@ public class AskDecisionReworkedShapeTests
             => ((BinaryDecisionResponseModel)((OkObjectResult)_result).Value!).ModelId.ShouldBe("jev-1.13.0");
 
         [Fact]
-        public void SerializesWithoutAConfidence()
-            => JsonSerializer.Serialize<DecisionResponseModel>((DecisionResponseModel)((OkObjectResult)_result).Value!)
-                .ShouldNotContain("\"confidence\"");
+        public void SerializesWithoutAConfidence() => Json(_result).ShouldNotContain("\"confidence\"");
     }
 
-    public class GivenAScoreQuestion
+    public class GivenAScoreAnswerWithAConfidence
     {
         private readonly IActionResult _result;
 
-        public GivenAScoreQuestion()
+        public GivenAScoreAnswerWithAConfidence()
         {
-            var service = ServiceAnswering(new AIScoreDecisionAnswer
+            var service = ServiceAnswering(new ScoreDecisionAnswer("ask", 1.8, [new DecisionProbability("0", 0.05), new DecisionProbability("1", 0.15), new DecisionProbability("2", 0.8)])
             {
-                Score = 1.8,
-                Confidence = 0.8,
-                Probabilities = new Dictionary<int, double> { [0] = 0.05, [1] = 0.15, [2] = 0.8 },
+                AdditionalProperties = new AdditionalPropertiesDictionary { [AIDecisionAnswerProperties.Confidence] = 0.8 },
             });
             _result = CreateController(service).Ask(Score()).GetAwaiter().GetResult();
         }
@@ -113,14 +106,85 @@ public class AskDecisionReworkedShapeTests
             => ((ScoreDecisionResponseModel)((OkObjectResult)_result).Value!).Score.ShouldBe(1.8);
 
         [Fact]
-        public void KeysProbabilitiesByLevelIndex()
-            => JsonSerializer.Serialize<DecisionResponseModel>((DecisionResponseModel)((OkObjectResult)_result).Value!)
-                .ShouldContain("\"probabilities\":{\"0\":0.05,\"1\":0.15,\"2\":0.8}");
+        public void MapsTheConfidenceFromTheAnswersProperties()
+            => ((ScoreDecisionResponseModel)((OkObjectResult)_result).Value!).Confidence.ShouldBe(0.8);
 
         [Fact]
-        public void SerializesWithoutALevel()
-            => JsonSerializer.Serialize<DecisionResponseModel>((DecisionResponseModel)((OkObjectResult)_result).Value!)
-                .ShouldNotContain("\"level\"");
+        public void KeysProbabilitiesByLevelId()
+            => Json(_result).ShouldContain("\"probabilities\":{\"0\":0.05,\"1\":0.15,\"2\":0.8}");
+    }
+
+    public class GivenAScoreAnswerWithOnlyADistribution
+    {
+        private readonly IActionResult _result;
+
+        public GivenAScoreAnswerWithOnlyADistribution()
+        {
+            var service = ServiceAnswering(new ScoreDecisionAnswer("ask", null, [new DecisionProbability("0", 0), new DecisionProbability("1", 0.5), new DecisionProbability("2", 0.5)]));
+            _result = CreateController(service).Ask(Score()).GetAwaiter().GetResult();
+        }
+
+        [Fact]
+        public void ReportsTheExpectedScore()
+            => ((ScoreDecisionResponseModel)((OkObjectResult)_result).Value!).Score.ShouldBe(1.5);
+
+        [Fact]
+        public void OmitsTheConfidence() => Json(_result).ShouldNotContain("\"confidence\"");
+    }
+
+    public class GivenAConfidenceStoredAsAFloat
+    {
+        [Fact]
+        public void IsMapped()
+        {
+            var service = ServiceAnswering(new ScoreDecisionAnswer("ask", 1, [new DecisionProbability("0", 0.25), new DecisionProbability("1", 0.5), new DecisionProbability("2", 0.25)])
+            {
+                AdditionalProperties = new AdditionalPropertiesDictionary { [AIDecisionAnswerProperties.Confidence] = 0.5f },
+            });
+            var result = CreateController(service).Ask(Score()).GetAwaiter().GetResult();
+
+            ((ScoreDecisionResponseModel)((OkObjectResult)result).Value!).Confidence.ShouldBe(0.5);
+        }
+    }
+
+    public class GivenAConfidenceStoredAsAJsonElement
+    {
+        [Fact]
+        public void IsMapped()
+        {
+            var service = ServiceAnswering(new ScoreDecisionAnswer("ask", 1, [new DecisionProbability("0", 0.25), new DecisionProbability("1", 0.5), new DecisionProbability("2", 0.25)])
+            {
+                AdditionalProperties = new AdditionalPropertiesDictionary { [AIDecisionAnswerProperties.Confidence] = JsonDocument.Parse("0.75").RootElement },
+            });
+            var result = CreateController(service).Ask(Score()).GetAwaiter().GetResult();
+
+            ((ScoreDecisionResponseModel)((OkObjectResult)result).Value!).Confidence.ShouldBe(0.75);
+        }
+    }
+
+    public class GivenSomeLevelsWithIdsAndSomeWithout
+    {
+        private readonly Mock<IAIDecisionService> _service = new();
+        private readonly IActionResult _result;
+
+        public GivenSomeLevelsWithIdsAndSomeWithout()
+        {
+            // Level 0 is called "1" and level 1 has no id: a positional id would clash with it.
+            _result = CreateController(_service).Ask(new AskDecisionRequestModel
+            {
+                Question = new ScoreDecisionQuestionModel
+                {
+                    Instructions = "How good?",
+                    Levels = [new DecisionScoreLevelModel { Id = "1", Description = "poor" }, new DecisionScoreLevelModel { Description = "good" }],
+                },
+            }).GetAwaiter().GetResult();
+        }
+
+        [Fact]
+        public void ReturnsBadRequest() => _result.ShouldBeOfType<BadRequestObjectResult>();
+
+        [Fact]
+        public void DoesNotCallTheService() => _service.Invocations.ShouldBeEmpty();
     }
 
     #endregion
@@ -134,10 +198,9 @@ public class AskDecisionReworkedShapeTests
         {
             var service = new Mock<IAIDecisionService>();
             service
-                .Setup(x => x.GetDecisionResponseAsync(
-                    It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIDecisionRequest>(), It.IsAny<CancellationToken>()))
+                .Setup(x => x.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()))
                 .ThrowsAsync(new AIProviderException(new AIProviderErrorInfo(
-                    AIProviderErrorCategory.Unknown, "The provider's answer didn't cover every option.", null, "incomplete distribution")));
+                    AIProviderErrorCategory.Unknown, "The provider's answer didn't cover every candidate.", null, "incomplete distribution")));
 
             var result = await CreateController(service).Ask(Binary());
 

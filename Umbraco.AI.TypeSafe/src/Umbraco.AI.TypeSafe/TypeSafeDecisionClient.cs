@@ -1,4 +1,4 @@
-#pragma warning disable UMBRACOAI_DECISION // Implements the experimental IAIDecisionClient contract
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Diagnostics.CodeAnalysis;
 using System.Globalization;
@@ -8,15 +8,17 @@ using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using System.Text.Json.Serialization;
+
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Core.Decision;
 
 namespace Umbraco.AI.TypeSafe;
 
 /// <summary>
-/// Decision client for TypeSafe AI (Jev). Sends every question in an <see cref="AIDecisionRequest"/>,
+/// Decision client for TypeSafe AI (Jev). Sends every question in a <see cref="DecisionRequest"/>,
 /// keyed by its own id, to a single <c>POST {Endpoint}/v1/systemone</c> call and maps the response back
-/// to a keyed <see cref="AIDecisionResponse"/>.
+/// to a <see cref="DecisionResponse"/> with its answers in question order.
 /// </summary>
 /// <remarks>
 /// Wire shape confirmed against a live key and <c>docs.typesafe.ai/api</c> — see
@@ -26,8 +28,9 @@ namespace Umbraco.AI.TypeSafe;
 /// levels — already enforced by Core's <c>DecisionQuestionValidator</c>), so this client enforces none.
 /// </remarks>
 [Experimental(AIDecisionDiagnostics.DiagnosticId)]
-public sealed class TypeSafeDecisionClient : IAIDecisionClient
+public sealed class TypeSafeDecisionClient : IDecisionClient
 {
+    private const string ProviderName = "typesafe";
     private const string DefaultModel = "jev-latest";
     private const string SystemOnePath = "/v1/systemone";
 
@@ -70,12 +73,20 @@ public sealed class TypeSafeDecisionClient : IAIDecisionClient
     }
 
     /// <inheritdoc />
-    public async Task<AIDecisionResponse> GetResponseAsync(
-        AIDecisionRequest request,
-        AIDecisionOptions? options = null,
+    public async Task<DecisionResponse> GetDecisionAsync(
+        DecisionRequest request,
+        DecisionOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         ArgumentNullException.ThrowIfNull(request);
+
+        // Jev reads text only. Refuse before building or sending anything, so no call is spent.
+        if (request.Contents is { Count: > 0 } || request.Questions.Any(HasNonTextContent))
+        {
+            throw new NotSupportedException(
+                "TypeSafe Jev doesn't accept images or other content with a decision request, only text. "
+                + "Use a provider that does, such as OpenAI.");
+        }
 
         var requestJson = JsonSerializer.Serialize(BuildRequest(request, options), SerializerOptions);
 
@@ -99,31 +110,32 @@ public sealed class TypeSafeDecisionClient : IAIDecisionClient
                 TotalTokenCount = parsed.Usage.InputTokens + parsed.Usage.OutputTokens,
             };
 
-        // Map every answer Jev returned — including one keyed by an id we never asked about — rather than
-        // only the ones matching a question. Dropping an unasked-for answer here would hide it from
-        // DecisionAnswerChecker, whose job (not this adapter's) is to reject it as an extra; see
-        // ARCHITECTURE.md's "Checks".
-        var questionsById = request.Questions.ToDictionary(q => q.Id!);
-
-        var answers = new Dictionary<string, AIDecisionAnswer>();
-        foreach (var (id, answerElement) in parsed.Answers)
-        {
-            answers[id] = questionsById.TryGetValue(id, out var question)
-                ? MapAnswer(question, answerElement)
-                : MapUnaskedAnswer(answerElement);
-        }
-
+        // Answers come back in question order. Jev's answers object is keyed, not ordered.
+        var answers = new List<DecisionAnswer>();
         foreach (var question in request.Questions)
         {
-            if (!answers.ContainsKey(question.Id!))
+            if (!parsed.Answers.TryGetValue(question.Id, out var answerElement))
             {
                 throw new JsonException($"TypeSafe AI response did not include an answer for question '{question.Id}'.");
             }
+
+            answers.Add(MapAnswer(question, answerElement));
         }
 
-        return new AIDecisionResponse
+        // Keep every answer Jev returned for an id we never asked about, after the real ones, rather than
+        // dropping it. Dropping it would hide it from the answer checks in Core, whose job (not this
+        // adapter's) is to reject it as an extra.
+        var askedIds = request.Questions.Select(q => q.Id).ToHashSet(StringComparer.Ordinal);
+        foreach (var (id, answerElement) in parsed.Answers)
         {
-            Answers = answers,
+            if (!askedIds.Contains(id))
+            {
+                answers.Add(MapUnaskedAnswer(id, answerElement));
+            }
+        }
+
+        return new DecisionResponse(answers)
+        {
             ModelId = parsed.Model,
             Usage = usage,
             RawRepresentation = parsed,
@@ -132,7 +144,30 @@ public sealed class TypeSafeDecisionClient : IAIDecisionClient
 
     /// <inheritdoc />
     public object? GetService(Type serviceType, object? serviceKey = null)
-        => serviceKey is null && serviceType == typeof(HttpClient) ? _httpClient : null;
+    {
+        ArgumentNullException.ThrowIfNull(serviceType);
+
+        if (serviceKey is not null)
+        {
+            return null;
+        }
+
+        if (serviceType == typeof(DecisionClientMetadata))
+        {
+            return new DecisionClientMetadata(
+                ProviderName,
+                new Uri(BuildEndpoint()),
+                _modelId ?? DefaultModel,
+                [DecisionKind.Binary, DecisionKind.Choice, DecisionKind.Score]);
+        }
+
+        if (serviceType == typeof(HttpClient))
+        {
+            return _httpClient;
+        }
+
+        return serviceType.IsInstanceOfType(this) ? this : null;
+    }
 
     /// <inheritdoc />
     public void Dispose()
@@ -141,46 +176,71 @@ public sealed class TypeSafeDecisionClient : IAIDecisionClient
         // not by this client, matching the rest of this codebase's provider clients.
     }
 
-    private Uri BuildRequestUri()
-    {
-        var endpoint = string.IsNullOrWhiteSpace(_settings.Endpoint)
+    private string BuildEndpoint()
+        => string.IsNullOrWhiteSpace(_settings.Endpoint)
             ? "https://api.typesafe.ai"
             : _settings.Endpoint.TrimEnd('/');
 
-        return new Uri($"{endpoint}{SystemOnePath}");
+    private Uri BuildRequestUri()
+    {
+        return new Uri($"{BuildEndpoint()}{SystemOnePath}");
     }
 
     /// <summary>
-    /// Builds the request body. <c>state</c> is <see cref="AIDecisionRequest.State"/> when set, or the
-    /// first question's <see cref="AIDecisionQuestion.Instructions"/> otherwise — Jev requires a state,
-    /// but <see cref="AIDecisionRequest.State"/> is optional at the Core level.
+    /// Builds the request body. Jev's <c>state</c> is text. A JSON string state is sent as its plain text
+    /// (no quotes), any other JSON as its raw text, and a request with no state falls back to the first
+    /// question's instructions — Jev requires a state, but <see cref="DecisionRequest.State"/> is optional.
     /// </summary>
-    private SystemOneRequest BuildRequest(AIDecisionRequest request, AIDecisionOptions? options) => new()
+    private SystemOneRequest BuildRequest(DecisionRequest request, DecisionOptions? options) => new()
     {
-        State = request.State ?? request.Questions[0].Instructions,
+        State = BuildState(request),
         Model = options?.ModelId ?? _modelId ?? DefaultModel,
-        Questions = request.Questions.ToDictionary(q => q.Id!, BuildQuestion),
+        Questions = request.Questions.ToDictionary(q => q.Id, BuildQuestion),
     };
 
-    private static SystemOneQuestion BuildQuestion(AIDecisionQuestion question) => question switch
+    private static string BuildState(DecisionRequest request)
     {
-        AIBinaryDecisionQuestion binary => new SystemOneQuestion
+        if (request.State is { } state && state.ValueKind is not (JsonValueKind.Null or JsonValueKind.Undefined))
+        {
+            return state.ValueKind == JsonValueKind.String ? state.GetString() ?? string.Empty : state.GetRawText();
+        }
+
+        return TextOf(request.Questions[0].Instructions);
+    }
+
+    /// <summary>Whether any text part of <paramref name="question"/> holds something other than <see cref="TextContent"/>.</summary>
+    private static bool HasNonTextContent(DecisionQuestion question)
+    {
+        static bool NotText(IList<AIContent>? contents) => contents is not null && contents.Any(c => c is not TextContent);
+
+        return NotText(question.Instructions) || question switch
+        {
+            BinaryDecisionQuestion binary => NotText(binary.TrueDescription) || NotText(binary.FalseDescription),
+            ChoiceDecisionQuestion choice => choice.Candidates.Any(c => NotText(c.Description)),
+            ScoreDecisionQuestion score => score.Levels.Any(l => NotText(l.Description)),
+            _ => false,
+        };
+    }
+
+    private static SystemOneQuestion BuildQuestion(DecisionQuestion question) => question switch
+    {
+        BinaryDecisionQuestion binary => new SystemOneQuestion
         {
             Type = "noul",
-            Instructions = binary.Instructions,
+            Instructions = TextOf(binary.Instructions),
             Criteria = BuildBinaryCriteria(binary),
         },
-        AIChoiceDecisionQuestion choice => new SystemOneQuestion
+        ChoiceDecisionQuestion choice => new SystemOneQuestion
         {
             Type = "choice",
-            Instructions = choice.Instructions,
-            Criteria = BuildChoiceCriteria(choice.Options),
+            Instructions = TextOf(choice.Instructions),
+            Criteria = BuildChoiceCriteria(choice.Candidates),
         },
-        AIScoreDecisionQuestion score => new SystemOneQuestion
+        ScoreDecisionQuestion score => new SystemOneQuestion
         {
             Type = "score",
-            Instructions = score.Instructions,
-            Criteria = score.Levels.Select(l => l.Description).ToArray(),
+            Instructions = TextOf(score.Instructions),
+            Criteria = score.Levels.Select(l => TextOf(l.Description)).ToArray(),
         },
         _ => throw new NotSupportedException($"Unsupported decision question type '{question.GetType().Name}'."),
     };
@@ -188,25 +248,27 @@ public sealed class TypeSafeDecisionClient : IAIDecisionClient
     /// <summary>
     /// Builds the <c>criteria</c> object for a <c>noul</c> question. Jev's validator rejects an explicit
     /// <c>"criteria": null</c>, so the whole property is omitted (returns <see langword="null"/>) unless
-    /// either <see cref="AIBinaryDecisionQuestion.TrueCriteria"/> or <see cref="AIBinaryDecisionQuestion.FalseCriteria"/>
-    /// is actually set.
+    /// either description is actually set.
     /// </summary>
-    private static Dictionary<string, string>? BuildBinaryCriteria(AIBinaryDecisionQuestion question)
+    private static Dictionary<string, string>? BuildBinaryCriteria(BinaryDecisionQuestion question)
     {
-        if (question.TrueCriteria is null && question.FalseCriteria is null)
+        var trueText = TextOf(question.TrueDescription);
+        var falseText = TextOf(question.FalseDescription);
+
+        if (trueText.Length == 0 && falseText.Length == 0)
         {
             return null;
         }
 
         var criteria = new Dictionary<string, string>();
-        if (question.TrueCriteria is not null)
+        if (trueText.Length > 0)
         {
-            criteria["true"] = question.TrueCriteria;
+            criteria["true"] = trueText;
         }
 
-        if (question.FalseCriteria is not null)
+        if (falseText.Length > 0)
         {
-            criteria["false"] = question.FalseCriteria;
+            criteria["false"] = falseText;
         }
 
         return criteria;
@@ -214,19 +276,25 @@ public sealed class TypeSafeDecisionClient : IAIDecisionClient
 
     /// <summary>
     /// Builds the <c>criteria</c> object for a <c>choice</c> question as a <see cref="JsonObject"/> rather
-    /// than a <see cref="Dictionary{TKey,TValue}"/>, to guarantee the options are serialized in the same
+    /// than a <see cref="Dictionary{TKey,TValue}"/>, to guarantee the candidates are serialized in the same
     /// order they were declared in.
     /// </summary>
-    private static JsonObject BuildChoiceCriteria(IReadOnlyList<AIDecisionOption> options)
+    private static JsonObject BuildChoiceCriteria(IReadOnlyList<DecisionCandidate> candidates)
     {
         var criteria = new JsonObject();
-        foreach (var option in options)
+        foreach (var candidate in candidates)
         {
-            criteria[option.Key] = option.Description ?? option.Key;
+            criteria[candidate.Id] = TextOf(candidate.Description);
         }
 
         return criteria;
     }
+
+    /// <summary>The text of every <see cref="TextContent"/> in <paramref name="contents"/>, joined by new lines.</summary>
+    private static string TextOf(IList<AIContent>? contents)
+        => contents is null
+            ? string.Empty
+            : string.Join('\n', contents.OfType<TextContent>().Select(t => t.Text).Where(t => !string.IsNullOrEmpty(t)));
 
     private async Task<HttpResponseMessage> SendWithRetryAsync(string requestJson, Uri requestUri, CancellationToken cancellationToken)
     {
@@ -305,27 +373,30 @@ public sealed class TypeSafeDecisionClient : IAIDecisionClient
     private static TimeSpan Clamp(TimeSpan delay)
         => delay > MaxRetryDelay ? MaxRetryDelay : delay < TimeSpan.Zero ? TimeSpan.Zero : delay;
 
-    private static AIDecisionAnswer MapAnswer(AIDecisionQuestion question, JsonElement answer) => question switch
+    private static DecisionAnswer MapAnswer(DecisionQuestion question, JsonElement answer) => question switch
     {
-        AIBinaryDecisionQuestion => new AIBinaryDecisionAnswer
+        BinaryDecisionQuestion => new BinaryDecisionAnswer(question.Id, GetRequiredDouble(answer, "noul"))
         {
-            TrueProbability = GetRequiredDouble(answer, "noul"),
             RawRepresentation = answer,
         },
-        AIChoiceDecisionQuestion choice => new AIChoiceDecisionAnswer
-        {
-            Choice = GetRequiredString(answer, "choice"),
-            Confidence = GetOptionalDouble(answer, "confidence"),
-            Probabilities = BuildChoiceProbabilities(choice, answer),
-            RawRepresentation = answer,
-        },
-        AIScoreDecisionQuestion score => new AIScoreDecisionAnswer
-        {
-            Score = GetRequiredDouble(answer, "score"),
-            Confidence = GetOptionalDouble(answer, "confidence"),
-            Probabilities = BuildScoreProbabilities(score, answer),
-            RawRepresentation = answer,
-        },
+        ChoiceDecisionQuestion choice => WithConfidence(
+            new ChoiceDecisionAnswer(
+                question.Id,
+                GetRequiredString(answer, "choice"),
+                BuildChoiceProbabilities(choice, answer))
+            {
+                RawRepresentation = answer,
+            },
+            answer),
+        ScoreDecisionQuestion score => WithConfidence(
+            new ScoreDecisionAnswer(
+                question.Id,
+                GetRequiredDouble(answer, "score"),
+                BuildScoreProbabilities(score, answer))
+            {
+                RawRepresentation = answer,
+            },
+            answer),
         _ => throw new NotSupportedException($"Unsupported decision question type '{question.GetType().Name}'."),
     };
 
@@ -333,81 +404,94 @@ public sealed class TypeSafeDecisionClient : IAIDecisionClient
     /// Maps an answer keyed by an id Jev returned that wasn't among the questions we asked, using the
     /// answer's own <c>type</c> field — Jev's wire format always includes one (see docs.typesafe.ai/api,
     /// "Answer types") — rather than a question's expected shape, since there is no matching question to
-    /// consult. Mapping it, rather than dropping it, is what lets <c>DecisionAnswerChecker</c> (Core) see
-    /// and reject it as an answer to a question that was never asked; see ARCHITECTURE.md's "Checks".
-    /// With no question to validate against, probabilities pass through exactly as Jev reported them — no
-    /// gap-filling, no dropping.
+    /// consult. Mapping it, rather than dropping it, is what lets Core's answer checks see and reject it
+    /// as an answer to a question that was never asked; see ARCHITECTURE.md's "Checks". With no question
+    /// to validate against, probabilities pass through exactly as Jev reported them, keyed by Jev's own
+    /// keys — no gap-filling, no dropping.
     /// </summary>
-    private static AIDecisionAnswer MapUnaskedAnswer(JsonElement answer)
+    private static DecisionAnswer MapUnaskedAnswer(string id, JsonElement answer)
     {
         var type = GetRequiredString(answer, "type");
         return type switch
         {
-            "noul" => new AIBinaryDecisionAnswer
+            "noul" => new BinaryDecisionAnswer(id, GetRequiredDouble(answer, "noul"))
             {
-                TrueProbability = GetRequiredDouble(answer, "noul"),
                 RawRepresentation = answer,
             },
-            "choice" => new AIChoiceDecisionAnswer
-            {
-                Choice = GetRequiredString(answer, "choice"),
-                Confidence = GetOptionalDouble(answer, "confidence"),
-                Probabilities = GetStringKeyedDoubles(answer, "probabilities"),
-                RawRepresentation = answer,
-            },
-            "score" => new AIScoreDecisionAnswer
-            {
-                Score = GetRequiredDouble(answer, "score"),
-                Confidence = GetOptionalDouble(answer, "confidence"),
-                Probabilities = GetIntKeyedDoubles(answer, "probabilities"),
-                RawRepresentation = answer,
-            },
+            "choice" => WithConfidence(
+                new ChoiceDecisionAnswer(id, GetRequiredString(answer, "choice"), ToProbabilities(GetStringKeyedDoubles(answer, "probabilities")))
+                {
+                    RawRepresentation = answer,
+                },
+                answer),
+            "score" => WithConfidence(
+                new ScoreDecisionAnswer(id, GetRequiredDouble(answer, "score"), ToProbabilities(GetStringKeyedDoubles(answer, "probabilities")))
+                {
+                    RawRepresentation = answer,
+                },
+                answer),
             _ => throw new JsonException($"TypeSafe AI answered with an unrecognized type '{type}'."),
         };
     }
 
     /// <summary>
-    /// Builds a <c>choice</c> answer's probability distribution: every key Jev reported, kept as-is
-    /// (including one outside the question's options — a contract violation <see cref="DecisionAnswerChecker"/>,
-    /// not this adapter, rejects), plus a 0 for every option key Jev omitted — Jev only reports non-zero
-    /// entries, and the checker requires the distribution to cover every option.
+    /// Carries Jev's <c>confidence</c>, when it sent one, in the answer's
+    /// <see cref="DecisionAnswer.AdditionalProperties"/> under <see cref="AIDecisionAnswerProperties.Confidence"/>.
     /// </summary>
-    private static Dictionary<string, double> BuildChoiceProbabilities(AIChoiceDecisionQuestion question, JsonElement answer)
+    private static TAnswer WithConfidence<TAnswer>(TAnswer answer, JsonElement element)
+        where TAnswer : DecisionAnswer
     {
-        var probabilities = GetStringKeyedDoubles(answer, "probabilities");
-
-        foreach (var option in question.Options)
+        if (GetOptionalDouble(element, "confidence") is { } confidence)
         {
-            if (!probabilities.ContainsKey(option.Key))
+            answer.AdditionalProperties = new AdditionalPropertiesDictionary
             {
-                probabilities[option.Key] = 0;
-            }
+                [AIDecisionAnswerProperties.Confidence] = confidence,
+            };
         }
+
+        return answer;
+    }
+
+    /// <summary>
+    /// Builds a <c>choice</c> answer's probability distribution in candidate order: one entry per
+    /// candidate, 0 for any Jev omitted — Jev only reports non-zero entries, and the answer check requires
+    /// the distribution to cover every candidate — followed by any key Jev reported outside the candidates
+    /// (a contract violation the answer check, not this adapter, rejects).
+    /// </summary>
+    private static List<DecisionProbability> BuildChoiceProbabilities(ChoiceDecisionQuestion question, JsonElement answer)
+    {
+        var reported = GetStringKeyedDoubles(answer, "probabilities");
+        var probabilities = question.Candidates
+            .Select(c => new DecisionProbability(c.Id, reported.GetValueOrDefault(c.Id)))
+            .ToList();
+
+        var candidateIds = question.Candidates.Select(c => c.Id).ToHashSet(StringComparer.Ordinal);
+        probabilities.AddRange(reported.Where(p => !candidateIds.Contains(p.Key)).Select(p => new DecisionProbability(p.Key, p.Value)));
 
         return probabilities;
     }
 
     /// <summary>
-    /// Builds a <c>score</c> answer's probability distribution, keyed by 0-based level index: every index
-    /// Jev reported, kept as-is (including one outside <c>[0, Levels.Count - 1]</c> — a contract violation
-    /// <see cref="DecisionAnswerChecker"/>, not this adapter, rejects), plus a 0 for every index 0..N-1 Jev
-    /// omitted — Jev only reports non-zero entries, and the checker requires the distribution to cover
-    /// every level.
+    /// Builds a <c>score</c> answer's probability distribution. Jev keys it by 0-based level position;
+    /// each position maps to the level id at that position, with 0 for any Jev omitted. A position
+    /// outside the levels (a contract violation the answer check rejects) is kept under its own number.
     /// </summary>
-    private static Dictionary<int, double> BuildScoreProbabilities(AIScoreDecisionQuestion question, JsonElement answer)
+    private static List<DecisionProbability> BuildScoreProbabilities(ScoreDecisionQuestion question, JsonElement answer)
     {
-        var probabilities = GetIntKeyedDoubles(answer, "probabilities");
+        var reported = GetIntKeyedDoubles(answer, "probabilities");
+        var probabilities = question.Levels
+            .Select((level, index) => new DecisionProbability(level.Id, reported.GetValueOrDefault(index)))
+            .ToList();
 
-        for (var index = 0; index < question.Levels.Count; index++)
-        {
-            if (!probabilities.ContainsKey(index))
-            {
-                probabilities[index] = 0;
-            }
-        }
+        probabilities.AddRange(
+            reported.Where(p => p.Key < 0 || p.Key >= question.Levels.Count)
+                .Select(p => new DecisionProbability(p.Key.ToString(CultureInfo.InvariantCulture), p.Value)));
 
         return probabilities;
     }
+
+    private static List<DecisionProbability> ToProbabilities(Dictionary<string, double> reported)
+        => reported.Select(p => new DecisionProbability(p.Key, p.Value)).ToList();
 
     private static double GetRequiredDouble(JsonElement answer, string propertyName)
         => answer.TryGetProperty(propertyName, out var value)

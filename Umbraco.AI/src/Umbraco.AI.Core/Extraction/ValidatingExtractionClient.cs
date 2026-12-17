@@ -8,7 +8,7 @@ namespace Umbraco.AI.Core.Extraction;
 /// </summary>
 /// <remarks>
 /// Applied outermost in front of every provider's <see cref="IAIExtractionClient"/>, mirroring
-/// <see cref="Decision.IAIDecisionClient"/>'s validating wrapper — a caller error (an empty batch,
+/// <see cref="Decision.ValidatingDecisionClient"/> — a caller error (an empty batch,
 /// blank, duplicate or malformed field ids, blank instructions or state, out-of-range decimals) is
 /// rejected here, before any provider call is made, and is never misreported as a provider failure.
 /// </remarks>

@@ -1,6 +1,11 @@
 #pragma warning disable UMBRACOAI_DECISION // Consumes the experimental Decision capability for agent routing
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
+using System.Text.Json;
+
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
+
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Profiles;
@@ -10,18 +15,18 @@ namespace Umbraco.AI.Agent.Core.Agents.Selection;
 
 /// <summary>
 /// Routes an <c>auto</c> request through the experimental Decision capability: asks a single
-/// <see cref="AIChoiceDecisionQuestion"/> whose options are the candidate agents, and picks whichever
+/// <see cref="ChoiceDecisionQuestion"/> whose candidates are the candidate agents, and picks whichever
 /// one it answers with. Registered by default, before <see cref="LLMAgentSelector"/>, so the default
 /// chain is Decision -&gt; LLM.
 /// </summary>
 /// <remarks>
 /// Returns <c>null</c> ("no opinion", the next selector in the chain decides) whenever Decision can't
 /// answer cleanly: the <see cref="AICapability.Decision"/> feature flag is off, no default Decision
-/// profile is configured, there are more than 255 candidates (<see cref="AIChoiceDecisionQuestion.Options"/>
+/// profile is configured, there are more than 255 candidates (<see cref="ChoiceDecisionQuestion.Candidates"/>
 /// only supports 2-255 entries - see <c>ValidatingDecisionClient</c>), the attempt threw anything but an
 /// <see cref="OperationCanceledException"/> (logged as a warning - a site that doesn't use Decision at
-/// all must never have auto mode break because of it), or it answered with a key that isn't one of the
-/// candidates. <see cref="OperationCanceledException"/> is never swallowed here; it propagates to the
+/// all must never have auto mode break because of it), the model left the question unanswered (a refusal, say), or it answered with an id that isn't one
+/// of the candidates. <see cref="OperationCanceledException"/> is never swallowed here; it propagates to the
 /// caller.
 /// </remarks>
 public sealed class DecisionAgentSelector : IAIAgentSelector
@@ -48,7 +53,7 @@ public sealed class DecisionAgentSelector : IAIAgentSelector
         AIAgentSelectionRequest request,
         CancellationToken cancellationToken = default)
     {
-        // AIChoiceDecisionQuestion.Options only supports 2-255 entries (ValidatingDecisionClient).
+        // ChoiceDecisionQuestion.Candidates only supports 2-255 entries (ValidatingDecisionClient).
         if (request.CandidateAgents.Count is < 2 or > 255)
         {
             return null;
@@ -66,23 +71,26 @@ public sealed class DecisionAgentSelector : IAIAgentSelector
                 return null;
             }
 
-            var question = new AIChoiceDecisionQuestion
-            {
-                Instructions = "Select the id of the agent best suited to handle the user's message.",
-                Options = request.CandidateAgents
-                    .Select(a => new AIDecisionOption(a.Id.ToString("D"), BuildAgentOptionDescription(a)))
+            var question = new ChoiceDecisionQuestion(
+                "agent",
+                request.CandidateAgents
+                    .Select(a => new DecisionCandidate(a.Id.ToString("D"), BuildAgentOptionDescription(a)))
                     .ToList(),
-            };
+                "Select the id of the agent best suited to handle the user's message.");
 
             var userMessage = AgentSelectionMessages.GetLastUserMessageText(request.Messages);
 
-            var response = await _decisionService.AskAsync(
+            var response = await _decisionService.GetDecisionAsync(
                 configure: b => b.WithAlias("agent-routing"),
-                question: question,
-                state: userMessage,
+                request: new DecisionRequest([question])
+                {
+                    State = JsonSerializer.SerializeToElement(userMessage),
+                },
                 cancellationToken: cancellationToken);
 
-            if (!Guid.TryParse(response.Answer.Choice, out var selectedAgentId))
+            // An unanswered question (a refusal, say) is "no opinion": the next selector decides.
+            if (response.GetAnswer(question.Id) is not ChoiceDecisionAnswer answer
+                || !Guid.TryParse(answer.SelectedCandidateId, out var selectedAgentId))
             {
                 return null;
             }

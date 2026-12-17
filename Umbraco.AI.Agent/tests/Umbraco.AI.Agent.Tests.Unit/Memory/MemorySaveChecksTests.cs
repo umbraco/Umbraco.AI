@@ -1,6 +1,8 @@
 #pragma warning disable UMBRACOAI_DECISION // Tests the experimental Decision capability
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 // MEM-17 — Plug in extra memory checks (AC1-AC13)
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 
 using Moq;
@@ -263,18 +265,17 @@ public class MemorySaveChecksTests
 
         public Mock<ILogger<DecisionMemorySaveCheck>> Logger { get; }
 
-        public int AskCalls => _decisionService.Invocations.Count(i => i.Method.Name == nameof(IAIDecisionService.AskAsync));
+        public int AskCalls => _decisionService.Invocations.Count(i => i.Method.Name == nameof(IAIDecisionService.GetDecisionAsync));
 
         public static DecisionRig Create(string answer, bool featureOn = true, bool hasDefaultProfile = true)
         {
             var service = new Mock<IAIDecisionService>();
             service
-                .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new AIDecisionResponse<AIChoiceDecisionAnswer>
-                {
-                    Answer = new AIChoiceDecisionAnswer { Choice = answer, Probabilities = new Dictionary<string, double> { [answer] = 0.9 } },
-                    Answers = new Dictionary<string, AIDecisionAnswer>(),
-                });
+                .Setup(s => s.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Action<AIDecisionBuilder> _, DecisionRequest r, CancellationToken _) => new DecisionResponse(
+                [
+                    new ChoiceDecisionAnswer(r.Questions[0].Id, answer, [new DecisionProbability(answer, 0.9)]),
+                ]));
             return new DecisionRig(service, new Mock<ILogger<DecisionMemorySaveCheck>>(), featureOn, hasDefaultProfile);
         }
 
@@ -282,7 +283,7 @@ public class MemorySaveChecksTests
         {
             var service = new Mock<IAIDecisionService>();
             service
-                .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .Setup(s => s.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()))
                 .ThrowsAsync(exception ?? new InvalidOperationException("boom"));
             return new DecisionRig(service, new Mock<ILogger<DecisionMemorySaveCheck>>(), featureOn: true, hasDefaultProfile: true);
         }

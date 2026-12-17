@@ -1,8 +1,12 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability surface
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
-// DR-1 — Ask typed decisions from C# (question validation rules), DR-14 (batch validation rules)
-// Replaces the spike's Decision/ValidatingDecisionClientTests.cs (flat AIDecisionQuestion/Kind shape).
+// DR-1 — question validation limits, DR-14 — batch validation limits, on M.E.AI's types.
+// The requests are built inside each act: M.E.AI's own constructors may reject some shapes up front,
+// which still counts as an ArgumentException before any provider call.
 
+using System.Text.Json;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Tests.Common.Fakes;
 
@@ -10,334 +14,97 @@ namespace Umbraco.AI.Tests.Unit.Decision;
 
 public class ValidatingDecisionClientTests
 {
-    private static AIDecisionOption[] Options(int count)
-        => Enumerable.Range(0, count).Select(i => new AIDecisionOption($"o{i}")).ToArray();
+    private static DecisionCandidate[] Candidates(int count)
+        => Enumerable.Range(0, count).Select(i => new DecisionCandidate($"o{i}", $"Option {i}")).ToArray();
 
-    private static AIDecisionScoreLevel[] Levels(int count)
-        => Enumerable.Range(0, count).Select(i => new AIDecisionScoreLevel($"l{i}")).ToArray();
+    private static DecisionScoreLevel[] Levels(int count)
+        => Enumerable.Range(0, count).Select(i => new DecisionScoreLevel($"l{i}", $"Level {i}")).ToArray();
 
-    private static AIDecisionRequest Request(AIDecisionQuestion question) => new() { State = "text", Questions = [question] };
+    private static DecisionRequest Request(params DecisionQuestion[] questions)
+        => new(questions) { State = JsonSerializer.SerializeToElement("text") };
 
-    public class GivenAValidBinaryQuestion
+    private static BinaryDecisionQuestion Binary(string id) => new(id, "Is it?", "Yes", "No");
+
+    public class GivenAValidRequest
     {
-        private readonly FakeDecisionClient _inner = new();
-
-        [Fact]
-        public async Task PassesItToTheInnerClient()
+        public static TheoryData<string> Names => new()
         {
-            var client = new ValidatingDecisionClient(_inner);
+            "binary", "choice with 2 candidates", "choice with 255 candidates", "choice ids differing only by case",
+            "score with 2 levels", "score with 10 levels", "two questions with unique ids",
+        };
 
-            await client.GetResponseAsync(Request(new AIBinaryDecisionQuestion { Id = "q", Instructions = "Is this spam?" }));
+        private static DecisionRequest Build(string name) => name switch
+        {
+            "binary" => Request(Binary("q")),
+            "choice with 2 candidates" => Request(new ChoiceDecisionQuestion("q", Candidates(2), "Pick")),
+            "choice with 255 candidates" => Request(new ChoiceDecisionQuestion("q", Candidates(255), "Pick")),
+            "choice ids differing only by case" => Request(new ChoiceDecisionQuestion(
+                "q", [new DecisionCandidate("a", "A"), new DecisionCandidate("A", "Capital A")], "Pick")),
+            "score with 2 levels" => Request(new ScoreDecisionQuestion("q", Levels(2), "Rate")),
+            "score with 10 levels" => Request(new ScoreDecisionQuestion("q", Levels(10), "Rate")),
+            _ => Request(Binary("a"), Binary("b")),
+        };
 
-            _inner.ReceivedRequests.Count.ShouldBe(1);
+        [Theory]
+        [MemberData(nameof(Names))]
+        public async Task PassesItToTheInnerClient(string name)
+        {
+            var inner = new FakeDecisionClient();
+            var client = new ValidatingDecisionClient(inner);
+
+            await client.GetDecisionAsync(Build(name));
+
+            inner.ReceivedRequests.Count.ShouldBe(1);
         }
     }
 
-    public class GivenAValidChoiceQuestionWith2Options
+    public class GivenAnInvalidRequest
     {
-        private readonly FakeDecisionClient _inner = new();
-
-        [Fact]
-        public async Task PassesItToTheInnerClient()
+        public static TheoryData<string> Names => new()
         {
-            var client = new ValidatingDecisionClient(_inner);
+            "no questions", "duplicate question ids", "blank instructions", "choice with 1 candidate",
+            "choice with 256 candidates", "choice with duplicate candidate ids", "choice with a blank candidate id",
+            "score with 1 level", "score with 11 levels", "score with duplicate level ids", "score with a blank description",
+        };
 
-            await client.GetResponseAsync(Request(new AIChoiceDecisionQuestion { Id = "q", Instructions = "Pick", Options = Options(2) }));
-
-            _inner.ReceivedRequests.Count.ShouldBe(1);
-        }
-    }
-
-    public class GivenAValidChoiceQuestionWith255Options
-    {
-        private readonly FakeDecisionClient _inner = new();
-
-        [Fact]
-        public async Task PassesItToTheInnerClient()
+        private static DecisionRequest Build(string name) => name switch
         {
-            var client = new ValidatingDecisionClient(_inner);
+            "no questions" => Request(),
+            "duplicate question ids" => Request(Binary("q"), Binary("q")),
+            "blank instructions" => Request(new BinaryDecisionQuestion("q", " ", "Yes", "No")),
+            "choice with 1 candidate" => Request(new ChoiceDecisionQuestion("q", Candidates(1), "Pick")),
+            "choice with 256 candidates" => Request(new ChoiceDecisionQuestion("q", Candidates(256), "Pick")),
+            "choice with duplicate candidate ids" => Request(new ChoiceDecisionQuestion(
+                "q", [new DecisionCandidate("a", "A"), new DecisionCandidate("a", "Again")], "Pick")),
+            "choice with a blank candidate id" => Request(new ChoiceDecisionQuestion(
+                "q", [new DecisionCandidate("a", "A"), new DecisionCandidate(" ", "Blank")], "Pick")),
+            "score with 1 level" => Request(new ScoreDecisionQuestion("q", Levels(1), "Rate")),
+            "score with 11 levels" => Request(new ScoreDecisionQuestion("q", Levels(11), "Rate")),
+            "score with duplicate level ids" => Request(new ScoreDecisionQuestion(
+                "q", [new DecisionScoreLevel("a", "Low"), new DecisionScoreLevel("a", "High")], "Rate")),
+            _ => Request(new ScoreDecisionQuestion(
+                "q", [new DecisionScoreLevel("low", "Low"), new DecisionScoreLevel("high", " ")], "Rate")),
+        };
 
-            await client.GetResponseAsync(Request(new AIChoiceDecisionQuestion { Id = "q", Instructions = "Pick", Options = Options(255) }));
-
-            _inner.ReceivedRequests.Count.ShouldBe(1);
-        }
-    }
-
-    public class GivenAChoiceQuestionWithKeysDifferingOnlyByCase
-    {
-        private readonly FakeDecisionClient _inner = new();
-
-        [Fact]
-        public async Task PassesItToTheInnerClient()
+        [Theory]
+        [MemberData(nameof(Names))]
+        public async Task ThrowsArgumentException(string name)
         {
-            var client = new ValidatingDecisionClient(_inner);
+            var client = new ValidatingDecisionClient(new FakeDecisionClient());
 
-            await client.GetResponseAsync(Request(new AIChoiceDecisionQuestion
-            {
-                Id = "q",
-                Instructions = "Pick",
-                Options = [new AIDecisionOption("a"), new AIDecisionOption("A")],
-            }));
-
-            _inner.ReceivedRequests.Count.ShouldBe(1);
-        }
-    }
-
-    public class GivenAValidScoreQuestionWith2Levels
-    {
-        private readonly FakeDecisionClient _inner = new();
-
-        [Fact]
-        public async Task PassesItToTheInnerClient()
-        {
-            var client = new ValidatingDecisionClient(_inner);
-
-            await client.GetResponseAsync(Request(new AIScoreDecisionQuestion { Id = "q", Instructions = "Rate", Levels = Levels(2) }));
-
-            _inner.ReceivedRequests.Count.ShouldBe(1);
-        }
-    }
-
-    public class GivenAValidScoreQuestionWith10Levels
-    {
-        private readonly FakeDecisionClient _inner = new();
-
-        [Fact]
-        public async Task PassesItToTheInnerClient()
-        {
-            var client = new ValidatingDecisionClient(_inner);
-
-            await client.GetResponseAsync(Request(new AIScoreDecisionQuestion { Id = "q", Instructions = "Rate", Levels = Levels(10) }));
-
-            _inner.ReceivedRequests.Count.ShouldBe(1);
-        }
-    }
-
-    public class GivenATwoQuestionBatchWithUniqueNonBlankIds
-    {
-        private readonly FakeDecisionClient _inner = new();
-
-        [Fact]
-        public async Task PassesItToTheInnerClient()
-        {
-            var client = new ValidatingDecisionClient(_inner);
-
-            await client.GetResponseAsync(new AIDecisionRequest
-            {
-                State = "text",
-                Questions =
-                [
-                    new AIBinaryDecisionQuestion { Id = "a", Instructions = "One?" },
-                    new AIBinaryDecisionQuestion { Id = "b", Instructions = "Two?" },
-                ],
-            });
-
-            _inner.ReceivedRequests.Count.ShouldBe(1);
-        }
-    }
-
-    // Sad path
-
-    public class GivenAnEmptyBatch
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Fact]
-        public async Task ThrowsArgumentException()
-        {
-            await Should.ThrowAsync<ArgumentException>(
-                () => _client.GetResponseAsync(new AIDecisionRequest { State = "text", Questions = [] }));
-        }
-    }
-
-    public class GivenATwoQuestionBatchWithDuplicateIds
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Fact]
-        public async Task ThrowsArgumentException()
-        {
-            await Should.ThrowAsync<ArgumentException>(() => _client.GetResponseAsync(new AIDecisionRequest
-            {
-                State = "text",
-                Questions =
-                [
-                    new AIBinaryDecisionQuestion { Id = "q", Instructions = "One?" },
-                    new AIBinaryDecisionQuestion { Id = "q", Instructions = "Two?" },
-                ],
-            }));
-        }
-    }
-
-    public class GivenATwoQuestionBatchWithABlankId
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Fact]
-        public async Task ThrowsArgumentException()
-        {
-            await Should.ThrowAsync<ArgumentException>(() => _client.GetResponseAsync(new AIDecisionRequest
-            {
-                State = "text",
-                Questions =
-                [
-                    new AIBinaryDecisionQuestion { Id = "q", Instructions = "One?" },
-                    new AIBinaryDecisionQuestion { Id = null, Instructions = "Two?" },
-                ],
-            }));
-        }
-    }
-
-    public class GivenBlankInstructions
-    {
-        private readonly FakeDecisionClient _inner = new();
-        private readonly Exception? _exception;
-
-        public GivenBlankInstructions()
-        {
-            var client = new ValidatingDecisionClient(_inner);
-
-            _exception = Record.ExceptionAsync(
-                () => client.GetResponseAsync(Request(new AIBinaryDecisionQuestion { Id = "q", Instructions = " " }))).GetAwaiter().GetResult();
+            await Should.ThrowAsync<ArgumentException>(() => client.GetDecisionAsync(Build(name)));
         }
 
         [Theory]
-        [InlineData("")]
-        [InlineData("   ")]
-        public async Task ThrowsArgumentException(string instructions)
+        [MemberData(nameof(Names))]
+        public async Task NeverCallsTheInnerClient(string name)
         {
-            var client = new ValidatingDecisionClient(_inner);
+            var inner = new FakeDecisionClient();
+            var client = new ValidatingDecisionClient(inner);
 
-            await Should.ThrowAsync<ArgumentException>(
-                () => client.GetResponseAsync(Request(new AIBinaryDecisionQuestion { Id = "q", Instructions = instructions })));
-        }
+            await Record.ExceptionAsync(() => client.GetDecisionAsync(Build(name)));
 
-        [Fact]
-        public void ThrowsArgumentExceptionForTheConstructorCall() => _exception.ShouldBeOfType<ArgumentException>();
-
-        [Fact]
-        public void NeverCallsTheInnerClient() => _inner.ReceivedRequests.ShouldBeEmpty();
-    }
-
-    public class GivenAChoiceQuestionWithNullOptions
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Fact]
-        public async Task ThrowsArgumentException()
-        {
-            await Should.ThrowAsync<ArgumentException>(() => _client.GetResponseAsync(Request(new AIChoiceDecisionQuestion
-            {
-                Id = "q",
-                Instructions = "Pick",
-                Options = null!,
-            })));
-        }
-    }
-
-    public class GivenAChoiceQuestionWithANullOption
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Fact]
-        public async Task ThrowsArgumentException()
-        {
-            await Should.ThrowAsync<ArgumentException>(() => _client.GetResponseAsync(Request(new AIChoiceDecisionQuestion
-            {
-                Id = "q",
-                Instructions = "Pick",
-                Options = [new AIDecisionOption("a"), null!],
-            })));
-        }
-    }
-
-    public class GivenAChoiceQuestionWithTheWrongNumberOfOptions
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Theory]
-        [InlineData(0)]
-        [InlineData(1)]
-        [InlineData(256)]
-        public async Task ThrowsArgumentException(int count)
-        {
-            await Should.ThrowAsync<ArgumentException>(
-                () => _client.GetResponseAsync(Request(new AIChoiceDecisionQuestion { Id = "q", Instructions = "Pick", Options = Options(count) })));
-        }
-    }
-
-    public class GivenAChoiceQuestionWithDuplicateKeys
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Fact]
-        public async Task ThrowsArgumentException()
-        {
-            await Should.ThrowAsync<ArgumentException>(() => _client.GetResponseAsync(Request(new AIChoiceDecisionQuestion
-            {
-                Id = "q",
-                Instructions = "Pick",
-                Options = [new AIDecisionOption("a"), new AIDecisionOption("a")],
-            })));
-        }
-    }
-
-    public class GivenAChoiceQuestionWithABlankKey
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Fact]
-        public async Task ThrowsArgumentException()
-        {
-            await Should.ThrowAsync<ArgumentException>(() => _client.GetResponseAsync(Request(new AIChoiceDecisionQuestion
-            {
-                Id = "q",
-                Instructions = "Pick",
-                Options = [new AIDecisionOption("a"), new AIDecisionOption(" ")],
-            })));
-        }
-    }
-
-    public class GivenAScoreQuestionWithNullLevels
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Fact]
-        public async Task ThrowsArgumentException()
-        {
-            await Should.ThrowAsync<ArgumentException>(
-                () => _client.GetResponseAsync(Request(new AIScoreDecisionQuestion { Id = "q", Instructions = "Rate", Levels = null! })));
-        }
-    }
-
-    public class GivenAScoreQuestionWithTheWrongNumberOfLevels
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Theory]
-        [InlineData(0)]
-        [InlineData(1)]
-        [InlineData(11)]
-        public async Task ThrowsArgumentException(int count)
-        {
-            await Should.ThrowAsync<ArgumentException>(
-                () => _client.GetResponseAsync(Request(new AIScoreDecisionQuestion { Id = "q", Instructions = "Rate", Levels = Levels(count) })));
-        }
-    }
-
-    public class GivenAScoreQuestionWithABlankLevel
-    {
-        private readonly ValidatingDecisionClient _client = new(new FakeDecisionClient());
-
-        [Fact]
-        public async Task ThrowsArgumentException()
-        {
-            await Should.ThrowAsync<ArgumentException>(() => _client.GetResponseAsync(Request(new AIScoreDecisionQuestion
-            {
-                Id = "q",
-                Instructions = "Rate",
-                Levels = [new AIDecisionScoreLevel("low"), new AIDecisionScoreLevel("")],
-            })));
+            inner.ReceivedRequests.ShouldBeEmpty();
         }
     }
 }

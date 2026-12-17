@@ -1,12 +1,13 @@
 // DR-2 — Connect to TypeSafe AI (AC2-AC8: what goes over the wire)
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 // The "q"-keyed body-lookup helper and the Context-based cases moved to
-// TypeSafeDecisionClientBatchRequestTests, which exercises the batched AIDecisionRequest shape. The
+// TypeSafeDecisionClientBatchRequestTests. The
 // per-kind criteria and model-id cases below still apply unchanged, sent through a one-question request.
 
 using System.Text.Json;
-using Umbraco.AI.Core.Decision;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.TypeSafe.Tests.Unit.Fakes;
 
 namespace Umbraco.AI.TypeSafe.Tests.Unit;
@@ -22,14 +23,14 @@ public class TypeSafeDecisionClientRequestTests
     private const string ScoreAnswer = """{"model":"jev-latest","answers":{"q":{"score":0.0,"probabilities":{"0":1.0},"confidence":1.0}},"usage":{"input_tokens":1,"output_tokens":1}}""";
 
     private static async Task<(ScriptedHttpMessageHandler Handler, JsonElement Question, JsonElement Body)> SendAsync(
-        AIDecisionQuestion question,
+        DecisionQuestion question,
         string answer,
-        AIDecisionOptions? options = null)
+        DecisionOptions? options = null)
     {
         var handler = new ScriptedHttpMessageHandler(ScriptedHttpMessageHandler.Json(answer));
         var client = await TypeSafeTestHost.CreateClientAsync(handler);
 
-        await client.GetResponseAsync(new AIDecisionRequest { Questions = [question] }, options);
+        await client.GetDecisionAsync(new DecisionRequest([question]), options);
 
         var body = JsonDocument.Parse(handler.RequestBodies.Single()).RootElement;
         return (handler, body.GetProperty("questions").GetProperty("q"), body);
@@ -40,7 +41,7 @@ public class TypeSafeDecisionClientRequestTests
         private readonly (ScriptedHttpMessageHandler Handler, JsonElement Question, JsonElement Body) _sent;
 
         public GivenABinaryQuestionWithNoCriteria()
-            => _sent = SendAsync(new AIBinaryDecisionQuestion { Id = "q", Instructions = "Is this spam?" }, BinaryAnswer).GetAwaiter().GetResult();
+            => _sent = SendAsync(new BinaryDecisionQuestion("q", "Is this spam?"), BinaryAnswer).GetAwaiter().GetResult();
 
         [Fact]
         public void PostsToTheSystemOneEndpoint()
@@ -80,13 +81,7 @@ public class TypeSafeDecisionClientRequestTests
 
         public GivenABinaryQuestionWithCriteria()
         {
-            var question = new AIBinaryDecisionQuestion
-            {
-                Id = "q",
-                Instructions = "Is this spam?",
-                TrueCriteria = "Promotional or scam",
-                FalseCriteria = "A genuine comment",
-            };
+            var question = new BinaryDecisionQuestion("q", "Is this spam?", "Promotional or scam", "A genuine comment");
             _criteria = SendAsync(question, BinaryAnswer).GetAwaiter().GetResult().Question.GetProperty("criteria");
         }
 
@@ -109,12 +104,7 @@ public class TypeSafeDecisionClientRequestTests
 
         public GivenAChoiceQuestion()
         {
-            var question = new AIChoiceDecisionQuestion
-            {
-                Id = "q",
-                Instructions = "Which agent?",
-                Options = [new AIDecisionOption("a", "A"), new AIDecisionOption("b")],
-            };
+            var question = new ChoiceDecisionQuestion("q", [new DecisionCandidate("a", "A"), new DecisionCandidate("b", "B")], "Which agent?");
             _question = SendAsync(question, ChoiceAnswer).GetAwaiter().GetResult().Question;
         }
 
@@ -125,15 +115,9 @@ public class TypeSafeDecisionClientRequestTests
         }
 
         [Fact]
-        public void SendsEachOptionKeyWithItsDescription()
+        public void SendsEachCandidateIdWithItsDescription()
         {
             _question.GetProperty("criteria").GetProperty("a").GetString().ShouldBe("A");
-        }
-
-        [Fact]
-        public void FallsBackToTheKeyWhenAnOptionHasNoDescription()
-        {
-            _question.GetProperty("criteria").GetProperty("b").GetString().ShouldBe("b");
         }
     }
 
@@ -143,12 +127,7 @@ public class TypeSafeDecisionClientRequestTests
 
         public GivenAScoreQuestion()
         {
-            var question = new AIScoreDecisionQuestion
-            {
-                Id = "q",
-                Instructions = "How good?",
-                Levels = [new AIDecisionScoreLevel("poor"), new AIDecisionScoreLevel("ok"), new AIDecisionScoreLevel("good")],
-            };
+            var question = new ScoreDecisionQuestion("q", [new DecisionScoreLevel("poor", "Option poor"), new DecisionScoreLevel("ok", "Option ok"), new DecisionScoreLevel("good", "Option good")], "How good?");
             _question = SendAsync(question, ScoreAnswer).GetAwaiter().GetResult().Question;
         }
 
@@ -161,7 +140,7 @@ public class TypeSafeDecisionClientRequestTests
         [Fact]
         public void SendsTheLevelsInOrderAsCriteria()
         {
-            _question.GetProperty("criteria").EnumerateArray().Select(e => e.GetString()).ShouldBe(["poor", "ok", "good"]);
+            _question.GetProperty("criteria").EnumerateArray().Select(e => e.GetString()).ShouldBe(["Option poor", "Option ok", "Option good"]);
         }
     }
 
@@ -171,14 +150,74 @@ public class TypeSafeDecisionClientRequestTests
 
         public GivenAModelIdInTheOptions()
             => _body = SendAsync(
-                new AIBinaryDecisionQuestion { Id = "q", Instructions = "Is this spam?" },
+                new BinaryDecisionQuestion("q", "Is this spam?"),
                 BinaryAnswer,
-                new AIDecisionOptions { ModelId = "jev-latest" }).GetAwaiter().GetResult().Body;
+                new DecisionOptions { ModelId = "jev-latest" }).GetAwaiter().GetResult().Body;
 
         [Fact]
         public void SendsItAsTheModel()
         {
             _body.GetProperty("model").GetString().ShouldBe("jev-latest");
         }
+    }
+
+    public abstract class ImageInAQuestionPartSpecs
+    {
+        private static readonly AIContent Image = new DataContent(new byte[] { 0x89, 0x50, 0x4E, 0x47 }, "image/png") { Name = "hero.png" };
+
+        private readonly ScriptedHttpMessageHandler _handler = new(ScriptedHttpMessageHandler.Json(BinaryAnswer));
+
+        protected static AIContent[] Text(string text) => [new TextContent(text)];
+
+        protected static AIContent[] TextAndImage(string text) => [new TextContent(text), Image];
+
+        protected abstract DecisionQuestion Question { get; }
+
+        private async Task Ask()
+        {
+            var client = await TypeSafeTestHost.CreateClientAsync(_handler);
+            await client.GetDecisionAsync(new DecisionRequest([Question]));
+        }
+
+        [Fact]
+        public Task ThrowsNotSupportedException() => Should.ThrowAsync<NotSupportedException>(Ask);
+
+        [Fact]
+        public async Task SaysJevDoesNotAcceptImages() => (await Record.ExceptionAsync(Ask))!.Message.ShouldContain("accept images");
+
+        [Fact]
+        public async Task DoesNotCallJev()
+        {
+            await Record.ExceptionAsync(Ask);
+
+            _handler.Attempts.ShouldBe(0);
+        }
+    }
+
+    public class GivenAnImageInTheInstructions : ImageInAQuestionPartSpecs
+    {
+        protected override DecisionQuestion Question { get; } = new BinaryDecisionQuestion("q", TextAndImage("Is this on brand?"), Text("Yes"), Text("No"));
+    }
+
+    public class GivenAnImageInTheTrueDescription : ImageInAQuestionPartSpecs
+    {
+        protected override DecisionQuestion Question { get; } = new BinaryDecisionQuestion("q", Text("Is it?"), TextAndImage("Yes"), Text("No"));
+    }
+
+    public class GivenAnImageInTheFalseDescription : ImageInAQuestionPartSpecs
+    {
+        protected override DecisionQuestion Question { get; } = new BinaryDecisionQuestion("q", Text("Is it?"), Text("Yes"), TextAndImage("No"));
+    }
+
+    public class GivenAnImageInACandidateDescription : ImageInAQuestionPartSpecs
+    {
+        protected override DecisionQuestion Question { get; } = new ChoiceDecisionQuestion(
+            "q", [new DecisionCandidate("a", TextAndImage("A")), new DecisionCandidate("b", "B")], "Which?");
+    }
+
+    public class GivenAnImageInALevelDescription : ImageInAQuestionPartSpecs
+    {
+        protected override DecisionQuestion Question { get; } = new ScoreDecisionQuestion(
+            "q", [new DecisionScoreLevel("low", TextAndImage("Low")), new DecisionScoreLevel("high", "High")], "How good?");
     }
 }

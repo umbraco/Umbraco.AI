@@ -22,7 +22,7 @@ public sealed class AskDecisionsQuestion
     /// Gets or sets the question's output key. Required, unique within
     /// <see cref="AskDecisionsSettings.Questions"/>, must start with a letter and contain only
     /// letters, digits, or underscores — enforced by <see cref="AskDecisionsAction"/> before any
-    /// provider call. Also used as the question's <see cref="Umbraco.AI.Core.Decision.AIDecisionQuestion.Id"/>.
+    /// provider call. Also used as the question's M.E.AI question id.
     /// </summary>
     public string Alias { get; set; } = string.Empty;
 

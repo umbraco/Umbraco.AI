@@ -1,14 +1,12 @@
-using Umbraco.AI.Tests.Unit.Observability;
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability surface
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 // Shared arrange for DR-14 (AC2) and DR-15 specs: the real AIDecisionClientFactory with a real
 // AIOperationTracker in its middleware, mirroring AIDecisionClientFactoryTests.ArrangeFactoryWithTrackingAsync
 // but with analytics enabled so usage recording can be observed. Only the audit/usage collaborators
 // are mocked, so the specs can count what the tracker wrote.
-//
-// ASSUMPTION (T29 builder confirms/adjusts): the client returned by CreateClientAsync exposes
-// GetResponseAsync(AIDecisionRequest, AIDecisionOptions?, CancellationToken).
 
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using Umbraco.AI.Core.Analytics;
@@ -23,6 +21,7 @@ using Umbraco.AI.Core.Providers;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Tests.Common.Builders;
 using Umbraco.AI.Tests.Common.Fakes;
+using Umbraco.AI.Tests.Unit.Observability;
 
 namespace Umbraco.AI.Tests.Unit.Decision;
 
@@ -36,22 +35,27 @@ internal sealed class DecisionTrackingAndChecksHarness
     private const string ModelId = "fake-model-1";
 
     private DecisionTrackingAndChecksHarness(
-        IAIDecisionClient client,
+        IDecisionClient client,
         Mock<IAIAuditLogService> auditLogServiceMock,
-        Mock<IAIUsageRecordingService> usageRecordingServiceMock)
+        Mock<IAIUsageRecordingService> usageRecordingServiceMock,
+        Mock<IAIUsageRecordFactory> usageRecordFactoryMock)
     {
         Client = client;
         AuditLogServiceMock = auditLogServiceMock;
         UsageRecordingServiceMock = usageRecordingServiceMock;
+        UsageRecordFactoryMock = usageRecordFactoryMock;
     }
 
-    public IAIDecisionClient Client { get; }
+    public IDecisionClient Client { get; }
 
     public Mock<IAIAuditLogService> AuditLogServiceMock { get; }
 
     public Mock<IAIUsageRecordingService> UsageRecordingServiceMock { get; }
 
-    public static async Task<DecisionTrackingAndChecksHarness> CreateAsync(IAIDecisionClient innerClient)
+    /// <summary>The usage record factory the tracker calls, for reading the <see cref="AIUsageRecordResult"/> it was given.</summary>
+    public Mock<IAIUsageRecordFactory> UsageRecordFactoryMock { get; }
+
+    public static async Task<DecisionTrackingAndChecksHarness> CreateAsync(IDecisionClient innerClient)
     {
         var context = new AIRuntimeContext([]);
         var scope = new Mock<IAIRuntimeContextScope>();
@@ -149,10 +153,10 @@ internal sealed class DecisionTrackingAndChecksHarness
             new Mock<IAIEditableModelResolver>().Object);
 
         var client = await factory.CreateClientAsync(profile);
-        return new DecisionTrackingAndChecksHarness(client, auditLogServiceMock, usageRecordingServiceMock);
+        return new DecisionTrackingAndChecksHarness(client, auditLogServiceMock, usageRecordingServiceMock, usageRecordFactoryMock);
     }
 
-    private sealed class SingleSettingsDecisionCapability(IAIProvider provider, IAIDecisionClient inner)
+    private sealed class SingleSettingsDecisionCapability(IAIProvider provider, IDecisionClient inner)
         : AIDecisionCapabilityBase<FakeProviderSettings>(provider)
     {
         protected override Task<IReadOnlyList<AIModelDescriptor>> GetModelsAsync(
@@ -160,6 +164,6 @@ internal sealed class DecisionTrackingAndChecksHarness
             CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<AIModelDescriptor>>([]);
 
-        protected override IAIDecisionClient CreateClient(FakeProviderSettings settings, string? modelId) => inner;
+        protected override IDecisionClient CreateClient(FakeProviderSettings settings, string? modelId) => inner;
     }
 }

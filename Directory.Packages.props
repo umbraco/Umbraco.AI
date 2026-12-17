@@ -41,7 +41,7 @@
   <!-- Microsoft.Extensions.AI -->
   <ItemGroup>
     <PackageVersion Include="Microsoft.AspNetCore.OpenApi" Version="[10.0.7, 10.999.999)" />
-    <PackageVersion Include="Microsoft.Extensions.AI" Version="[10.7.0, 10.999.999)" />
+    <PackageVersion Include="Microsoft.Extensions.AI" Version="[11.1.0, 11.999.999)" />
     <PackageVersion Include="Microsoft.Extensions.Caching.Memory" Version="[10.0.9, 10.999.999)" />
     <PackageVersion Include="Microsoft.Extensions.Options" Version="[10.0.9, 10.999.999)" />
     <!-- Base library for typed SDK exceptions (ClientResultException). Used by Core's provider
@@ -87,7 +87,7 @@
     <PackageVersion Include="Azure.AI.OpenAI" Version="[2.1.0, 2.999.999)" />
     <PackageVersion Include="Azure.Identity" Version="[1.21.0, 1.999.999)" />
     <PackageVersion Include="Google.GenAI" Version="[1.22.0, 1.999.999)" />
-    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="[10.7.0, 10.999.999)" />
+    <PackageVersion Include="Microsoft.Extensions.AI.OpenAI" Version="[11.1.0, 11.999.999)" />
     <PackageVersion Include="Mistral.SDK" Version="[2.3.1, 2.999.999)" />
   </ItemGroup>
 

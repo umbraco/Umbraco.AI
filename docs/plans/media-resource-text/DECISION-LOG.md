@@ -106,3 +106,4 @@
 - **17-12-2026** Over the cap, the deepest levels are dropped until the rest fit; if the shallowest level alone overflows, the first N of it are kept (feature-build, task T32, agent)
 - **17-12-2026** Heading level is bookmark tree depth + 1 (capped at 6), so a skipped non-document parent still counts a level (feature-build, task T33, agent)
 - **17-12-2026** A broken bookmark outline falls back to no headings instead of failing the PDF read (feature-build, task T33, agent)
+- **17-12-2026** T34 smoke: sections list includes media wrapper headings, accepted (feature-build, task T34, user)

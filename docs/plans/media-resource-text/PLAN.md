@@ -270,7 +270,7 @@ clean before the build starts.
   before.
   depends-on: T32
 
-- [ ] **T34** - **wire: the agent jumps to a section.** story: MT15 (AC1 to AC4). On the demo
+- [x] **T34** - **wire: the agent jumps to a section.** story: MT15 (AC1 to AC4). On the demo
   site with Anthropic: a bookmarked 40-page PDF and a Word file with heading styles as
   On-Demand Media resources; ask a question only one late section answers.
   Acceptance: the first read returns `sections`; the agent's next call uses a section's offset

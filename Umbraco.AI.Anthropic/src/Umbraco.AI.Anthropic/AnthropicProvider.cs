@@ -84,7 +84,7 @@ public class AnthropicProvider : AIProviderBase<AnthropicProviderSettings>
         {
             foreach (var model in page.Items)
             {
-                models.Add(new AnthropicModelCapability(model.ID, ReadEffortSupport(model), ReadMaxTokens(model)));
+                models.Add(new AnthropicModelCapability(model.ID, ReadEffortSupport(model), ReadMaxTokens(model), ReadPdfInputSupport(model)));
             }
 
             if (!page.HasNext())
@@ -132,6 +132,23 @@ public class AnthropicProvider : AIProviderBase<AnthropicProviderSettings>
         try
         {
             return model.Capabilities?.Effort?.Supported;
+        }
+        catch (Exception)
+        {
+            // Older API versions and non-first-party gateways may omit the capabilities object entirely.
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Reads whether the API reported PDF input support for a model, treating an absent capabilities object
+    /// as "not reported" rather than as unsupported.
+    /// </summary>
+    private static bool? ReadPdfInputSupport(ModelInfo model)
+    {
+        try
+        {
+            return model.Capabilities?.PdfInput?.Supported;
         }
         catch (Exception)
         {

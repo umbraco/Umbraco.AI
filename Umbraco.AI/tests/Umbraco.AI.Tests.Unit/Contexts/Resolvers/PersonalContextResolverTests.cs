@@ -1,4 +1,6 @@
 // MEM-19 — Agents and prompts use my personal context (AC1-AC5, AC10-AC14)
+using Microsoft.Extensions.Options;
+
 using Umbraco.AI.Core;
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Contexts.Resolvers;
@@ -99,7 +101,7 @@ public class PersonalContextResolverTests
         }
 
         public async Task<string> FormatAsync()
-            => await new AIContextProcessor(new AIContextResourceTypeCollection(() => []))
+            => await new AIContextProcessor(new AIContextResourceTypeCollection(() => []), Options.Create(new AIContextOptions()))
                 .ProcessContextForLlmAsync(await ResolveAsync());
     }
 

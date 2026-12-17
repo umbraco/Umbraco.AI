@@ -16,13 +16,13 @@ partial class UmbracoAIDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202194529_UmbracoAI_AddTestKnowledgeSetIds";
+    public override string LastMigrationId => "20261216141651_UmbracoAI_AddMediaText";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
         modelBuilder
-            .HasAnnotation("ProductVersion", "11.0.0")
+            .HasAnnotation("ProductVersion", "11.0.1")
             .HasAnnotation("Relational:MaxIdentifierLength", 128);
 
         SqlServerModelBuilderExtensions.UseIdentityColumns(modelBuilder);
@@ -644,6 +644,47 @@ partial class UmbracoAIDbContextModelSnapshot : ModelSnapshot
                 b.HasIndex("GuardrailId");
 
                 b.ToTable("umbracoAIGuardrailRule");
+            });
+
+        modelBuilder.Entity("Umbraco.AI.Persistence.MediaText.AIMediaTextEntity", b =>
+            {
+                b.Property<Guid>("MediaKey")
+                    .HasColumnType("uniqueidentifier");
+
+                b.Property<int>("CharacterCount")
+                    .HasColumnType("int");
+
+                b.Property<DateTime>("ExtractedUtc")
+                    .HasColumnType("datetime2");
+
+                b.Property<int>("ExtractorVersion")
+                    .HasColumnType("int");
+
+                b.Property<string>("MediaType")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("nvarchar(255)");
+
+                b.Property<int?>("PageCount")
+                    .HasColumnType("int");
+
+                b.Property<long?>("SourceBytes")
+                    .HasColumnType("bigint");
+
+                b.Property<string>("SourcePath")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("nvarchar(1000)");
+
+                b.Property<int>("Status")
+                    .HasColumnType("int");
+
+                b.Property<string>("Text")
+                    .HasColumnType("nvarchar(max)");
+
+                b.HasKey("MediaKey");
+
+                b.ToTable("umbracoAIMediaText");
             });
 
         modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", b =>

@@ -92,7 +92,9 @@ public class GetContextResourceTool : AIToolBase<GetContextResourceArgs>, IAISys
         "Retrieves the content of a specific context resource by ID. " +
         "Use list_context_resources first to discover available resources. " +
         "Long resources are returned one page at a time: when NextOffset is set, call again with that value as Offset to read on. " +
-        "Also use this to read the rest of a resource whose text was cut short in the context.";
+        "Also use this to read the rest of a resource whose text was cut short in the context. " +
+        "The first read of a long resource also returns Sections, a contents list of its headings: " +
+        "to read one part, call again with that section's Offset instead of reading from the start.";
 
     /// <inheritdoc />
     protected override async Task<object> ExecuteAsync(GetContextResourceArgs args, CancellationToken cancellationToken = default)
@@ -148,6 +150,18 @@ public class GetContextResourceTool : AIToolBase<GetContextResourceArgs>, IAISys
             nextOffset = end;
         }
 
+        // A contents list only helps on the first read of a resource that doesn't fit in one page.
+        IReadOnlyList<ContextResourceSection>? sections = null;
+        if (offset == 0 && nextOffset is not null)
+        {
+            var maxEntries = _options.MaxSectionEntries > 0 ? _options.MaxSectionEntries : AIContextOptions.DefaultMaxSectionEntries;
+            var found = AIContextSectionScanner.Scan(text, maxEntries);
+            if (found.Count > 0)
+            {
+                sections = found;
+            }
+        }
+
         return new GetContextResourceResult(
             true,
             new ContextResourceContent(
@@ -161,6 +175,7 @@ public class GetContextResourceTool : AIToolBase<GetContextResourceArgs>, IAISys
                 TotalCharacters = text.Length,
                 Offset = offset,
                 NextOffset = nextOffset,
+                Sections = sections,
             },
             null);
     }
@@ -208,4 +223,18 @@ public record ContextResourceContent(
     /// Gets the offset to pass to read the next page, or null when this page reaches the end.
     /// </summary>
     public int? NextOffset { get; init; }
+
+    /// <summary>
+    /// Gets the headings of a long resource, each with the offset to read from, on the first read only.
+    /// Null when there is an offset, the resource fits in one page, or it has no headings.
+    /// </summary>
+    public IReadOnlyList<ContextResourceSection>? Sections { get; init; }
 }
+
+/// <summary>
+/// One heading in a long resource's text.
+/// </summary>
+/// <param name="Title">The heading text.</param>
+/// <param name="Level">The heading level, 1 to 6.</param>
+/// <param name="Offset">The character position where the heading line starts.</param>
+public record ContextResourceSection(string Title, int Level, int Offset);

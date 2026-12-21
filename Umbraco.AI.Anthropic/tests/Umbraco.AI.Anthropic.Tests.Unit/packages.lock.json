@@ -1637,6 +1637,7 @@
           "Microsoft.Extensions.AI": "[11.1.0, 11.999.999)",
           "Microsoft.Extensions.Caching.Memory": "[10.0.9, 10.999.999)",
           "Microsoft.Extensions.Options": "[10.0.9, 10.999.999)",
+          "PdfPig": "[0.1.14, 0.999.999)",
           "SixLabors.ImageSharp": "[3.2.0, 3.999.999)",
           "SmartReader": "[0.11.1, 0.999.999)",
           "System.ClientModel": "[1.5.0, 1.999.999)",
@@ -1708,6 +1709,12 @@
           "Microsoft.Extensions.DependencyInjection.Abstractions": "10.0.9",
           "Microsoft.Extensions.Primitives": "10.0.9"
         }
+      },
+      "PdfPig": {
+        "type": "CentralTransitive",
+        "requested": "[0.1.14, 0.999.999)",
+        "resolved": "0.1.14",
+        "contentHash": "V2Anq0Yvyn3bGGG8WCQxqEAshG0KHIehB0QOotCz14vTkEk1PR3ErPOSmbnEsyOewhdF3G5XpQHywK2L50Xu+A=="
       },
       "SixLabors.ImageSharp": {
         "type": "CentralTransitive",

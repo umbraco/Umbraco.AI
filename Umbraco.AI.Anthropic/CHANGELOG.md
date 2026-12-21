@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Anthropic will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.2.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Anthropic@18.1.7...Umbraco.AI.Anthropic@18.2.0) (2026-12-21)
+
+### feat
+
+* **anthropic:** Send PDFs to models that read them natively instead of converting them to text (#883) ([2aed2cb](https://github.com/umbraco/Umbraco.AI/commit/2aed2cb9fc9229e01ad0999b5bbc8a8ac892b862)), closes [#883](https://github.com/umbraco/Umbraco.AI/issues/883)
+
 ## [18.1.7](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Anthropic@18.1.6...Umbraco.AI.Anthropic@18.1.7) (2026-12-14)
 
 ### fix

@@ -9,6 +9,7 @@ public class AITestRunServiceTests
     private static readonly Guid ProfileId = Guid.NewGuid();
 
     private readonly Mock<IAITestRunRepository> _runRepositoryMock = new();
+    private readonly Mock<IAITestRepository> _testRepositoryMock = new();
     private readonly AITestRunService _service;
 
     public AITestRunServiceTests()
@@ -16,7 +17,7 @@ public class AITestRunServiceTests
         _service = new AITestRunService(
             _runRepositoryMock.Object,
             Mock.Of<IAITestTranscriptRepository>(),
-            Mock.Of<IAITestRepository>());
+            _testRepositoryMock.Object);
     }
 
     private AITestRun AddRun(AITestUsage? usage, long durationMs = 1000)
@@ -56,6 +57,35 @@ public class AITestRunServiceTests
         DurationMs = entries.Sum(e => e.DurationMs),
         Breakdown = [.. entries],
     };
+
+    [Fact]
+    public async Task CompareTestRunsAsync_WhenTestHasDuplicateGraderIds_ReturnsTheComparison()
+    {
+        // Arrange: a test saved before grader IDs were filled in on save
+        var test = new AITest(TestId)
+        {
+            Alias = "duplicate-grader-ids",
+            Name = "Duplicate grader ids",
+            TestFeatureId = "prompt",
+            TestTargetId = Guid.NewGuid(),
+            Graders =
+            [
+                new AITestGraderConfig(Guid.Empty) { GraderTypeId = "exact-match", Name = "First" },
+                new AITestGraderConfig(Guid.Empty) { GraderTypeId = "contains", Name = "Second" },
+            ],
+        };
+        _testRepositoryMock.Setup(x => x.GetByIdAsync(TestId, It.IsAny<CancellationToken>())).ReturnsAsync(test);
+        var baseline = AddRun(null);
+        var comparison = AddRun(null);
+        baseline.GraderResults = [new AITestGraderResult { GraderId = Guid.Empty, Passed = true, Score = 1 }];
+        comparison.GraderResults = [new AITestGraderResult { GraderId = Guid.Empty, Passed = false, Score = 0 }];
+
+        // Act
+        var result = await _service.CompareTestRunsAsync(baseline.Id, comparison.Id);
+
+        // Assert
+        result.GraderComparisons.ShouldHaveSingleItem().GraderName.ShouldBe("First");
+    }
 
     [Fact]
     public async Task CompareTestRunsAsync_WithUsageOnBothRuns_ReturnsUsageChanges()

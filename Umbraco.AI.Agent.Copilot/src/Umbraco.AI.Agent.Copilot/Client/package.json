@@ -21,7 +21,7 @@
         "@umbraco-cms/backoffice": "^19.0.0"
     },
     "devDependencies": {
-        "@microsoft/api-extractor": "^7.55.1",
+        "@microsoft/api-extractor": "^7.61.0",
         "happy-dom": "^20.10.6",
         "typescript": "^5.9.2",
         "vite": "^8.0.16",

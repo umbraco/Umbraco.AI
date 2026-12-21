@@ -1,0 +1,104 @@
+# SQLite writes start with a write
+
+Branch `v18/topic/sqlite-write-first`, cut from `v18/dev`. Source: tracker issue #892.
+
+## Problem
+
+On SQLite, Umbraco AI Search almost never stores a vector. Each write waits 30 seconds and then
+fails with `SQLite Error 5: 'database is locked'`, so a rebuild of `UmbAI_Search` indexes next to
+nothing and can stop at the reset. Audit log entries now and then stay stuck in "Running" for the
+same reason. SQL Server isn't affected.
+
+## Repro
+
+Proven in the issue's "Notes for the fix", on a real WAL SQLite file:
+
+1. Begin a deferred transaction (what the CMS opens on SQLite) and run a SELECT.
+2. Commit a write from a second connection.
+3. Write from the first transaction.
+4. Expected: the write succeeds, or waits its turn. Actual: it retries until the command timeout,
+   then fails with `SqliteErrorCode=5`, `SqliteExtendedErrorCode=517` (SQLITE_BUSY_SNAPSHOT).
+
+The guard test does the same through each repository: a test scope that opens a deferred
+transaction on a WAL file, and a command interceptor that commits from a second connection right
+after the scope's first command.
+
+## Cause
+
+The CMS opens SQLite transactions deferred on purpose
+(`SqlitePreferDeferredTransactionsConnection.BeginDbTransaction` calls
+`BeginTransaction(isolationLevel, deferred: true)`). EF Core scopes that share the Umbraco
+connection use that transaction. A deferred transaction that reads first takes a WAL snapshot;
+if another connection commits before it writes, SQLite refuses to make it a writer
+(SQLITE_BUSY_SNAPSHOT), and Microsoft.Data.Sqlite retries until the timeout. A write as the first
+statement instead takes the write lock and waits for other writers normally. The CMS's own
+repositories avoid this by taking a write lock first (`UPDATE umbracoLock`).
+
+Our write scopes read first:
+
+- `Umbraco.AI.Search/src/Umbraco.AI.Search.Db/VectorStore/EFCoreAIVectorStore.cs`: `UpsertAsync`
+  (`FirstOrDefaultAsync`, then save), `DeleteAsync`, `DeleteDocumentAsync` and `ResetAsync`
+  (`ToListAsync`, then `RemoveRange`). `ResetAsync` loads every vector first, which widens the
+  window. Fixed here.
+- `Umbraco.AI/src/Umbraco.AI.Persistence/AuditLog/EFCoreAIAuditLogRepository.cs` `SaveAsync`
+  (`FindAsync`, then save). Fixed here.
+- Same cause: the other EF Core repositories that find and then save, across Core, Agent, Prompt
+  and Copilot Workspace (Connections, Profiles, Contexts, Guardrails, Settings, MediaText,
+  PersonalContext, Tests, TestRuns, TestTranscripts, EntityVersions, UsageStatistics rollups,
+  Agent, Memory, Prompt, Conversations, ConversationShares, Projects). Fixed here, same rule.
+
+## Approach
+
+Every write scope starts with a write on SQLite. The vector store gets the direct rewrite the
+issue suggests: delete, delete-document and reset become one `ExecuteDeleteAsync` each (reset
+stops loading every vector), and upsert becomes delete-then-insert. Everywhere else, a small
+internal helper runs a no-op write (a delete that matches no rows) as the scope's first statement
+when the provider is SQLite, and the existing find-then-save code stays as it is. A no-op write
+takes SQLite's write lock without changing data (checked on a WAL file: the other writer waits,
+the first transaction's later write succeeds). This keeps one rule for every repository without
+duplicating each entity's column list in an `ExecuteUpdateAsync`, and does nothing on SQL Server.
+Each product gets its own internal copy of the helper rather than sharing one from Core, so no
+add-on needs a raised Core floor or a co-release for a patch. Write scopes that already start
+with a write (an insert, an `ExecuteUpdate`/`ExecuteDelete`) are left alone.
+
+## Tasks
+
+- [ ] Core (`Umbraco.AI.Persistence`): add the internal write-first helper and a WAL test harness
+  in `Umbraco.AI.Tests.Common` (test scope with a deferred transaction on a WAL file, plus an
+  interceptor that commits from a second connection after the scope's first command). Apply the
+  helper to `EFCoreAIAuditLogRepository.SaveAsync` and every other Core repository write scope that
+  reads before it writes. WAL tests for the audit log `SaveAsync` (insert and update) and at least
+  one swept repository; each fails without the fix.
+- [ ] Search (`Umbraco.AI.Search.Db`): rewrite `UpsertAsync` (delete-then-insert), `DeleteAsync`,
+  `DeleteDocumentAsync` and `ResetAsync` (single `ExecuteDeleteAsync`). WAL tests for all four in
+  `Umbraco.AI.Search.Tests.Unit`, plus behavior tests (upsert replaces, deletes match the right
+  rows, reset leaves other indexes alone).
+- [ ] Agent and Prompt: each product's internal copy of the helper, applied to every write scope
+  that reads before it writes (Agent, Memory, Prompt). One WAL test per product.
+- [ ] Copilot Workspace (`Umbraco.AI.Agent.Conversations.Persistence`): the helper copy, applied
+  to Conversations, ConversationShares and Projects write scopes that read first. One WAL test.
+
+## Out of scope
+
+- Changing the CMS's deferred transactions, or a retry on SQLITE_BUSY_SNAPSHOT.
+- Scopes nested inside an outer scope that already read before calling a repository. The helper
+  makes each repository's own scope safe; a caller that reads in an outer scope first is a
+  separate problem.
+- Read-only scopes, and write scopes that already start with a write.
+- Public API or schema changes; this ships as a patch.
+- The `umbracoAIDbDSN` docs note (drafted for UmbracoDocs separately).
+
+## Decisions
+
+Choices made during the build that this file left open. Dated, with who decided.
+
+- 21-12-2026: Audit log `SaveAsync` uses the write-first helper, not `ExecuteUpdateAsync` then
+  insert, so its 28-column update isn't kept in two places; same rule, same result
+  (issue-resolve, plan, agent)
+- 21-12-2026: One internal helper copy per product instead of one shared through
+  InternalsVisibleTo from Core, so a patch never forces add-ons to raise their Core floor
+  (issue-resolve, plan, agent)
+
+## Follow-ups
+
+## Log

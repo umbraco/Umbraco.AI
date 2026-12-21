@@ -1,3 +1,7 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Observability;
 
@@ -13,6 +17,15 @@ namespace Umbraco.AI.Core.Extraction;
 /// </summary>
 internal sealed class AITrackingExtractionClient : IAIExtractionClient
 {
+    // The audit pipeline stringifies unknown objects with ToString(), so the snapshots are handed over
+    // as readable JSON instead.
+    private static readonly JsonSerializerOptions s_jsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        Converters = { new JsonStringEnumConverter(JsonNamingPolicy.CamelCase) },
+    };
+
     private readonly IAIExtractionClient _innerClient;
     private readonly IAIOperationTracker _tracker;
 
@@ -70,24 +83,28 @@ internal sealed class AITrackingExtractionClient : IAIExtractionClient
     };
 
     /// <summary>
-    /// Builds a descriptive prompt data object for audit logging: the shared state plus one entry per
-    /// field (id, kind and instructions).
+    /// Builds the prompt snapshot for audit logging, as JSON: the shared state plus one entry per field
+    /// (id, kind and instructions).
     /// </summary>
-    private static object BuildPromptData(AIExtractionRequest request) => new
-    {
-        request.State,
-        request.ReferenceDate,
-        Fields = request.Fields.Select(f => new { f.Id, Kind = ExtractionFieldKind.Of(f), f.Instructions }).ToList(),
-    };
+    private static string BuildPromptData(AIExtractionRequest request) => JsonSerializer.Serialize(
+        new
+        {
+            request.State,
+            request.ReferenceDate,
+            Fields = request.Fields.Select(f => new { f.Id, Kind = ExtractionFieldKind.Of(f), f.Instructions }).ToList(),
+        },
+        s_jsonOptions);
 
     /// <summary>
-    /// Builds a descriptive response data object for audit logging: one answer per field id.
+    /// Builds the response snapshot for audit logging, as JSON: one answer per field id.
     /// </summary>
-    private static object BuildResponseData(AIExtractionResponse response) => new
-    {
-        response.ModelId,
-        Answers = response.Answers.ToDictionary(kv => kv.Key, kv => BuildAnswerSnapshot(kv.Value)),
-    };
+    private static string BuildResponseData(AIExtractionResponse response) => JsonSerializer.Serialize(
+        new
+        {
+            response.ModelId,
+            Answers = response.Answers.ToDictionary(kv => kv.Key, kv => BuildAnswerSnapshot(kv.Value)),
+        },
+        s_jsonOptions);
 
     private static object BuildAnswerSnapshot(AIExtractionAnswer answer) => answer switch
     {

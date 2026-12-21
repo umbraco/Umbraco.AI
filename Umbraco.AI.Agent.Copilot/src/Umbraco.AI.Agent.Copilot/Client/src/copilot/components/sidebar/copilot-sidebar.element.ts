@@ -99,6 +99,7 @@ export class UaiCopilotSidebarElement extends UmbLitElement {
         // backoffice Escape handling. Focus returns to the button via UaiCopilotFabController.
         if (e.key === "Escape" && this._isOpen) {
             e.stopPropagation();
+            e.preventDefault();
             this.#copilotContext?.close();
         }
     }

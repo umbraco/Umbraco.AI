@@ -109,6 +109,17 @@ public sealed class EFCoreAIVectorStoreSqliteTests : IDisposable
     }
 
     [Fact]
+    public async Task UpsertAsync_SameChunk_KeepsTheRowId()
+    {
+        await _store.UpsertAsync(IndexName, "doc1", "en-US", 0, new float[] { 1f, 0f });
+        long idBefore = (await GetRowsAsync()).Single().Id;
+
+        await _store.UpsertAsync(IndexName, "doc1", "en-US", 0, new float[] { 0f, 1f });
+
+        (await GetRowsAsync()).Single().Id.ShouldBe(idBefore);
+    }
+
+    [Fact]
     public async Task UpsertAsync_NullCulture_ReplacesTheInvariantRow()
     {
         await _store.UpsertAsync(IndexName, "doc1", null, 0, new float[] { 1f, 0f });

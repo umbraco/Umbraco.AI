@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+
 using Umbraco.AI.Core.Analytics.Usage;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.Analytics.Usage;
@@ -78,6 +80,8 @@ internal sealed class EFCoreAIUsageRecordRepository : IAIUsageRecordRepository
 
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIUsageRecordEntity>(ct);
+
             var recordsToDelete = await db.UsageRecords
                 .Where(r => r.Timestamp >= from && r.Timestamp < to)
                 .ToListAsync(ct);

@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Agent.Core.Memory;
+using Umbraco.AI.Agent.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Agent.Persistence.Memory;
@@ -75,6 +77,8 @@ internal sealed class EFCoreAIMemoryRepository : IAIMemoryRepository
 
         await scope.ExecuteWithContextAsync<object?>(async db =>
         {
+            await db.BeginWriteAsync<AIMemoryEntity>(cancellationToken);
+
             AIMemoryEntity existing = await db.Memories.FirstOrDefaultAsync(e => e.Id == memory.Id, cancellationToken)
                 ?? throw new InvalidOperationException($"Memory {memory.Id} is not stored.");
 

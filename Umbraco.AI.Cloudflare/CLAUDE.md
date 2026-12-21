@@ -42,6 +42,10 @@ through Workers AI's OpenAI-compatible route (`{Endpoint}/accounts/{AccountId}/a
 when `GatewayId` is set) with the official OpenAI client (`CloudflareProvider.CreateOpenAIClient`). Models come
 from Cloudflare's model search (Text Generation), cached for an hour, because that API has no `/models` route.
 The gateway token is sent only on inference requests, never on model search or the connection check.
+`CloudflareChatMessagePolicy` (a per-call pipeline policy on the OpenAI client) rewrites the outgoing chat body,
+because Workers AI validates messages more strictly than OpenAI: text-part arrays become plain strings and
+messages with no `content` (assistant tool-call messages) get an empty string. Without it a conversation that
+replays tool calls fails with a 400 (`Type mismatch of '/messages/N/content'`).
 
 **Extraction** (`CloudflareExtractionCapability`) extends `AIExtractionCapabilityBase<CloudflareProviderSettings>`.
 The model list is a static `["@cf/cloudflare/clairic"]`, because Cloudflare's model search cannot tell

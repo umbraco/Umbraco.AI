@@ -1,0 +1,56 @@
+# Reject duplicate grader or variation ids when saving a test
+
+Branch `v18/topic/test-duplicate-grader-ids`, cut from `v18/dev`. Source: tracker issue #906
+(follow-up to #887).
+
+## Problem
+
+A test can be saved with two graders, or two variations, that share the same non-empty id.
+The save succeeds, but runs and comparisons match results to graders and variations by id, so
+their results get mixed up. The save should be rejected with an error that names the duplicate.
+
+## Repro
+
+1. Call `IAITestService.SaveTestAsync` (or `POST`/`PUT` the test Management API endpoint) with
+   two graders that have the same `id`.
+2. Expected: the save is rejected and the error names the duplicate id.
+3. Actual: the save succeeds (`201`/`204` from the API).
+
+## Cause
+
+- `Umbraco.AI/src/Umbraco.AI.Core/Tests/AITestService.cs`: `SaveTestAsync` and
+  `RollbackTestAsync` call `AssignMissingChildIds` (fills empty ids, #887) but never check
+  that the ids are unique.
+- `CreateTestController` / `UpdateTestController` pass the mapped test straight to the
+  service, so the API has no check either.
+- Same cause elsewhere: none found. Prompts and agents have no child collections looked up by
+  id.
+
+## Approach
+
+Add an internal helper in Core that finds the first id used by more than one grader or
+variation. The service calls it right after `AssignMissingChildIds` in both save and rollback,
+and throws `InvalidOperationException` naming the duplicate, like its other validation. The
+two test controllers call the same helper on the mapped test before saving and return a `400`
+problem details naming the duplicate, through the existing `TestOperationStatus` pattern. The
+controller check is needed because the service's exceptions are not caught there and would
+surface as a `500`.
+
+## Tasks
+
+- [ ] Core: add the duplicate-id helper, call it in `SaveTestAsync` and `RollbackTestAsync`,
+      unit tests for duplicate grader ids, duplicate variation ids, and the rollback path
+- [ ] Web: `CreateTestController` and `UpdateTestController` return a `400` naming the
+      duplicate id (new `TestOperationStatus` value), unit tests for both controllers
+
+## Out of scope
+
+- Catching the service's other `InvalidOperationException`s in the test controllers.
+- Cleaning up tests already saved with duplicate ids.
+- Any change to the test editor screen (it always sends unique ids).
+
+## Decisions
+
+## Follow-ups
+
+## Log

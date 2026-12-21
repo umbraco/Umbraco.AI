@@ -63,7 +63,7 @@ with a write (an insert, an `ExecuteUpdate`/`ExecuteDelete`) are left alone.
 
 ## Tasks
 
-- [ ] Core (`Umbraco.AI.Persistence`): add the internal write-first helper and a WAL test harness
+- [x] Core (`Umbraco.AI.Persistence`): add the internal write-first helper and a WAL test harness
   in `Umbraco.AI.Tests.Common` (test scope with a deferred transaction on a WAL file, plus an
   interceptor that commits from a second connection after the scope's first command). Apply the
   helper to `EFCoreAIAuditLogRepository.SaveAsync` and every other Core repository write scope that
@@ -107,3 +107,5 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/901
 Demo site: not started per task; this change has no screen or endpoint of its own, so each
 task's real-entry-point check is its WAL SQLite test, and the demo site (SQLite, AI Search
 rebuild) runs once at the end.
+
+- Task 1: `0d90ecca0`. WAL SQLite tests (audit log SaveAsync insert+update, Connections save) fail with SQLite Error 5 when the helper is disabled and pass with it (5/5 runs); build 0 errors; dotnet test Unit 2975, Integration 44, Cms 1 all pass; dotnet format and devkit checks clean; reviewer PASS in 2 rounds; smoke = WAL tests through the real repositories, no demo site

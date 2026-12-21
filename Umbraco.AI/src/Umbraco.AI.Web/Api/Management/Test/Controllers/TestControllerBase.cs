@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Umbraco.AI.Core.Tests;
 using Umbraco.AI.Web.Api;
 using Umbraco.AI.Web.Api.Management.Common.Controllers;
 using Umbraco.AI.Web.Api.Management.Common.OperationStatus;
@@ -50,6 +51,21 @@ public abstract class TestControllerBase : UmbracoAICoreManagementControllerBase
                 .WithTitle("Unknown test operation status")
                 .Build())
         });
+
+    /// <summary>
+    /// Creates a 400 result for a grader or variation ID that is used more than once in a test.
+    /// </summary>
+    internal IActionResult DuplicateChildIdResult(AITestDuplicateChildId duplicate)
+    {
+        var (status, title) = duplicate.Kind == AITestChildKind.Grader
+            ? (TestOperationStatus.DuplicateGraderId, "Duplicate grader ID")
+            : (TestOperationStatus.DuplicateVariationId, "Duplicate variation ID");
+
+        return OperationStatusResult(status, problemDetailsBuilder => BadRequest(problemDetailsBuilder
+            .WithTitle(title)
+            .WithDetail(duplicate.Message)
+            .Build()));
+    }
 
     /// <summary>
     /// Creates a NotFound result for a test.

@@ -1356,10 +1356,9 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
         var stopwatch = Stopwatch.StartNew();
 
         // Resolve allowed tool IDs for permission checking
-        var userGroupIds = options.UserGroupIds ?? await GetCurrentUserGroupIdsAsync(cancellationToken);
+        var userGroupIds = (options.UserGroupIds ?? await GetCurrentUserGroupIdsAsync(cancellationToken)).ToList();
         var allowedToolIds = await GetAllowedToolIdsAsync(agent, userGroupIds, cancellationToken);
         var allowedToolIdSet = new HashSet<string>(allowedToolIds, StringComparer.OrdinalIgnoreCase);
-        var allowedScopeIds = agent.GetStandardConfig()?.AllowedToolScopeIds;
 
         // Convert and filter frontend tools by permissions
         IList<AITool>? convertedFrontendTools = null;
@@ -1375,11 +1374,14 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
                     frontendTool.IsDestructive,
                     _loggerFactory);
 
-                // Granted by name or by the agent's default scopes, unless one of the user's groups denies it.
-                bool isPermitted = (allowedToolIdSet.Contains(frontendTool.Tool.Name)
-                        || (frontendTool.Scope is not null
-                            && (allowedScopeIds?.Contains(frontendTool.Scope, StringComparer.OrdinalIgnoreCase) ?? false)))
-                    && !AIAgentToolHelper.IsFrontendToolDenied(agent, frontendTool.Tool.Name, frontendTool.Scope, userGroupIds);
+                // Granted by name, by the agent's default scopes or by a scope one of the user's groups
+                // allows, unless one of the user's groups denies it.
+                bool isPermitted = AIAgentToolHelper.IsFrontendToolAllowed(
+                    agent,
+                    frontendTool.Tool.Name,
+                    frontendTool.Scope,
+                    allowedToolIdSet,
+                    userGroupIds);
 
                 if (isPermitted)
                 {

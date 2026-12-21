@@ -5,6 +5,17 @@ All notable changes to Umbraco.AI.Prompt will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.6.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Prompt@17.5.1...Umbraco.AI.Prompt@17.6.0) (2026-12-21)
+
+### feat
+
+* **prompt:** Add an Include personal context setting so a prompt can use the signed-in user's personal context (#850) ([8597ea0](https://github.com/umbraco/Umbraco.AI/commit/8597ea0ddfa5b1b60d0390eb5919ff77a61238fe)), closes [#850](https://github.com/umbraco/Umbraco.AI/issues/850)
+
+### fix
+
+* **core,search,agent,prompt,conversations:** Start SQLite write scopes with a write (#924) ([69b8b0f](https://github.com/umbraco/Umbraco.AI/commit/69b8b0fb610bbb7533f868f18346b6d8477cbc3a)), closes [#924](https://github.com/umbraco/Umbraco.AI/issues/924) [#901](https://github.com/umbraco/Umbraco.AI/issues/901) [#892](https://github.com/umbraco/Umbraco.AI/issues/892) [#892](https://github.com/umbraco/Umbraco.AI/issues/892)
+* **prompt:** Rename the TipTap Tool display mode to Rich Text Editor (TipTap) (#925) ([2efefb9](https://github.com/umbraco/Umbraco.AI/commit/2efefb9540ef6fc8cc46265963b5965f001b7b2f)), closes [#925](https://github.com/umbraco/Umbraco.AI/issues/925) [#910](https://github.com/umbraco/Umbraco.AI/issues/910) [#922](https://github.com/umbraco/Umbraco.AI/issues/922)
+
 ## [17.5.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Prompt@17.5.0...Umbraco.AI.Prompt@17.5.1) (2026-12-14)
 
 ### fix

@@ -50,7 +50,7 @@
   </ItemGroup>
 
   <!-- Inter-product dependencies (version ranges for NuGet packages).
-       Floors match the versions in release 2026.12.5, except where agent memory needs newer ones.
+       Floors match the versions in release 2026.12.9.
        The Umbraco.AI Core/Web/Startup (17.11.0), Agent* (17.6.0), Agent.UI (17.5.0, for the
        remember/forget notes Workspace and Copilot use) and Prompt.Startup (17.6.0) floors are the
        first releases with agent memory and the personal context switch. Core/Web/Startup 17.11.0 is
@@ -61,15 +61,15 @@
   <ItemGroup>
     <PackageVersion Include="Umbraco.AI.Core" Version="[17.11.0, 17.999.999)" />
     <PackageVersion Include="Umbraco.AI.Web" Version="[17.11.0, 17.999.999)" />
-    <PackageVersion Include="Umbraco.AI.AGUI" Version="[17.5.1, 17.999.999)" />
+    <PackageVersion Include="Umbraco.AI.AGUI" Version="[17.6.0, 17.999.999)" />
     <PackageVersion Include="Umbraco.AI.Startup" Version="[17.11.0, 17.999.999)" />
     <PackageVersion Include="Umbraco.AI.Agent" Version="[17.6.0, 17.999.999)" />
     <PackageVersion Include="Umbraco.AI.Agent.Core" Version="[17.6.0, 17.999.999)" />
     <PackageVersion Include="Umbraco.AI.Agent.Startup" Version="[17.6.0, 17.999.999)" />
     <PackageVersion Include="Umbraco.AI.Agent.UI" Version="[17.5.0, 17.999.999)" />
-    <PackageVersion Include="Umbraco.AI.Agent.Copilot" Version="[17.2.4, 17.999.999)" />
-    <PackageVersion Include="Umbraco.AI.Deploy" Version="[17.5.1, 17.999.999)" />
-    <PackageVersion Include="Umbraco.AI.Automate" Version="[17.3.1, 17.999.999)" />
+    <PackageVersion Include="Umbraco.AI.Agent.Copilot" Version="[17.2.5, 17.999.999)" />
+    <PackageVersion Include="Umbraco.AI.Deploy" Version="[17.6.0, 17.999.999)" />
+    <PackageVersion Include="Umbraco.AI.Automate" Version="[17.4.0, 17.999.999)" />
     <PackageVersion Include="Umbraco.AI.Prompt.Startup" Version="[17.6.0, 17.999.999)" />
   </ItemGroup>
 

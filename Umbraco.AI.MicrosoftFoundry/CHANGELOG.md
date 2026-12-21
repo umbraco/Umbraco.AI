@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.MicrosoftFoundry will be documented in this fi
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.0.10](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.MicrosoftFoundry@17.0.9...Umbraco.AI.MicrosoftFoundry@17.0.10) (2026-12-21)
+
+### Internal
+
+* Updated to align with Umbraco.AI 17.11.0
+
 ## [17.0.9](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.MicrosoftFoundry@17.0.8...Umbraco.AI.MicrosoftFoundry@17.0.9) (2026-12-14)
 
 ### fix

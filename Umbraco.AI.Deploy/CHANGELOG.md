@@ -5,6 +5,16 @@ All notable changes to Umbraco.AI.Deploy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.6.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Deploy@17.5.1...Umbraco.AI.Deploy@17.6.0) (2026-12-21)
+
+### feat
+
+* **deploy:** Transfer the personal context switch and add-on settings such as agent memory with AI settings (#850) ([8597ea0](https://github.com/umbraco/Umbraco.AI/commit/8597ea0ddfa5b1b60d0390eb5919ff77a61238fe)), closes [#850](https://github.com/umbraco/Umbraco.AI/issues/850)
+
+### fix
+
+* **deploy:** Keep every context from a multiple AI Context Picker on transfer (#897) ([359e426](https://github.com/umbraco/Umbraco.AI/commit/359e426f2bfc7b0c711d70bc9062d90eb4f85878)), closes [#897](https://github.com/umbraco/Umbraco.AI/issues/897) [#891](https://github.com/umbraco/Umbraco.AI/issues/891) [#893](https://github.com/umbraco/Umbraco.AI/issues/893)
+
 ## [17.5.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Deploy@17.5.0...Umbraco.AI.Deploy@17.5.1) (2026-12-14)
 
 ### Internal

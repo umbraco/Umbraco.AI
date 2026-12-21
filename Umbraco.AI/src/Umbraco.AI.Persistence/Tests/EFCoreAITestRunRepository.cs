@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Core.Tests;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.Tests;
@@ -138,6 +140,8 @@ internal class EFCoreAITestRunRepository : IAITestRunRepository
 
         var savedRun = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AITestRunEntity>(cancellationToken);
+
             AITestRunEntity? existing = await db.TestRuns.FindAsync([run.Id], cancellationToken);
 
             if (existing is null)
@@ -165,6 +169,8 @@ internal class EFCoreAITestRunRepository : IAITestRunRepository
 
         bool deleted = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AITestRunEntity>(cancellationToken);
+
             AITestRunEntity? entity = await db.TestRuns.FindAsync([id], cancellationToken);
             if (entity is null)
             {
@@ -187,6 +193,8 @@ internal class EFCoreAITestRunRepository : IAITestRunRepository
 
         int deletedCount = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AITestRunEntity>(cancellationToken);
+
             // Get runs to delete with their transcript IDs (all except the latest keepCount)
             var runsToDelete = await db.TestRuns
                 .Where(r => r.TestId == testId)

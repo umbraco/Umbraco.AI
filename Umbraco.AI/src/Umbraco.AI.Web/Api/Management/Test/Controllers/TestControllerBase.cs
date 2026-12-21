@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Umbraco.AI.Core.Tests;
 using Umbraco.AI.Web.Api;
 using Umbraco.AI.Web.Api.Management.Common.Controllers;
 using Umbraco.AI.Web.Api.Management.Common.OperationStatus;
@@ -42,6 +43,14 @@ public abstract class TestControllerBase : UmbracoAICoreManagementControllerBase
                 .WithTitle("Invalid test feature config")
                 .WithDetail("Test feature config JSON cannot be empty.")
                 .Build()),
+            TestOperationStatus.DuplicateGraderId => BadRequest(problemDetailsBuilder
+                .WithTitle("Duplicate grader ID")
+                .WithDetail("Two or more graders in the test share the same ID.")
+                .Build()),
+            TestOperationStatus.DuplicateVariationId => BadRequest(problemDetailsBuilder
+                .WithTitle("Duplicate variation ID")
+                .WithDetail("Two or more variations in the test share the same ID.")
+                .Build()),
             TestOperationStatus.Cancelled => BadRequest(problemDetailsBuilder
                 .WithTitle("Operation cancelled")
                 .WithDetail("The operation was cancelled by a notification handler.")
@@ -50,6 +59,21 @@ public abstract class TestControllerBase : UmbracoAICoreManagementControllerBase
                 .WithTitle("Unknown test operation status")
                 .Build())
         });
+
+    /// <summary>
+    /// Creates a 400 result for a grader or variation ID that is used more than once in a test.
+    /// </summary>
+    internal IActionResult DuplicateChildIdResult(AITestDuplicateChildId duplicate)
+    {
+        var (status, title) = duplicate.Kind == AITestChildKind.Grader
+            ? (TestOperationStatus.DuplicateGraderId, "Duplicate grader ID")
+            : (TestOperationStatus.DuplicateVariationId, "Duplicate variation ID");
+
+        return OperationStatusResult(status, problemDetailsBuilder => BadRequest(problemDetailsBuilder
+            .WithTitle(title)
+            .WithDetail(duplicate.Message)
+            .Build()));
+    }
 
     /// <summary>
     /// Creates a NotFound result for a test.

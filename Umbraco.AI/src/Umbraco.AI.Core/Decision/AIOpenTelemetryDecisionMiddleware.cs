@@ -1,8 +1,10 @@
 using System.Diagnostics;
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Telemetry;
 
-#pragma warning disable UMBRACOAI_DECISION // IAIDecisionClient is experimental
+#pragma warning disable UMBRACOAI_DECISION // The decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Core.Decision;
 
@@ -33,23 +35,16 @@ public sealed class AIOpenTelemetryDecisionMiddleware : IAIDecisionMiddleware
     private static readonly ActivitySource ActivitySource = new(AITelemetry.SourceName);
 
     /// <inheritdoc />
-    public IAIDecisionClient Apply(IAIDecisionClient client)
+    public IDecisionClient Apply(IDecisionClient client)
     {
         return new AIOpenTelemetryDecisionClient(client);
     }
 
-    private sealed class AIOpenTelemetryDecisionClient : IAIDecisionClient
+    private sealed class AIOpenTelemetryDecisionClient(IDecisionClient innerClient) : DelegatingDecisionClient(innerClient)
     {
-        private readonly IAIDecisionClient _innerClient;
-
-        public AIOpenTelemetryDecisionClient(IAIDecisionClient innerClient)
-        {
-            _innerClient = innerClient;
-        }
-
-        public async Task<AIDecisionResponse> GetResponseAsync(
-            AIDecisionRequest request,
-            AIDecisionOptions? options = null,
+        public override async Task<DecisionResponse> GetDecisionAsync(
+            DecisionRequest request,
+            DecisionOptions? options = null,
             CancellationToken cancellationToken = default)
         {
             using var activity = ActivitySource.StartActivity("gen_ai.decision");
@@ -61,7 +56,7 @@ public sealed class AIOpenTelemetryDecisionMiddleware : IAIDecisionMiddleware
 
             try
             {
-                return await _innerClient.GetResponseAsync(request, options, cancellationToken);
+                return await base.GetDecisionAsync(request, options, cancellationToken);
             }
             catch (Exception ex)
             {
@@ -70,36 +65,17 @@ public sealed class AIOpenTelemetryDecisionMiddleware : IAIDecisionMiddleware
             }
         }
 
-        private static string QuestionKind(AIDecisionQuestion question) => question switch
-        {
-            AIBinaryDecisionQuestion => "binary",
-            AIChoiceDecisionQuestion => "choice",
-            AIScoreDecisionQuestion => "score",
-            _ => question.GetType().Name,
-        };
-
-        public object? GetService(Type serviceType, object? serviceKey = null)
-        {
-            if (serviceType == GetType())
-            {
-                return this;
-            }
-
-            return _innerClient.GetService(serviceType, serviceKey);
-        }
-
-        public void Dispose() => _innerClient.Dispose();
-
-        private static void EnrichActivity(Activity activity, AIDecisionRequest request, AIDecisionOptions? options)
+        private static void EnrichActivity(Activity activity, DecisionRequest request, DecisionOptions? options)
         {
             activity.SetTag("gen_ai.operation.name", "decision");
             AITraceTags.Apply(activity);
             activity.SetTag("gen_ai.decision.question_count", request.Questions.Count);
+            activity.SetTag("gen_ai.decision.content_count", request.Contents?.Count ?? 0);
 
             // Distinct kinds, in question order, comma-joined (e.g. "binary,score") — not one tag per
             // question, since gen_ai.response.confidence (per-answer, and binary has none) is dropped
             // entirely rather than tagged per question.
-            var kinds = request.Questions.Select(QuestionKind).Distinct();
+            var kinds = request.Questions.Select(q => AIDecisionExceptionFactory.KindName(q.Kind)).Distinct();
             activity.SetTag("gen_ai.request.kind", string.Join(",", kinds));
 
             if (options?.ModelId is not null)

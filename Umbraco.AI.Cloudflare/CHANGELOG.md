@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Cloudflare will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.1.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Cloudflare@19.0.1...Umbraco.AI.Cloudflare@19.1.0) (2026-12-21)
+
+### feat
+
+* **cloudflare:** Add a Chat capability for Workers AI models, with optional AI Gateway routing, contributed by [@Jeavon](https://github.com/Jeavon) (#939) ([3f023d9](https://github.com/umbraco/Umbraco.AI/commit/3f023d9568b51973b01193a730ca0f4d80ffcdfb)), closes [#939](https://github.com/umbraco/Umbraco.AI/issues/939)
+
 ## [19.0.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Cloudflare@19.0.0...Umbraco.AI.Cloudflare@19.0.1) (2026-12-14)
 
 ### fix

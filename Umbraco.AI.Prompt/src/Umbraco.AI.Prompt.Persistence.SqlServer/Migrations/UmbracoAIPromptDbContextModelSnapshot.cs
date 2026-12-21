@@ -16,7 +16,7 @@ partial class UmbracoAIPromptDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202193422_UmbracoAIPrompt_AddKnowledgeSetIds";
+    public override string LastMigrationId => "20261202211722_UmbracoAIPrompt_AddIncludePersonalContext";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
@@ -71,6 +71,11 @@ partial class UmbracoAIPromptDbContextModelSnapshot : ModelSnapshot
                     .ValueGeneratedOnAdd()
                     .HasColumnType("bit")
                     .HasDefaultValue(true);
+
+                b.Property<bool>("IncludePersonalContext")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("bit")
+                    .HasDefaultValue(false);
 
                 b.Property<string>("Instructions")
                     .IsRequired()

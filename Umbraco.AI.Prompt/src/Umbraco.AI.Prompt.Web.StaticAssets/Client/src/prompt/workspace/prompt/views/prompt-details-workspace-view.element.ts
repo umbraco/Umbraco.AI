@@ -74,7 +74,10 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
         event.stopPropagation();
         const picker = event.target as HTMLElement & { value: string[] | undefined };
         this.#workspaceContext?.handleCommand(
-            new UaiPartialUpdateCommand<UaiPromptDetailModel>({ knowledgeSetIds: picker.value ?? [] }, "knowledgeSetIds"),
+            new UaiPartialUpdateCommand<UaiPromptDetailModel>(
+                { knowledgeSetIds: picker.value ?? [] },
+                "knowledgeSetIds",
+            ),
         );
     }
 
@@ -85,6 +88,17 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
             new UaiPartialUpdateCommand<UaiPromptDetailModel>(
                 { includeEntityContext: checked },
                 "includeEntityContext",
+            ),
+        );
+    }
+
+    #onIncludePersonalContextChange(event: Event) {
+        event.stopPropagation();
+        const checked = (event.target as HTMLInputElement).checked;
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiPromptDetailModel>(
+                { includePersonalContext: checked },
+                "includePersonalContext",
             ),
         );
     }
@@ -102,7 +116,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
         const current = this._model?.displayMode ?? "PropertyAction";
         return [
             { name: "Property Action", value: "PropertyAction", selected: current === "PropertyAction" },
-            { name: "TipTap Tool", value: "TipTapTool", selected: current === "TipTapTool" },
+            { name: "Rich Text Editor (TipTap)", value: "TipTapTool", selected: current === "TipTapTool" },
         ];
     }
 
@@ -208,17 +222,17 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
 
                 ${this._knowledgeSetsInstalled || (this._model.knowledgeSetIds?.length ?? 0) > 0
                     ? html`
-                    <umb-property-layout
-                        label=${this.localize.term("uaiKnowledgeSet_fieldLabel")}
-                        description=${this.localize.term("uaiPrompt_knowledgeSetsDescription")}
-                    >
-                        <uai-knowledge-set-picker
-                            slot="editor"
-                            .value=${this._model.knowledgeSetIds}
-                            @change=${this.#onKnowledgeSetIdsChange}
-                        ></uai-knowledge-set-picker>
-                    </umb-property-layout>
-                    `
+                          <umb-property-layout
+                              label=${this.localize.term("uaiKnowledgeSet_fieldLabel")}
+                              description=${this.localize.term("uaiPrompt_knowledgeSetsDescription")}
+                          >
+                              <uai-knowledge-set-picker
+                                  slot="editor"
+                                  .value=${this._model.knowledgeSetIds}
+                                  @change=${this.#onKnowledgeSetIdsChange}
+                              ></uai-knowledge-set-picker>
+                          </umb-property-layout>
+                      `
                     : nothing}
 
                 <umb-property-layout
@@ -229,6 +243,19 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                         slot="editor"
                         ?checked=${this._model.includeEntityContext}
                         @change=${this.#onIncludeEntityContextChange}
+                    ></uui-toggle>
+                </umb-property-layout>
+
+                <umb-property-layout
+                    label=${this.localize.term("uaiPrompt_includePersonalContext")}
+                    description=${this.localize.term("uaiPrompt_includePersonalContextDescription")}
+                >
+                    <uui-toggle
+                        slot="editor"
+                        label=${this.localize.term("uaiPrompt_includePersonalContext")}
+                        ?checked=${this._model.includePersonalContext}
+                        @change=${this.#onIncludePersonalContextChange}
+                        ><span></span
                     ></uui-toggle>
                 </umb-property-layout>
 
@@ -278,13 +305,10 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                                   @change=${this.#onOptionCountChange}
                               ></uui-input>
                           </umb-property-layout>
-                    `
+                      `
                     : nothing}
 
-                <umb-property-layout
-                    label="Display Mode"
-                    description="Where this prompt appears in the UI"
-                >
+                <umb-property-layout label="Display Mode" description="Where this prompt appears in the UI">
                     <uui-select
                         slot="editor"
                         .value=${this._model.displayMode ?? "PropertyAction"}
@@ -295,7 +319,10 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                     <div slot="description" style="margin-top: var(--uui-size-space-2);">
                         <ul style="margin: 0; padding-left: var(--uui-size-space-5); list-style: disc;">
                             <li><strong>Property Action:</strong> Appears as an action on property editors</li>
-                            <li><strong>TipTap Tool:</strong> Appears in the rich text editor toolbar. Use <code>{{selection}}</code> in instructions to reference selected text.</li>
+                            <li>
+                                <strong>Rich Text Editor (TipTap):</strong> Appears in the rich text editor toolbar. Use
+                                <code>{{selection}}</code> in instructions to reference selected text.
+                            </li>
                         </ul>
                     </div>
                 </umb-property-layout>
@@ -308,7 +335,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                               ${this._model.tags.map((tag) => html`<uui-tag>${tag}</uui-tag>`)}
                           </div>
                       </uui-box>
-                `
+                  `
                 : nothing}
         `;
     }

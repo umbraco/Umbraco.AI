@@ -538,8 +538,13 @@ public class AgentEndpointAccessTests : IAsyncLifetime
         return agent.Id;
     }
 
+    // The rollback endpoint looks the version record up before rolling back, so it exists alongside the snapshot.
     private void SetSnapshot(Guid id, Guid[] allowedUserGroupIds, Dictionary<Guid, string[]>? toolRules = null)
-        => _host.Versions
+    {
+        _host.Versions
+            .Setup(v => v.GetVersionAsync(id, "Agent", 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AIEntityVersion { EntityId = id, EntityType = "Agent", Version = 1 });
+        _host.Versions
             .Setup(v => v.GetVersionSnapshotAsync<AIAgent>(id, 1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AIAgent
             {
@@ -550,6 +555,7 @@ public class AgentEndpointAccessTests : IAsyncLifetime
                 AllowedUserGroupIds = allowedUserGroupIds,
                 Config = new AIStandardAgentConfig { UserGroupPermissions = ToPermissions(toolRules) },
             });
+    }
 
     private static Dictionary<Guid, AIAgentUserGroupPermissions> ToPermissions(Dictionary<Guid, string[]>? toolRules)
         => (toolRules ?? []).ToDictionary(

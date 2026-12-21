@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Mapping;
 using Umbraco.AI.Agent.Web.Api.Management.File;
+using Umbraco.AI.Agent.Web.Api.Management.Memory.Mapping;
 using Umbraco.AI.Agent.Web.Authorization;
 using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
@@ -29,7 +30,8 @@ public static class UmbracoBuilderExtensions
 
         // Register map definitions
         builder.WithCollectionBuilder<MapDefinitionCollectionBuilder>()
-            .Add<AgentMapDefinition>();
+            .Add<AgentMapDefinition>()
+            .Add<MemoryMapDefinition>();
 
         // Participate in the shared Umbraco AI Management API document. The core Umbraco.AI.Web caller
         // registers the document; this call ensures named JSON options are applied for our controllers.

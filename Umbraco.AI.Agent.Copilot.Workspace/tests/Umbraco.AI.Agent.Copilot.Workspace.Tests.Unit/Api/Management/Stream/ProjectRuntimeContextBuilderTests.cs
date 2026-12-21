@@ -1,11 +1,16 @@
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
+using Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Api.Management.Stream;
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Contexts.Resolvers;
 using Umbraco.AI.Core.Contexts.ResourceTypes.BuiltIn;
+
 using Xunit;
+
+using AgentConstants = Umbraco.AI.Agent.Core.Constants;
 using CoreConstants = Umbraco.AI.Core.Constants;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Api.Management.Stream;
@@ -98,12 +103,46 @@ public class ProjectRuntimeContextBuilderTests
     }
 
     [Fact]
-    public void Build_EmptyProject_ReturnsNull()
+    public void Build_EmptyProject_EmitsOnlyTheProjectId()
     {
-        // Arrange — nothing to contribute (no name, instructions, resources, or contexts).
+        // Arrange — nothing to ground (no name, instructions, resources, or contexts), but the memory resolver still needs the id.
         var project = new AIProject { Id = Guid.NewGuid(), Name = string.Empty };
 
-        // Act / Assert
-        ProjectRuntimeContextBuilder.Build(project).ShouldBeNull();
+        // Act
+        var properties = ProjectRuntimeContextBuilder.Build(project);
+
+        // Assert
+        properties.ShouldNotBeNull();
+        properties.Keys.ShouldBe([WorkspaceMemoryContextKeys.ProjectId]);
+    }
+
+    [Fact]
+    public void Build_Project_EmitsItsIdAsAGuidUnderTheMemoryKey()
+    {
+        var project = new AIProject { Id = Guid.NewGuid(), Name = "Marketing" };
+
+        var properties = ProjectRuntimeContextBuilder.Build(project);
+
+        properties![WorkspaceMemoryContextKeys.ProjectId].ShouldBe(project.Id);
+    }
+
+    [Fact]
+    public void Build_ProjectWithoutAnId_ReturnsNull()
+    {
+        ProjectRuntimeContextBuilder.Build(new AIProject { Name = string.Empty }).ShouldBeNull();
+    }
+
+    [Fact]
+    public void Build_FramingAndInstructions_AreFlaggedAsOwnContent_ButAttachedResourcesAreNot()
+    {
+        var attached = new AIAttachedResource { Id = Guid.NewGuid(), ResourceTypeId = "text", Name = "Brief", InjectionMode = AIContextResourceInjectionMode.Always };
+        var project = new AIProject { Id = Guid.NewGuid(), Name = "Marketing", Instructions = "Be brief.", Resources = [attached] };
+
+        var properties = ProjectRuntimeContextBuilder.Build(project)!;
+
+        var resources = (IReadOnlyList<AIContextResolverResource>)properties[CoreConstants.ContextKeys.AdditionalResources]!;
+        var ownIds = (IReadOnlyCollection<Guid>)properties[AgentConstants.ContextKeys.OwnContentResourceIds]!;
+        ownIds.ShouldBe(resources.Where(r => r.Id != attached.Id).Select(r => r.Id));
+        ownIds.ShouldNotContain(attached.Id);
     }
 }

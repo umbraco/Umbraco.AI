@@ -1,5 +1,6 @@
 export * from "./agent/index.js";
 export * from "./core/index.js";
+export * from "./memory/index.js";
 export * from "./transport/index.js";
 // client-ready.ts must be dual-reachable (also here, not just via app.ts/exports.ts) -- otherwise it's
 // bundled solo into app.js, which the backoffice loads twice (its own backofficeEntryPoint address, and

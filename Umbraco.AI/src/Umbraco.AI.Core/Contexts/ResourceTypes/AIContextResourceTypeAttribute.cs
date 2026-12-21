@@ -27,6 +27,12 @@ public sealed class AIContextResourceTypeAttribute : Attribute
     public string? Icon { get; set; }
 
     /// <summary>
+    /// Gets or sets the injection mode a new resource of this type starts with in the UI.
+    /// Defaults to <see cref="AIContextResourceInjectionMode.Always"/>.
+    /// </summary>
+    public AIContextResourceInjectionMode DefaultInjectionMode { get; set; } = AIContextResourceInjectionMode.Always;
+
+    /// <summary>
     /// Initializes a new instance of the <see cref="AIContextResourceTypeAttribute"/> class.
     /// </summary>
     /// <param name="id">The unique identifier (e.g., "brand-voice", "text").</param>

@@ -5,6 +5,29 @@ All notable changes to Umbraco.AI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.2.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@19.1.0...Umbraco.AI@19.2.0) (2026-12-21)
+
+### Breaking (experimental API)
+
+* The experimental Decision feature now uses Microsoft.Extensions.AI's `IDecisionClient`: `IAIDecisionClient` and its `AIDecision*` request, response, question, answer and option types were removed, and `IAIDecisionService`, Decision middleware and Decision capabilities now take and return the M.E.AI types
+* The Management API Decision models used by the backoffice Decision UI changed to match
+
+### feat
+
+* **core,agent,automate,openai,typesafe:** Move Decision onto M.E.AI's IDecisionClient (#884) ([ff71f9a](https://github.com/umbraco/Umbraco.AI/commit/ff71f9acf824bf05205465160ccb0814a5d63286)), closes [#884](https://github.com/umbraco/Umbraco.AI/issues/884)
+* **core:** Media resources read the file's text (#886) ([215c214](https://github.com/umbraco/Umbraco.AI/commit/215c214caf1b2351d502350ff1621103428681a8)), closes [#886](https://github.com/umbraco/Umbraco.AI/issues/886) [#883](https://github.com/umbraco/Umbraco.AI/issues/883)
+
+### fix
+
+* **core,search,agent,prompt,conversations:** Start SQLite write scopes with a write (#927) ([da65ea5](https://github.com/umbraco/Umbraco.AI/commit/da65ea594b186abe6f5a06e1a0b192d2ddbb4488)), closes [#927](https://github.com/umbraco/Umbraco.AI/issues/927) [#892](https://github.com/umbraco/Umbraco.AI/issues/892) [#901](https://github.com/umbraco/Umbraco.AI/issues/901)
+* **core:** Give test graders their own id when saved without one (#899) ([00a67ef](https://github.com/umbraco/Umbraco.AI/commit/00a67ef1c9d2a6e1db59daadb88c1d93c738d0bb)), closes [#899](https://github.com/umbraco/Umbraco.AI/issues/899) [#887](https://github.com/umbraco/Umbraco.AI/issues/887) [#895](https://github.com/umbraco/Umbraco.AI/issues/895)
+* **core:** Reject duplicate grader or variation ids when saving a test (#918) ([6212c2b](https://github.com/umbraco/Umbraco.AI/commit/6212c2b6d5e23cfc91c1d679722ab0181b395d37)), closes [#918](https://github.com/umbraco/Umbraco.AI/issues/918) [#907](https://github.com/umbraco/Umbraco.AI/issues/907)
+* **core:** Rename the Judge Profile ID label to Judge Profile (#921) ([f5dd6e2](https://github.com/umbraco/Umbraco.AI/commit/f5dd6e2ce5190568bb7c88707f36f5da0568e74a)), closes [#921](https://github.com/umbraco/Umbraco.AI/issues/921) [#909](https://github.com/umbraco/Umbraco.AI/issues/909) [#919](https://github.com/umbraco/Umbraco.AI/issues/919)
+* **core:** Report a refused version rollback as 400, not 404 (#937) ([194ab9e](https://github.com/umbraco/Umbraco.AI/commit/194ab9e65444297ce6248814d1dd9d29859fe98a)), closes [#937](https://github.com/umbraco/Umbraco.AI/issues/937) [#923](https://github.com/umbraco/Umbraco.AI/issues/923)
+* **core:** Show a readable summary as the embedding audit response (#933) ([36b52b4](https://github.com/umbraco/Umbraco.AI/commit/36b52b46951e131999a04366a95b7f23e0f217c1)), closes [#933](https://github.com/umbraco/Umbraco.AI/issues/933) [#915](https://github.com/umbraco/Umbraco.AI/issues/915)
+* **core:** Show the request and answers in Extraction audit entries (#903) ([5bacef0](https://github.com/umbraco/Umbraco.AI/commit/5bacef08b91731add473f2b71db0e5faf865771c)), closes [#903](https://github.com/umbraco/Umbraco.AI/issues/903) [#888](https://github.com/umbraco/Umbraco.AI/issues/888) [#894](https://github.com/umbraco/Umbraco.AI/issues/894)
+* **core:** Use PascalCase for every version diff path (#905) ([9861966](https://github.com/umbraco/Umbraco.AI/commit/98619666939f46aaff96b3ddf5ee2a34890f3fab)), closes [#905](https://github.com/umbraco/Umbraco.AI/issues/905) [#848](https://github.com/umbraco/Umbraco.AI/issues/848) [#900](https://github.com/umbraco/Umbraco.AI/issues/900) [#849](https://github.com/umbraco/Umbraco.AI/issues/849)
+
 ## [19.1.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@19.0.0...Umbraco.AI@19.1.0) (2026-12-14)
 
 ### feat

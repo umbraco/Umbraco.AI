@@ -421,6 +421,9 @@ public class PromptEndpointAccessTests : IAsyncLifetime
         // Given a non-admin in editors only, a prompt limited to editors, and an old version limited to editors and translators
         var id = await SeedAsync("limited", [Editors]);
         _host.Versions
+            .Setup(v => v.GetVersionAsync(id, "Prompt", 1, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AIEntityVersion { EntityId = id, EntityType = "Prompt", Version = 1 });
+        _host.Versions
             .Setup(v => v.GetVersionSnapshotAsync<AIPrompt>(id, 1, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AIPrompt
             {

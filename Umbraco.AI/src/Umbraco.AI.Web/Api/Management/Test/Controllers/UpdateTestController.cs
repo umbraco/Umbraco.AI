@@ -78,6 +78,12 @@ public class UpdateTestController : TestControllerBase
         // Map request onto existing entity (TestFeatureId and other init-only properties are preserved)
         AITest test = _umbracoMapper.Map(requestModel, existing);
 
+        var duplicate = AITestChildIdValidator.FindDuplicate(test);
+        if (duplicate is not null)
+        {
+            return DuplicateChildIdResult(duplicate);
+        }
+
         await _testService.SaveTestAsync(test, cancellationToken);
 
         return NoContent();

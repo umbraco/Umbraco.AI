@@ -67,6 +67,7 @@ export default {
         // as the share-notification email's copy.
         shareDisclosureBanner:
             "The person you share with will see everything referenced in this conversation, including pages or files they might not otherwise have permission to open.",
+        shareMemoryWarning: "This chat has memory. The person you share with will see replies shaped by your memory.",
         shareSubmit: "Share",
 
         // Read-only (archived or shared) conversation
@@ -94,6 +95,13 @@ export default {
         projectBack: "Back",
         projectDetailsHeadline: "Details",
         projectInfoHeadline: "Info",
+        projectMemoryHeadline: "Memory",
+        projectMemoryEmptyHeadline: "Nothing remembered yet",
+        projectMemoryEmptyDescription: "The agent saves facts about the project as you chat.",
+        projectMemoryLocation: (name: string) => `the ${name} project`,
+        projectMemoryFull: "Project memory is full: delete or edit a memory first",
+        projectMemoryKeepFailed: "The memory couldn't be kept.",
+        projectMemoryLoadFailed: "The project's memories couldn't be loaded.",
         projectInfoId: "Id",
         projectInfoCreated: "Created",
         projectInfoModified: "Last modified",
@@ -114,5 +122,11 @@ export default {
         contextNoShares: "Not shared with anyone yet.",
         contextShareChoose: "Choose",
         contextShareRemoveLabel: "Remove",
+        contextMemoryHeading: "Memory",
+        contextMemoryInfoLabel: "About memory",
+        contextMemoryInfo:
+            "Facts saved in this shared chat. Everyone it's shared with sees replies that use them. Only the chat owner can change them.",
+        contextMemoryThisChat: "this chat",
+        contextNoMemory: "Nothing remembered in this chat yet",
     },
 } satisfies UmbLocalizationDictionary;

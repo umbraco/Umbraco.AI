@@ -8,20 +8,29 @@
 // doesn't use Decision at all (e.g. a database error resolving the default profile) never breaks
 // agent routing - the next selector in the chain decides instead.
 #pragma warning disable UMBRACOAI_DECISION
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
+
+using System.Text.Json;
 
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Core.Agents.Selection;
 using Umbraco.AI.Core.Chat;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.Settings;
+
 using Xunit;
+
 using static Umbraco.AI.Agent.Tests.Unit.Agents.Selection.AgentSelectionTestBuilders;
+
 using UmbracoAIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
 using UmbracoBuilderExtensions = Umbraco.AI.Agent.Core.Configuration.UmbracoBuilderExtensions;
 
@@ -63,20 +72,20 @@ public class DecisionAgentSelectorTests
     // AC - The Decision question describes the candidates, and state is the last user message
     public class GivenMultipleCandidates
     {
-        private readonly AIChoiceDecisionQuestion _sentQuestion;
+        private readonly ChoiceDecisionQuestion _sentQuestion;
         private readonly string? _sentState;
 
         public GivenMultipleCandidates()
         {
             var (selector, decisionService, _, _, _) = CreateSelector();
-            AIChoiceDecisionQuestion? capturedQuestion = null;
+            ChoiceDecisionQuestion? capturedQuestion = null;
             string? capturedState = null;
             decisionService
-                .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-                .Callback<Action<AIDecisionBuilder>, AIDecisionQuestion<AIChoiceDecisionAnswer>, string?, CancellationToken>((_, q, state, _) =>
+                .Setup(s => s.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()))
+                .Callback<Action<AIDecisionBuilder>, DecisionRequest, CancellationToken>((_, r, _) =>
                 {
-                    capturedQuestion = (AIChoiceDecisionQuestion)q;
-                    capturedState = state;
+                    capturedQuestion = (ChoiceDecisionQuestion)r.Questions[0];
+                    capturedState = r.State?.GetString();
                 })
                 .ReturnsAsync(BuildAnswer(AgentA.Id.ToString("D")));
 
@@ -92,13 +101,13 @@ public class DecisionAgentSelectorTests
 
         [Fact]
         public void OptionKeysAreAgentIds()
-            => _sentQuestion.Options.Select(o => o.Key).ShouldBe([AgentA.Id.ToString("D"), AgentB.Id.ToString("D"), AgentC.Id.ToString("D")]);
+            => _sentQuestion.Candidates.Select(o => o.Id).ShouldBe([AgentA.Id.ToString("D"), AgentB.Id.ToString("D"), AgentC.Id.ToString("D")]);
 
         [Fact]
-        public void OptionDescriptionContainsAgentName() => _sentQuestion.Options[1].Description!.ShouldContain(AgentB.Name);
+        public void OptionDescriptionContainsAgentName() => DescriptionText(_sentQuestion.Candidates[1]).ShouldContain(AgentB.Name);
 
         [Fact]
-        public void OptionDescriptionContainsAgentDescription() => _sentQuestion.Options[1].Description!.ShouldContain(AgentB.Description!);
+        public void OptionDescriptionContainsAgentDescription() => DescriptionText(_sentQuestion.Candidates[1]).ShouldContain(AgentB.Description!);
 
         [Fact]
         public void StateIsTheLastUserMessage() => _sentState.ShouldBe(UserMessage);
@@ -176,7 +185,7 @@ public class DecisionAgentSelectorTests
             var (selector, decisionService, _, _, logger) = CreateSelector();
             _logger = logger;
             decisionService
-                .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .Setup(s => s.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()))
                 .ThrowsAsync(new InvalidOperationException("TypeSafe is down."));
 
             _result = selector.SelectAgentAsync(CreateRequest([AgentA, AgentB, AgentC])).GetAwaiter().GetResult();
@@ -206,7 +215,7 @@ public class DecisionAgentSelectorTests
         public void HasNoOpinion() => _result.ShouldBeNull();
     }
 
-    // AC - More than 255 candidates (AIChoiceDecisionQuestion.Options only supports 2-255 entries)
+    // AC - More than 255 candidates (ChoiceDecisionQuestion.Candidates only supports 2-255 entries)
     public class GivenMoreThanTwoHundredAndFiftyFiveCandidates
     {
         private readonly AIAgentSelectionResult? _result;
@@ -256,7 +265,7 @@ public class DecisionAgentSelectorTests
             var (selector, decisionService, _, _, _) = CreateSelector();
             _selector = selector;
             decisionService
-                .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+                .Setup(s => s.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()))
                 .ThrowsAsync(new OperationCanceledException());
         }
 
@@ -384,6 +393,9 @@ public class DecisionAgentSelectorTests
 
     // ---- Shared helpers -----------------------------------------------------------------------
 
+    private static string DescriptionText(DecisionCandidate candidate)
+        => string.Concat(candidate.Description!.OfType<TextContent>().Select(t => t.Text));
+
     private static (
         DecisionAgentSelector Selector,
         Mock<IAIDecisionService> DecisionService,
@@ -407,18 +419,17 @@ public class DecisionAgentSelectorTests
 
     private static void SetupDecisionAnswer(Mock<IAIDecisionService> decisionService, string key)
         => decisionService
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(BuildAnswer(key));
 
-    private static AIDecisionResponse<AIChoiceDecisionAnswer> BuildAnswer(string key) => new()
-    {
-        Answer = new AIChoiceDecisionAnswer { Choice = key, Probabilities = new Dictionary<string, double> { [key] = 0.9 } },
-        Answers = new Dictionary<string, AIDecisionAnswer>(),
-    };
+    private static DecisionResponse BuildAnswer(string key) => new(
+    [
+        new ChoiceDecisionAnswer("agent", key, [new DecisionProbability(key, 0.9)]),
+    ]);
 
     private static void VerifyNoDecisionCall(Mock<IAIDecisionService> decisionService)
         => decisionService.Verify(
-            s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            s => s.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()),
             Times.Never);
 
     private static void VerifyWarningLogged(Mock<ILogger<DecisionAgentSelector>> logger)

@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Google will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.1.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Google@19.0.1...Umbraco.AI.Google@19.1.0) (2026-12-21)
+
+### feat
+
+* **google:** Send PDFs to Gemini 1.5 and later models natively instead of converting them to text (#886) ([215c214](https://github.com/umbraco/Umbraco.AI/commit/215c214caf1b2351d502350ff1621103428681a8)), closes [#886](https://github.com/umbraco/Umbraco.AI/issues/886)
+
 ## [19.0.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Google@19.0.0...Umbraco.AI.Google@19.0.1) (2026-12-14)
 
 ### Internal

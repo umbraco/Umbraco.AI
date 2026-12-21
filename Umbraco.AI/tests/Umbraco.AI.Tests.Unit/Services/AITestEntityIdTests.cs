@@ -71,6 +71,45 @@ public class AITestEntityIdTests
     }
 
     [Fact]
+    public async Task SaveTestAsync_WithGradersAndVariationsWithoutIds_GivesEachItsOwnId()
+    {
+        // Arrange
+        var keptId = Guid.NewGuid();
+        var test = new AITest
+        {
+            Alias = "empty-child-ids",
+            Name = "Empty Child Ids",
+            TestFeatureId = "prompt",
+            TestTargetId = Guid.NewGuid(),
+            TestFeatureConfig = JsonDocument.Parse("{}").RootElement,
+            Graders =
+            [
+                new AITestGraderConfig(Guid.Empty) { GraderTypeId = "exact-match", Name = "First" },
+                new AITestGraderConfig(Guid.Empty) { GraderTypeId = "contains", Name = "Second" },
+                new AITestGraderConfig(keptId) { GraderTypeId = "contains", Name = "Third" },
+            ],
+            Variations =
+            [
+                new AITestVariation(Guid.Empty) { Name = "First" },
+                new AITestVariation(Guid.Empty) { Name = "Second" },
+            ],
+        };
+        SetupSave();
+
+        // Act
+        var result = await CreateService().SaveTestAsync(test);
+
+        // Assert
+        var graderIds = result.Graders.Select(g => g.Id).ToList();
+        graderIds.ShouldNotContain(Guid.Empty);
+        graderIds.Distinct().Count().ShouldBe(3);
+        graderIds[2].ShouldBe(keptId);
+        var variationIds = result.Variations.Select(v => v.Id).ToList();
+        variationIds.ShouldNotContain(Guid.Empty);
+        variationIds.Distinct().Count().ShouldBe(2);
+    }
+
+    [Fact]
     public void IdConstructor_OnTestRunTranscriptGraderAndVariation_SetsTheId()
     {
         var id = Guid.NewGuid();

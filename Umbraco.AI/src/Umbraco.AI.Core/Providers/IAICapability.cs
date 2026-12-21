@@ -1,15 +1,18 @@
 using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
+
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Extraction;
+using Umbraco.AI.Core.FileProcessing;
 using Umbraco.AI.Core.ImageGeneration;
 using Umbraco.AI.Core.Models;
 using Umbraco.Cms.Core.DependencyInjection;
 
-#pragma warning disable MEAI001 // ISpeechToTextClient / IImageGenerator are experimental in M.E.AI
+#pragma warning disable MEAI001 // ISpeechToTextClient / IImageGenerator / IDecisionClient are experimental in M.E.AI
 #pragma warning disable UMBRACOAI_IMAGEGEN // Defining the experimental image-generation capability surface
 #pragma warning disable UMBRACOAI_DECISION // Defining the experimental decision capability surface
 #pragma warning disable UMBRACOAI_EXTRACTION // Defining the experimental extraction capability surface
@@ -77,6 +80,20 @@ public interface IAICapability
     /// </para>
     /// </remarks>
     AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
+
+    /// <summary>
+    /// Declares which kinds of input the given model reads natively (for example PDF files).
+    /// </summary>
+    /// <param name="modelId">The model ID to describe.</param>
+    /// <returns>
+    /// The declaration. The default says nothing, so every value is <c>null</c> (undeclared). The
+    /// capability bases project it into <see cref="AIModelDescriptor.Metadata"/> as the model list is built.
+    /// </returns>
+    /// <remarks>
+    /// Like <see cref="GetSettingsSupport"/>, this must be a cheap, local, synchronous decision. It is
+    /// read per request as well as per model list, so it cannot depend on the model list having been fetched.
+    /// </remarks>
+    AIModelInputSupport GetInputSupport(string modelId) => AIModelInputSupport.Default;
 
     /// <summary>
     /// Gets the available AI models for this capability.
@@ -233,7 +250,7 @@ public interface IAIImageGeneratorCapability : IAICapability
 }
 
 /// <summary>
-/// Defines an AI capability for answering a typed <see cref="AIDecisionQuestion"/> — yes/no, a choice
+/// Defines an AI capability for answering a typed <see cref="Microsoft.Extensions.AI.DecisionQuestion"/> — yes/no, a choice
 /// from a fixed set, or a numeric score.
 /// </summary>
 [Experimental(AIDecisionDiagnostics.DiagnosticId)]
@@ -246,7 +263,7 @@ public interface IAIDecisionCapability : IAICapability
     /// <param name="modelId">Optional model ID to use. If null, the provider's default model is used.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A configured decision client.</returns>
-    Task<IAIDecisionClient> CreateClientAsync(object? settings = null, string? modelId = null, CancellationToken cancellationToken = default);
+    Task<IDecisionClient> CreateClientAsync(object? settings = null, string? modelId = null, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Creates a decision client with the provided connection settings and resolved, provider-declared
@@ -262,7 +279,7 @@ public interface IAIDecisionCapability : IAICapability
     /// <see cref="CreateClientAsync(object?, string?, CancellationToken)"/> so existing capabilities keep working.
     /// The two-parameter <c>AIDecisionCapabilityBase&lt;TSettings, TCapabilitySettings&gt;</c> overrides this to apply them per request.
     /// </remarks>
-    Task<IAIDecisionClient> CreateClientAsync(object? settings, object? capabilitySettings, string? modelId, CancellationToken cancellationToken)
+    Task<IDecisionClient> CreateClientAsync(object? settings, object? capabilitySettings, string? modelId, CancellationToken cancellationToken)
         => CreateClientAsync(settings, modelId, cancellationToken);
 }
 
@@ -340,6 +357,9 @@ public abstract class AICapabilityBase(IAIProvider provider) : IAICapability
     /// <inheritdoc />
     public virtual AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
 
+    /// <inheritdoc />
+    public virtual AIModelInputSupport GetInputSupport(string modelId) => AIModelInputSupport.Default;
+
     /// <summary>
     /// Gets the model the provider uses when a caller does not specify one, or <c>null</c> when unknown.
     /// </summary>
@@ -409,6 +429,9 @@ public abstract class AICapabilityBase<TSettings>(IAIProvider provider) : IAICap
     /// <inheritdoc />
     public virtual AIModelSettingsSupport GetSettingsSupport(string modelId) => AIModelSettingsSupport.Default;
 
+    /// <inheritdoc />
+    public virtual AIModelInputSupport GetInputSupport(string modelId) => AIModelInputSupport.Default;
+
     /// <summary>
     /// Gets the model the provider uses when a caller does not specify one, or <c>null</c> when unknown.
     /// </summary>
@@ -446,6 +469,12 @@ public abstract class AICapabilityBase<TSettings>(IAIProvider provider) : IAICap
 /// </summary>
 public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityBase(provider), IAIChatCapability
 {
+    /// <summary>
+    /// The file-processing handlers, resolved through the service locator for the same reason as <see cref="Logger"/>.
+    /// </summary>
+    private protected AIFileProcessingHandlerCollection? FileProcessingHandlers
+        => StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
+
     /// <inheritdoc />
     public override AICapability Kind => AICapability.Chat;
 
@@ -476,7 +505,14 @@ public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityB
 
         // Enforces this capability's own per-model declaration, so what the editor is told and what the
         // request carries cannot disagree. See DeclaredSettingsChatClient.
-        return new DeclaredSettingsChatClient(inner, this, modelId ?? DefaultModelId, Logger);
+        var boundModelId = modelId ?? DefaultModelId;
+
+        // Input declaration (e.g. PDF) is enforced beneath the settings filter; see DeclaredInputChatClient.
+        return new DeclaredSettingsChatClient(
+            new DeclaredInputChatClient(inner, this, boundModelId, FileProcessingHandlers, Logger),
+            this,
+            boundModelId,
+            Logger);
     }
 }
 
@@ -487,6 +523,12 @@ public abstract class AIChatCapabilityBase(IAIProvider provider) : AICapabilityB
 public abstract class AIChatCapabilityBase<TSettings>(IAIProvider provider) : AICapabilityBase<TSettings>(provider), IAICapability<TSettings>, IAIChatCapability
     where TSettings : class
 {
+    /// <summary>
+    /// The file-processing handlers, resolved through the service locator for the same reason as <see cref="Logger"/>.
+    /// </summary>
+    private protected AIFileProcessingHandlerCollection? FileProcessingHandlers
+        => StaticServiceProvider.Instance?.GetService<AIFileProcessingHandlerCollection>();
+
     /// <inheritdoc />
     public override AICapability Kind => AICapability.Chat;
 
@@ -536,7 +578,14 @@ public abstract class AIChatCapabilityBase<TSettings>(IAIProvider provider) : AI
     {
         var inner = await CreateClientAsync(settings, modelId, cancellationToken).ConfigureAwait(false);
 
-        return new DeclaredSettingsChatClient(inner, this, modelId ?? DefaultModelId, Logger);
+        var boundModelId = modelId ?? DefaultModelId;
+
+        // Input declaration (e.g. PDF) is enforced beneath the settings filter; see DeclaredInputChatClient.
+        return new DeclaredSettingsChatClient(
+            new DeclaredInputChatClient(inner, this, boundModelId, FileProcessingHandlers, Logger),
+            this,
+            boundModelId,
+            Logger);
     }
 }
 
@@ -1098,7 +1147,7 @@ public abstract class AIDecisionCapabilityBase(IAIProvider provider) : AICapabil
     /// </summary>
     /// <param name="modelId">Optional model ID. If null, use provider's default.</param>
     /// <returns>A configured decision client.</returns>
-    protected virtual IAIDecisionClient CreateClient(string? modelId)
+    protected virtual IDecisionClient CreateClient(string? modelId)
     {
         throw new NotImplementedException("CreateClient must be implemented by decision capability providers.");
     }
@@ -1109,12 +1158,12 @@ public abstract class AIDecisionCapabilityBase(IAIProvider provider) : AICapabil
     /// <param name="modelId">Optional model ID. If null, use provider's default.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A configured decision client.</returns>
-    protected virtual Task<IAIDecisionClient> CreateClientAsync(string? modelId, CancellationToken cancellationToken = default)
+    protected virtual Task<IDecisionClient> CreateClientAsync(string? modelId, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(CreateClient(modelId));
     }
 
-    async Task<IAIDecisionClient> IAIDecisionCapability.CreateClientAsync(object? settings, string? modelId, CancellationToken cancellationToken)
+    async Task<IDecisionClient> IAIDecisionCapability.CreateClientAsync(object? settings, string? modelId, CancellationToken cancellationToken)
     {
         var inner = await CreateClientAsync(modelId, cancellationToken).ConfigureAwait(false);
 
@@ -1139,7 +1188,7 @@ public abstract class AIDecisionCapabilityBase<TSettings>(IAIProvider provider) 
     /// <param name="settings">Provider-specific settings.</param>
     /// <param name="modelId">Optional model ID. If null, use provider's default.</param>
     /// <returns>A configured decision client.</returns>
-    protected virtual IAIDecisionClient CreateClient(TSettings settings, string? modelId)
+    protected virtual IDecisionClient CreateClient(TSettings settings, string? modelId)
     {
         throw new NotImplementedException("CreateClient must be implemented by decision capability providers.");
     }
@@ -1151,13 +1200,13 @@ public abstract class AIDecisionCapabilityBase<TSettings>(IAIProvider provider) 
     /// <param name="modelId">Optional model ID. If null, use provider's default.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A configured decision client.</returns>
-    protected virtual Task<IAIDecisionClient> CreateClientAsync(TSettings settings, string? modelId, CancellationToken cancellationToken = default)
+    protected virtual Task<IDecisionClient> CreateClientAsync(TSettings settings, string? modelId, CancellationToken cancellationToken = default)
     {
         return Task.FromResult(CreateClient(settings, modelId));
     }
 
     /// <inheritdoc />
-    Task<IAIDecisionClient> IAIDecisionCapability.CreateClientAsync(object? settings, string? modelId, CancellationToken cancellationToken)
+    Task<IDecisionClient> IAIDecisionCapability.CreateClientAsync(object? settings, string? modelId, CancellationToken cancellationToken)
     {
         ArgumentNullException.ThrowIfNull(settings);
         CapabilityGuards.ThrowIfUnresolvedSettings(settings, nameof(CreateClient));
@@ -1168,7 +1217,7 @@ public abstract class AIDecisionCapabilityBase<TSettings>(IAIProvider provider) 
     /// Builds the provider's client and wraps it so this capability's per-model declaration is enforced on
     /// every request.
     /// </summary>
-    internal async Task<IAIDecisionClient> CreateDeclarationEnforcingClientAsync(
+    internal async Task<IDecisionClient> CreateDeclarationEnforcingClientAsync(
         TSettings settings,
         string? modelId,
         CancellationToken cancellationToken)
@@ -1188,7 +1237,7 @@ public abstract class AIDecisionCapabilityBase<TSettings>(IAIProvider provider) 
 /// <remarks>
 /// Derive from this (instead of <see cref="AIDecisionCapabilityBase{TSettings}"/>) to let a provider
 /// surface extra per-profile settings. The base exposes the schema hook (<see cref="CapabilitySettingsType"/>)
-/// and applies the resolved settings to every request's <see cref="AIDecisionOptions"/> via
+/// and applies the resolved settings to every request's <see cref="DecisionOptions"/> via
 /// <see cref="ApplyCapabilitySettings"/>; the provider implements only that typed translation.
 /// </remarks>
 [Experimental(AIDecisionDiagnostics.DiagnosticId)]
@@ -1201,28 +1250,28 @@ public abstract class AIDecisionCapabilityBase<TSettings, TCapabilitySettings>(I
     public sealed override Type? CapabilitySettingsType => typeof(TCapabilitySettings);
 
     /// <summary>
-    /// Applies the resolved capability settings onto a request's <see cref="AIDecisionOptions"/>.
+    /// Applies the resolved capability settings onto a request's <see cref="DecisionOptions"/>.
     /// Called for every request. Implementations should no-op when a value is not set.
     /// </summary>
     /// <param name="capabilitySettings">The resolved, typed capability settings for the profile.</param>
     /// <param name="modelId">
-    /// The model the request will run against — the caller's <see cref="AIDecisionOptions.ModelId"/> when
+    /// The model the request will run against — the caller's <see cref="DecisionOptions.ModelId"/> when
     /// set, otherwise the model the client was created for. <c>null</c> only when neither is known.
     /// </param>
     /// <param name="options">The options for the current request (safe to mutate; it is a per-request copy).</param>
     /// <remarks>
     /// Gate on <paramref name="modelId"/> with the same predicate used by
     /// <see cref="IAICapability.GetSettingsSupport"/>: hiding a setting in the editor does not stop a
-    /// profile saved before a model change, or a direct <see cref="IAIDecisionClient"/> consumer, from
+    /// profile saved before a model change, or a direct <see cref="IDecisionClient"/> consumer, from
     /// reaching here with a value the model rejects.
     /// </remarks>
     protected abstract void ApplyCapabilitySettings(
         TCapabilitySettings capabilitySettings,
         string? modelId,
-        AIDecisionOptions options);
+        DecisionOptions options);
 
     /// <inheritdoc />
-    async Task<IAIDecisionClient> IAIDecisionCapability.CreateClientAsync(
+    async Task<IDecisionClient> IAIDecisionCapability.CreateClientAsync(
         object? settings,
         object? capabilitySettings,
         string? modelId,

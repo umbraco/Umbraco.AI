@@ -15,12 +15,12 @@ partial class UmbracoAIDbContextModelSnapshot : ModelSnapshot
     // If you encounter a merge conflict in the line below, it means you need to
     // discard one of the migration branches and recreate its migrations on top of
     // the other branch. See https://aka.ms/efcore-docs-migrations-conflicts for more info.
-    public override string LastMigrationId => "20261202194530_UmbracoAI_AddTestKnowledgeSetIds";
+    public override string LastMigrationId => "20261216141651_UmbracoAI_AddMediaText";
 
     protected override void BuildModel(ModelBuilder modelBuilder)
     {
 #pragma warning disable 612, 618
-        modelBuilder.HasAnnotation("ProductVersion", "11.0.0");
+        modelBuilder.HasAnnotation("ProductVersion", "11.0.1");
 
         modelBuilder.Entity("Umbraco.AI.Persistence.Analytics.Usage.AIUsageRecordEntity", b =>
             {
@@ -639,6 +639,106 @@ partial class UmbracoAIDbContextModelSnapshot : ModelSnapshot
                 b.ToTable("umbracoAIGuardrailRule");
             });
 
+        modelBuilder.Entity("Umbraco.AI.Persistence.MediaText.AIMediaTextEntity", b =>
+            {
+                b.Property<Guid>("MediaKey")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("CharacterCount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<DateTime>("ExtractedUtc")
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("ExtractorVersion")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("MediaType")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<int?>("PageCount")
+                    .HasColumnType("INTEGER");
+
+                b.Property<long?>("SourceBytes")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("SourcePath")
+                    .IsRequired()
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("Status")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Text")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("MediaKey");
+
+                b.ToTable("umbracoAIMediaText");
+            });
+
+        modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", b =>
+            {
+                b.Property<Guid>("UserKey")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ContextIds")
+                    .IsRequired()
+                    .HasMaxLength(4000)
+                    .HasColumnType("TEXT");
+
+                b.Property<DateTime>("DateModified")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("UserKey");
+
+                b.ToTable("umbracoAIPersonalContext");
+            });
+
+        modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextResourceEntity", b =>
+            {
+                b.Property<Guid>("Id")
+                    .ValueGeneratedOnAdd()
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Description")
+                    .HasMaxLength(1000)
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("InjectionMode")
+                    .HasColumnType("INTEGER");
+
+                b.Property<string>("Name")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("ResourceTypeId")
+                    .IsRequired()
+                    .HasMaxLength(255)
+                    .HasColumnType("TEXT");
+
+                b.Property<string>("Settings")
+                    .IsRequired()
+                    .HasColumnType("TEXT");
+
+                b.Property<int>("SortOrder")
+                    .HasColumnType("INTEGER");
+
+                b.Property<Guid>("UserKey")
+                    .HasColumnType("TEXT");
+
+                b.HasKey("Id");
+
+                b.HasIndex("UserKey", "SortOrder");
+
+                b.ToTable("umbracoAIPersonalContextResource");
+            });
+
         modelBuilder.Entity("Umbraco.AI.Persistence.Profiles.AIProfileEntity", b =>
             {
                 b.Property<Guid>("Id")
@@ -1034,6 +1134,17 @@ partial class UmbracoAIDbContextModelSnapshot : ModelSnapshot
                 b.Navigation("Guardrail");
             });
 
+        modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextResourceEntity", b =>
+            {
+                b.HasOne("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", "PersonalContext")
+                    .WithMany("Resources")
+                    .HasForeignKey("UserKey")
+                    .OnDelete(DeleteBehavior.Cascade)
+                    .IsRequired();
+
+                b.Navigation("PersonalContext");
+            });
+
         modelBuilder.Entity("Umbraco.AI.Persistence.Profiles.AIProfileEntity", b =>
             {
                 b.HasOne("Umbraco.AI.Persistence.Connections.AIConnectionEntity", null)
@@ -1051,6 +1162,11 @@ partial class UmbracoAIDbContextModelSnapshot : ModelSnapshot
         modelBuilder.Entity("Umbraco.AI.Persistence.Guardrails.AIGuardrailEntity", b =>
             {
                 b.Navigation("Rules");
+            });
+
+        modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", b =>
+            {
+                b.Navigation("Resources");
             });
 #pragma warning restore 612, 618
     }

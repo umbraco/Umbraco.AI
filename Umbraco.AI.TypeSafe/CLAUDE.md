@@ -52,8 +52,9 @@ Model list is a static `["jev-latest"]` — Jev documents no models endpoint. `C
 `TypeSafeDecisionClient` over an `HttpClient` from `IHttpClientFactory`; every request carries the API
 key and endpoint from `TypeSafeProviderSettings` directly rather than a preconfigured `HttpClient`.
 
-Every file touching `IAIDecisionClient`/`AIDecisionCapabilityBase` carries a per-file
-`#pragma warning disable UMBRACOAI_DECISION`, matching `OpenAIProvider.cs`
+`TypeSafeDecisionClient` implements M.E.AI's `IDecisionClient`. Every file touching
+`AIDecisionCapabilityBase` carries a per-file `#pragma warning disable UMBRACOAI_DECISION`, and
+every file using M.E.AI's decision types carries `MEAI001`, matching `OpenAIProvider.cs`
 (`UMBRACOAI_IMAGEGEN`) — never a project-wide `NoWarn`.
 
 ### Settings

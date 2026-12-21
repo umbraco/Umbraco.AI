@@ -7,9 +7,8 @@ namespace Umbraco.AI.Core.Extraction;
 /// dates, times, durations or lists — out of the same shared text in a single model call.
 /// </summary>
 /// <remarks>
-/// Like <see cref="Decision.IAIDecisionClient"/>, this is not a Microsoft.Extensions.AI type Umbraco AI
-/// is merely wrapping — no M.E.AI abstraction exists for this shape of model, so this is a proprietary,
-/// Umbraco-AI-owned client abstraction. The method is named <see cref="GetResponseAsync"/>, matching the
+/// This is not a Microsoft.Extensions.AI type Umbraco AI is merely wrapping — no M.E.AI abstraction
+/// exists for this shape of model, so this is a proprietary, Umbraco-AI-owned client abstraction. The method is named <see cref="GetResponseAsync"/>, matching the
 /// name M.E.AI's own clients use, so a later swap is mechanical. Providers return already-typed values;
 /// turning a provider's wire strings into <see cref="DateOnly"/>, <see cref="decimal"/> and the like is
 /// the provider's job, not Core's.

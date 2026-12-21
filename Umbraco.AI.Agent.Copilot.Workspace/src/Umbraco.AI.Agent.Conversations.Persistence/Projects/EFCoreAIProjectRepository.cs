@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Agent.Conversations.Core.Projects;
+using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Agent.Conversations.Persistence.Projects;
@@ -106,6 +108,8 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIProjectEntity>(cancellationToken);
+
             var existing = await db.Projects.FirstOrDefaultAsync(e => e.Id == project.Id, cancellationToken);
 
             if (existing is null)
@@ -165,6 +169,8 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIProjectEntity>(cancellationToken);
+
             var entity = await db.Projects.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
             if (entity is not null)
             {

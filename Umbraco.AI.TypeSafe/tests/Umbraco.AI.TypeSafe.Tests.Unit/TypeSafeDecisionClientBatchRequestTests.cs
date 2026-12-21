@@ -1,11 +1,11 @@
-// DR-2 — Connect to TypeSafe AI (AC2, AC6, AC7) and DR-14 — Ask several questions in one call (AC5):
-// what goes over the wire for an AIDecisionRequest.
+// DR-14 — Ask several questions in one call: what goes over the wire for a DecisionRequest.
+// Per-kind criteria and the plain/object state cases live in TypeSafeDecisionClientRequestTests and
+// TypeSafeDecisionClientOnMeaiTypesTests.
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability
-
-// Supersedes the "q"-keyed and Context-based cases in TypeSafeDecisionClientRequestTests.
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Text.Json;
-using Umbraco.AI.Core.Decision;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.TypeSafe.Tests.Unit.Fakes;
 
 namespace Umbraco.AI.TypeSafe.Tests.Unit;
@@ -15,61 +15,37 @@ public class TypeSafeDecisionClientBatchRequestTests
 {
     private const string Usage = "\"usage\":{\"input_tokens\":1,\"output_tokens\":1}";
 
-    private static async Task<(ScriptedHttpMessageHandler Handler, JsonElement Body, AIDecisionResponse Response)> SendAsync(
-        AIDecisionRequest request,
+    private static async Task<(ScriptedHttpMessageHandler Handler, JsonElement Body, DecisionResponse Response)> SendAsync(
+        DecisionRequest request,
         string answer)
     {
         var handler = new ScriptedHttpMessageHandler(ScriptedHttpMessageHandler.Json(answer));
         var client = await TypeSafeTestHost.CreateClientAsync(handler);
 
-        var response = await client.GetResponseAsync(request);
+        var response = await client.GetDecisionAsync(request);
 
         return (handler, JsonDocument.Parse(handler.RequestBodies.Single()).RootElement, response);
     }
 
-    #region Happy path
-
     public class GivenABinaryQuestionWithIdQ1
     {
         private readonly JsonElement _body = SendAsync(
-                new AIDecisionRequest { State = "text", Questions = [new AIBinaryDecisionQuestion { Id = "q1", Instructions = "Is it?" }] },
+                new DecisionRequest([new BinaryDecisionQuestion("q1", "Is it?")]),
                 """{"model":"jev-latest","answers":{"q1":{"noul":0.9}},""" + Usage + "}")
             .GetAwaiter().GetResult().Body;
 
         [Fact]
         public void KeysTheQuestionByItsId() => _body.GetProperty("questions").TryGetProperty("q1", out _).ShouldBeTrue();
-    }
-
-    public class GivenARequestWithState
-    {
-        private readonly JsonElement _body = SendAsync(
-                new AIDecisionRequest
-                {
-                    State = "Buy cheap watches",
-                    Questions = [new AIBinaryDecisionQuestion { Id = "spam", Instructions = "Is this spam?" }],
-                },
-                """{"model":"jev-latest","answers":{"spam":{"noul":0.9}},""" + Usage + "}")
-            .GetAwaiter().GetResult().Body;
-
-        [Fact]
-        public void SendsTheRequestStateAsState() => _body.GetProperty("state").GetString().ShouldBe("Buy cheap watches");
 
         [Fact]
         public void SendsTheQuestionsOwnInstructions()
-            => _body.GetProperty("questions").GetProperty("spam").GetProperty("instructions").GetString().ShouldBe("Is this spam?");
+            => _body.GetProperty("questions").GetProperty("q1").GetProperty("instructions").GetString().ShouldBe("Is it?");
     }
 
     public class GivenARequestWithNoState
     {
         private readonly JsonElement _body = SendAsync(
-                new AIDecisionRequest
-                {
-                    Questions =
-                    [
-                        new AIBinaryDecisionQuestion { Id = "first", Instructions = "Is the sky blue?" },
-                        new AIBinaryDecisionQuestion { Id = "second", Instructions = "Is grass green?" },
-                    ],
-                },
+                new DecisionRequest([new BinaryDecisionQuestion("first", "Is the sky blue?"), new BinaryDecisionQuestion("second", "Is grass green?")]),
                 """{"model":"jev-latest","answers":{"first":{"noul":0.9},"second":{"noul":0.9}},""" + Usage + "}")
             .GetAwaiter().GetResult().Body;
 
@@ -79,26 +55,15 @@ public class TypeSafeDecisionClientBatchRequestTests
 
     public class GivenAMixedThreeQuestionRequest
     {
-        private readonly (ScriptedHttpMessageHandler Handler, JsonElement Body, AIDecisionResponse Response) _sent = SendAsync(
-                new AIDecisionRequest
+        private readonly (ScriptedHttpMessageHandler Handler, JsonElement Body, DecisionResponse Response) _sent = SendAsync(
+                new DecisionRequest(
+                [
+                    new BinaryDecisionQuestion("refund", "Refund requested?"),
+                    new ChoiceDecisionQuestion("category", [new DecisionCandidate("refund", "Option refund"), new DecisionCandidate("rebooking", "Option rebooking")], "What about?"),
+                    new ScoreDecisionQuestion("mood", [new DecisionScoreLevel("calm", "Option calm"), new DecisionScoreLevel("angry", "Option angry")], "How frustrated?"),
+                ])
                 {
-                    State = "My flight was cancelled. Refund please.",
-                    Questions =
-                    [
-                        new AIBinaryDecisionQuestion { Id = "refund", Instructions = "Refund requested?" },
-                        new AIChoiceDecisionQuestion
-                        {
-                            Id = "category",
-                            Instructions = "What about?",
-                            Options = [new AIDecisionOption("refund"), new AIDecisionOption("rebooking")],
-                        },
-                        new AIScoreDecisionQuestion
-                        {
-                            Id = "mood",
-                            Instructions = "How frustrated?",
-                            Levels = [new AIDecisionScoreLevel("calm"), new AIDecisionScoreLevel("angry")],
-                        },
-                    ],
+                    State = JsonSerializer.SerializeToElement("My flight was cancelled. Refund please."),
                 },
                 """
                 {"model":"jev-latest","answers":{
@@ -115,42 +80,33 @@ public class TypeSafeDecisionClientBatchRequestTests
         [Fact]
         public void SendsAllThreeQuestions()
             => _sent.Body.GetProperty("questions").EnumerateObject().Select(p => p.Name).ShouldBe(["refund", "category", "mood"], ignoreOrder: true);
-
-        [Fact]
-        public void ReturnsThreeKeyedAnswers()
-            => _sent.Response.Answers.Keys.ShouldBe(["refund", "category", "mood"], ignoreOrder: true);
     }
 
     public class GivenAQuestionIdWithAQuoteAndABackslash
     {
         // Proves the id round-trips through real JSON escaping both ways: serialized into the request
-        // body (handled by System.Text.Json, not hand-rolled), then parsed back out of the response and
-        // used to key the answer — not just passed through as a C# string untouched.
+        // body, then parsed back out of the response and used to match the answer to its question.
         private const string WeirdId = "a\"b\\c";
 
-        private readonly (ScriptedHttpMessageHandler Handler, JsonElement Body, AIDecisionResponse Response) _sent = SendAsync(
-                new AIDecisionRequest { Questions = [new AIBinaryDecisionQuestion { Id = WeirdId, Instructions = "Is it?" }] },
+        private readonly DecisionResponse _response = SendAsync(
+                new DecisionRequest([new BinaryDecisionQuestion(WeirdId, "Is it?")]),
                 """{"model":"jev-latest","answers":{"a\"b\\c":{"noul":0.9}},""" + Usage + "}")
-            .GetAwaiter().GetResult();
+            .GetAwaiter().GetResult().Response;
 
         [Fact]
-        public void RoundTripsTheIdThroughTheRequestAndTheAnswer()
-            => _sent.Response.Answers.ContainsKey(WeirdId).ShouldBeTrue();
+        public void RoundTripsTheIdThroughTheRequestAndTheAnswer() => _response.Answers.Single().QuestionId.ShouldBe(WeirdId);
     }
 
     public class GivenAnAnswerForAnIdWeNeverAsked
     {
-        // Jev answered an id ("extra") that wasn't in Questions. The adapter must still map it — dropping
-        // it here would hide it from Core's DecisionAnswerChecker, whose job is to reject it as an extra.
-        private readonly (ScriptedHttpMessageHandler Handler, JsonElement Body, AIDecisionResponse Response) _sent = SendAsync(
-                new AIDecisionRequest { Questions = [new AIBinaryDecisionQuestion { Id = "asked", Instructions = "Is it?" }] },
-                """{"model":"jev-latest","answers":{"asked":{"noul":0.9},"extra":{"type":"noul","noul":0.5}},""" + Usage + "}")
-            .GetAwaiter().GetResult();
+        // Jev answered an id ("extra") that wasn't in Questions. The adapter must still map it, after the
+        // asked ones — dropping it would hide it from Core's answer checks, which reject it as an extra.
+        private readonly DecisionResponse _response = SendAsync(
+                new DecisionRequest([new BinaryDecisionQuestion("asked", "Is it?")]),
+                """{"model":"jev-latest","answers":{"extra":{"type":"noul","noul":0.5},"asked":{"noul":0.9}},""" + Usage + "}")
+            .GetAwaiter().GetResult().Response;
 
         [Fact]
-        public void MapsTheUnaskedAnswerInsteadOfDroppingIt()
-            => _sent.Response.Answers.ContainsKey("extra").ShouldBeTrue();
+        public void AppendsTheUnaskedAnswerAfterTheAskedOnes() => _response.Answers.Select(a => a.QuestionId).ShouldBe(["asked", "extra"]);
     }
-
-    #endregion
 }

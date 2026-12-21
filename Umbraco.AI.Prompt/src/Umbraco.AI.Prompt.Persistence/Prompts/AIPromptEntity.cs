@@ -66,6 +66,11 @@ internal class AIPromptEntity
     public bool IncludeEntityContext { get; set; } = true;
 
     /// <summary>
+    /// Whether the signed-in user's personal context is added to the prompt's runs.
+    /// </summary>
+    public bool IncludePersonalContext { get; set; }
+
+    /// <summary>
     /// The number of result options the AI should generate.
     /// </summary>
     public int OptionCount { get; set; } = 1;

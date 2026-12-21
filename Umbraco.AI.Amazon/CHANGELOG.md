@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Amazon will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.1.5](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Amazon@18.1.4...Umbraco.AI.Amazon@18.1.5) (2026-12-21)
+
+### Internal
+
+* Updated to align with Umbraco.AI 18.11.0
+
 ## [18.1.4](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Amazon@18.1.3...Umbraco.AI.Amazon@18.1.4) (2026-12-14)
 
 ### Internal

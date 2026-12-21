@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
+using Umbraco.AI.Core.Contexts.Resolvers;
 using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Extensions;
@@ -63,8 +64,9 @@ public static class UmbracoBuilderExtensions
         // Prevent deletion of profiles referenced by prompts
         builder.AddNotificationAsyncHandler<AIProfileDeletingNotification, AIProfileDeletingPromptNotificationHandler>();
 
-        // Register prompt context resolver
-        builder.AIContextResolvers().Append<PromptContextResolver>();
+        // Register prompt context resolver, ahead of the user's personal context so the prompt's own AI Contexts
+        // come first in the system prompt.
+        AddPromptContextResolver(builder.AIContextResolvers());
 
         // Register prompt guardrail resolver (runs after profile resolver)
         builder.AIGuardrailResolvers().Append<PromptGuardrailResolver>();
@@ -77,4 +79,12 @@ public static class UmbracoBuilderExtensions
 
         return builder;
     }
+
+    /// <summary>
+    /// Registers <see cref="PromptContextResolver"/> before <see cref="PersonalContextResolver"/>, so the prompt's AI
+    /// Contexts come ahead of the user's personal context in the system prompt.
+    /// </summary>
+    /// <remarks>Extracted so a test can assert on the real order.</remarks>
+    internal static void AddPromptContextResolver(AIContextResolverCollectionBuilder resolvers)
+        => resolvers.InsertBefore<PersonalContextResolver, PromptContextResolver>();
 }

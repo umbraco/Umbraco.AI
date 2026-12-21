@@ -1,10 +1,12 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability surface
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 // Shared arrange for DR-1 specs: extracted from AIDecisionServiceRealPipelineTests.ArrangeService.
 // T5 switched that file to use this harness too, rather than keep a second copy — see the
 // EventAggregatorMock/Context/ContextAccessorMock/ScopeProviderMock properties below, added for its
 // notification/scope-management assertions that AskTypedDecisionTests doesn't need.
 
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Connections;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.EditableModels;
@@ -32,8 +34,10 @@ internal sealed class DecisionPipelineHarness
     public const string ProfileAlias = "spam-check";
 
     public DecisionPipelineHarness(
-        IAIDecisionClient innerClient,
-        AICapability profileCapability = AICapability.Decision)
+        IDecisionClient innerClient,
+        AICapability profileCapability = AICapability.Decision,
+        string profileAlias = ProfileAlias,
+        bool decisionEnabled = true)
     {
         var connectionId = Guid.NewGuid();
         var connectionSettings = new FakeProviderSettings { ApiKey = "test-key" };
@@ -48,11 +52,11 @@ internal sealed class DecisionPipelineHarness
             .WithConnectionId(connectionId)
             .WithModel(ProviderId, ModelId)
             .WithCapability(profileCapability)
-            .WithAlias(ProfileAlias)
+            .WithAlias(profileAlias)
             .Build();
 
         var provider = new FakeAIProvider(ProviderId, "Fake Provider");
-        var capability = new SingleSettingsDecisionCapability(provider, innerClient);
+        var capability = new SingleSettingsDecisionCapability(provider, innerClient, modelId => CreatedForModelId = modelId);
         var configuredCapability = new AIConfiguredDecisionCapability(capability, connectionSettings);
 
         var configuredProviderMock = new Mock<IAIConfiguredProvider>();
@@ -95,7 +99,7 @@ internal sealed class DecisionPipelineHarness
 
         ProfileServiceMock = new Mock<IAIProfileService>();
         ProfileServiceMock
-            .Setup(x => x.GetProfileByAliasAsync(ProfileAlias, It.IsAny<CancellationToken>()))
+            .Setup(x => x.GetProfileByAliasAsync(profileAlias, It.IsAny<CancellationToken>()))
             .ReturnsAsync(Profile);
         ProfileServiceMock
             .Setup(x => x.GetProfileAsync(Profile.Id, It.IsAny<CancellationToken>()))
@@ -120,12 +124,15 @@ internal sealed class DecisionPipelineHarness
             contextAccessorMock.Object,
             scopeProviderMock.Object,
             contributors,
-            Mock.Of<IAIExperimentalFeatures>(f => f.IsCapabilityEnabled(It.IsAny<AICapability>()) == true));
+            Mock.Of<IAIExperimentalFeatures>(f => f.IsCapabilityEnabled(It.IsAny<AICapability>()) == decisionEnabled));
     }
 
     public AIDecisionService Service { get; }
 
     public AIProfile Profile { get; }
+
+    /// <summary>The model id the harness's capability was last asked to create a client for.</summary>
+    public string? CreatedForModelId { get; private set; }
 
     public Mock<IAIProfileService> ProfileServiceMock { get; }
 
@@ -142,7 +149,7 @@ internal sealed class DecisionPipelineHarness
 
     public Mock<IAIRuntimeContextScopeProvider> ScopeProviderMock { get; }
 
-    private sealed class SingleSettingsDecisionCapability(IAIProvider provider, IAIDecisionClient inner)
+    private sealed class SingleSettingsDecisionCapability(IAIProvider provider, IDecisionClient inner, Action<string?> onCreate)
         : AIDecisionCapabilityBase<FakeProviderSettings>(provider)
     {
         protected override Task<IReadOnlyList<AIModelDescriptor>> GetModelsAsync(
@@ -150,7 +157,10 @@ internal sealed class DecisionPipelineHarness
             CancellationToken cancellationToken = default)
             => Task.FromResult<IReadOnlyList<AIModelDescriptor>>([]);
 
-        protected override IAIDecisionClient CreateClient(FakeProviderSettings settings, string? modelId)
-            => inner;
+        protected override IDecisionClient CreateClient(FakeProviderSettings settings, string? modelId)
+        {
+            onCreate(modelId);
+            return inner;
+        }
     }
 }

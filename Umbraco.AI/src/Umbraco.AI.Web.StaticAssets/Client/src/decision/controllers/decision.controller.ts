@@ -11,6 +11,7 @@ import type {
     UaiDecisionResult,
     UaiScoreDecisionQuestion,
     UaiScoreDecisionResult,
+    UaiUnansweredDecisionResult,
 } from "../types.js";
 
 /**
@@ -34,32 +35,32 @@ export class UaiDecisionController extends UmbControllerBase {
      * Asks a yes/no question.
      * @param question - The binary question to ask.
      * @param options - Optional configuration (profile ID/alias, abort signal).
-     * @returns The binary result or error.
+     * @returns The binary result, an unanswered result if the model declined (check `kind`), or error.
      */
     async ask(
         question: UaiBinaryDecisionQuestion,
         options?: UaiDecisionOptions,
-    ): Promise<{ data?: UaiBinaryDecisionResult; error?: unknown }>;
+    ): Promise<{ data?: UaiBinaryDecisionResult | UaiUnansweredDecisionResult; error?: unknown }>;
     /**
      * Asks a pick-one-of-N question.
      * @param question - The choice question to ask.
      * @param options - Optional configuration (profile ID/alias, abort signal).
-     * @returns The choice result or error.
+     * @returns The choice result, an unanswered result if the model declined (check `kind`), or error.
      */
     async ask(
         question: UaiChoiceDecisionQuestion,
         options?: UaiDecisionOptions,
-    ): Promise<{ data?: UaiChoiceDecisionResult; error?: unknown }>;
+    ): Promise<{ data?: UaiChoiceDecisionResult | UaiUnansweredDecisionResult; error?: unknown }>;
     /**
      * Asks a question scored against an ordered list of levels.
      * @param question - The score question to ask.
      * @param options - Optional configuration (profile ID/alias, abort signal).
-     * @returns The score result or error.
+     * @returns The score result, an unanswered result if the model declined (check `kind`), or error.
      */
     async ask(
         question: UaiScoreDecisionQuestion,
         options?: UaiDecisionOptions,
-    ): Promise<{ data?: UaiScoreDecisionResult; error?: unknown }>;
+    ): Promise<{ data?: UaiScoreDecisionResult | UaiUnansweredDecisionResult; error?: unknown }>;
     /**
      * Asks a question whose kind isn't known until runtime (e.g. it's forwarded from a
      * caller holding a `UaiDecisionQuestion` union rather than one of its concrete members).

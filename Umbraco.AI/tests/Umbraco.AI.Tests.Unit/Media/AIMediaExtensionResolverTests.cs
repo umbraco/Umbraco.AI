@@ -35,7 +35,6 @@ public class AIMediaExtensionResolverTests
 
     [Theory]
     [InlineData(".exe")]
-    [InlineData(".pdf")]
     [InlineData(".zip")]
     [InlineData("")]
     public void TryGetMediaType_WithUnsupportedExtension_ReturnsFalse(string extension)

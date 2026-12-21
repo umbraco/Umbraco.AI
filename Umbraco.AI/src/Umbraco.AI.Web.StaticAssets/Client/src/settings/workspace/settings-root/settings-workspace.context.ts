@@ -8,7 +8,20 @@ import { settingsRepository } from "../../repository/settings.repository.js";
 import type { UaiSettingsModel } from "../../types.js";
 import { UaiCommandStore } from "../../../core/command/command.store.js";
 import { UAI_DISCLOSURE_CONTEXT } from "../../../disclosure/disclosure.context.js";
-import type { UaiCommand } from "../../../core/command/command.base.js";
+import { UaiCommandBase, type UaiCommand } from "../../../core/command/command.base.js";
+
+class UaiAdditionalValueCommand extends UaiCommandBase<UaiSettingsModel> {
+    constructor(
+        private readonly _key: string,
+        private readonly _value: unknown,
+    ) {
+        super(`additional:${_key}`);
+    }
+
+    execute(model: UaiSettingsModel): void {
+        model.additional = { ...model.additional, [this._key]: this._value };
+    }
+}
 
 export type { UaiSettingsModel } from "../../types.js";
 
@@ -36,6 +49,8 @@ export class UaiSettingsWorkspaceContext extends UmbSubmittableWorkspaceContextB
         defaultExtractionProfileId: null,
         classifierChatProfileId: null,
         disclosureNoticeMode: "Always",
+        personalContextEnabled: true,
+        additional: {},
     });
     readonly model = this.#model.asObservable();
 
@@ -83,6 +98,23 @@ export class UaiSettingsWorkspaceContext extends UmbSubmittableWorkspaceContextB
             this.#model.setValue(newValue);
             this.#commandStore.add(command);
         }
+    }
+
+    /**
+     * Gets the current value of an add-on setting.
+     * @param key The setting key, as registered by the add-on.
+     */
+    getAdditionalValue<T = unknown>(key: string): T | undefined {
+        return this.#model.getValue().additional?.[key] as T | undefined;
+    }
+
+    /**
+     * Sets an add-on setting. It is saved with the rest of the settings when the admin clicks Save.
+     * @param key The setting key, as registered by the add-on.
+     * @param value The new value.
+     */
+    setAdditionalValue(key: string, value: unknown): void {
+        this.handleCommand(new UaiAdditionalValueCommand(key, value));
     }
 
     getData(): UaiSettingsModel {

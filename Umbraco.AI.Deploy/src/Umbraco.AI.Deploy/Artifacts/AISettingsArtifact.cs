@@ -50,4 +50,16 @@ public class AISettingsArtifact(GuidUdi udi, IEnumerable<ArtifactDependency>? de
     /// Null for artifacts written before this setting existed, in which case the target keeps its value.
     /// </summary>
     public string? DisclosureNoticeMode { get; set; }
+
+    /// <summary>
+    /// Whether personal context is switched on (optional).
+    /// Null for artifacts written before this setting existed, in which case the target keeps its value.
+    /// </summary>
+    public bool? PersonalContextEnabled { get; set; }
+
+    /// <summary>
+    /// Add-on setting values keyed by their registered key (e.g. <c>Agent.Memory.Enabled</c>).
+    /// Null for artifacts written before this existed, in which case the target keeps its values.
+    /// </summary>
+    public IDictionary<string, object?>? Additional { get; set; }
 }

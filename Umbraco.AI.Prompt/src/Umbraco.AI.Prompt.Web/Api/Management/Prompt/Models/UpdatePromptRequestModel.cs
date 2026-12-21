@@ -82,6 +82,12 @@ public class UpdatePromptRequestModel
     public bool IncludeEntityContext { get; init; } = true;
 
     /// <summary>
+    /// Whether the signed-in user's personal context is added to this prompt's runs.
+    /// Omitting it keeps the stored value.
+    /// </summary>
+    public bool? IncludePersonalContext { get; init; }
+
+    /// <summary>
     /// The number of result options the AI should generate.
     /// - 0 = Informational only
     /// - 1 = Single value (default)

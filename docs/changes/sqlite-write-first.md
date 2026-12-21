@@ -44,14 +44,16 @@ Our write scopes read first:
   (`FindAsync`, then save). Fixed here.
 - Same cause: the other EF Core repositories that find and then save, across Core, Agent, Prompt
   and Copilot Workspace (Connections, Profiles, Contexts, Guardrails, Settings, MediaText,
-  PersonalContext, Tests, TestRuns, TestTranscripts, EntityVersions, UsageStatistics rollups,
-  Agent, Memory, Prompt, Conversations, ConversationShares, Projects). Fixed here, same rule.
+  PersonalContext, Tests, TestRuns, TestTranscripts, UsageStatistics rollups, Agent, Memory,
+  Prompt, Conversations, ConversationShares, Projects). Fixed here, same rule. EntityVersions
+  already starts every write scope with a write, so it needed no change.
 
 ## Approach
 
 Every write scope starts with a write on SQLite. The vector store gets the direct rewrite the
 issue suggests: delete, delete-document and reset become one `ExecuteDeleteAsync` each (reset
-stops loading every vector), and upsert becomes delete-then-insert. Everywhere else, a small
+stops loading every vector), and upsert becomes an `ExecuteUpdateAsync`, then an insert when no
+row matched. Everywhere else, a small
 internal helper runs a no-op write (a delete that matches no rows) as the scope's first statement
 when the provider is SQLite, and the existing find-then-save code stays as it is. A no-op write
 takes SQLite's write lock without changing data (checked on a WAL file: the other writer waits,
@@ -69,7 +71,8 @@ with a write (an insert, an `ExecuteUpdate`/`ExecuteDelete`) are left alone.
   helper to `EFCoreAIAuditLogRepository.SaveAsync` and every other Core repository write scope that
   reads before it writes. WAL tests for the audit log `SaveAsync` (insert and update) and at least
   one swept repository; each fails without the fix.
-- [x] Search (`Umbraco.AI.Search.Db`): rewrite `UpsertAsync` (delete-then-insert), `DeleteAsync`,
+- [x] Search (`Umbraco.AI.Search.Db`): rewrite `UpsertAsync` (delete-then-insert; changed to
+  update-first after the whole-branch review), `DeleteAsync`,
   `DeleteDocumentAsync` and `ResetAsync` (single `ExecuteDeleteAsync`). WAL tests for all four in
   `Umbraco.AI.Search.Tests.Unit`, plus behavior tests (upsert replaces, deletes match the right
   rows, reset leaves other indexes alone).
@@ -99,7 +102,7 @@ Choices made during the build that this file left open. Dated, with who decided.
   InternalsVisibleTo from Core, so a patch never forces add-ons to raise their Core floor
   (issue-resolve, plan, agent)
 
-- 21-12-2026: Replacing an existing vector row now gives it a new surrogate Id (delete then insert); nothing reads Id (change-build, task 2, agent)
+- 21-12-2026: Replacing an existing vector row now gives it a new surrogate Id (delete then insert); nothing reads Id (change-build, task 2, agent). Superseded the same day: upsert is now update-first, then insert, which keeps the Id and avoids a new SQL Server race between two upserts of the same existing row, which the whole-branch review found (change-build, finish, agent)
 - 21-12-2026: Search WAL test harness is a Search-local copy of task 1's, not shared from Umbraco.AI.Tests.Common, to keep Search tests off the Core test project (change-build, task 2, agent)
 - 21-12-2026: Agent and Prompt WAL harnesses are local copies of task 1's (it is tied to the Core DbContext, migrations assembly and scope), not shared from Tests.Common (change-build, task 3, agent)
 - 21-12-2026: WAL test uses SetSessionStateJsonAsync, not AddMessagesAsync, because AddMessagesAsync retries on DbUpdateException and hides the failure as a delay; production turn save shows as a delay, not a hard error (change-build, task 4, agent)

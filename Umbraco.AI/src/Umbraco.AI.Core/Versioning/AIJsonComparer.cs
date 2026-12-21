@@ -1,4 +1,7 @@
+using System.Reflection;
 using System.Text.Json;
+using System.Text.Json.Nodes;
+using System.Text.Json.Serialization.Metadata;
 
 namespace Umbraco.AI.Core.Versioning;
 
@@ -8,6 +11,8 @@ namespace Umbraco.AI.Core.Versioning;
 /// <remarks>
 /// Used by versionable entity adapters to perform deep comparison of untyped objects
 /// by serializing them to JSON and comparing the resulting structures.
+/// Reported paths use C# member names (PascalCase) rather than the camelCase JSON names.
+/// Dictionary keys are data and are kept exactly as serialized.
 /// </remarks>
 internal static class AIJsonComparer
 {
@@ -75,7 +80,8 @@ internal static class AIJsonComparer
             using var fromDoc = JsonDocument.Parse(fromJson);
             using var toDoc = JsonDocument.Parse(toJson);
 
-            CompareElements(fromDoc.RootElement, toDoc.RootElement, basePath, changes, isSensitive);
+            var typeInfo = ResolveTypeInfo(from, to);
+            CompareElements(fromDoc.RootElement, toDoc.RootElement, basePath, changes, isSensitive, typeInfo);
             return true;
         }
         catch
@@ -93,12 +99,24 @@ internal static class AIJsonComparer
     /// <param name="path">The current property path.</param>
     /// <param name="changes">The list to add detected changes to.</param>
     /// <param name="isSensitive">Optional callback to determine if a property path contains sensitive data.</param>
+    /// <remarks>
+    /// With no type information, property names are PascalCased (first character upper-cased).
+    /// </remarks>
     public static void CompareElements(
         JsonElement from,
         JsonElement to,
         string path,
         List<AIValueChange> changes,
         Func<string, bool>? isSensitive = null)
+        => CompareElements(from, to, path, changes, isSensitive, null);
+
+    private static void CompareElements(
+        JsonElement from,
+        JsonElement to,
+        string path,
+        List<AIValueChange> changes,
+        Func<string, bool>? isSensitive,
+        JsonTypeInfo? typeInfo)
     {
         // Handle different value kinds
         if (from.ValueKind != to.ValueKind)
@@ -110,7 +128,7 @@ internal static class AIJsonComparer
         switch (from.ValueKind)
         {
             case JsonValueKind.Object:
-                CompareObjects(from, to, path, changes, isSensitive);
+                CompareObjects(from, to, path, changes, isSensitive, typeInfo);
                 break;
 
             case JsonValueKind.Array:
@@ -136,7 +154,8 @@ internal static class AIJsonComparer
         JsonElement to,
         string path,
         List<AIValueChange> changes,
-        Func<string, bool>? isSensitive)
+        Func<string, bool>? isSensitive,
+        JsonTypeInfo? typeInfo)
     {
         var fromProps = from.EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
         var toProps = to.EnumerateObject().ToDictionary(p => p.Name, p => p.Value);
@@ -144,7 +163,8 @@ internal static class AIJsonComparer
         // Check for added and modified properties
         foreach (var (name, toValue) in toProps)
         {
-            var propPath = $"{path}.{name}";
+            var (segment, childTypeInfo) = ResolveProperty(typeInfo, name);
+            var propPath = $"{path}.{segment}";
 
             if (!fromProps.TryGetValue(name, out var fromValue))
             {
@@ -154,7 +174,7 @@ internal static class AIJsonComparer
             else
             {
                 // Property exists in both - compare recursively
-                CompareElements(fromValue, toValue, propPath, changes, isSensitive);
+                CompareElements(fromValue, toValue, propPath, changes, isSensitive, childTypeInfo);
             }
         }
 
@@ -163,11 +183,79 @@ internal static class AIJsonComparer
         {
             if (!toProps.ContainsKey(name))
             {
-                var propPath = $"{path}.{name}";
+                var propPath = $"{path}.{ResolveProperty(typeInfo, name).Segment}";
                 AddChange(propPath, fromValue, default, changes, isSensitive);
             }
         }
     }
+
+    /// <summary>
+    /// Gets the serializer metadata for the compared type, or null when it can't be resolved
+    /// (different runtime types, or a type the serializer options can't describe).
+    /// </summary>
+    private static JsonTypeInfo? ResolveTypeInfo(object from, object to)
+    {
+        if (from.GetType() != to.GetType())
+        {
+            return null;
+        }
+
+        try
+        {
+            return Constants.DefaultJsonSerializerOptions.GetTypeInfo(from.GetType());
+        }
+        catch
+        {
+            // No usable metadata: fall back to PascalCasing the JSON names.
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Maps a serialized property name to the path segment to report and the metadata for its value.
+    /// </summary>
+    private static (string Segment, JsonTypeInfo? ChildTypeInfo) ResolveProperty(JsonTypeInfo? typeInfo, string name)
+    {
+        switch (typeInfo?.Kind)
+        {
+            case JsonTypeInfoKind.Dictionary:
+                // Keys are data (e.g. GUID-keyed permissions), so they are reported as serialized.
+                return (name, GetChildTypeInfo(typeInfo.ElementType));
+
+            case JsonTypeInfoKind.Object:
+                var property = typeInfo.Properties.FirstOrDefault(p => p.Name == name);
+                if (property is not null)
+                {
+                    var segment = (property.AttributeProvider as MemberInfo)?.Name ?? PascalCase(name);
+                    return (segment, GetChildTypeInfo(property.PropertyType));
+                }
+
+                break;
+        }
+
+        return (PascalCase(name), null);
+    }
+
+    private static JsonTypeInfo? GetChildTypeInfo(Type? type)
+    {
+        if (type is null || type == typeof(object) || type == typeof(JsonElement) || typeof(JsonNode).IsAssignableFrom(type))
+        {
+            return null;
+        }
+
+        try
+        {
+            var info = Constants.DefaultJsonSerializerOptions.GetTypeInfo(type);
+            return info.Kind == JsonTypeInfoKind.None ? null : info;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    private static string PascalCase(string name)
+        => name.Length == 0 || char.IsUpper(name[0]) ? name : char.ToUpperInvariant(name[0]) + name[1..];
 
     /// <summary>
     /// Compares two JSON arrays.

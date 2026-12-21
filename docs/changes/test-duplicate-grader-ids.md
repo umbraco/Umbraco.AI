@@ -54,3 +54,7 @@ surface as a `500`.
 ## Follow-ups
 
 ## Log
+
+PR: https://github.com/umbraco/Umbraco.AI/pull/907
+
+Demo site: none started for the task loop; final check on the v18 worktree demo site (port from `git wdp-port`).

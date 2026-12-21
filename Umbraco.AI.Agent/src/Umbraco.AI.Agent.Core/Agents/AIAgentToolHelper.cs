@@ -49,8 +49,11 @@ internal static class AIAgentToolHelper
             allowedTools.Add(toolId);
         }
 
-        // 4. Add tools from agent default scopes
-        foreach (var scope in config.AllowedToolScopeIds)
+        var userGroupIdList = userGroupIds?.ToList();
+
+        // 4. Add tools from the allowed scopes: the agent's default scopes plus every scope the user's
+        //    groups allow. Front-end tools resolve their scopes the same way, in IsFrontendToolAllowed.
+        foreach (var scope in GetAllowedToolScopeIds(config, userGroupIdList))
         {
             var scopeToolIds = toolCollection.GetByScope(scope)
                 .Where(t => t is not IAISystemTool) // Don't duplicate system tools
@@ -62,9 +65,9 @@ internal static class AIAgentToolHelper
         }
 
         // 5. Apply user group overrides if provided
-        if (userGroupIds is not null)
+        if (userGroupIdList is not null)
         {
-            foreach (var userGroupId in userGroupIds)
+            foreach (var userGroupId in userGroupIdList)
             {
                 if (config.UserGroupPermissions.TryGetValue(userGroupId, out var permissions))
                 {
@@ -74,25 +77,13 @@ internal static class AIAgentToolHelper
                         allowedTools.Add(toolId);
                     }
 
-                    // 5b. Add tools from allowed scopes from user group
-                    foreach (var scope in permissions.AllowedToolScopeIds)
-                    {
-                        var scopeToolIds = toolCollection.GetByScope(scope)
-                            .Where(t => t is not IAISystemTool)
-                            .Select(t => t.Id);
-                        foreach (var toolId in scopeToolIds)
-                        {
-                            allowedTools.Add(toolId);
-                        }
-                    }
-
-                    // 5c. Track denied tool IDs from user group
+                    // 5b. Track denied tool IDs from user group
                     foreach (var toolId in permissions.DeniedToolIds)
                     {
                         deniedTools.Add(toolId);
                     }
 
-                    // 5d. Track denied tools from denied scopes from user group
+                    // 5c. Track denied tools from denied scopes from user group
                     foreach (var scope in permissions.DeniedToolScopeIds)
                     {
                         var scopeToolIds = toolCollection.GetByScope(scope)
@@ -112,6 +103,67 @@ internal static class AIAgentToolHelper
 
         // 7. Return as list
         return allowedTools.ToList();
+    }
+
+    /// <summary>
+    /// Checks whether a front-end tool is allowed on the agent for the given user groups: granted by name,
+    /// by the agent's default scopes or by a scope one of the user groups allows, and not denied by any of
+    /// them. This resolves scopes the same way <see cref="GetAllowedToolIds"/> does for backend tools.
+    /// </summary>
+    /// <remarks>
+    /// Front-end tools aren't in the <see cref="AIToolCollection"/>, so they're matched on the scope they
+    /// declare instead of by expanding allowed scopes to tool IDs.
+    /// </remarks>
+    /// <param name="agent">The agent.</param>
+    /// <param name="toolName">The front-end tool's name.</param>
+    /// <param name="scopeId">The front-end tool's scope, if any.</param>
+    /// <param name="allowedToolIds">The tool IDs allowed for the agent and user groups, from <see cref="GetAllowedToolIds"/>.</param>
+    /// <param name="userGroupIds">The acting user's user group IDs.</param>
+    /// <returns>True if the tool is allowed, false otherwise.</returns>
+    public static bool IsFrontendToolAllowed(
+        AIAgent agent,
+        string toolName,
+        string? scopeId,
+        IReadOnlyCollection<string> allowedToolIds,
+        IEnumerable<Guid>? userGroupIds)
+    {
+        ArgumentNullException.ThrowIfNull(agent);
+        ArgumentNullException.ThrowIfNull(allowedToolIds);
+
+        AIStandardAgentConfig? config = agent.GetStandardConfig();
+        if (config is null)
+        {
+            return false;
+        }
+
+        var userGroupIdList = userGroupIds?.ToList();
+
+        var isGranted = allowedToolIds.Contains(toolName, StringComparer.OrdinalIgnoreCase)
+            || (scopeId is not null && GetAllowedToolScopeIds(config, userGroupIdList).Contains(scopeId));
+
+        return isGranted && !IsFrontendToolDenied(agent, toolName, scopeId, userGroupIdList);
+    }
+
+    /// <summary>
+    /// Gets the tool scope IDs the agent allows for the given user groups: its default scopes plus every
+    /// scope one of the user groups allows. Denies aren't applied here.
+    /// </summary>
+    private static HashSet<string> GetAllowedToolScopeIds(AIStandardAgentConfig config, IEnumerable<Guid>? userGroupIds)
+    {
+        var scopeIds = new HashSet<string>(config.AllowedToolScopeIds, StringComparer.OrdinalIgnoreCase);
+
+        if (userGroupIds is not null)
+        {
+            foreach (var userGroupId in userGroupIds)
+            {
+                if (config.UserGroupPermissions.TryGetValue(userGroupId, out var permissions))
+                {
+                    scopeIds.UnionWith(permissions.AllowedToolScopeIds);
+                }
+            }
+        }
+
+        return scopeIds;
     }
 
     /// <summary>

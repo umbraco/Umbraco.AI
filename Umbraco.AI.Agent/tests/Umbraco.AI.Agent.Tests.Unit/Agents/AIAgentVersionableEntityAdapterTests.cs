@@ -207,11 +207,11 @@ public class AIAgentVersionableEntityAdapterTests
 
         var changes = _adapter.CompareVersions(from, to);
 
-        changes.Select(c => c.Path).ShouldBe(["Config.knowledgeSetIds", "Config.allowedToolIds"], ignoreOrder: true);
-        var knowledge = changes.Single(c => c.Path == "Config.knowledgeSetIds");
+        changes.Select(c => c.Path).ShouldBe(["Config.KnowledgeSetIds", "Config.AllowedToolIds"], ignoreOrder: true);
+        var knowledge = changes.Single(c => c.Path == "Config.KnowledgeSetIds");
         knowledge.OldValue.ShouldBe("engage");
         knowledge.NewValue.ShouldBe("engage, commerce");
-        changes.Single(c => c.Path == "Config.allowedToolIds").OldValue.ShouldBe("(none)");
+        changes.Single(c => c.Path == "Config.AllowedToolIds").OldValue.ShouldBe("(none)");
     }
 
     [Fact]

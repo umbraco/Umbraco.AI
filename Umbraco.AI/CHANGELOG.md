@@ -5,6 +5,30 @@ All notable changes to Umbraco.AI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.11.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@17.10.0...Umbraco.AI@17.11.0) (2026-12-21)
+
+### feat
+
+* **core,agent,automate,openai,typesafe:** Move Decision onto M.E.AI's IDecisionClient (#890) ([a0f4a2a](https://github.com/umbraco/Umbraco.AI/commit/a0f4a2a066b334b687f537cd19c01c2a5557969c)), closes [#890](https://github.com/umbraco/Umbraco.AI/issues/890) [#884](https://github.com/umbraco/Umbraco.AI/issues/884)
+* **core:** Media resources read the file's text (#885) ([16abc27](https://github.com/umbraco/Umbraco.AI/commit/16abc27302815c86c80e47b44e1216f5326343d7)), closes [#885](https://github.com/umbraco/Umbraco.AI/issues/885) [#883](https://github.com/umbraco/Umbraco.AI/issues/883)
+* **core:** Add personal context (picked AI Contexts and own resources) with site and per-user switches (#850) ([8597ea0](https://github.com/umbraco/Umbraco.AI/commit/8597ea0ddfa5b1b60d0390eb5919ff77a61238fe)), closes [#850](https://github.com/umbraco/Umbraco.AI/issues/850)
+
+### fix
+
+* **core,search,agent,prompt,conversations:** Start SQLite write scopes with a write (#924) ([69b8b0f](https://github.com/umbraco/Umbraco.AI/commit/69b8b0fb610bbb7533f868f18346b6d8477cbc3a)), closes [#924](https://github.com/umbraco/Umbraco.AI/issues/924) [#901](https://github.com/umbraco/Umbraco.AI/issues/901) [#892](https://github.com/umbraco/Umbraco.AI/issues/892) [#892](https://github.com/umbraco/Umbraco.AI/issues/892)
+* **core:** Give test graders their own id when saved without one (#896) ([54e6a7c](https://github.com/umbraco/Umbraco.AI/commit/54e6a7c765a69736e05821c549167235ce70e57d)), closes [#896](https://github.com/umbraco/Umbraco.AI/issues/896) [#887](https://github.com/umbraco/Umbraco.AI/issues/887) [#895](https://github.com/umbraco/Umbraco.AI/issues/895)
+* **core:** Reject duplicate grader or variation ids when saving a test (#917) ([59b59db](https://github.com/umbraco/Umbraco.AI/commit/59b59dbb201f6a978fde98ab9deab4d2a52f20c2)), closes [#917](https://github.com/umbraco/Umbraco.AI/issues/917) [#907](https://github.com/umbraco/Umbraco.AI/issues/907)
+* **core:** Rename the Judge Profile ID label to Judge Profile (#920) ([31f254c](https://github.com/umbraco/Umbraco.AI/commit/31f254c1778a327bca48d2d97999b5d71f67d797)), closes [#920](https://github.com/umbraco/Umbraco.AI/issues/920) [#909](https://github.com/umbraco/Umbraco.AI/issues/909) [#919](https://github.com/umbraco/Umbraco.AI/issues/919)
+* **core:** Report a refused version rollback as 400, not 404 (#936) ([29bd6c1](https://github.com/umbraco/Umbraco.AI/commit/29bd6c17564f048a2464df0c4883aa7e6c521be8)), closes [#936](https://github.com/umbraco/Umbraco.AI/issues/936) [#923](https://github.com/umbraco/Umbraco.AI/issues/923)
+* **core:** Show a readable summary as the embedding audit response (#932) ([23b02b7](https://github.com/umbraco/Umbraco.AI/commit/23b02b799a67d48a4049132af589027f494e918d)), closes [#932](https://github.com/umbraco/Umbraco.AI/issues/932) [#915](https://github.com/umbraco/Umbraco.AI/issues/915)
+* **core:** Show the request and answers in Extraction audit entries (#902) ([bacca2c](https://github.com/umbraco/Umbraco.AI/commit/bacca2c8e798aed4db27b30d6dba492a342743ad)), closes [#902](https://github.com/umbraco/Umbraco.AI/issues/902) [#888](https://github.com/umbraco/Umbraco.AI/issues/888) [#894](https://github.com/umbraco/Umbraco.AI/issues/894)
+* **core:** Use PascalCase for every version diff path (#904) ([f4a8248](https://github.com/umbraco/Umbraco.AI/commit/f4a8248ec2889c7f30771106e6a6940bb47cc139)), closes [#904](https://github.com/umbraco/Umbraco.AI/issues/904) [#900](https://github.com/umbraco/Umbraco.AI/issues/900) [#849](https://github.com/umbraco/Umbraco.AI/issues/849)
+
+### Dependencies
+
+* Microsoft.Extensions.AI moves from 10.7 to 11.1.
+* PdfPig is a new dependency, used to read the text of PDF files for media resources.
+
 ## [17.10.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@17.9.0...Umbraco.AI@17.10.0) (2026-12-14)
 
 ### feat

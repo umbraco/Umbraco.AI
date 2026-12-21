@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Agent.Deploy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.3.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Deploy@17.2.1...Umbraco.AI.Agent.Deploy@17.3.0) (2026-12-21)
+
+### feat
+
+* **agent-deploy:** Transfer an agent's memory setting with the agent (#850) ([8597ea0](https://github.com/umbraco/Umbraco.AI/commit/8597ea0ddfa5b1b60d0390eb5919ff77a61238fe)), closes [#850](https://github.com/umbraco/Umbraco.AI/issues/850)
+
 ## [17.2.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Deploy@17.2.0...Umbraco.AI.Agent.Deploy@17.2.1) (2026-12-14)
 
 ### Internal

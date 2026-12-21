@@ -5,6 +5,13 @@ All notable changes to Umbraco.AI.Agent.UI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.5.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.UI@17.4.2...Umbraco.AI.Agent.UI@17.5.0) (2026-12-21)
+
+### feat
+
+* **agent-ui:** Style markdown tables in chat messages (#881) ([2a0095b](https://github.com/umbraco/Umbraco.AI/commit/2a0095b4f4e2d22215d2222a34f32514663212ea)), closes [#881](https://github.com/umbraco/Umbraco.AI/issues/881) [#880](https://github.com/umbraco/Umbraco.AI/issues/880)
+* **agent-ui:** Show remember and forget notes in chat when an agent saves or removes a memory (#850) ([8597ea0](https://github.com/umbraco/Umbraco.AI/commit/8597ea0ddfa5b1b60d0390eb5919ff77a61238fe)), closes [#850](https://github.com/umbraco/Umbraco.AI/issues/850)
+
 ## [17.4.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.UI@17.4.1...Umbraco.AI.Agent.UI@17.4.2) (2026-12-14)
 
 ### Internal

@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Anthropic will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.2.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Anthropic@17.1.7...Umbraco.AI.Anthropic@17.2.0) (2026-12-21)
+
+### feat
+
+* **anthropic:** Declare which file types the models can read, so PDFs fall back to text where a model can't read them (#885) ([16abc27](https://github.com/umbraco/Umbraco.AI/commit/16abc27302815c86c80e47b44e1216f5326343d7)), closes [#885](https://github.com/umbraco/Umbraco.AI/issues/885) [#883](https://github.com/umbraco/Umbraco.AI/issues/883)
+
 ## [17.1.7](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Anthropic@17.1.6...Umbraco.AI.Anthropic@17.1.7) (2026-12-14)
 
 ### fix

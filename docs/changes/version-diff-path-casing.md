@@ -41,7 +41,7 @@ was picked over a plain "upper-case every segment" rule so typed dictionaries ke
 
 ## Tasks
 
-- [ ] PascalCase property segments in `AIJsonComparer`, keep dictionary keys, and add unit
+- [x] PascalCase property segments in `AIJsonComparer`, keep dictionary keys, and add unit
   tests (nested object, `[JsonPropertyName]`, typed dictionary, untyped `JsonElement`,
   sensitive masking still applies)
 
@@ -52,6 +52,14 @@ was picked over a plain "upper-case every segment" rule so typed dictionaries ke
 
 ## Decisions
 
+- 21-12-2026: 21-12-2026: Keys inside untyped (JsonElement) settings, which is how stored connection and context settings load, get their first letter upper-cased too, since the comparer can't tell a map from an object there (change-build, task 1, agent)
+- 21-12-2026: 21-12-2026: A property with no matching serializer metadata (e.g. extension data) falls back to PascalCase (change-build, task 1, agent)
+
 ## Follow-ups
 
 ## Log
+
+PR: https://github.com/umbraco/Umbraco.AI/pull/900
+Demo site: not started (unit-level change; smoke via backoffice at the end)
+
+- Task 1: `0d3426c0a`. 6 new AIJsonComparer tests fail before (camelCase paths), pass after; full Umbraco.AI unit suite 2978/2978; reviewer PASS

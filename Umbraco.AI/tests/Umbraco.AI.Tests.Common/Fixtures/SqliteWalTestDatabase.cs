@@ -1,7 +1,9 @@
 using System.Data.Common;
+
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+
 using Umbraco.AI.Persistence;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Cache;

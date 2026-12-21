@@ -27,7 +27,7 @@ internal sealed record AITestDuplicateChildId(AITestChildKind Kind, Guid Id)
 internal static class AITestChildIdValidator
 {
     /// <summary>
-    /// Finds the first grader or variation ID used more than once. Call after missing IDs are filled in.
+    /// Finds the first grader or variation ID used more than once. Empty IDs are ignored, as they are filled in on save.
     /// </summary>
     /// <returns>The duplicate, or <c>null</c> when every ID is unique.</returns>
     public static AITestDuplicateChildId? FindDuplicate(AITest test)
@@ -49,7 +49,7 @@ internal static class AITestChildIdValidator
         var seen = new HashSet<Guid>();
         foreach (var id in ids)
         {
-            if (!seen.Add(id))
+            if (id != Guid.Empty && !seen.Add(id))
             {
                 return id;
             }

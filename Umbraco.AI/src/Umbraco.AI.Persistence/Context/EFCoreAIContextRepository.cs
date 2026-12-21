@@ -1,6 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Models;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.Context;
@@ -127,6 +129,8 @@ internal class EFCoreAIContextRepository : IAIContextRepository
 
         var savedContext = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIContextEntity>(cancellationToken);
+
             AIContextEntity? existing = await db.Contexts
                 .Include(c => c.Resources)
                 .FirstOrDefaultAsync(c => c.Id == context.Id, cancellationToken);
@@ -194,6 +198,8 @@ internal class EFCoreAIContextRepository : IAIContextRepository
 
         bool deleted = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIContextEntity>(cancellationToken);
+
             AIContextEntity? entity = await db.Contexts
                 .Include(c => c.Resources)
                 .FirstOrDefaultAsync(c => c.Id == id, cancellationToken);

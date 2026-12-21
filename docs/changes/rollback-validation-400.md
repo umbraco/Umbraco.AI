@@ -64,3 +64,7 @@ Choices made during the build that this file left open. Dated, with who decided.
 
 ## Log
 
+PR: https://github.com/umbraco/Umbraco.AI/pull/928
+
+Demo site: not started for task 1 (unit-tested controller change); live check at Finish, `git wdp-port` for the port.
+

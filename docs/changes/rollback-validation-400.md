@@ -45,7 +45,7 @@ is updated to say what the exception now means.
 
 ## Tasks
 
-- [ ] Check entity and version exist before rollback in `EntityVersionHistoryController` (404),
+- [x] Check entity and version exist before rollback in `EntityVersionHistoryController` (404),
   map `InvalidOperationException` from `RollbackAsync` to 400, update the
   `IAIVersionableEntityAdapter.RollbackAsync` doc; unit tests for 404 missing entity, 404
   missing version and 400 refused (with the reason in the detail)
@@ -60,6 +60,8 @@ is updated to say what the exception now means.
 
 Choices made during the build that this file left open. Dated, with who decided.
 
+- 21-12-2026: Entity and version existence checked in the controller via adapter GetEntityAsync and version service GetVersionAsync; docs on GetEntityAsync remarks updated to match (change-build, task 1, agent)
+
 ## Follow-ups
 
 ## Log
@@ -68,3 +70,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/928
 
 Demo site: not started for task 1 (unit-tested controller change); live check at Finish, `git wdp-port` for the port.
 
+- Task 1: `672a7ddb2`. Unit project 3008/3008 pass incl. new RollbackResultTests (404 entity, 404 version, 400 refused, 204); build 0 errors; dotnet format clean; reviewer PASS

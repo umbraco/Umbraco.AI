@@ -13,7 +13,6 @@ using Umbraco.AI.Web.Api.Management.Test.Controllers;
 using Umbraco.AI.Web.Api.Management.Test.Mapping;
 using Umbraco.AI.Web.Api.Management.Test.Models;
 using Umbraco.Cms.Core.Mapping;
-using Umbraco.Cms.Core.Scoping;
 
 using Xunit;
 
@@ -30,7 +29,7 @@ public class TestDuplicateChildIdControllersTests
     private readonly AITestFeatureCollection _features;
     private readonly IUmbracoMapper _mapper = new UmbracoMapper(
         new MapDefinitionCollection(() => new IMapDefinition[] { new TestMapDefinition() }),
-        Mock.Of<ICoreScopeProvider>(),
+        global::Umbraco.AI.Tests.Common.TestCoreScopeProvider.Create(),
         NullLogger<UmbracoMapper>.Instance);
 
     public TestDuplicateChildIdControllersTests()

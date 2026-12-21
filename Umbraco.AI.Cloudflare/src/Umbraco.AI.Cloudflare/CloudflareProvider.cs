@@ -78,6 +78,8 @@ public class CloudflareProvider : AIProviderBase<CloudflareProviderSettings>
             RetryPolicy = AIClientRetryPolicy.Default,
         };
 
+        options.AddPolicy(new CloudflareChatMessagePolicy(), PipelinePosition.PerCall);
+
         if (transport is not null)
         {
             options.Transport = transport;

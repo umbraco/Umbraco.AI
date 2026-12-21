@@ -10,6 +10,10 @@ parsing the reply.
   OpenAI-compatible endpoint. The model list is read from your account's model search, so the model
   picker is populated (Cloudflare has no `/models` route on its OpenAI-compatible API). Tool calling
   depends on the model you choose; pick one that supports function calling to use agents and Copilot.
+  Requests are reshaped to what Workers AI accepts (text content as a plain string, an empty `content` on
+  tool-call messages), so multi-step tool conversations work. Workers AI applies a small output limit when a
+  request sets no `max_tokens` (256 in practice), and reasoning models such as `gpt-oss-20b` spend part of it
+  thinking, so set **Max tokens** on the profile (for example 4096 or more) to avoid cut-off answers.
 - **Extraction capability** - Read text, number, date, time, duration and list values out of the same
   text in a single call
 - **Clairic model** - A single model (`@cf/cloudflare/clairic`) tuned for extraction

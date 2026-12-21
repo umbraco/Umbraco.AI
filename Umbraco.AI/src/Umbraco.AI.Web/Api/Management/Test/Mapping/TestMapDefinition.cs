@@ -132,7 +132,8 @@ public class TestMapDefinition : IMapDefinition
             var test = context.HasItems
                 && context.Items.TryGetValue("test", out var t)
                 ? t as AITest : null;
-            var graderConfigs = test?.Graders.ToDictionary(g => g.Id)
+            // Tests saved before grader IDs were filled in can hold the same ID more than once
+            var graderConfigs = test?.Graders.DistinctBy(g => g.Id).ToDictionary(g => g.Id)
                 ?? (context.HasItems && context.Items.TryGetValue("graderConfigs", out var cfgs)
                     ? cfgs as Dictionary<Guid, AITestGraderConfig> : null);
             var graderCollection = context.HasItems
@@ -266,7 +267,8 @@ public class TestMapDefinition : IMapDefinition
             var test = context.HasItems
                 && context.Items.TryGetValue("test", out var t)
                 ? t as AITest : null;
-            var graderConfigs = test?.Graders.ToDictionary(g => g.Id)
+            // Tests saved before grader IDs were filled in can hold the same ID more than once
+            var graderConfigs = test?.Graders.DistinctBy(g => g.Id).ToDictionary(g => g.Id)
                 ?? (context.HasItems && context.Items.TryGetValue("graderConfigs", out var cfgs)
                     ? cfgs as Dictionary<Guid, AITestGraderConfig> : null);
             var graderCollection = context.HasItems

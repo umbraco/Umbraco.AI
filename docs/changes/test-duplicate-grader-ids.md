@@ -55,8 +55,11 @@ surface as a `500`.
 - 21-12-2026: Duplicate result exposes AITestChildKind enum + Message for task 2 controllers (change-build, task 1, agent)
 - 21-12-2026: Validator ignores Guid.Empty so controllers (which run before ids are filled) do not reject several new graders with empty ids (change-build, task 2, agent)
 - 21-12-2026: DuplicateChildIdResult is internal on TestControllerBase because the duplicate type is internal; TestOperationStatusResult left unchanged (change-build, task 2, agent)
+- 21-12-2026: Folded in: TestOperationStatusResult gets 400 cases for the two new statuses, so they never fall through to the 500 default (change-build, whole-change review, agent)
 
 ## Follow-ups
+
+- Rolling back to a stored version that holds duplicate ids returns a 404 "Rollback failed" with the duplicate message, because the version history controller maps every `InvalidOperationException` to 404. Pre-existing mapping; a 400 would fit validation better.
 
 ## Log
 

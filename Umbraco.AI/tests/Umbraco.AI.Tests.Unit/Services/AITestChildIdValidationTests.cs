@@ -171,6 +171,16 @@ public class AITestChildIdValidationTests
     }
 
     [Fact]
+    public void FindDuplicate_WithSeveralEmptyIds_ReturnsNull()
+    {
+        var test = CreateTest(
+            [Grader(Guid.Empty), Grader(Guid.Empty)],
+            [Variation(Guid.Empty), Variation(Guid.Empty)]);
+
+        AITestChildIdValidator.FindDuplicate(test).ShouldBeNull();
+    }
+
+    [Fact]
     public void FindDuplicate_WithUniqueIds_ReturnsNull()
     {
         var test = CreateTest([Grader(Guid.NewGuid())], [Variation(Guid.NewGuid())]);

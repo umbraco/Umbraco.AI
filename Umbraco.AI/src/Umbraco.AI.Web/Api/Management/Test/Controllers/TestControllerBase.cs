@@ -43,6 +43,14 @@ public abstract class TestControllerBase : UmbracoAICoreManagementControllerBase
                 .WithTitle("Invalid test feature config")
                 .WithDetail("Test feature config JSON cannot be empty.")
                 .Build()),
+            TestOperationStatus.DuplicateGraderId => BadRequest(problemDetailsBuilder
+                .WithTitle("Duplicate grader ID")
+                .WithDetail("Two or more graders in the test share the same ID.")
+                .Build()),
+            TestOperationStatus.DuplicateVariationId => BadRequest(problemDetailsBuilder
+                .WithTitle("Duplicate variation ID")
+                .WithDetail("Two or more variations in the test share the same ID.")
+                .Build()),
             TestOperationStatus.Cancelled => BadRequest(problemDetailsBuilder
                 .WithTitle("Operation cancelled")
                 .WithDetail("The operation was cancelled by a notification handler.")

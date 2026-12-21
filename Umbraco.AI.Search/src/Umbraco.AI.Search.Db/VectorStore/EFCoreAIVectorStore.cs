@@ -37,11 +37,25 @@ internal class EFCoreAIVectorStore : IAIVectorStore
 
         await scope.ExecuteWithContextAsync<bool>(async db =>
         {
-            // Delete then insert, so the scope's first statement is a write. On SQLite a deferred transaction
-            // that reads first can't become a writer once another connection has committed (busy snapshot).
-            await db.VectorEntries
+            // Update first, then insert only if nothing matched, so the scope's first statement is a write.
+            // On SQLite a deferred transaction that reads first can't become a writer once another connection
+            // has committed (busy snapshot). Updating in place also keeps the row's Id and leaves concurrent
+            // upserts of the same chunk last-wins on SQL Server.
+            string vectorJson = VectorToJson(vector);
+            string? metadataJson = metadata is not null ? JsonSerializer.Serialize(metadata) : null;
+
+            int updated = await db.VectorEntries
                 .Where(e => e.IndexName == indexName && e.DocumentId == documentId && e.Culture == culture && e.ChunkIndex == chunkIndex)
-                .ExecuteDeleteAsync(cancellationToken);
+                .ExecuteUpdateAsync(
+                    setters => setters
+                        .SetProperty(e => e.Vector, vectorJson)
+                        .SetProperty(e => e.Metadata, metadataJson),
+                    cancellationToken);
+
+            if (updated > 0)
+            {
+                return true;
+            }
 
             db.VectorEntries.Add(new AIVectorEntryEntity
             {
@@ -49,8 +63,8 @@ internal class EFCoreAIVectorStore : IAIVectorStore
                 DocumentId = documentId,
                 Culture = culture,
                 ChunkIndex = chunkIndex,
-                Vector = VectorToJson(vector),
-                Metadata = metadata is not null ? JsonSerializer.Serialize(metadata) : null,
+                Vector = vectorJson,
+                Metadata = metadataJson,
             });
 
             await db.SaveChangesAsync(cancellationToken);

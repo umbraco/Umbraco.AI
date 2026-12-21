@@ -98,6 +98,8 @@ public class UmbracoAIPromptDbContext : DbContext
             entity.Property(e => e.GuardrailIds)
                 .HasMaxLength(4000);
 
+            entity.Property(e => e.AllowedUserGroupIds);
+
             entity.Property(e => e.Tags)
                 .HasMaxLength(2000);
 
@@ -108,6 +110,10 @@ public class UmbracoAIPromptDbContext : DbContext
             entity.Property(e => e.IncludeEntityContext)
                 .IsRequired()
                 .HasDefaultValue(true);
+
+            entity.Property(e => e.IncludePersonalContext)
+                .IsRequired()
+                .HasDefaultValue(false);
 
             entity.Property(e => e.DisplayMode)
                 .IsRequired()

@@ -51,7 +51,7 @@ public class AIResentTurnMergerTests
         result.Candidates.Select(m => m.MessageId).ShouldBe(["b1"]);
     }
 
-    // A stored stand-in is recognised after it has been through JSON (the result comes back as a JsonElement)
+    // A stored stand-in is recognised after it has been through JSON (the mapper reads the result back as a plain string)
     [Fact]
     public void StandInResult_ReadBackFromTheStore_IsStillReplaced()
     {

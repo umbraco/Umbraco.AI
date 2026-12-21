@@ -111,6 +111,7 @@ export type AgentResponseModel = {
     profileId?: string | null;
     guardrailIds: Array<string>;
     surfaceIds: Array<string>;
+    allowedUserGroupIds: Array<string>;
     scope?: AiAgentScopeModel | null;
     starterPrompts: Array<AiStarterPromptModel>;
     config?: StandardAgentConfigModel | OrchestratedAgentConfigModel | null;
@@ -161,6 +162,7 @@ export type CreateAgentRequestModel = {
     profileId?: string | null;
     guardrailIds?: Array<string> | null;
     surfaceIds?: Array<string> | null;
+    allowedUserGroupIds?: Array<string> | null;
     scope?: AiAgentScopeModel | null;
     starterPrompts?: Array<AiStarterPromptModel> | null;
     config?: StandardAgentConfigModel | OrchestratedAgentConfigModel | null;
@@ -181,6 +183,48 @@ export type EditableModelFieldModel = {
 export type EditableModelSchemaModel = {
     type?: string | null;
     fields: Array<EditableModelFieldModel>;
+};
+
+export type MemoryCreatedByModel = {
+    key: string;
+    name: string;
+};
+
+export type MemoryResponseModel = {
+    id: string;
+    text: string;
+    spaceType: string;
+    spaceKey: string;
+    agentId?: string | null;
+    kind: string;
+    status: string;
+    expiresAt?: string | null;
+    holdReason?: string | null;
+    createdBy?: MemoryCreatedByModel | null;
+    dateCreated: string;
+    dateModified: string;
+    canEdit: boolean;
+};
+
+export type MineAgentMemoryResponseModel = {
+    agentId: string;
+    agentName: string;
+    memoryOff: boolean;
+    memories: Array<MemoryResponseModel>;
+};
+
+export type MineMemoryResponseModel = {
+    aboutYou: Array<MemoryResponseModel>;
+    agents: Array<MineAgentMemoryResponseModel>;
+    aboutYouEnabled: boolean;
+    siteMemoryEnabled: boolean;
+    personalMemoryPolicy: string;
+};
+
+export type MoveMemoryRequestModel = {
+    spaceType: string;
+    spaceKey: string;
+    agentId?: string | null;
 };
 
 export type OrchestratedAgentConfigModel = AgentConfigModel & {
@@ -214,6 +258,8 @@ export type StandardAgentConfigModel = AgentConfigModel & {
     allowedToolIds?: Array<string> | null;
     allowedToolScopeIds?: Array<string> | null;
     outputSchema?: unknown;
+    memoryMode: string;
+    includePersonalContext: boolean;
     userGroupPermissions?: {
         [key: string]: AiAgentUserGroupPermissionsModel;
     } | null;
@@ -235,10 +281,20 @@ export type UpdateAgentRequestModel = {
     profileId?: string | null;
     guardrailIds?: Array<string> | null;
     surfaceIds?: Array<string> | null;
+    allowedUserGroupIds?: Array<string> | null;
     scope?: AiAgentScopeModel | null;
     starterPrompts?: Array<AiStarterPromptModel> | null;
     config?: StandardAgentConfigModel | OrchestratedAgentConfigModel | null;
     isActive: boolean;
+};
+
+export type UpdateMemoryRequestModel = {
+    text: string;
+    expiresAt?: string | null;
+};
+
+export type UpdateMinePreferencesRequestModel = {
+    aboutYouEnabled: boolean;
 };
 
 export type ValidationProblemDetails = {
@@ -264,16 +320,28 @@ export type GetAllAgentsData = {
         surfaceId?: string;
         isActive?: boolean;
         agentType?: string;
+        includeRestricted?: boolean;
+        onBehalfOf?: string;
     };
     url: '/umbraco/ai/management/api/v1/agents';
 };
 
 export type GetAllAgentsErrors = {
     /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
      * The resource is protected and requires an authentication token
      */
     401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
 };
+
+export type GetAllAgentsError = GetAllAgentsErrors[keyof GetAllAgentsErrors];
 
 export type GetAllAgentsResponses = {
     /**
@@ -300,6 +368,10 @@ export type CreateAgentErrors = {
      * The resource is protected and requires an authentication token
      */
     401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
     /**
      * Conflict
      */
@@ -353,15 +425,25 @@ export type GetAgentByIdOrAliasData = {
     path: {
         agentIdOrAlias: string;
     };
-    query?: never;
+    query?: {
+        onBehalfOf?: string;
+    };
     url: '/umbraco/ai/management/api/v1/agents/{agentIdOrAlias}';
 };
 
 export type GetAgentByIdOrAliasErrors = {
     /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
      * The resource is protected and requires an authentication token
      */
     401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
     /**
      * Not Found
      */
@@ -398,6 +480,10 @@ export type UpdateAgentErrors = {
      */
     401: unknown;
     /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
      * Not Found
      */
     404: ProblemDetails;
@@ -431,6 +517,10 @@ export type RunAgentErrors = {
      */
     401: unknown;
     /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
      * Not Found
      */
     404: ProblemDetails;
@@ -463,6 +553,10 @@ export type StreamAgentErrors = {
      * The resource is protected and requires an authentication token
      */
     401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
     /**
      * Not Found
      */
@@ -499,6 +593,10 @@ export type StreamAgentAGUIErrors = {
      */
     401: unknown;
     /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
      * Not Found
      */
     404: ProblemDetails;
@@ -534,6 +632,10 @@ export type SuggestStartersErrors = {
      */
     401: unknown;
     /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
      * Not Found
      */
     404: ProblemDetails;
@@ -564,6 +666,10 @@ export type GetSuggestStartersAvailabilityErrors = {
      * The resource is protected and requires an authentication token
      */
     401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
     /**
      * Not Found
      */
@@ -683,3 +789,293 @@ export type GetFileResponses = {
      */
     200: unknown;
 };
+
+export type GetMemoriesBySpaceData = {
+    body?: never;
+    path?: never;
+    query?: {
+        spaceType?: string;
+        spaceKey?: string;
+    };
+    url: '/umbraco/ai/management/api/v1/memories';
+};
+
+export type GetMemoriesBySpaceErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetMemoriesBySpaceError = GetMemoriesBySpaceErrors[keyof GetMemoriesBySpaceErrors];
+
+export type GetMemoriesBySpaceResponses = {
+    /**
+     * OK
+     */
+    200: Array<MemoryResponseModel>;
+};
+
+export type GetMemoriesBySpaceResponse = GetMemoriesBySpaceResponses[keyof GetMemoriesBySpaceResponses];
+
+export type DeleteMemoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/memories/{id}';
+};
+
+export type DeleteMemoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type DeleteMemoryError = DeleteMemoryErrors[keyof DeleteMemoryErrors];
+
+export type DeleteMemoryResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type DeleteMemoryResponse = DeleteMemoryResponses[keyof DeleteMemoryResponses];
+
+export type GetMemoryByIdData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/memories/{id}';
+};
+
+export type GetMemoryByIdErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetMemoryByIdError = GetMemoryByIdErrors[keyof GetMemoryByIdErrors];
+
+export type GetMemoryByIdResponses = {
+    /**
+     * OK
+     */
+    200: MemoryResponseModel;
+};
+
+export type GetMemoryByIdResponse = GetMemoryByIdResponses[keyof GetMemoryByIdResponses];
+
+export type UpdateMemoryData = {
+    body?: UpdateMemoryRequestModel;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/memories/{id}';
+};
+
+export type UpdateMemoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type UpdateMemoryError = UpdateMemoryErrors[keyof UpdateMemoryErrors];
+
+export type UpdateMemoryResponses = {
+    /**
+     * OK
+     */
+    200: MemoryResponseModel;
+};
+
+export type UpdateMemoryResponse = UpdateMemoryResponses[keyof UpdateMemoryResponses];
+
+export type KeepMemoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/memories/{id}/keep';
+};
+
+export type KeepMemoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type KeepMemoryError = KeepMemoryErrors[keyof KeepMemoryErrors];
+
+export type KeepMemoryResponses = {
+    /**
+     * OK
+     */
+    200: MemoryResponseModel;
+};
+
+export type KeepMemoryResponse = KeepMemoryResponses[keyof KeepMemoryResponses];
+
+export type MoveMemoryData = {
+    body?: MoveMemoryRequestModel;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/memories/{id}/move';
+};
+
+export type MoveMemoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type MoveMemoryError = MoveMemoryErrors[keyof MoveMemoryErrors];
+
+export type MoveMemoryResponses = {
+    /**
+     * OK
+     */
+    200: MemoryResponseModel;
+};
+
+export type MoveMemoryResponse = MoveMemoryResponses[keyof MoveMemoryResponses];
+
+export type RestoreMemoryData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/memories/{id}/restore';
+};
+
+export type RestoreMemoryErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type RestoreMemoryError = RestoreMemoryErrors[keyof RestoreMemoryErrors];
+
+export type RestoreMemoryResponses = {
+    /**
+     * OK
+     */
+    200: MemoryResponseModel;
+};
+
+export type RestoreMemoryResponse = RestoreMemoryResponses[keyof RestoreMemoryResponses];
+
+export type GetMineMemoriesData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/memories/mine';
+};
+
+export type GetMineMemoriesErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+};
+
+export type GetMineMemoriesResponses = {
+    /**
+     * OK
+     */
+    200: MineMemoryResponseModel;
+};
+
+export type GetMineMemoriesResponse = GetMineMemoriesResponses[keyof GetMineMemoriesResponses];
+
+export type UpdateMinePreferencesData = {
+    body?: UpdateMinePreferencesRequestModel;
+    path?: never;
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/memories/mine/preferences';
+};
+
+export type UpdateMinePreferencesErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+};
+
+export type UpdateMinePreferencesError = UpdateMinePreferencesErrors[keyof UpdateMinePreferencesErrors];
+
+export type UpdateMinePreferencesResponses = {
+    /**
+     * No Content
+     */
+    204: void;
+};
+
+export type UpdateMinePreferencesResponse = UpdateMinePreferencesResponses[keyof UpdateMinePreferencesResponses];

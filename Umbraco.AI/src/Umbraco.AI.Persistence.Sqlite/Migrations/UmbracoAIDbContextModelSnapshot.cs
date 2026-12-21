@@ -634,6 +634,106 @@ namespace Umbraco.AI.Persistence.Sqlite.Migrations
                     b.ToTable("umbracoAIGuardrailRule", (string)null);
                 });
 
+            modelBuilder.Entity("Umbraco.AI.Persistence.MediaText.AIMediaTextEntity", b =>
+                {
+                    b.Property<Guid>("MediaKey")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("CharacterCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<DateTime>("ExtractedUtc")
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("ExtractorVersion")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("MediaType")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int?>("PageCount")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<long?>("SourceBytes")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("SourcePath")
+                        .IsRequired()
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("Status")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Text")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("MediaKey");
+
+                    b.ToTable("umbracoAIMediaText", (string)null);
+                });
+
+            modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", b =>
+                {
+                    b.Property<Guid>("UserKey")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ContextIds")
+                        .IsRequired()
+                        .HasMaxLength(4000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<DateTime>("DateModified")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("UserKey");
+
+                    b.ToTable("umbracoAIPersonalContext", (string)null);
+                });
+
+            modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextResourceEntity", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Description")
+                        .HasMaxLength(1000)
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("InjectionMode")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("ResourceTypeId")
+                        .IsRequired()
+                        .HasMaxLength(255)
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Settings")
+                        .IsRequired()
+                        .HasColumnType("TEXT");
+
+                    b.Property<int>("SortOrder")
+                        .HasColumnType("INTEGER");
+
+                    b.Property<Guid>("UserKey")
+                        .HasColumnType("TEXT");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserKey", "SortOrder");
+
+                    b.ToTable("umbracoAIPersonalContextResource", (string)null);
+                });
+
             modelBuilder.Entity("Umbraco.AI.Persistence.Profiles.AIProfileEntity", b =>
                 {
                     b.Property<Guid>("Id")
@@ -1021,6 +1121,17 @@ namespace Umbraco.AI.Persistence.Sqlite.Migrations
                     b.Navigation("Guardrail");
                 });
 
+            modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextResourceEntity", b =>
+                {
+                    b.HasOne("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", "PersonalContext")
+                        .WithMany("Resources")
+                        .HasForeignKey("UserKey")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("PersonalContext");
+                });
+
             modelBuilder.Entity("Umbraco.AI.Persistence.Profiles.AIProfileEntity", b =>
                 {
                     b.HasOne("Umbraco.AI.Persistence.Connections.AIConnectionEntity", null)
@@ -1038,6 +1149,11 @@ namespace Umbraco.AI.Persistence.Sqlite.Migrations
             modelBuilder.Entity("Umbraco.AI.Persistence.Guardrails.AIGuardrailEntity", b =>
                 {
                     b.Navigation("Rules");
+                });
+
+            modelBuilder.Entity("Umbraco.AI.Persistence.PersonalContext.AIPersonalContextEntity", b =>
+                {
+                    b.Navigation("Resources");
                 });
 #pragma warning restore 612, 618
         }

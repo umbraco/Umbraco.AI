@@ -59,6 +59,11 @@ public class PromptResponseModel
     public IEnumerable<string> Tags { get; set; } = [];
 
     /// <summary>
+    /// Keys of the user groups allowed to use this prompt. Empty means everyone.
+    /// </summary>
+    public IEnumerable<Guid> AllowedUserGroupIds { get; set; } = [];
+
+    /// <summary>
     /// Whether the prompt is active.
     /// </summary>
     public bool IsActive { get; set; }
@@ -78,6 +83,11 @@ public class PromptResponseModel
     /// Whether to include the full entity context as a system message during prompt execution.
     /// </summary>
     public bool IncludeEntityContext { get; set; }
+
+    /// <summary>
+    /// Whether the signed-in user's personal context is added to this prompt's runs.
+    /// </summary>
+    public bool IncludePersonalContext { get; set; }
 
     /// <summary>
     /// The number of result options the AI should generate.

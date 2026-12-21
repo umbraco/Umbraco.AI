@@ -52,3 +52,6 @@ export type {
     UaiSerializedEntity,
     UaiSerializedProperty,
 } from "./types.js";
+
+export { readDocumentCultures } from "./existing-cultures.js";
+export type { UaiDocumentCultureInfo, UaiWorkspaceVariantLike } from "./existing-cultures.js";

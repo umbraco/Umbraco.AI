@@ -5,6 +5,7 @@ using Umbraco.AI.Tests.Unit.Api.Management;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.Routing;
+using Umbraco.Cms.Core.Services.Navigation;
 
 using CmsConstants = Umbraco.Cms.Core.Constants;
 
@@ -102,7 +103,9 @@ public class PropertyValueFormatterPickerTests : IDisposable
         public object? GetService(Type serviceType)
             => serviceType == typeof(IPublishedUrlProvider)
                 ? urlProvider
-                : ((Mock)Activator.CreateInstance(typeof(Mock<>).MakeGenericType(serviceType))!).Object;
+                : serviceType == typeof(IDocumentNavigationQueryService)
+                    ? CultureVariantContentTestSupport.BuildRootNavigation()
+                    : ((Mock)Activator.CreateInstance(typeof(Mock<>).MakeGenericType(serviceType))!).Object;
     }
 
     private static IPublishedContentType BuildContentType(string alias, PublishedItemType itemType)

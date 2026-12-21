@@ -1,11 +1,19 @@
+using Microsoft.Extensions.AI;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using Umbraco.AI.Automate.Helpers;
+using Umbraco.AI.Automate.Media;
 using Umbraco.AI.Core.Decision;
+using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Settings;
 using Umbraco.Automate.Core.Actions;
+using Umbraco.Automate.Core.Security;
+using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Services;
 
 #pragma warning disable UMBRACOAI_DECISION // Decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Automate.Actions;
 
@@ -19,22 +27,54 @@ namespace Umbraco.AI.Automate.Actions;
     Icon = "icon-list")]
 public sealed class AskChoiceDecisionAction : ActionBase<AskChoiceDecisionSettings, AskChoiceDecisionOutput>
 {
+    private const string QuestionId = "question";
+
     private readonly IAIDecisionService _decisionService;
     private readonly IAIExperimentalFeatures _experimentalFeatures;
+    private readonly AIMediaAttachmentResolver _imageResolver;
     private readonly ILogger<AskChoiceDecisionAction> _logger;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="AskChoiceDecisionAction"/> class.
     /// </summary>
+    [Obsolete("Use the constructor that accepts an IMediaService, IAIUmbracoMediaResolver and IAutomationActionAuthorizer so images can be sent. Will be removed in v21.")]
     public AskChoiceDecisionAction(
         ActionInfrastructure infrastructure,
         IAIDecisionService decisionService,
         IAIExperimentalFeatures experimentalFeatures,
         ILogger<AskChoiceDecisionAction> logger)
+        : this(
+            infrastructure,
+            decisionService,
+            experimentalFeatures,
+            StaticServiceProvider.Instance.GetRequiredService<IMediaService>(),
+            StaticServiceProvider.Instance.GetRequiredService<IAIUmbracoMediaResolver>(),
+            StaticServiceProvider.Instance.GetRequiredService<IAutomationActionAuthorizer>(),
+            logger)
+    {
+    }
+
+    /// <summary>
+    /// Initializes a new instance of the <see cref="AskChoiceDecisionAction"/> class.
+    /// </summary>
+    /// <remarks>
+    /// Marked as the activation constructor so <c>ActivatorUtilities</c> doesn't find the
+    /// obsolete overload ambiguous.
+    /// </remarks>
+    [ActivatorUtilitiesConstructor]
+    public AskChoiceDecisionAction(
+        ActionInfrastructure infrastructure,
+        IAIDecisionService decisionService,
+        IAIExperimentalFeatures experimentalFeatures,
+        IMediaService mediaService,
+        IAIUmbracoMediaResolver mediaResolver,
+        IAutomationActionAuthorizer authorizer,
+        ILogger<AskChoiceDecisionAction> logger)
         : base(infrastructure)
     {
         _decisionService = decisionService;
         _experimentalFeatures = experimentalFeatures;
+        _imageResolver = new AIMediaAttachmentResolver(mediaService, mediaResolver, authorizer);
         _logger = logger;
     }
 
@@ -53,21 +93,25 @@ public sealed class AskChoiceDecisionAction : ActionBase<AskChoiceDecisionSettin
 
         var settings = context.GetSettings<AskChoiceDecisionSettings>();
 
+        // Images resolve before any provider call, so a bad reference fails the step up front.
+        var (images, imageFailure) = await _imageResolver.ResolveAsync(settings.Images, imagesOnly: true, cancellationToken);
+        if (imageFailure is not null)
+        {
+            return imageFailure;
+        }
+
         _logger.LogInformation(
             "Automation {AutomationId} / Run {RunId}: Asking pick-one decision",
             context.AutomationId, context.RunId);
 
         try
         {
-            var options = MapOptions(settings.Options);
+            var question = new ChoiceDecisionQuestion(
+                QuestionId,
+                DecisionActionMapping.ToCandidates(settings.Options),
+                settings.Instructions);
 
-            var question = new AIChoiceDecisionQuestion
-            {
-                Instructions = settings.Instructions,
-                Options = options,
-            };
-
-            var response = await _decisionService.AskAsync(
+            var response = await _decisionService.GetDecisionAsync(
                 configure: b =>
                 {
                     b.WithAlias("automate-ask-choice-decision");
@@ -77,19 +121,23 @@ public sealed class AskChoiceDecisionAction : ActionBase<AskChoiceDecisionSettin
                         b.WithProfile(settings.ProfileId.Value);
                     }
                 },
-                question: question,
-                state: settings.Context,
+                request: new DecisionRequest([question]) { State = DecisionActionMapping.ToState(settings.Context), Contents = [.. images] },
                 cancellationToken: cancellationToken);
 
-            return Success(new AskChoiceDecisionOutput
+            return response.GetAnswer(QuestionId) switch
             {
-                Choice = response.Answer.Choice,
-                Confidence = response.Answer.Confidence,
-            });
+                ChoiceDecisionAnswer answer => Success(new AskChoiceDecisionOutput
+                {
+                    Choice = answer.SelectedCandidateId,
+                    Confidence = AIDecisionAnswerProperties.ReadConfidence(answer),
+                }),
+                UnansweredDecisionAnswer unanswered => DecisionActionMapping.UnansweredFailure(settings.Instructions, unanswered),
+                _ => throw new InvalidOperationException("The AI provider did not answer the question."),
+            };
         }
         catch (ArgumentException ex)
         {
-            // Thrown by Core's ValidatingDecisionClient (e.g. fewer than 2 options).
+            // Thrown by Core's validation or M.E.AI's question types (e.g. fewer than 2 options).
             return ActionResult.Failed(ex, StepRunErrorCategory.Validation);
         }
         catch (InvalidOperationException ex)
@@ -109,34 +157,5 @@ public sealed class AskChoiceDecisionAction : ActionBase<AskChoiceDecisionSettin
                 context.AutomationId, context.RunId);
             return ActionResult.Failed(ex, StepErrorCategoryMapping.FromException(ex));
         }
-    }
-
-    /// <summary>
-    /// Maps <see cref="AskChoiceDecisionSettings.Options"/>'s key/value rows into
-    /// <see cref="AIDecisionOption"/> entries, in order, trimming each key and value. A blank
-    /// value maps to no description. This only maps the shape — entry count, blank-key, and
-    /// duplicate-key checks all happen downstream, in Core's Decision validator, when the
-    /// resulting question reaches <see cref="IAIDecisionService"/>. Null-safe on purpose: a saved
-    /// settings blob can contain a null list entry or a null <c>Key</c>/<c>Value</c> (e.g. hand-edited
-    /// JSON, or a row cleared through the property editor), so this maps those to an empty key
-    /// rather than throwing — an empty/blank key is then rejected downstream as a validation
-    /// error instead of surfacing as an unhandled exception.
-    /// </summary>
-    private static IReadOnlyList<AIDecisionOption> MapOptions(IReadOnlyList<AskChoiceDecisionOption>? options)
-    {
-        if (options is null || options.Count == 0)
-        {
-            return [];
-        }
-
-        var mapped = new List<AIDecisionOption>(options.Count);
-        foreach (var option in options)
-        {
-            var key = option?.Key?.Trim() ?? string.Empty;
-            var value = option?.Value?.Trim();
-            mapped.Add(new AIDecisionOption(key, string.IsNullOrEmpty(value) ? null : value));
-        }
-
-        return mapped;
     }
 }

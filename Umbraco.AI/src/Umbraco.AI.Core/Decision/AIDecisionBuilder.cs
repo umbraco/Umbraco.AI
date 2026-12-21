@@ -1,6 +1,9 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Utilities;
+
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Core.Decision;
 
@@ -10,9 +13,7 @@ namespace Umbraco.AI.Core.Decision;
 /// </summary>
 /// <remarks>
 /// Mirrors <c>AISpeechToTextBuilder</c>, trimmed to what <see cref="ScopedInlineDecisionClient"/> and the
-/// executing/executed notifications need today. No guardrail configuration — <c>SPEC.md</c> does not
-/// call for it on the Decision capability. T8 (<c>AIDecisionService</c>) is expected to add whatever
-/// further configuration surface it needs on top of this rather than replace it.
+/// executing/executed notifications need. No guardrail configuration.
 /// </remarks>
 [Experimental(AIDecisionDiagnostics.DiagnosticId)]
 public sealed class AIDecisionBuilder
@@ -28,7 +29,7 @@ public sealed class AIDecisionBuilder
     private IEnumerable<AIRequestContextItem>? _contextItems;
     private bool _isPassThrough;
     private Guid? _id;
-    private AIDecisionOptions? _options;
+    private DecisionOptions? _options;
 
     /// <summary>
     /// Sets the alias for the inline decision. Required for auditing and telemetry.
@@ -98,12 +99,9 @@ public sealed class AIDecisionBuilder
     /// <summary>
     /// Sets per-call options (e.g. a model override) for the inline decision.
     /// </summary>
-    /// <remarks>
-    /// Added by <c>AIDecisionService</c> (T8) on top of T7's original surface — see the class remarks.
-    /// </remarks>
     /// <param name="options">The per-call decision options.</param>
     /// <returns>The builder for chaining.</returns>
-    public AIDecisionBuilder WithDecisionOptions(AIDecisionOptions options)
+    public AIDecisionBuilder WithDecisionOptions(DecisionOptions options)
     {
         _options = options;
         return this;
@@ -167,7 +165,7 @@ public sealed class AIDecisionBuilder
     /// <summary>
     /// Gets the per-call options configured on this builder, if any.
     /// </summary>
-    internal AIDecisionOptions? Options => _options;
+    internal DecisionOptions? Options => _options;
 
     /// <summary>
     /// Validates the builder configuration.

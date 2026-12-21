@@ -1,5 +1,7 @@
 using System.Text.Json;
 
+using Microsoft.Extensions.Options;
+
 using Moq;
 
 using Shouldly;
@@ -9,6 +11,7 @@ using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Actions;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.ContentEditing;
 using Umbraco.Cms.Core.PropertyEditors;
@@ -25,6 +28,8 @@ public class UpdateUmbracoContentToolTests
     private readonly Mock<IUmbracoWriteAuthorizer> _authorizerMock;
     private readonly Mock<ITemplateService> _templateServiceMock;
     private readonly Mock<IAIPropertyValueDispatcher> _dispatcherMock;
+    private readonly Mock<ILanguageService> _languageServiceMock = new();
+    private readonly ContentSettings _contentSettings = new();
     private readonly IAITool _tool;
 
     public UpdateUmbracoContentToolTests()
@@ -36,7 +41,7 @@ public class UpdateUmbracoContentToolTests
         _dispatcherMock
             .Setup(x => x.DispatchAsync(It.IsAny<AIPropertyValueDispatchRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(AIPropertyValueDispatchResult.Ok(null));
-        _tool = new UpdateUmbracoContentTool(_contentEditingServiceMock.Object, _authorizerMock.Object, new PropertyEditorCollection(new DataEditorCollection(() => [])), Mock.Of<IJsonSerializer>(), _templateServiceMock.Object, _dispatcherMock.Object);
+        _tool = new UpdateUmbracoContentTool(_contentEditingServiceMock.Object, _authorizerMock.Object, new PropertyEditorCollection(new DataEditorCollection(() => [])), Mock.Of<IJsonSerializer>(), _templateServiceMock.Object, _dispatcherMock.Object, _languageServiceMock.Object, Mock.Of<IOptionsMonitor<ContentSettings>>(m => m.CurrentValue == _contentSettings));
     }
 
     private static Mock<IContent> CreateContentMock(Guid key, string name, string contentTypeAlias, IEnumerable<IProperty>? properties = null)
@@ -56,6 +61,43 @@ public class UpdateUmbracoContentToolTests
         contentMock.Setup(x => x.Properties).Returns(new PropertyCollection(properties ?? []));
         return contentMock;
     }
+
+    private static Mock<IContent> CreateVariantContentMock(Guid key, string name, params string[] cultures)
+    {
+        var contentMock = CreateContentMock(key, name, "blogPost");
+        Mock.Get(contentMock.Object.ContentType).Setup(x => x.Variations).Returns(ContentVariation.Culture);
+        contentMock.Setup(x => x.AvailableCultures).Returns(cultures);
+        foreach (var culture in cultures)
+        {
+            contentMock.Setup(x => x.GetCultureName(culture)).Returns($"{name} ({culture})");
+        }
+
+        return contentMock;
+    }
+
+    private static ILanguage CreateLanguage(string isoCode)
+    {
+        var language = new Mock<ILanguage>();
+        language.Setup(x => x.IsoCode).Returns(isoCode);
+        return language.Object;
+    }
+
+    private void SetupUser(Guid key, Guid userKey, params string[] deniedCultures)
+    {
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
+            .ReturnsAsync((string a, Guid? k, IEnumerable<string>? c) => deniedCultures.Contains(c!.Single())
+                ? UmbracoWriteAuthorizationResult.Denied($"no access to {c!.Single()}")
+                : UmbracoWriteAuthorizationResult.Allowed(userKey));
+    }
+
+    private void SetupLanguages(params string[] isoCodes)
+        => _languageServiceMock
+            .Setup(x => x.GetAllAsync())
+            .ReturnsAsync(isoCodes.Select(CreateLanguage).ToArray());
 
     private static Mock<IProperty> CreatePropertyMock(string alias, object? value, bool variesByCulture = false, bool variesBySegment = false)
     {
@@ -178,9 +220,12 @@ public class UpdateUmbracoContentToolTests
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
         _contentEditingServiceMock
             .Setup(x => x.GetAsync(key))
-            .ReturnsAsync(CreateContentMock(key, "Existing Name", "blogPost").Object);
+            .ReturnsAsync(CreateVariantContentMock(key, "Existing Name", "en-US").Object);
 
         var updatedContentMock = CreateContentMock(key, "New Name", "blogPost");
 
@@ -202,6 +247,105 @@ public class UpdateUmbracoContentToolTests
         capturedModel!.Variants.Single().Name.ShouldBe("New Name");
         capturedModel.Variants.Single().Culture.ShouldBe("en-US");
         capturedModel.Properties.Single().Alias.ShouldBe("summary");
+    }
+
+    private void SetupSharedPropertyPage(Guid key, Guid userKey, string defaultIso, params string[] deniedCultures)
+    {
+        SetupUser(key, userKey, deniedCultures);
+        _languageServiceMock.Setup(x => x.GetDefaultIsoCodeAsync()).ReturnsAsync(defaultIso);
+        var contentMock = CreateVariantContentMock(key, "Home", "en-US", "da-DK");
+        contentMock.Setup(x => x.Properties).Returns(new PropertyCollection(
+        [
+            CreatePropertyMock("sharedText", "old").Object,
+            CreatePropertyMock("variantText", "old", variesByCulture: true).Object,
+        ]));
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(contentMock.Object);
+    }
+
+    private void SetupUpdateCapture(Guid key, Guid userKey, out Func<ContentUpdateModel?> captured)
+    {
+        ContentUpdateModel? model = null;
+        _contentEditingServiceMock
+            .Setup(x => x.UpdateAsync(key, It.IsAny<ContentUpdateModel>(), userKey))
+            .Callback<Guid, ContentUpdateModel, Guid>((_, m, _) => model = m)
+            .ReturnsAsync(Attempt<ContentUpdateResult, ContentEditingOperationStatus>.Succeed(
+                ContentEditingOperationStatus.Success, new ContentUpdateResult { Content = CreateContentMock(key, "Home", "blogPost").Object }));
+        captured = () => model;
+    }
+
+    private static Dictionary<string, JsonElement> Values(params string[] aliases)
+        => aliases.ToDictionary(a => a, _ => JsonDocument.Parse("\"new\"").RootElement);
+
+    [Fact]
+    public async Task ExecuteAsync_SharedPropertyWithoutDefaultLanguageAccess_IsRefusedAndNothingSaved()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupSharedPropertyPage(key, userKey, "en-US", deniedCultures: "en-US");
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, Values("sharedText"), "da-DK"), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<UpdateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldStartWith("Shared properties can only be edited in the default language", Case.Sensitive);
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SharedPropertyWithSettingOn_IsAllowed()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        _contentSettings.AllowEditInvariantFromNonDefault = true;
+        SetupSharedPropertyPage(key, userKey, "en-US", deniedCultures: "en-US");
+        SetupUpdateCapture(key, userKey, out _);
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, Values("sharedText"), "da-DK"), CancellationToken.None);
+
+        result.ShouldBeOfType<UpdateUmbracoContentResult>().Success.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SharedPropertyWithDefaultLanguageAccess_IsAllowed()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupSharedPropertyPage(key, userKey, "en-US");
+        SetupUpdateCapture(key, userKey, out _);
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, Values("sharedText"), "da-DK"), CancellationToken.None);
+
+        result.ShouldBeOfType<UpdateUmbracoContentResult>().Success.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CultureVariantPropertyWithoutDefaultLanguageAccess_IsAllowed()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupSharedPropertyPage(key, userKey, "en-US", deniedCultures: "en-US");
+        SetupUpdateCapture(key, userKey, out _);
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, Values("variantText"), "da-DK"), CancellationToken.None);
+
+        result.ShouldBeOfType<UpdateUmbracoContentResult>().Success.ShouldBeTrue();
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_SharedAndVariantProperties_SendsSharedWithNoCultureAndVariantWithCulture()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupSharedPropertyPage(key, userKey, "en-US");
+        SetupUpdateCapture(key, userKey, out var captured);
+
+        await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, Values("sharedText", "variantText"), "da-DK"), CancellationToken.None);
+
+        var properties = captured()!.Properties.ToList();
+        properties.Single(p => p.Alias == "sharedText").Culture.ShouldBeNull();
+        properties.Single(p => p.Alias == "sharedText").Segment.ShouldBeNull();
+        properties.Single(p => p.Alias == "variantText").Culture.ShouldBe("da-DK");
     }
 
     [Fact]
@@ -439,9 +583,13 @@ public class UpdateUmbracoContentToolTests
         _authorizerMock
             .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
             .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Any())))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(userKey));
         var existingMock = CreateContentMock(key, "English name", "blogPost");
         Mock.Get(existingMock.Object.ContentType).Setup(x => x.Variations).Returns(ContentVariation.Culture);
         existingMock.Setup(x => x.GetCultureName("da-DK")).Returns("Dansk navn");
+        existingMock.Setup(x => x.AvailableCultures).Returns(["da-DK"]);
         _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(existingMock.Object);
 
         ContentUpdateModel? capturedModel = null;
@@ -526,5 +674,174 @@ public class UpdateUmbracoContentToolTests
 
         description.ShouldNotBeNullOrWhiteSpace();
         description.ShouldContain("draft");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_UserMayNotEditTheCulture_RefusesWithoutSaving()
+    {
+        var key = Guid.NewGuid();
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, null))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Allowed(Guid.NewGuid()));
+        _authorizerMock
+            .Setup(x => x.AuthorizeContentAsync(ActionUpdate.ActionLetter, key, It.Is<IEnumerable<string>>(c => c != null && c.Single() == "sv-SE")))
+            .ReturnsAsync(UmbracoWriteAuthorizationResult.Denied("no access to sv-SE"));
+        var existingMock = CreateContentMock(key, "Hem", "homePage");
+        Mock.Get(existingMock.Object.ContentType).Setup(x => x.Variations).Returns(ContentVariation.Culture);
+        existingMock.Setup(x => x.AvailableCultures).Returns(["sv-SE"]);
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(existingMock.Object);
+
+        // Culture left out: resolved from the item's only culture, then checked.
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, "Nytt namn", null), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<UpdateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldBe("no access to sv-SE");
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CultureTheItemLacks_RefusesAndListsItsCulturesAndTheOnesThatCanBeAdded()
+    {
+        var key = Guid.NewGuid();
+        SetupUser(key, Guid.NewGuid(), "fr-FR");
+        SetupLanguages("sv-SE", "en-US", "da-DK", "fr-FR");
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(CreateVariantContentMock(key, "Hem", "sv-SE").Object);
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, null, "en-US"), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<UpdateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldContain("Its cultures: sv-SE.", Case.Sensitive);
+        typed.Message.ShouldContain("Cultures you may add: en-US, da-DK.", Case.Sensitive);
+        typed.Message.ShouldNotContain("fr-FR");
+        typed.Message.ShouldContain("update_umbraco_content with both Culture and Name");
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CultureWithDifferentCasing_UsesTheItemsOwnSpelling()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupUser(key, userKey);
+        SetupLanguages("sv-SE");
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(CreateVariantContentMock(key, "Hem", "sv-SE").Object);
+        ContentUpdateModel? model = null;
+        _contentEditingServiceMock
+            .Setup(x => x.UpdateAsync(key, It.IsAny<ContentUpdateModel>(), userKey))
+            .Callback<Guid, ContentUpdateModel, Guid>((_, m, _) => model = m)
+            .ReturnsAsync(Attempt<ContentUpdateResult, ContentEditingOperationStatus>.Succeed(
+                ContentEditingOperationStatus.Success, new ContentUpdateResult { Content = CreateContentMock(key, "x", "blogPost").Object }));
+
+        await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, null, "SV-se"), CancellationToken.None);
+
+        model.ShouldNotBeNull();
+        model!.Variants.Single().Culture.ShouldBe("sv-SE");
+        model.Variants.Single().Name.ShouldBe("Hem (sv-SE)");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_NewCultureWithName_CreatesTheVariantWithThatNameOnly()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        SetupUser(key, userKey);
+        SetupLanguages("sv-SE", "en-US");
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(CreateVariantContentMock(key, "Hem", "sv-SE").Object);
+        ContentUpdateModel? model = null;
+        _contentEditingServiceMock
+            .Setup(x => x.UpdateAsync(key, It.IsAny<ContentUpdateModel>(), userKey))
+            .Callback<Guid, ContentUpdateModel, Guid>((_, m, _) => model = m)
+            .ReturnsAsync(Attempt<ContentUpdateResult, ContentEditingOperationStatus>.Succeed(
+                ContentEditingOperationStatus.Success, new ContentUpdateResult { Content = CreateContentMock(key, "x", "blogPost").Object }));
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, "Home", null, "en-us"), CancellationToken.None);
+
+        result.ShouldBeOfType<UpdateUmbracoContentResult>().Success.ShouldBeTrue();
+        model.ShouldNotBeNull();
+        var variant = model!.Variants.Single();
+        variant.Culture.ShouldBe("en-US");
+        variant.Name.ShouldBe("Home");
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_NewCultureWithoutName_IsRefusedInsteadOfBorrowingAnotherName()
+    {
+        var key = Guid.NewGuid();
+        SetupUser(key, Guid.NewGuid());
+        SetupLanguages("sv-SE", "en-US");
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(CreateVariantContentMock(key, "Hem", "sv-SE").Object);
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, null, null, "en-US"), CancellationToken.None);
+
+        result.ShouldBeOfType<UpdateUmbracoContentResult>().Success.ShouldBeFalse();
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_NewCultureThatIsNotAConfiguredLanguage_IsRefusedEvenWithName()
+    {
+        var key = Guid.NewGuid();
+        SetupUser(key, Guid.NewGuid());
+        SetupLanguages("sv-SE", "en-US");
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(CreateVariantContentMock(key, "Hem", "sv-SE").Object);
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, "Maison", null, "fr-FR"), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<UpdateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldContain("Cultures you may add: en-US.", Case.Sensitive);
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_NewCultureTheUserMayNotEdit_IsRefusedEvenWithName()
+    {
+        var key = Guid.NewGuid();
+        SetupUser(key, Guid.NewGuid(), "en-US");
+        SetupLanguages("sv-SE", "en-US");
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(CreateVariantContentMock(key, "Hem", "sv-SE").Object);
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, "Home", null, "en-US"), CancellationToken.None);
+
+        var typed = result.ShouldBeOfType<UpdateUmbracoContentResult>();
+        typed.Success.ShouldBeFalse();
+        typed.Message.ShouldContain("You may not add any other cultures.");
+        _contentEditingServiceMock.Verify(
+            x => x.UpdateAsync(It.IsAny<Guid>(), It.IsAny<ContentUpdateModel>(), It.IsAny<Guid>()),
+            Times.Never);
+    }
+
+    [Fact]
+    public async Task ExecuteAsync_CultureOnInvariantContent_IsIgnoredAndNeverReachesTheLanguageCheck()
+    {
+        var key = Guid.NewGuid();
+        var userKey = Guid.NewGuid();
+        // The user may not edit sv-SE; an invariant item must not be refused for it.
+        SetupUser(key, userKey, "sv-SE");
+        _contentEditingServiceMock.Setup(x => x.GetAsync(key)).ReturnsAsync(CreateContentMock(key, "Plain", "blogPost").Object);
+        ContentUpdateModel? model = null;
+        _contentEditingServiceMock
+            .Setup(x => x.UpdateAsync(key, It.IsAny<ContentUpdateModel>(), userKey))
+            .Callback<Guid, ContentUpdateModel, Guid>((_, m, _) => model = m)
+            .ReturnsAsync(Attempt<ContentUpdateResult, ContentEditingOperationStatus>.Succeed(
+                ContentEditingOperationStatus.Success, new ContentUpdateResult { Content = CreateContentMock(key, "x", "blogPost").Object }));
+
+        var result = await _tool.ExecuteAsync(new UpdateUmbracoContentArgs(key, "Renamed", null, "sv-SE"), CancellationToken.None);
+
+        result.ShouldBeOfType<UpdateUmbracoContentResult>().Success.ShouldBeTrue();
+        model!.Variants.Single().Culture.ShouldBeNull();
+        _authorizerMock.Verify(
+            x => x.AuthorizeContentAsync(It.IsAny<string>(), It.IsAny<Guid?>(), It.Is<IEnumerable<string>>(c => c != null && c.Any())),
+            Times.Never);
     }
 }

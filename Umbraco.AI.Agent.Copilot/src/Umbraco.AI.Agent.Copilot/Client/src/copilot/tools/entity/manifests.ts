@@ -2,7 +2,7 @@ import type { ManifestUaiAgentToolRenderer, ManifestUaiAgentFrontendTool } from 
 
 const PATH_DESCRIPTION =
     "Path identifying the leaf to operate on. An array alternating property aliases (strings) and " +
-    "block selectors (objects of shape { blockKey: \"<guid>\" }). Even-index entries are property " +
+    'block selectors (objects of shape { blockKey: "<guid>" }). Even-index entries are property ' +
     "aliases; odd-index entries are block selectors. Examples: " +
     "['contentBlocks'] (the contentBlocks property at the root), " +
     "['contentBlocks', { blockKey: 'X' }, 'innerBlocks'] (the innerBlocks property of the block 'X' " +
@@ -14,7 +14,7 @@ const VARIANT_PARAMS = {
         description:
             "Optional. Leave empty to edit the language the user is currently viewing, which is almost " +
             "always what they want. Only set it when the user explicitly asks to change a different " +
-            "language, using that language's culture code.",
+            "language, using a culture code the page already has (as listed in the editing context's cultures).",
     },
     segment: {
         type: "string",

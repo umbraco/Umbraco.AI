@@ -5,6 +5,8 @@ using Umbraco.AI.Core.Analytics;
 using Umbraco.AI.Core.Analytics.Usage;
 using Umbraco.AI.Core.Chat;
 using Umbraco.AI.Core.Guardrails;
+using Umbraco.AI.Core.PersonalContext;
+using Umbraco.AI.Core.UserData;
 using Umbraco.AI.Core.Guardrails.Evaluators;
 using Umbraco.AI.Core.Guardrails.Middleware;
 using Umbraco.AI.Core.Guardrails.Resolvers;
@@ -82,6 +84,12 @@ public static partial class UmbracoBuilderExtensions
         // Bind AIMediaOptions from "Umbraco:AI:Media" section
         services.Configure<AIMediaOptions>(config.GetSection("Umbraco:AI:Media"));
 
+        // Bind AIMediaTextOptions from "Umbraco:AI:MediaText" section
+        services.Configure<AIMediaTextOptions>(config.GetSection("Umbraco:AI:MediaText"));
+
+        // Bind AIContextOptions from "Umbraco:AI:Contexts" section
+        services.Configure<AIContextOptions>(config.GetSection("Umbraco:AI:Contexts"));
+
         // Bind AIUsageTelemetryOptions from "Umbraco:AI:Telemetry" section
         services.Configure<AIUsageTelemetryOptions>(config.GetSection("Umbraco:AI:Telemetry"));
 
@@ -98,6 +106,7 @@ public static partial class UmbracoBuilderExtensions
 
         // Security infrastructure
         services.AddSingleton<IAISensitiveFieldProtector, AISensitiveFieldProtector>();
+        services.AddSingleton<IAIPermissionService, AIPermissionService>();
 
         // Provider infrastructure
         services.AddSingleton<IAICapabilityFactory, AICapabilityFactory>();
@@ -115,6 +124,7 @@ public static partial class UmbracoBuilderExtensions
         // File processing handlers (extensible - add custom handlers via AIFileProcessingHandlers())
         builder.AIFileProcessingHandlers()
             .Append<OpenXmlFileProcessingHandler>()
+            .Append<PdfFileProcessingHandler>()
             .Append<PlainTextFileProcessingHandler>()
             .Append<AudioTranscriptionFileProcessingHandler>();
 
@@ -213,8 +223,10 @@ public static partial class UmbracoBuilderExtensions
         builder.AddNotificationAsyncHandler<AIProfileDeletingNotification, AIProfileDeletingNotificationHandler>();
 
         // Settings
+        builder.AISettingsProviders();
         services.AddSingleton<IAISettingsRepository, InMemoryAISettingsRepository>();
         services.AddSingleton<IAISettingsService, AISettingsService>();
+        builder.CacheRefreshers().Add<AISettingsCacheRefresher>();
 
         // Unified versioning service
         services.Configure<AIVersionCleanupPolicy>(config.GetSection("Umbraco:AI:VersionCleanupPolicy"));
@@ -256,6 +268,12 @@ public static partial class UmbracoBuilderExtensions
         services.AddSingleton<IAIImageGenerationService, AIImageGenerationService>();
         services.AddSingleton<IAIDecisionService, AIDecisionService>();
         services.AddSingleton<IAIExtractionService, AIExtractionService>();
+
+        // Media file text (read once, stored, cleaned up when the media item is deleted)
+        services.AddSingleton<AIMediaTextService>();
+        services.AddSingleton<IAIMediaTextService>(sp => sp.GetRequiredService<AIMediaTextService>());
+        services.AddSingleton<IAIMediaTextCleanup>(sp => sp.GetRequiredService<AIMediaTextService>());
+        builder.AddNotificationAsyncHandler<MediaDeletedNotification, AIMediaTextDeletedHandler>();
         // TODO: services.AddSingleton<IAIToolService, AIToolService>();
 
         // Context resource type infrastructure - auto-discover via [AIContextResourceType] attribute
@@ -275,17 +293,24 @@ public static partial class UmbracoBuilderExtensions
         services.AddSingleton<IAIContextService, AIContextService>();
         services.AddSingleton<IAIContextProcessor, AIContextProcessor>();
         services.AddSingleton<IAIContextAccessor, AIContextAccessor>();
+        services.AddSingleton<IAIPersonalContextRepository, InMemoryAIPersonalContextRepository>();
+        services.AddSingleton<IAIPersonalContextService, AIPersonalContextService>();
+        builder.AddNotificationAsyncHandler<UserDeletedNotification, UserDeletedPersonalContextHandler>();
+        builder.AddNotificationAsyncHandler<AIContextDeletedNotification, ContextDeletedPersonalContextHandler>();
+        services.AddSingleton<IAIUserDataEraseService, AIUserDataEraseService>();
+        builder.AddNotificationAsyncHandler<AIUserDataErasingNotification, UserDataErasingPersonalContextHandler>();
 
         // Context resolution - pluggable resolver system
-        // Order: Profile -> Content (content can override profile-level context) -> KnowledgeSet
-        // (knowledge-set GUIDs are namespaced so they never collide with user contexts; order only
-        // controls prompt sequence, not override) -> AdditionalResources (later resolvers override
-        // earlier ones; caller-owned ad-hoc resources take precedence and are a no-op unless the caller
-        // sets them).
+        // Order: Profile -> Content -> KnowledgeSet -> Personal -> AdditionalResources. Later resolvers override
+        // earlier ones. Content can override profile-level context; knowledge-set GUIDs are namespaced
+        // so they never collide with user contexts (order only controls their prompt sequence, not
+        // override); caller-owned ad-hoc resources take precedence and stay last (a no-op unless the
+        // caller sets them).
         builder.AIContextResolvers()
             .Append<ProfileContextResolver>()
             .Append<ContentContextResolver>()
             .Append<KnowledgeSetContextResolver>()
+            .Append<PersonalContextResolver>()
             .Append<AdditionalResourcesContextResolver>();
         services.AddSingleton<IAIContextResolutionService, AIContextResolutionService>();
 

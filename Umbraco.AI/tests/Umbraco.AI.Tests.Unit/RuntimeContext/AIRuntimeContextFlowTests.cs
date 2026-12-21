@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
@@ -145,21 +146,16 @@ public class AIRuntimeContextFlowTests
         {
             seenProfileAlias = _scopeProvider.Context?.GetValue<string>(Constants.ContextKeys.ProfileAlias);
             seenFeatureAlias = _scopeProvider.Context?.GetValue<string>(Constants.ContextKeys.FeatureAlias);
-            return new AIDecisionResponse
-            {
-                Answers = request.Questions.ToDictionary(
-                    q => q.Id ?? "answer", _ => (AIDecisionAnswer)new AIBinaryDecisionAnswer { TrueProbability = 0.9 }),
-            };
+            return new DecisionResponse(request.Questions.Select(q => (DecisionAnswer)new BinaryDecisionAnswer(q.Id, 0.9)).ToList());
         });
         var profileClient = new ScopedProfileDecisionClient(inner, Profile("judge", AICapability.Decision), _scopeProvider, _scopeProvider, _contributors);
         var client = new ScopedInlineDecisionClient(profileClient, new AIDecisionBuilder().WithAlias("spam-check"), _scopeProvider, _scopeProvider, _contributors);
 
         using (running.EnterScope())
         {
-            await client.GetResponseAsync(new AIDecisionRequest
+            await client.GetDecisionAsync(new DecisionRequest([new BinaryDecisionQuestion("spam", "Is this spam?", "Spam", "Not spam")])
             {
-                State = "text",
-                Questions = [new AIBinaryDecisionQuestion { Id = "spam", Instructions = "Is this spam?" }],
+                State = JsonSerializer.SerializeToElement("text"),
             });
         }
 

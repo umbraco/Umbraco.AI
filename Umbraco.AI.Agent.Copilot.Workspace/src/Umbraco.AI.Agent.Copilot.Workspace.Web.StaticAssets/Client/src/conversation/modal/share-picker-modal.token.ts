@@ -21,6 +21,8 @@ export interface UaiSharePickerModalData {
      * need to know their shape.
      */
     hasAttachments: boolean;
+    /** Whether the chat (or its project) holds memories — adds a warning that replies are shaped by them. */
+    hasMemory?: boolean;
 }
 
 export interface UaiSharePickerModalValue {

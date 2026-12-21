@@ -1,5 +1,7 @@
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability
+#pragma warning disable MEAI001 // M.E.AI decision types are experimental
 
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Caching.Memory;
 using Moq;
 using Umbraco.AI.Core.Decision;
@@ -28,7 +30,7 @@ internal static class TypeSafeTestHost
         return new TypeSafeProvider(new ActivatorProviderInfrastructure(), httpClientFactory.Object, cache ?? new MemoryCache(new MemoryCacheOptions()));
     }
 
-    public static async Task<IAIDecisionClient> CreateClientAsync(HttpMessageHandler handler, string? modelId = "jev-latest")
+    public static async Task<IDecisionClient> CreateClientAsync(HttpMessageHandler handler, string? modelId = "jev-latest")
     {
         var capability = (IAIDecisionCapability)CreateProvider(handler).GetCapability<TypeSafeDecisionCapability>();
         var settings = new TypeSafeProviderSettings { ApiKey = ApiKey, Endpoint = Endpoint };

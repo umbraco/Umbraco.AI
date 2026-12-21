@@ -10,12 +10,15 @@ FEED="nightly"
 SKIP_TEMPLATE_INSTALL=false
 FORCE=false
 
-# Feed URLs
-declare -A FEED_URLS=(
-    ["nightly"]="https://www.myget.org/F/umbraconightly/api/v3/index.json"
-    ["prereleases"]="https://www.myget.org/F/umbracoprereleases/api/v3/index.json"
-    ["release"]="https://api.nuget.org/v3/index.json"
-)
+# Feed URLs (a case statement rather than an associative array, so the script runs on the
+# bash 3.2 that macOS ships)
+feed_url() {
+    case "$1" in
+        nightly) echo "https://www.myget.org/F/umbraconightly/api/v3/index.json" ;;
+        prereleases) echo "https://www.myget.org/F/umbracoprereleases/api/v3/index.json" ;;
+        release) echo "https://api.nuget.org/v3/index.json" ;;
+    esac
+}
 
 # Determine repository root (parent of scripts folder)
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &>/dev/null && pwd )"
@@ -31,13 +34,22 @@ while [[ $# -gt 0 ]]; do
             SITE_NAME="$2"
             shift 2
             ;;
-        --feed)
-            FEED="$2"
+        --name=*)
+            SITE_NAME="${1#*=}"
+            shift
+            ;;
+        --feed|--feed=*)
+            if [[ "$1" == --feed=* ]]; then
+                FEED="${1#*=}"
+                shift
+            else
+                FEED="$2"
+                shift 2
+            fi
             if [[ "$FEED" != "nightly" && "$FEED" != "prereleases" && "$FEED" != "release" ]]; then
                 echo "Error: --feed must be 'nightly', 'prereleases', or 'release'"
                 exit 1
             fi
-            shift 2
             ;;
         --skip-template-install|-s)
             SKIP_TEMPLATE_INSTALL=true
@@ -67,7 +79,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 # Set feed URL based on selection
-FEED_URL="${FEED_URLS[$FEED]}"
+FEED_URL="$(feed_url "$FEED")"
 
 # Detect major version from the Umbraco.Cms.Core lower bound in Directory.Packages.props
 PACKAGES_PROPS_PATH="$REPO_ROOT/Directory.Packages.props"
@@ -104,21 +116,19 @@ if [ "$FORCE" = true ] && [ -d "$SITE_PATH" ]; then
     rm -rf "$SITE_PATH"
 fi
 
-# Clear NuGet cache for pre-release feeds (nightly builds change frequently)
-# Skip cache clear for release feed (stable packages don't change)
-if [ "$FEED" != "release" ]; then
-    echo "Clearing NuGet cache to fetch fresh packages..."
-    dotnet nuget locals all --clear
-fi
+# Nothing below touches machine-wide state, so several sites (on different version lines)
+# can be set up at once: templates go in a folder per version line, and each site restores
+# into its own package folder (see nuget.config below), so no shared cache is cleared.
 
-# Step 1: Install Umbraco templates
-if [ "$SKIP_TEMPLATE_INSTALL" = false ]; then
+# Step 1: Install Umbraco templates into this version line's own template folder
+TEMPLATE_HIVE="$REPO_ROOT/demos/v${VERSION_MAJOR}/.templates"
+if [ "$SKIP_TEMPLATE_INSTALL" = false ] || [ ! -d "$TEMPLATE_HIVE" ]; then
     # TEMPLATE_VERSION already set above from Directory.Packages.props
-    echo "Installing Umbraco templates ($TEMPLATE_VERSION)..."
+    echo "Installing Umbraco templates ($TEMPLATE_VERSION) into $TEMPLATE_HIVE..."
     if echo "$TEMPLATE_VERSION" | grep -q '-'; then
         echo "NOTE: Prerelease template ($TEMPLATE_VERSION) requires the umbracoprereleases MyGet source."
     fi
-    dotnet new install "Umbraco.Templates::${TEMPLATE_VERSION}" --force
+    dotnet new install "Umbraco.Templates::${TEMPLATE_VERSION}" --force --debug:custom-hive "$TEMPLATE_HIVE"
 fi
 
 # Step 2: Create demo folder
@@ -128,21 +138,10 @@ mkdir -p "demos/v${VERSION_MAJOR}"
 # Step 3: Create the Umbraco site
 echo "Creating Umbraco site '$SITE_NAME'..."
 pushd "demos/v${VERSION_MAJOR}" > /dev/null
-dotnet new umbraco --force -n "$SITE_NAME" --friendly-name "Administrator" --email "admin@example.com" --password "password1234" --development-database-type SQLite
+dotnet new umbraco --force -n "$SITE_NAME" --friendly-name "Administrator" --email "admin@example.com" --password "password1234" --development-database-type SQLite --debug:custom-hive "$TEMPLATE_HIVE"
 popd > /dev/null
 
-# Step 4: Install Clean starter kit
-# Clean's own major tracks the CMS major it targets, offset by 10 (Clean 7.x -> CMS 17,
-# Clean 8.x -> CMS 18), so it needs the same major pin as the Umbraco.AI packages below -
-# otherwise `dotnet add package Clean` grabs its own latest major regardless of which CMS
-# major this site's template installed, producing an NU1107 conflict between the two.
-CLEAN_MAJOR=$((VERSION_MAJOR - 10))
-echo "Installing Clean starter kit (Clean ${CLEAN_MAJOR}.x for Umbraco v${VERSION_MAJOR})..."
-pushd "demos/v${VERSION_MAJOR}/$SITE_NAME" > /dev/null
-dotnet add package Clean --version "${CLEAN_MAJOR}.*"
-popd > /dev/null
-
-# Step 5: Configure NuGet sources and PackageSourceMapping
+# Step 4: Configure NuGet sources and PackageSourceMapping
 echo "Configuring NuGet sources and package routing..."
 pushd "demos/v${VERSION_MAJOR}/$SITE_NAME" > /dev/null
 
@@ -166,6 +165,9 @@ if [ "$FEED" = "release" ]; then
     cat > nuget.config << NUGET_EOF
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
+  <config>
+    <add key="globalPackagesFolder" value=".nuget/packages" />
+  </config>
   <packageSources>
     <clear />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
@@ -177,6 +179,9 @@ else
     cat > nuget.config << NUGET_EOF
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
+  <config>
+    <add key="globalPackagesFolder" value=".nuget/packages" />
+  </config>
   <packageSources>
     <clear />
     <add key="$FEED_NAME" value="$FEED_URL" />
@@ -184,15 +189,18 @@ else
   </packageSources>
   <packageSourceMapping>
     <clear />
+    <!-- Umbraco packages (CMS, Search, Clean, Umbraco.AI) may come from either source:
+         a prerelease or nightly build lives on the feed, a stable one on nuget.org. -->
     <packageSource key="$FEED_NAME">
-      <package pattern="Umbraco.AI" />
-      <package pattern="Umbraco.AI.*" />
       <package pattern="Umbraco" />
       <package pattern="Umbraco.*" />
+      <package pattern="Clean" />
     </packageSource>
     <packageSource key="nuget.org">
       <package pattern="*" />
-      <package pattern="Umbraco.Cms.Search.*" />
+      <package pattern="Umbraco" />
+      <package pattern="Umbraco.*" />
+      <package pattern="Clean" />
     </packageSource>
   </packageSourceMapping>
 </configuration>
@@ -201,7 +209,50 @@ fi
 
 popd > /dev/null
 
-# Step 6: Install Umbraco.AI packages from feed
+pushd "demos/v${VERSION_MAJOR}/$SITE_NAME" > /dev/null
+
+# Print the newest version of a package on nuget.org whose major is one of the given majors,
+# preferring a stable release and falling back to a prerelease. A NuGet float such as "18.*"
+# can't do this: when no 18.x exists it silently resolves to a higher major.
+# Usage: newest_version <package> <major>...
+newest_version() {
+    local package="$1"; shift
+    local versions major_pattern
+    versions=$(curl -fsSL "https://api.nuget.org/v3-flatcontainer/$(echo "$package" | tr '[:upper:]' '[:lower:]')/index.json" \
+        | grep -oE '"[0-9]+\.[0-9]+\.[0-9]+[^"]*"' | tr -d '"')
+    major_pattern="^($(echo "$@" | tr ' ' '|'))\."
+    versions=$(echo "$versions" | grep -E "$major_pattern")
+    { echo "$versions" | grep -v -e '-' || echo "$versions"; } | grep . | sort -V | tail -n 1
+}
+
+# Step 5: Install Clean starter kit
+# Clean 7.x and 8.x target CMS 17 and 18 (CMS major minus 10); from CMS 19 Clean's major
+# matches the CMS major. Look for both, so a new line needs no change here.
+CLEAN_VERSION=$(newest_version Clean "$VERSION_MAJOR" "$((VERSION_MAJOR - 10))")
+if [ -z "$CLEAN_VERSION" ]; then
+    echo "ERROR: No Clean starter kit found for Umbraco v${VERSION_MAJOR} on nuget.org" >&2
+    exit 1
+fi
+echo "Installing Clean starter kit $CLEAN_VERSION for Umbraco v${VERSION_MAJOR}..."
+dotnet add package Clean --version "$CLEAN_VERSION"
+
+# Step 6: Move the CMS packages to the newest release in this major
+# The template pins the CMS at its own version (the line's lowest supported one), but Clean
+# and the Umbraco.AI packages can need a later minor. Mixing the two leaves part of the CMS on
+# the old version and part on the new one, and the site fails to start.
+for cms_package in Umbraco.Cms Umbraco.Cms.DevelopmentMode.Backoffice; do
+    if grep -qs "\"$cms_package\"" ./*.csproj Directory.Packages.props; then
+        cms_version=$(newest_version "$cms_package" "$VERSION_MAJOR")
+        if [ -n "$cms_version" ]; then
+            echo "Updating $cms_package to $cms_version..."
+            dotnet add package "$cms_package" --version "$cms_version"
+        fi
+    fi
+done
+
+popd > /dev/null
+
+# Step 7: Install Umbraco.AI packages from feed
 echo "Installing Umbraco.AI packages from $FEED feed..."
 pushd "demos/v${VERSION_MAJOR}/$SITE_NAME" > /dev/null
 
@@ -266,10 +317,10 @@ echo "  Installing Umbraco.AI.ZAI..."
 dotnet add package Umbraco.AI.ZAI --version "$VERSION_FLOAT"
 
 echo "  Installing Umbraco.AI.TypeSafe..."
-dotnet add package Umbraco.AI.TypeSafe $PRERELEASE_FLAG
+dotnet add package Umbraco.AI.TypeSafe --version "$VERSION_FLOAT"
 
 echo "  Installing Umbraco.AI.Cloudflare..."
-dotnet add package Umbraco.AI.Cloudflare $PRERELEASE_FLAG
+dotnet add package Umbraco.AI.Cloudflare --version "$VERSION_FLOAT"
 
 # Add-on packages (includes Startup + Web.StaticAssets)
 echo "  Installing Umbraco.AI.Prompt..."

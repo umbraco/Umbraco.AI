@@ -72,6 +72,11 @@ public sealed class AIPrompt : IAIVersionableEntity
     public IReadOnlyList<Guid> GuardrailIds { get; set; } = [];
 
     /// <summary>
+    /// Keys of the user groups allowed to use this prompt. Empty means everyone can use it.
+    /// </summary>
+    public IReadOnlyList<Guid> AllowedUserGroupIds { get; set; } = [];
+
+    /// <summary>
     /// Tags for categorization and filtering.
     /// </summary>
     public IReadOnlyList<string> Tags { get; set; } = [];
@@ -87,6 +92,12 @@ public sealed class AIPrompt : IAIVersionableEntity
     /// Variable replacement ({{property}}) works regardless of this setting.
     /// </summary>
     public bool IncludeEntityContext { get; set; } = true;
+
+    /// <summary>
+    /// Whether the signed-in user's personal context (their picked AI Contexts and own resources) is added to
+    /// this prompt's runs. Defaults to <c>false</c>: prompts opt in.
+    /// </summary>
+    public bool IncludePersonalContext { get; set; }
 
     /// <summary>
     /// The number of result options the AI should generate.

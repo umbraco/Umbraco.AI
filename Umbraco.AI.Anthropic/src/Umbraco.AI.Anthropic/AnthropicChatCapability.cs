@@ -39,7 +39,10 @@ public class AnthropicChatCapability(
     {
     }
 
-    private const string DefaultChatModel = "claude-sonnet-4-20250514";
+    private const string DefaultChatModel = "claude-sonnet-5-5";
+
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
 
     /// <summary>
     /// The max-tokens value sent when the profile sets none, capped at the model's reported limit.
@@ -94,6 +97,18 @@ public class AnthropicChatCapability(
         => BuildSettingsSupport(
             modelId,
             Provider.TryGetModelCapability(modelId)?.SupportsEffort);
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Declares <c>Pdf = true</c> for a model the API reports as reading PDFs (cached from the last
+    /// listing), so core sends the file through as a document block instead of converting it to text. When
+    /// the API reported nothing for the model, the ID predicate decides, the same order
+    /// <see cref="GetSettingsSupport"/> uses. A model that reads no PDFs stays undeclared and gets text.
+    /// </remarks>
+    public override AIModelInputSupport GetInputSupport(string modelId)
+        => (Provider.TryGetModelCapability(modelId)?.SupportsPdfInput ?? AnthropicModelUtilities.SupportsPdfInput(modelId))
+            ? new AIModelInputSupport { Pdf = true }
+            : AIModelInputSupport.Default;
 
     /// <summary>
     /// Turns a model's reported capabilities into the settings declaration the editor reads and the base

@@ -1,4 +1,5 @@
 using System.Text.Json;
+
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Deploy;
 using Umbraco.Deploy.Infrastructure.Artifacts;
@@ -37,6 +38,13 @@ public class AIPromptArtifact(GuidUdi udi, IEnumerable<ArtifactDependency>? depe
     public IEnumerable<Guid> GuardrailIds { get; set; } = [];
 
     /// <summary>
+    /// Aliases of the user groups allowed to use the prompt. Aliases, not keys, because a custom user
+    /// group has a different key on each environment. Empty means everyone; artifacts written before
+    /// this property existed read as empty.
+    /// </summary>
+    public IEnumerable<string> AllowedUserGroups { get; set; } = [];
+
+    /// <summary>
     /// Tags for categorizing the prompt.
     /// </summary>
     public IEnumerable<string> Tags { get; set; } = [];
@@ -50,6 +58,11 @@ public class AIPromptArtifact(GuidUdi udi, IEnumerable<ArtifactDependency>? depe
     /// Whether to include entity-specific context when executing the prompt.
     /// </summary>
     public bool IncludeEntityContext { get; set; }
+
+    /// <summary>
+    /// Whether the prompt may use the signed-in user's personal context. Missing in older artifacts, which read as false.
+    /// </summary>
+    public bool IncludePersonalContext { get; set; }
 
     /// <summary>
     /// Number of response options to generate.

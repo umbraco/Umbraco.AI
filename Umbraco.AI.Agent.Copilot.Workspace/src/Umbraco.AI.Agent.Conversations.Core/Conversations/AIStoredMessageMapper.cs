@@ -22,11 +22,36 @@ internal static class AIStoredMessageMapper
     {
         try
         {
-            return JsonSerializer.Deserialize<ChatMessage>(contentJson, AIJsonUtilities.DefaultOptions);
+            var message = JsonSerializer.Deserialize<ChatMessage>(contentJson, AIJsonUtilities.DefaultOptions);
+            if (message is not null)
+            {
+                RestoreStringToolResults(message);
+            }
+
+            return message;
         }
         catch (JsonException)
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Deserialization turns a string tool result into a <see cref="JsonElement"/> of kind String, which a provider
+    /// adapter then sends JSON-quoted, so the history no longer matches what the model signed. Puts the plain string
+    /// back; object, array and number results stay as they are. This assumes a string result was a plain
+    /// <see cref="string"/> before saving, which holds for every in-repo producer. A result that was already a
+    /// <see cref="JsonElement"/> String before saving (M.E.AI's AIFunctionFactory.Create, or a resume payload in
+    /// AGUIStreamingService) now comes back as a plain string.
+    /// </summary>
+    private static void RestoreStringToolResults(ChatMessage message)
+    {
+        foreach (var content in message.Contents)
+        {
+            if (content is FunctionResultContent { Result: JsonElement { ValueKind: JsonValueKind.String } json } result)
+            {
+                result.Result = json.GetString();
+            }
         }
     }
 

@@ -3,5 +3,15 @@
   <!-- Enable multi-level merging - test package versions are inherited from root Directory.Packages.props -->
   <Import Project="$([MSBuild]::GetPathOfFileAbove(Directory.Packages.props, $(MSBuildThisFileDirectory)..))" />
 
-  <!-- Add test-specific package overrides here if needed -->
+  <!-- Test-only: the CMS SQLite syntax provider the migration integration tests run against. -->
+  <ItemGroup>
+    <PackageVersion Include="Umbraco.Cms.Persistence.Sqlite" Version="[17.5.0, 17.999.999)" />
+  </ItemGroup>
+
+  <!-- Test-only: CMS's own NUnit integration harness (UmbracoIntegrationTest), used by Umbraco.AI.Tests.Integration.Cms. -->
+  <ItemGroup>
+    <PackageVersion Include="Umbraco.Cms.Tests.Integration" Version="[17.5.0, 17.999.999)" />
+    <PackageVersion Include="NUnit" Version="3.14.0" />
+    <PackageVersion Include="NUnit3TestAdapter" Version="4.6.0" />
+  </ItemGroup>
 </Project>

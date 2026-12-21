@@ -2,7 +2,7 @@
 //
 // AskDecisionControllerTests exercises the controller directly and asserts against the returned
 // IActionResult's .Value (a strongly-typed DecisionResponseModel), so it can't see whether the
-// serialized HTTP *response body* actually carries the `$type` discriminator SPEC.md promises. Its
+// serialized HTTP *response body* actually carries the `$type` discriminator the endpoint promises. Its
 // SerializesWithTheBinaryDiscriminator test gets close, but calls JsonSerializer.Serialize<DecisionResponseModel>
 // directly against the already-cast base type — that's exactly the polymorphic contract ASP.NET Core's
 // own output formatter does NOT get for free from an OkObjectResult, because OkObjectResult's constructor
@@ -15,6 +15,7 @@
 // AskDecisionRequestFormattingTests already does for the *input* side. The controller instance is real;
 // only its service dependencies are mocked, exactly as AskDecisionControllerTests does.
 #pragma warning disable UMBRACOAI_DECISION // Tests the experimental Decision controller
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
@@ -23,6 +24,7 @@ using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
 using Umbraco.Cms.Api.Common.DependencyInjection;
 using Umbraco.Cms.Api.Common.Filters;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Decision;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Profiles;
@@ -81,15 +83,19 @@ public class AskDecisionResponseFormattingTests : IAsyncLifetime
     public async Task ScoreResponse_IncludesTheScoreDiscriminator()
         => (await GetJsonAsync("/decision-response-formatting-test/score")).ShouldContain("\"$type\":\"score\"");
 
-    // Option keys are opaque and compared exactly, so the probabilities must come back keyed by the
-    // same keys the caller sent, not run through the API's camelCase dictionary key policy.
     [Fact]
-    public async Task ChoiceResponse_KeepsOptionKeyCasingInProbabilities()
+    public async Task UnansweredResponse_IncludesTheUnansweredDiscriminator()
+        => (await GetJsonAsync("/decision-response-formatting-test/unanswered")).ShouldContain("\"$type\":\"unanswered\"");
+
+    // Candidate ids are opaque and compared exactly, so the probabilities must come back keyed by the
+    // same ids the caller sent, not run through the API's camelCase dictionary key policy.
+    [Fact]
+    public async Task ChoiceResponse_KeepsCandidateIdCasingInProbabilities()
     {
         var json = await GetJsonAsync("/decision-response-formatting-test/choice-mixed-case");
 
         // Shouldly's string ShouldContain ignores case by default, which would hide exactly this bug.
-        json.ShouldContain("\"choice\":\"Billing\"", Case.Sensitive);
+        json.ShouldContain("\"selectedCandidateId\":\"Billing\"", Case.Sensitive);
         json.ShouldContain("\"Billing\":0.91", Case.Sensitive);
         json.ShouldContain("\"SALES\":0.09", Case.Sensitive);
     }
@@ -108,7 +114,7 @@ public class DecisionResponseFormattingTestController : ControllerBase
     [HttpGet("binary")]
     public Task<IActionResult> Binary()
     {
-        var decisionService = ServiceAnswering(new AIBinaryDecisionAnswer { TrueProbability = 0.99 }, "jev-1.13.0");
+        var decisionService = ServiceAnswering(new BinaryDecisionAnswer("ask", 0.99), "jev-1.13.0");
 
         return AskAsync(
             decisionService,
@@ -118,49 +124,45 @@ public class DecisionResponseFormattingTestController : ControllerBase
     [HttpGet("choice")]
     public Task<IActionResult> Choice()
     {
-        var decisionService = ServiceAnswering(new AIChoiceDecisionAnswer
-        {
-            Choice = "seo",
-            Confidence = 0.91,
-            Probabilities = new Dictionary<string, double> { ["seo"] = 0.91, ["other"] = 0.09 },
-        });
+        var decisionService = ServiceAnswering(new ChoiceDecisionAnswer("ask", "seo", [new DecisionProbability("seo", 0.91), new DecisionProbability("other", 0.09)]));
 
         return AskAsync(
             decisionService,
             new ChoiceDecisionQuestionModel
             {
                 Instructions = "Which topic?",
-                Options = [new DecisionOptionModel { Key = "seo" }, new DecisionOptionModel { Key = "other" }],
+                Candidates = [new DecisionCandidateModel { Id = "seo" }, new DecisionCandidateModel { Id = "other" }],
             });
     }
 
     [HttpGet("choice-mixed-case")]
     public Task<IActionResult> ChoiceMixedCase()
     {
-        var decisionService = ServiceAnswering(new AIChoiceDecisionAnswer
-        {
-            Choice = "Billing",
-            Probabilities = new Dictionary<string, double> { ["Billing"] = 0.91, ["SALES"] = 0.09 },
-        });
+        var decisionService = ServiceAnswering(new ChoiceDecisionAnswer("ask", "Billing", [new DecisionProbability("Billing", 0.91), new DecisionProbability("SALES", 0.09)]));
 
         return AskAsync(
             decisionService,
             new ChoiceDecisionQuestionModel
             {
                 Instructions = "Which team?",
-                Options = [new DecisionOptionModel { Key = "Billing" }, new DecisionOptionModel { Key = "SALES" }],
+                Candidates = [new DecisionCandidateModel { Id = "Billing" }, new DecisionCandidateModel { Id = "SALES" }],
             });
+    }
+
+    [HttpGet("unanswered")]
+    public Task<IActionResult> Unanswered()
+    {
+        var decisionService = ServiceAnswering(new UnansweredDecisionAnswer("ask", DecisionKind.Binary) { Reason = DecisionUnansweredReason.Refusal });
+
+        return AskAsync(
+            decisionService,
+            new BinaryDecisionQuestionModel { Instructions = "Is this person lying?" });
     }
 
     [HttpGet("score")]
     public Task<IActionResult> Score()
     {
-        var decisionService = ServiceAnswering(new AIScoreDecisionAnswer
-        {
-            Score = 1.8,
-            Confidence = 0.8,
-            Probabilities = new Dictionary<int, double> { [0] = 0.05, [1] = 0.15, [2] = 0.8 },
-        });
+        var decisionService = ServiceAnswering(new ScoreDecisionAnswer("ask", 1.8, [new DecisionProbability("0", 0.05), new DecisionProbability("1", 0.15), new DecisionProbability("2", 0.8)]));
 
         return AskAsync(
             decisionService,
@@ -176,18 +178,13 @@ public class DecisionResponseFormattingTestController : ControllerBase
             });
     }
 
-    /// <summary>Mocks GetDecisionResponseAsync to answer the only question in whatever request the controller sends.</summary>
-    private static Mock<IAIDecisionService> ServiceAnswering(AIDecisionAnswer answer, string? modelId = null)
+    /// <summary>Mocks GetDecisionAsync to answer the only question in whatever request the controller sends.</summary>
+    private static Mock<IAIDecisionService> ServiceAnswering(DecisionAnswer answer, string? modelId = null)
     {
         var service = new Mock<IAIDecisionService>();
         service
-            .Setup(x => x.GetDecisionResponseAsync(
-                It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIDecisionRequest>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Action<AIDecisionBuilder> _, AIDecisionRequest r, CancellationToken _) => new AIDecisionResponse
-            {
-                Answers = new Dictionary<string, AIDecisionAnswer> { [r.Questions[0].Id!] = answer },
-                ModelId = modelId,
-            });
+            .Setup(x => x.GetDecisionAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<DecisionRequest>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new DecisionResponse([answer]) { ModelId = modelId });
         return service;
     }
 

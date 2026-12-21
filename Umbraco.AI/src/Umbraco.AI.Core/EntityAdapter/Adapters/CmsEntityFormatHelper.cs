@@ -35,6 +35,7 @@ internal static class CmsEntityFormatHelper
         }
 
         var schemas = ResolveSchemas(contentType, properties, typeCache, schemaService, primaryItemType);
+        var cultures = ExtractCultures(entity.Data);
 
         var sb = new StringBuilder();
 
@@ -51,6 +52,8 @@ internal static class CmsEntityFormatHelper
         {
             sb.AppendLine($"Content type: {contentType}");
         }
+
+        AppendCultures(sb, cultures, entity.Culture);
 
         if (properties.Count > 0)
         {
@@ -122,6 +125,66 @@ internal static class CmsEntityFormatHelper
         }
 
         return sb.ToString();
+    }
+
+    /// <summary>
+    /// Prints the culture being edited and the cultures the item has, so the model picks one the item
+    /// really has. Prints nothing for an item that doesn't vary by culture.
+    /// </summary>
+    private static void AppendCultures(StringBuilder sb, CultureSnapshot? snapshot, string? entityCulture)
+    {
+        if (snapshot is null || snapshot.Existing.Count == 0)
+        {
+            return;
+        }
+
+        var editing = snapshot.Active ?? entityCulture;
+        var exists = editing is not null
+            && snapshot.Existing.Any(c => string.Equals(c, editing, StringComparison.OrdinalIgnoreCase));
+
+        if (!string.IsNullOrEmpty(editing))
+        {
+            sb.AppendLine(exists
+                ? $"Editing culture: {editing}"
+                : $"Editing culture: {editing} (not created yet: this item has no {editing} version)");
+        }
+
+        sb.AppendLine($"Cultures on this item: {string.Join(", ", snapshot.Existing)}");
+
+        if (!string.IsNullOrEmpty(editing) && !exists)
+        {
+            sb.AppendLine($"Note: the editing culture ({editing}) is not one of the item's cultures. Write only to a culture the item has, unless the user asks for a new translation.");
+        }
+    }
+
+    private static CultureSnapshot? ExtractCultures(JsonElement data)
+    {
+        if (data.ValueKind != JsonValueKind.Object
+            || !data.TryGetProperty("cultures", out var culturesElement)
+            || culturesElement.ValueKind != JsonValueKind.Array)
+        {
+            return null;
+        }
+
+        var existing = new List<string>();
+        foreach (var item in culturesElement.EnumerateArray())
+        {
+            if (item.ValueKind == JsonValueKind.Object
+                && item.TryGetProperty("culture", out var cultureElement)
+                && cultureElement.ValueKind == JsonValueKind.String
+                && !string.IsNullOrWhiteSpace(cultureElement.GetString()))
+            {
+                existing.Add(cultureElement.GetString()!);
+            }
+        }
+
+        string? active = null;
+        if (data.TryGetProperty("activeCulture", out var activeElement) && activeElement.ValueKind == JsonValueKind.String)
+        {
+            active = activeElement.GetString();
+        }
+
+        return new CultureSnapshot(existing, active);
     }
 
     private static void AppendProperty(
@@ -313,6 +376,8 @@ internal static class CmsEntityFormatHelper
             _ => element.GetRawText(),
         };
     }
+
+    private sealed record CultureSnapshot(IReadOnlyList<string> Existing, string? Active);
 
     private sealed record PropertyInfo(string Alias, string Label, object? Value);
 

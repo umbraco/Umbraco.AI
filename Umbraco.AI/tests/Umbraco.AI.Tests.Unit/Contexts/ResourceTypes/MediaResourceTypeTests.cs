@@ -1,11 +1,15 @@
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.Contexts.ResourceTypes.BuiltIn;
+using Umbraco.AI.Core.Media;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Web;
+
 using Xunit;
 
 namespace Umbraco.AI.Tests.Unit.Contexts.ResourceTypes;
@@ -31,7 +35,7 @@ public class MediaResourceTypeTests
     }
 
     private MediaResourceType CreateSut()
-        => new(new Mock<IAIContextResourceTypeInfrastructure>().Object, _umbracoContextAccessor.Object, _authorizer.Object, _securityAccessor.Object);
+        => new(new Mock<IAIContextResourceTypeInfrastructure>().Object, _umbracoContextAccessor.Object, _authorizer.Object, _securityAccessor.Object, new Mock<IAIMediaTextService>().Object);
 
     private void WithActingUser(IUser? user)
     {

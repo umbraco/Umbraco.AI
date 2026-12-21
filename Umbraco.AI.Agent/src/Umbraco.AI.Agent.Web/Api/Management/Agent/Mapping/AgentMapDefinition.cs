@@ -55,6 +55,7 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
         target.Description = source.Description;
         target.ProfileId = source.ProfileId;
         target.GuardrailIds = source.GuardrailIds?.ToList() ?? [];
+        target.AllowedUserGroupIds = source.AllowedUserGroupIds?.Distinct().ToList() ?? [];
         target.SurfaceIds = source.SurfaceIds?.ToList() ?? [];
         target.Scope = MapScopeFromRequest(source.Scope);
         target.StarterPrompts = MapStarterPromptsFromRequest(source.StarterPrompts);
@@ -70,6 +71,12 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
         target.Description = source.Description;
         target.ProfileId = source.ProfileId;
         target.GuardrailIds = source.GuardrailIds?.ToList() ?? [];
+        // Missing keeps the stored list; an empty array opens the agent to everyone.
+        if (source.AllowedUserGroupIds is not null)
+        {
+            target.AllowedUserGroupIds = source.AllowedUserGroupIds.Distinct().ToList();
+        }
+
         target.SurfaceIds = source.SurfaceIds?.ToList() ?? [];
         target.Scope = MapScopeFromRequest(source.Scope);
         target.StarterPrompts = MapStarterPromptsFromRequest(source.StarterPrompts);
@@ -87,6 +94,7 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
         target.AgentType = FormatAgentType(source.AgentType);
         target.ProfileId = source.ProfileId;
         target.GuardrailIds = source.GuardrailIds;
+        target.AllowedUserGroupIds = source.AllowedUserGroupIds;
         target.SurfaceIds = source.SurfaceIds;
         target.Scope = MapScopeToResponse(source.Scope);
         target.StarterPrompts = MapStarterPromptsToResponse(source.StarterPrompts);
@@ -97,7 +105,7 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
         target.Version = source.Version;
     }
 
-    // Umbraco.Code.MapAll -Config -Version -CreatedByUserId -ModifiedByUserId
+    // Umbraco.Code.MapAll -Config -Version -CreatedByUserId -ModifiedByUserId -AllowedUserGroupIds
     private static void MapToItemResponse(AIAgent source, AgentItemResponseModel target, MapperContext context)
     {
         target.Id = source.Id;
@@ -143,6 +151,22 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
 
     #region Config mapping
 
+    private static AIAgentMemoryMode MapMemoryModeFromRequest(string? value)
+        => value?.ToLowerInvariant() switch
+        {
+            "work" => AIAgentMemoryMode.Work,
+            "workandperson" => AIAgentMemoryMode.WorkAndPerson,
+            _ => AIAgentMemoryMode.Off,
+        };
+
+    private static string MapMemoryModeToResponse(AIAgentMemoryMode mode)
+        => mode switch
+        {
+            AIAgentMemoryMode.Work => "work",
+            AIAgentMemoryMode.WorkAndPerson => "workAndPerson",
+            _ => "off",
+        };
+
     private static IAIAgentConfig? MapConfigFromRequest(AgentConfigModel? source)
     {
         return source switch
@@ -154,6 +178,8 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
                 AllowedToolIds = standard.AllowedToolIds?.ToList() ?? [],
                 AllowedToolScopeIds = standard.AllowedToolScopeIds?.ToList() ?? [],
                 OutputSchema = standard.OutputSchema,
+                MemoryMode = MapMemoryModeFromRequest(standard.MemoryMode),
+                IncludePersonalContext = standard.IncludePersonalContext,
                 UserGroupPermissions = MapUserGroupPermissionsFromRequest(standard.UserGroupPermissions)
             },
             OrchestratedAgentConfigModel orchestrated => new AIOrchestratedAgentConfig
@@ -177,6 +203,8 @@ internal class AgentMapDefinition(IShortStringHelper shortStringHelper) : IMapDe
                 AllowedToolIds = standard.AllowedToolIds.ToList(),
                 AllowedToolScopeIds = standard.AllowedToolScopeIds.ToList(),
                 OutputSchema = standard.OutputSchema,
+                MemoryMode = MapMemoryModeToResponse(standard.MemoryMode),
+                IncludePersonalContext = standard.IncludePersonalContext,
                 UserGroupPermissions = MapUserGroupPermissionsToResponse(standard.UserGroupPermissions)
             },
             AIAgentType.Orchestrated when source.Config is AIOrchestratedAgentConfig orchestrated => new OrchestratedAgentConfigModel

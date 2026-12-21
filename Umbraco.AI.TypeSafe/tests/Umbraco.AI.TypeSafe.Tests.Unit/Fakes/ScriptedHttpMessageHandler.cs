@@ -15,7 +15,7 @@ internal sealed class ScriptedHttpMessageHandler : HttpMessageHandler
     public ScriptedHttpMessageHandler(params Func<HttpResponseMessage>[] responses)
     {
         _responses = new Queue<Func<HttpResponseMessage>>(responses);
-        _last = responses[^1];
+        _last = responses.Length > 0 ? responses[^1] : Status(HttpStatusCode.OK);
     }
 
     public List<HttpRequestMessage> Requests { get; } = [];

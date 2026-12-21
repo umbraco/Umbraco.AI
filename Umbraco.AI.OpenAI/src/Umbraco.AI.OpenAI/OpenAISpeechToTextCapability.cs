@@ -13,7 +13,10 @@ namespace Umbraco.AI.OpenAI;
 /// </summary>
 public class OpenAISpeechToTextCapability(OpenAIProvider provider) : AISpeechToTextCapabilityBase<OpenAIProviderSettings>(provider)
 {
-    private const string DefaultSpeechToTextModel = "gpt-4o-transcribe";
+    private const string DefaultSpeechToTextModel = "gpt-transcribe";
+
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultSpeechToTextModel;
 
     private new OpenAIProvider Provider => (OpenAIProvider)base.Provider;
 

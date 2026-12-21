@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project>
+  <!-- Inherit the central package versions from the root Directory.Packages.props -->
+  <Import Project="$([MSBuild]::GetPathOfFileAbove(Directory.Packages.props, $(MSBuildThisFileDirectory)..))" />
+
+  <ItemGroup>
+    <!-- Agent.UI 17.5.0 is the first release with the remember/forget memory notes Copilot renders.
+         It also covers readDocumentCultures from Core 17.8.3. Keep level with the root Agent.UI floor. -->
+    <PackageVersion Update="Umbraco.AI.Agent.UI" Version="[17.5.0, 17.999.999)" />
+  </ItemGroup>
+</Project>

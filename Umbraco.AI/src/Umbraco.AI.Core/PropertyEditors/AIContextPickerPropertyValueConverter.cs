@@ -1,4 +1,5 @@
 using System.Text.Json;
+
 using Umbraco.AI.Core.Contexts;
 using Umbraco.Cms.Core.Models.PublishedContent;
 using Umbraco.Cms.Core.PropertyEditors;
@@ -144,21 +145,7 @@ public class AIContextPickerPropertyValueConverter : PropertyValueConverterBase
             : contexts.FirstOrDefault();
     }
 
+    // The data type's configuration editor turns the stored configuration into this typed object
     private static bool IsMultipleSelection(IPublishedPropertyType propertyType)
-    {
-        // Check the "multiple" configuration value from the data type configuration
-        var configObject = propertyType.DataType.ConfigurationObject;
-        if (configObject is Dictionary<string, object> config
-            && config.TryGetValue("multiple", out var multipleValue))
-        {
-            return multipleValue switch
-            {
-                bool b => b,
-                string s => bool.TryParse(s, out var result) && result,
-                _ => false
-            };
-        }
-
-        return false;
-    }
+        => propertyType.DataType.ConfigurationObject is AIContextPickerConfiguration { Multiple: true };
 }

@@ -1,10 +1,10 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.OpenApi;
 
-using OpenIddict.Validation.AspNetCore;
-
 using Swashbuckle.AspNetCore.SwaggerGen;
+
 using Umbraco.AI.Web;
 using Umbraco.AI.Web.Api;
 using Umbraco.AI.Web.Api.Common.Configuration;
@@ -21,6 +21,7 @@ using Umbraco.AI.Web.Api.Management.ContextResourceTypes.Mapping;
 using Umbraco.AI.Web.Api.Management.Embedding.Mapping;
 using Umbraco.AI.Web.Api.Management.Guardrail.Mapping;
 using Umbraco.AI.Web.Api.Management.KnowledgeSets.Mapping;
+using Umbraco.AI.Web.Api.Management.PersonalContext.Mapping;
 using Umbraco.AI.Web.Api.Management.Profile.Mapping;
 using Umbraco.AI.Web.Api.Management.Provider.Mapping;
 using Umbraco.AI.Web.Api.Management.Settings.Mapping;
@@ -49,16 +50,9 @@ public static class UmbracoBuilderExtensions
         builder.AddUmbracoAIMapDefinitions();
 
         // Security
-        builder.Services.AddAuthorization(o =>
-        {
-            o.AddPolicy(AIAuthorizationPolicies.SectionAccessAI, policy =>
-            {
-                policy.AuthenticationSchemes.Add(OpenIddictValidationAspNetCoreDefaults.AuthenticationScheme);
-#pragma warning disable CS0618 // Type or member is obsolete
-                policy.RequireClaim(Umbraco.Cms.Core.Constants.Security.AllowedApplicationsClaimType, Core.Constants.Sections.AI);
-#pragma warning restore CS0618 // Type or member is obsolete
-            });
-        });
+        builder.Services.AddSingleton<IAuthorizationHandler, AISectionAuthorizationHandler>();
+        builder.Services.AddSingleton<IAuthorizationHandler, AIPermissionAuthorizationHandler>();
+        builder.Services.AddAuthorization(AIAuthorizationPolicies.Register);
 
         return builder;
     }
@@ -71,6 +65,7 @@ public static class UmbracoBuilderExtensions
             .Add<ConnectionMapDefinition>()
             .Add<ProfileMapDefinition>()
             .Add<ContextMapDefinition>()
+            .Add<PersonalContextMapDefinition>()
             .Add<ContextResourceTypeMapDefinition>()
             .Add<KnowledgeSetMapDefinition>()
             .Add<ProviderMapDefinition>()

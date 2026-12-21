@@ -7,6 +7,7 @@ import type {
     OrchestratedAgentConfigModel,
 } from "../api/types.gen.js";
 import { UAI_AGENT_ENTITY_TYPE } from "./constants.js";
+import { UAI_AGENT_MEMORY_MODES } from "./types.js";
 import type {
     UaiAgentDetailModel,
     UaiAgentItemModel,
@@ -15,9 +16,18 @@ import type {
     UaiStandardAgentConfig,
     UaiOrchestratedAgentConfig,
     UaiStarterPrompt,
+    UaiAgentMemoryMode,
 } from "./types.js";
 
-function mapConfigFromResponse(agentType: string, config: StandardAgentConfigModel | OrchestratedAgentConfigModel | null | undefined): UaiAgentConfig {
+// An unknown or missing value reads as Off, matching the server.
+function mapMemoryMode(value: string | null | undefined): UaiAgentMemoryMode {
+    return UAI_AGENT_MEMORY_MODES.find((mode) => mode === value) ?? "off";
+}
+
+function mapConfigFromResponse(
+    agentType: string,
+    config: StandardAgentConfigModel | OrchestratedAgentConfigModel | null | undefined,
+): UaiAgentConfig {
     if (agentType === "orchestrated") {
         const orchestrated = config as { $type?: string; workflowId?: string; settings?: unknown } | null;
         return {
@@ -35,6 +45,8 @@ function mapConfigFromResponse(agentType: string, config: StandardAgentConfigMod
         allowedToolIds?: string[];
         allowedToolScopeIds?: string[];
         outputSchema?: Record<string, unknown>;
+        memoryMode?: string;
+        includePersonalContext?: boolean | null;
         userGroupPermissions?: Record<string, unknown>;
     } | null;
     return {
@@ -44,6 +56,9 @@ function mapConfigFromResponse(agentType: string, config: StandardAgentConfigMod
         allowedToolIds: standard?.allowedToolIds ?? [],
         allowedToolScopeIds: standard?.allowedToolScopeIds ?? [],
         outputSchema: (standard?.outputSchema as Record<string, unknown>) ?? null,
+        memoryMode: mapMemoryMode(standard?.memoryMode),
+        // A missing value reads as on, matching the server.
+        includePersonalContext: standard?.includePersonalContext ?? true,
         userGroupPermissions: (standard?.userGroupPermissions as UaiStandardAgentConfig["userGroupPermissions"]) ?? {},
     } satisfies UaiStandardAgentConfig;
 }
@@ -64,6 +79,9 @@ function mapConfigToRequest(config: UaiAgentConfig): StandardAgentConfigModel | 
         allowedToolIds: config.allowedToolIds,
         allowedToolScopeIds: config.allowedToolScopeIds,
         outputSchema: config.outputSchema,
+        memoryMode: config.memoryMode,
+        includePersonalContext: config.includePersonalContext,
+
         userGroupPermissions: config.userGroupPermissions,
     } as StandardAgentConfigModel;
 }
@@ -84,6 +102,7 @@ export const UaiAgentTypeMapper = {
             agentType,
             profileId: response.profileId ?? null,
             surfaceIds: response.surfaceIds ?? [],
+            allowedUserGroupIds: response.allowedUserGroupIds ?? [],
             scope: (response as any).scope ?? null,
             config: mapConfigFromResponse(agentType, response.config),
             guardrailIds: response.guardrailIds ?? [],
@@ -122,6 +141,7 @@ export const UaiAgentTypeMapper = {
             description: model.description,
             profileId: model.profileId,
             surfaceIds: model.surfaceIds,
+            allowedUserGroupIds: model.allowedUserGroupIds,
             scope: model.scope,
             config: mapConfigToRequest(model.config),
             guardrailIds: model.guardrailIds,
@@ -136,6 +156,7 @@ export const UaiAgentTypeMapper = {
             description: model.description,
             profileId: model.profileId,
             surfaceIds: model.surfaceIds,
+            allowedUserGroupIds: model.allowedUserGroupIds,
             scope: model.scope,
             config: mapConfigToRequest(model.config),
             guardrailIds: model.guardrailIds,

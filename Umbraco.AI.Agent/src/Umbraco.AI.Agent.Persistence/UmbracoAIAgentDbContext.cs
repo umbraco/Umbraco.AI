@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Agent.Persistence.Agents;
+using Umbraco.AI.Agent.Persistence.Memory;
 using Umbraco.AI.Core.Configuration;
 using Umbraco.Cms.Core;
 
@@ -14,6 +16,11 @@ public class UmbracoAIAgentDbContext : DbContext
     /// Agents table.
     /// </summary>
     internal DbSet<AIAgentEntity> Agents { get; set; } = null!;
+
+    /// <summary>
+    /// Memories table.
+    /// </summary>
+    internal DbSet<AIMemoryEntity> Memories { get; set; } = null!;
 
     /// <summary>
     /// Creates a new instance of the DbContext.
@@ -102,6 +109,8 @@ public class UmbracoAIAgentDbContext : DbContext
             entity.Property(e => e.SurfaceIds)
                 .HasMaxLength(2000);
 
+            entity.Property(e => e.AllowedUserGroupIds);
+
             entity.Property(e => e.Scope);
 
             entity.Property(e => e.StarterPrompts);
@@ -127,6 +136,49 @@ public class UmbracoAIAgentDbContext : DbContext
             entity.HasIndex(e => e.ProfileId);
 
             entity.HasIndex(e => e.AgentType);
+        });
+
+        modelBuilder.Entity<AIMemoryEntity>(entity =>
+        {
+            entity.ToTable("umbracoAIAgentMemory");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.SpaceType)
+                .HasMaxLength(64)
+                .IsRequired();
+
+            entity.Property(e => e.SpaceKey)
+                .IsRequired();
+
+            entity.Property(e => e.Text)
+                .HasMaxLength(500)
+                .IsRequired();
+
+            entity.Property(e => e.Kind)
+                .IsRequired();
+
+            entity.Property(e => e.Status)
+                .IsRequired();
+
+            entity.Property(e => e.HoldReason)
+                .HasMaxLength(64);
+
+            entity.Property(e => e.LastConfirmedAt)
+                .IsRequired();
+
+            entity.Property(e => e.CreatedByUserKey)
+                .IsRequired();
+
+            entity.Property(e => e.DateCreated)
+                .IsRequired();
+
+            entity.Property(e => e.DateModified)
+                .IsRequired();
+
+            // No foreign keys: the spaces live in other packages' tables.
+            entity.HasIndex(e => new { e.SpaceType, e.SpaceKey, e.AgentId, e.Status });
+
+            entity.HasIndex(e => e.CreatedByUserKey);
         });
     }
 }

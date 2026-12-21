@@ -56,6 +56,11 @@ public class CreatePromptRequestModel
     public IEnumerable<string>? Tags { get; init; }
 
     /// <summary>
+    /// Keys of the user groups allowed to use this prompt. Empty or missing means everyone.
+    /// </summary>
+    public IEnumerable<Guid>? AllowedUserGroupIds { get; init; }
+
+    /// <summary>
     /// Determines where this prompt is displayed: as a property action or as a TipTap toolbar tool.
     /// </summary>
     public AIPromptDisplayMode DisplayMode { get; init; } = AIPromptDisplayMode.PropertyAction;
@@ -71,6 +76,12 @@ public class CreatePromptRequestModel
     /// Defaults to true for backward compatibility.
     /// </summary>
     public bool IncludeEntityContext { get; init; } = true;
+
+    /// <summary>
+    /// Whether the signed-in user's personal context is added to this prompt's runs.
+    /// Defaults to false.
+    /// </summary>
+    public bool IncludePersonalContext { get; init; }
 
     /// <summary>
     /// The number of result options the AI should generate.

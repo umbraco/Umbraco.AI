@@ -1,6 +1,8 @@
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Providers.Errors;
 
 #pragma warning disable UMBRACOAI_DECISION // Implements the experimental decision capability surface
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Core.Decision;
 
@@ -9,33 +11,35 @@ namespace Umbraco.AI.Core.Decision;
 /// question asked for.
 /// </summary>
 /// <remarks>
-/// Used by <see cref="AIErrorClassifyingDecisionClient"/> — made inside the tracking middleware so the
-/// failure is recorded (see its remarks and the <c>provider-contract-checks-inside-tracking</c> memory
-/// entry) — and by <see cref="AIDecisionService"/>'s narrowing guard afterwards, as defence in depth.
-/// Centralising the construction here keeps the message/category from drifting between the two.
+/// Used by <see cref="DecisionAnswerChecker"/> through <see cref="AIErrorClassifyingDecisionClient"/>,
+/// inside the tracking middleware, so the failure is recorded rather than seen as a success.
 /// </remarks>
 internal static class AIDecisionExceptionFactory
 {
-    internal static AIProviderException CreateAnswerTypeMismatchException(AIDecisionQuestion question, AIDecisionAnswer actualAnswer) =>
-        new(new AIProviderErrorInfo(
+    internal static AIProviderException CreateKindMismatchException(DecisionQuestion question, DecisionAnswer actualAnswer)
+    {
+        var expected = KindName(question.Kind);
+        var actual = KindName(actualAnswer.Kind);
+        return new(new AIProviderErrorInfo(
             AIProviderErrorCategory.Unknown,
-            $"The AI provider answered question '{question.Id}' with a '{actualAnswer.GetType().Name}', but it expected a '{question.ExpectedAnswerType.Name}'.",
+            $"The AI provider answered question '{Truncate(question.Id)}' with a {actual} answer, but it expected a {expected} answer.",
             ProviderCode: null,
-            RawMessage: $"Question '{question.Id}' expected answer type '{question.ExpectedAnswerType.FullName}' but received '{actualAnswer.GetType().FullName}'."));
+            RawMessage: $"Question '{Truncate(question.Id)}' expected a {expected} answer but received a {actual} answer ('{actualAnswer.GetType().FullName}')."));
+    }
 
-    internal static AIProviderException CreateAnswerTypeMismatchException(Type expectedAnswerType, AIDecisionAnswer actualAnswer) =>
+    internal static AIProviderException CreateMissingAnswerException(DecisionQuestion question) =>
         new(new AIProviderErrorInfo(
             AIProviderErrorCategory.Unknown,
-            $"The AI provider returned a '{actualAnswer.GetType().Name}' answer, but this question expected a '{expectedAnswerType.Name}'.",
+            $"The AI provider did not answer question '{Truncate(question.Id)}'.",
             ProviderCode: null,
-            RawMessage: $"Expected answer type '{expectedAnswerType.FullName}' but received '{actualAnswer.GetType().FullName}'."));
+            RawMessage: $"No answer was returned for question id '{Truncate(question.Id)}'."));
 
-    internal static AIProviderException CreateMissingAnswerException(AIDecisionQuestion question) =>
+    internal static AIProviderException CreateOutOfOrderAnswerException(DecisionQuestion question, DecisionAnswer actualAnswer) =>
         new(new AIProviderErrorInfo(
             AIProviderErrorCategory.Unknown,
-            $"The AI provider did not answer question '{question.Id}'.",
+            $"The AI provider answered the questions out of order: expected the answer to '{Truncate(question.Id)}' here, but got the answer to '{Truncate(actualAnswer.QuestionId)}'.",
             ProviderCode: null,
-            RawMessage: $"No answer was returned for question id '{question.Id}'."));
+            RawMessage: $"Answers must follow question order. Expected question id '{Truncate(question.Id)}', received '{Truncate(actualAnswer.QuestionId)}'."));
 
     internal static AIProviderException CreateExtraAnswerException(string answerId)
     {
@@ -57,12 +61,15 @@ internal static class AIDecisionExceptionFactory
     /// </summary>
     /// <param name="question">The question whose answer is invalid.</param>
     /// <param name="reason">A plain-English description of what's wrong with the answer.</param>
-    internal static AIProviderException CreateInvalidAnswerException(AIDecisionQuestion question, string reason) =>
+    internal static AIProviderException CreateInvalidAnswerException(DecisionQuestion question, string reason) =>
         new(new AIProviderErrorInfo(
             AIProviderErrorCategory.Unknown,
-            $"The AI provider answered question '{question.Id}' with {reason}.",
+            $"The AI provider answered question '{Truncate(question.Id)}' with {reason}.",
             ProviderCode: null,
-            RawMessage: $"Question '{question.Id}': {reason}."));
+            RawMessage: $"Question '{Truncate(question.Id)}': {reason}."));
+
+    /// <summary>The lower-case name of <paramref name="kind"/> used in messages, audit data and tags, e.g. <c>"binary"</c>.</summary>
+    internal static string KindName(DecisionKind kind) => kind.ToString().ToLowerInvariant();
 
     /// <summary>
     /// Truncates a provider-supplied string (an answer id or a free-text choice) to

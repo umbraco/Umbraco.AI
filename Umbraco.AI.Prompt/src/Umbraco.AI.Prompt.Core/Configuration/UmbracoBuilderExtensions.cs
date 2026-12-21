@@ -1,4 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
+
+using Umbraco.AI.Core.Contexts.Resolvers;
 using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Extensions;
@@ -52,13 +54,19 @@ public static class UmbracoBuilderExtensions
         builder.Services.AddSingleton<IAIPromptPropertyValueSchemaResolver, AIPromptPropertyValueSchemaResolver>();
 
         // Register service (Singleton to match IAIProfileService pattern and allow use in context resolvers)
-        builder.Services.AddSingleton<IAIPromptService, AIPromptService>();
+        // One instance behind both: the limited IAIPromptService for request paths, and the internal
+        // unrestricted reader for server-side code that runs after an execution was already authorized.
+        builder.Services.AddSingleton<AIPromptService>();
+        builder.Services.AddSingleton<IAIPromptService>(sp => sp.GetRequiredService<AIPromptService>());
+        builder.Services.AddSingleton<IAIPromptUnrestrictedReader>(sp => sp.GetRequiredService<AIPromptService>());
+        builder.Services.AddSingleton<IAIPromptUnrestrictedWriter>(sp => sp.GetRequiredService<AIPromptService>());
 
         // Prevent deletion of profiles referenced by prompts
         builder.AddNotificationAsyncHandler<AIProfileDeletingNotification, AIProfileDeletingPromptNotificationHandler>();
 
-        // Register prompt context resolver
-        builder.AIContextResolvers().Append<PromptContextResolver>();
+        // Register prompt context resolver, ahead of the user's personal context so the prompt's own AI Contexts
+        // come first in the system prompt.
+        AddPromptContextResolver(builder.AIContextResolvers());
 
         // Register prompt guardrail resolver (runs after profile resolver)
         builder.AIGuardrailResolvers().Append<PromptGuardrailResolver>();
@@ -71,4 +79,12 @@ public static class UmbracoBuilderExtensions
 
         return builder;
     }
+
+    /// <summary>
+    /// Registers <see cref="PromptContextResolver"/> before <see cref="PersonalContextResolver"/>, so the prompt's AI
+    /// Contexts come ahead of the user's personal context in the system prompt.
+    /// </summary>
+    /// <remarks>Extracted so a test can assert on the real order.</remarks>
+    internal static void AddPromptContextResolver(AIContextResolverCollectionBuilder resolvers)
+        => resolvers.InsertBefore<PersonalContextResolver, PromptContextResolver>();
 }

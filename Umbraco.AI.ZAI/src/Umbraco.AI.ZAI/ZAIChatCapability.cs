@@ -13,6 +13,9 @@ public class ZAIChatCapability(ZAIProvider provider) : AIChatCapabilityBase<ZAIP
 {
     private const string DefaultChatModel = "glm-4.5";
 
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
+
     private new ZAIProvider Provider => (ZAIProvider)base.Provider;
 
     /// <summary>

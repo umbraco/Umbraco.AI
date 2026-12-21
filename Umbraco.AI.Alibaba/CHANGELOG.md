@@ -5,6 +5,18 @@ All notable changes to Umbraco.AI.Alibaba will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.0.5](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Alibaba@17.0.4...Umbraco.AI.Alibaba@17.0.5) (2026-12-14)
+
+### fix
+
+* **alibaba:** Drop settings the default model doesn't support when a caller names no model ([db1c706](https://github.com/umbraco/Umbraco.AI/commit/db1c7060652433013e824d427ba23dc18a0e6b41))
+
+## [17.0.4](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Alibaba@17.0.3...Umbraco.AI.Alibaba@17.0.4) (2026-12-02)
+
+### fix
+
+* **alibaba:** Require ImageSharp 3.2.0 or later (#796) ([2472583](https://github.com/umbraco/Umbraco.AI/commit/2472583e036de3ce95a2e8913200349cf2ce5045)), closes [#796](https://github.com/umbraco/Umbraco.AI/issues/796)
+
 ## [17.0.3](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Alibaba@17.0.2...Umbraco.AI.Alibaba@17.0.3) (2026-11-11)
 
 ### fix

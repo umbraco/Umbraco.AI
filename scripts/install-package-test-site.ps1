@@ -60,23 +60,21 @@ if ($Force -and (Test-Path $sitePath)) {
     Remove-Item -Recurse -Force $sitePath
 }
 
-# Clear NuGet cache for pre-release feeds (nightly builds change frequently)
-# Skip cache clear for release feed (stable packages don't change)
-if ($Feed -ne "release") {
-    Write-Host "Clearing NuGet cache to fetch fresh packages..." -ForegroundColor Green
-    dotnet nuget locals all --clear
-}
+# Nothing below touches machine-wide state, so several sites (on different version lines)
+# can be set up at once: templates go in a folder per version line, and each site restores
+# into its own package folder (see nuget.config below), so no shared cache is cleared.
 
-# Step 1: Install Umbraco templates
-if (-not $SkipTemplateInstall) {
-    $TemplateVersion = $matches[1]  # Umbraco.Cms.Core lower bound already captured above
+# Step 1: Install Umbraco templates into this version line's own template folder
+$TemplateVersion = $matches[1]  # Umbraco.Cms.Core lower bound already captured above
+$TemplateHive = Join-Path $RepoRoot "demos\v$VersionMajor\.templates"
+if (-not $SkipTemplateInstall -or -not (Test-Path $TemplateHive)) {
     $IsTemplatePrerelease = $TemplateVersion -match '-'
 
-    Write-Host "Installing Umbraco templates ($TemplateVersion)..." -ForegroundColor Green
+    Write-Host "Installing Umbraco templates ($TemplateVersion) into $TemplateHive..." -ForegroundColor Green
     if ($IsTemplatePrerelease) {
         Write-Host "NOTE: Prerelease template ($TemplateVersion) requires the umbracoprereleases MyGet source." -ForegroundColor Yellow
     }
-    dotnet new install "Umbraco.Templates::$TemplateVersion" --force
+    dotnet new install "Umbraco.Templates::$TemplateVersion" --force --debug:custom-hive $TemplateHive
 }
 
 # Step 2: Create demo folder
@@ -86,16 +84,10 @@ New-Item -ItemType Directory -Path "demos\v$VersionMajor" -Force | Out-Null
 # Step 3: Create the Umbraco site
 Write-Host "Creating Umbraco site '$SiteName'..." -ForegroundColor Green
 Push-Location "demos\v$VersionMajor"
-dotnet new umbraco --force -n $SiteName --friendly-name "Administrator" --email "admin@example.com" --password "password1234" --development-database-type SQLite
+dotnet new umbraco --force -n $SiteName --friendly-name "Administrator" --email "admin@example.com" --password "password1234" --development-database-type SQLite --debug:custom-hive $TemplateHive
 Pop-Location
 
-# Step 4: Install Clean starter kit
-Write-Host "Installing Clean starter kit..." -ForegroundColor Green
-Push-Location "demos\v$VersionMajor\$SiteName"
-dotnet add package Clean
-Pop-Location
-
-# Step 5: Configure NuGet sources and PackageSourceMapping
+# Step 4: Configure NuGet sources and PackageSourceMapping
 Write-Host "Configuring NuGet sources and package routing..." -ForegroundColor Green
 Push-Location "demos\v$VersionMajor\$SiteName"
 
@@ -115,6 +107,9 @@ if ($Feed -eq "release") {
     $configContent = @"
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
+  <config>
+    <add key="globalPackagesFolder" value=".nuget/packages" />
+  </config>
   <packageSources>
     <clear />
     <add key="nuget.org" value="https://api.nuget.org/v3/index.json" />
@@ -126,6 +121,9 @@ if ($Feed -eq "release") {
     $configContent = @"
 <?xml version="1.0" encoding="utf-8"?>
 <configuration>
+  <config>
+    <add key="globalPackagesFolder" value=".nuget/packages" />
+  </config>
   <packageSources>
     <clear />
     <add key="$feedName" value="$FeedUrl" />
@@ -133,18 +131,18 @@ if ($Feed -eq "release") {
   </packageSources>
   <packageSourceMapping>
     <clear />
+    <!-- Umbraco packages (CMS, Search, Clean, Umbraco.AI) may come from either source:
+         a prerelease or nightly build lives on the feed, a stable one on nuget.org. -->
     <packageSource key="$feedName">
-      <package pattern="Umbraco.AI" />
-      <package pattern="Umbraco.AI.*" />
       <package pattern="Umbraco" />
       <package pattern="Umbraco.*" />
       <package pattern="Clean" />
     </packageSource>
     <packageSource key="nuget.org">
       <package pattern="*" />
-      <package pattern="Umbraco.AI" />
-      <package pattern="Umbraco.AI.*" />
-      <package pattern="Umbraco.Cms.Search.*" />
+      <package pattern="Umbraco" />
+      <package pattern="Umbraco.*" />
+      <package pattern="Clean" />
     </packageSource>
   </packageSourceMapping>
 </configuration>
@@ -153,22 +151,60 @@ if ($Feed -eq "release") {
 
 $configContent | Out-File -FilePath $nugetConfig -Encoding utf8 -Force
 
+# Newest version of a package on nuget.org whose major is one of the given majors, preferring
+# a stable release and falling back to a prerelease. A NuGet float such as "18.*" can't do
+# this: when no 18.x exists it silently resolves to a higher major.
+function Get-NewestVersion {
+    param([string]$PackageName, [int[]]$Majors)
+    $index = Invoke-RestMethod "https://api.nuget.org/v3-flatcontainer/$($PackageName.ToLowerInvariant())/index.json"
+    $candidates = $index.versions | Where-Object { $Majors -contains [int]($_ -split '\.')[0] }
+    $stable = @($candidates | Where-Object { $_ -notmatch '-' })
+    $pool = if ($stable.Count) { $stable } else { @($candidates) }
+    $pool | Sort-Object { [System.Management.Automation.SemanticVersion]$_ } | Select-Object -Last 1
+}
+
+# Step 5: Install Clean starter kit
+# Clean 7.x and 8.x target CMS 17 and 18 (CMS major minus 10); from CMS 19 Clean's major
+# matches the CMS major. Look for both, so a new line needs no change here.
+$CleanVersion = Get-NewestVersion "Clean" @($VersionMajor, ($VersionMajor - 10))
+if (-not $CleanVersion) {
+    Write-Host "ERROR: No Clean starter kit found for Umbraco v$VersionMajor on nuget.org" -ForegroundColor Red
+    exit 1
+}
+Write-Host "Installing Clean starter kit $CleanVersion for Umbraco v$VersionMajor..." -ForegroundColor Green
+dotnet add package Clean --version $CleanVersion
+
+# Step 6: Move the CMS packages to the newest release in this major
+# The template pins the CMS at its own version (the line's lowest supported one), but Clean
+# and the Umbraco.AI packages can need a later minor. Mixing the two leaves part of the CMS on
+# the old version and part on the new one, and the site fails to start.
+$projectFiles = @(Get-ChildItem -Filter *.csproj) + @(Get-ChildItem -Filter Directory.Packages.props -ErrorAction SilentlyContinue)
+foreach ($cmsPackage in @("Umbraco.Cms", "Umbraco.Cms.DevelopmentMode.Backoffice")) {
+    if ($projectFiles | Select-String -SimpleMatch "`"$cmsPackage`"" -Quiet) {
+        $cmsVersion = Get-NewestVersion $cmsPackage @($VersionMajor)
+        if ($cmsVersion) {
+            Write-Host "Updating $cmsPackage to $cmsVersion..." -ForegroundColor Green
+            dotnet add package $cmsPackage --version $cmsVersion
+        }
+    }
+}
+
 Pop-Location
 
-# Step 6: Install Umbraco.AI packages from feed
+# Step 7: Install Umbraco.AI packages from feed
 Write-Host "Installing Umbraco.AI packages from $Feed feed..." -ForegroundColor Green
 Push-Location "demos\v$VersionMajor\$SiteName"
 
-# Build the base command arguments for dotnet add package
-# For nightly/prereleases, append --prerelease flag
+# Float to the highest version within this major, so a v17 checkout never installs v18+
+# packages. Nightly/prereleases feeds publish most packages as continuous prerelease builds
+# (e.g. "17.0.2--preview.N.gHASH"), so float through prerelease identifiers there; the
+# release feed only ever carries stable versions.
+$VersionFloat = if ($Feed -eq "release") { "$VersionMajor.*" } else { "$VersionMajor.*-*" }
+
 function Install-Package {
     param([string]$PackageName)
     Write-Host "  Installing $PackageName..." -ForegroundColor Gray
-    if ($Feed -eq "release") {
-        dotnet add package $PackageName
-    } else {
-        dotnet add package $PackageName --prerelease
-    }
+    dotnet add package $PackageName --version $VersionFloat
 }
 
 # Install Core first to establish the version baseline

@@ -56,6 +56,11 @@ public class UpdatePromptRequestModel
     public IEnumerable<string>? Tags { get; init; }
 
     /// <summary>
+    /// Keys of the user groups allowed to use this prompt. Missing keeps the prompt's current list; an empty array means everyone.
+    /// </summary>
+    public IEnumerable<Guid>? AllowedUserGroupIds { get; init; }
+
+    /// <summary>
     /// Whether the prompt is active.
     /// </summary>
     public bool IsActive { get; init; } = true;
@@ -75,6 +80,12 @@ public class UpdatePromptRequestModel
     /// Whether to include the full entity context as a system message during prompt execution.
     /// </summary>
     public bool IncludeEntityContext { get; init; } = true;
+
+    /// <summary>
+    /// Whether the signed-in user's personal context is added to this prompt's runs.
+    /// Omitting it keeps the stored value.
+    /// </summary>
+    public bool? IncludePersonalContext { get; init; }
 
     /// <summary>
     /// The number of result options the AI should generate.

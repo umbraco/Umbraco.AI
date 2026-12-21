@@ -220,6 +220,7 @@ public class AIAgentFactoryToolPermissionTests
             functionFactoryMock.Object,
             workflowCollection,
             new AIAgentSurfaceCollection(() => []),
+            AIAgentFactoryMemoryTests.MemoryFactory(),
             securityAccessor?.Object);
     }
 

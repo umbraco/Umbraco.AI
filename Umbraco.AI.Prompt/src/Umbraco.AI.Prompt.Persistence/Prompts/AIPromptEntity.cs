@@ -46,6 +46,11 @@ internal class AIPromptEntity
     public string? GuardrailIds { get; set; }
 
     /// <summary>
+    /// JSON-serialized array of the user group keys allowed to use the prompt. Null or empty means everyone.
+    /// </summary>
+    public string? AllowedUserGroupIds { get; set; }
+
+    /// <summary>
     /// Tags array serialized as a comma-separated string.
     /// </summary>
     public string? Tags { get; set; }
@@ -59,6 +64,11 @@ internal class AIPromptEntity
     /// Whether to include the full entity context as a system message during prompt execution.
     /// </summary>
     public bool IncludeEntityContext { get; set; } = true;
+
+    /// <summary>
+    /// Whether the signed-in user's personal context is added to the prompt's runs.
+    /// </summary>
+    public bool IncludePersonalContext { get; set; }
 
     /// <summary>
     /// The number of result options the AI should generate.

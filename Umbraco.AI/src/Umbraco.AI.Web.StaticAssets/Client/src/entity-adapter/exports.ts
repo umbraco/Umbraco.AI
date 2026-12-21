@@ -12,6 +12,7 @@ export {
     resolveEntityAdapterByType,
     hasEntityAdapter,
     resolveAndPrepareValue,
+    readDocumentCultures,
     type ManifestEntityAdapter,
     type ManifestUaiPropertyValuePreparer,
     type UaiPropertyValuePreparerApi,
@@ -22,4 +23,6 @@ export {
     type UaiValueChangeResult,
     type UaiSerializedEntity,
     type UaiSerializedProperty,
+    type UaiDocumentCultureInfo,
+    type UaiWorkspaceVariantLike,
 } from "./index.js";

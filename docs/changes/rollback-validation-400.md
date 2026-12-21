@@ -64,6 +64,8 @@ Choices made during the build that this file left open. Dated, with who decided.
 
 ## Follow-ups
 
+- Rollback in the Connection, Profile, Context, Guardrail and Test services never checks alias uniqueness, so rolling back to an alias another entity now holds fails at the database with a 500 (seen live on a context). Different cause from this change.
+
 ## Log
 
 PR: https://github.com/umbraco/Umbraco.AI/pull/928
@@ -71,3 +73,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/928
 Demo site: not started for task 1 (unit-tested controller change); live check at Finish, `git wdp-port` for the port.
 
 - Task 1: `672a7ddb2`. Unit project 3008/3008 pass incl. new RollbackResultTests (404 entity, 404 version, 400 refused, 204); build 0 errors; dotnet format clean; reviewer PASS
+- Finish: new controller tests fail 3/11 against the old controller and pass 11/11 after. Live on the demo site (port 44305): test rollback to a version with duplicate grader ids gives 400 "Rollback refused" naming the id; missing version 99 gives 404 "Version not found"; unknown context id gives 404 "Entity not found". Site stopped.

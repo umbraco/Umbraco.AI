@@ -17,7 +17,7 @@ public class LLMGuardrailEvaluatorConfig
     /// The profile ID to use for LLM evaluation (optional, uses default if not specified).
     /// </summary>
     [AIField(
-        Label = "Judge Profile ID",
+        Label = "Judge Profile",
         Description = "AI profile to use for evaluation (leave empty for default)",
         EditorUiAlias = "Uai.PropertyEditorUi.ProfilePicker",
         SortOrder = 1)]

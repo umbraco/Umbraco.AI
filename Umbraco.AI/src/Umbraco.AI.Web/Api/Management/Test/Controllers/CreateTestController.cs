@@ -64,6 +64,12 @@ public class CreateTestController : TestControllerBase
         }
 
         AITest test = _umbracoMapper.Map<AITest>(requestModel)!;
+        var duplicate = AITestChildIdValidator.FindDuplicate(test);
+        if (duplicate is not null)
+        {
+            return DuplicateChildIdResult(duplicate);
+        }
+
         var created = await _testService.SaveTestAsync(test, cancellationToken);
 
         return CreatedAtAction(

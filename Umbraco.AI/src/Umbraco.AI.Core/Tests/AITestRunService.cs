@@ -93,7 +93,8 @@ internal sealed class AITestRunService : IAITestRunService
 
         // Load test to get grader names
         var test = await _testRepository.GetByIdAsync(baselineRun.TestId, cancellationToken);
-        var graderNames = test?.Graders.ToDictionary(g => g.Id, g => g.Name)
+        // Tests saved before grader IDs were filled in can hold the same ID more than once
+        var graderNames = test?.Graders.DistinctBy(g => g.Id).ToDictionary(g => g.Id, g => g.Name)
             ?? new Dictionary<Guid, string>();
 
         // Compare grader results

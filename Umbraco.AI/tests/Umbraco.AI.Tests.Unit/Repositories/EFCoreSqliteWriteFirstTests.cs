@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Core.AuditLog;
 using Umbraco.AI.Core.Connections;
 using Umbraco.AI.Persistence;

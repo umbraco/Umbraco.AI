@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Core.Tests;
 using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;

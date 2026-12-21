@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
+
 using Umbraco.AI.Core.Analytics.Usage;
 using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;

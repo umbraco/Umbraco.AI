@@ -44,4 +44,14 @@ public enum TestOperationStatus
     /// The operation was cancelled by a notification handler.
     /// </summary>
     Cancelled,
+
+    /// <summary>
+    /// Two or more graders in the test share the same ID.
+    /// </summary>
+    DuplicateGraderId,
+
+    /// <summary>
+    /// Two or more variations in the test share the same ID.
+    /// </summary>
+    DuplicateVariationId,
 }

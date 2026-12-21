@@ -130,6 +130,7 @@ internal sealed class AITestService : IAITestService
         }
 
         AssignMissingChildIds(test);
+        ThrowIfDuplicateChildId(test);
 
         // Check for alias uniqueness
         var existingByAlias = await _repository.GetByAliasAsync(test.Alias, cancellationToken);
@@ -234,23 +235,6 @@ internal sealed class AITestService : IAITestService
             throw new InvalidOperationException($"Version {targetVersion} not found for test '{testId}'.");
         }
 
-        var userId = _backOfficeSecurityAccessor?.BackOfficeSecurity?.CurrentUser?.Key;
-
-        // Publish rolling back notification (before rollback)
-        var messages = new EventMessages();
-        var rollingBackNotification = new AITestRollingBackNotification(testId, targetVersion, messages);
-        await _eventAggregator.PublishAsync(rollingBackNotification, cancellationToken);
-
-        // Check if cancelled
-        if (rollingBackNotification.Cancel)
-        {
-            var errorMessages = string.Join("; ", messages.GetAll().Select(m => m.Message));
-            throw new InvalidOperationException($"Test rollback cancelled: {errorMessages}");
-        }
-
-        // Save the current state to version history before rolling back
-        await _versionService.SaveVersionAsync(currentTest, userId, null, cancellationToken);
-
         // Create a new version by saving the snapshot data
         // We need to preserve the ID and update the dates appropriately
         var rolledBackTest = new AITest
@@ -274,8 +258,27 @@ internal sealed class AITestService : IAITestService
             DateModified = DateTime.UtcNow
         };
 
-        // A version saved before missing IDs were filled in can still hold empty grader or variation IDs
+        // A version saved before missing IDs were filled in can still hold empty grader or variation IDs.
+        // Checked before any side effect, so a rejected rollback publishes and versions nothing.
         AssignMissingChildIds(rolledBackTest);
+        ThrowIfDuplicateChildId(rolledBackTest);
+
+        var userId = _backOfficeSecurityAccessor?.BackOfficeSecurity?.CurrentUser?.Key;
+
+        // Publish rolling back notification (before rollback)
+        var messages = new EventMessages();
+        var rollingBackNotification = new AITestRollingBackNotification(testId, targetVersion, messages);
+        await _eventAggregator.PublishAsync(rollingBackNotification, cancellationToken);
+
+        // Check if cancelled
+        if (rollingBackNotification.Cancel)
+        {
+            var errorMessages = string.Join("; ", messages.GetAll().Select(m => m.Message));
+            throw new InvalidOperationException($"Test rollback cancelled: {errorMessages}");
+        }
+
+        // Save the current state to version history before rolling back
+        await _versionService.SaveVersionAsync(currentTest, userId, null, cancellationToken);
 
         // Save without versioning (we already versioned the current state above)
         var savedTest = await _repository.SaveAsync(rolledBackTest, userId, cancellationToken);
@@ -298,6 +301,15 @@ internal sealed class AITestService : IAITestService
         foreach (var variation in test.Variations.Where(v => v.Id == Guid.Empty))
         {
             variation.Id = Guid.NewGuid();
+        }
+    }
+
+    private static void ThrowIfDuplicateChildId(AITest test)
+    {
+        var duplicate = AITestChildIdValidator.FindDuplicate(test);
+        if (duplicate is not null)
+        {
+            throw new InvalidOperationException(duplicate.Message);
         }
     }
 

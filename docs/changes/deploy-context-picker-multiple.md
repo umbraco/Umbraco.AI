@@ -63,5 +63,7 @@ Choices made during the build that this file left open. Dated, with who decided.
 
 ## Log
 
+PR: https://github.com/umbraco/Umbraco.AI/pull/893
+
 Demo site: none used. Umbraco Deploy isn't installed on the demo site, so the fix is
 verified by unit tests through the connector's public methods.

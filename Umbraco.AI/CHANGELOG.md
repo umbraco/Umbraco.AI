@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [19.2.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI@19.1.0...Umbraco.AI@19.2.0) (2026-12-21)
 
+### Breaking (experimental API)
+
+* The experimental Decision feature now uses Microsoft.Extensions.AI's `IDecisionClient`: `IAIDecisionClient` and its `AIDecision*` request, response, question, answer and option types were removed, and `IAIDecisionService`, Decision middleware and Decision capabilities now take and return the M.E.AI types
+* The Management API Decision models used by the backoffice Decision UI changed to match
+
 ### feat
 
 * **core,agent,automate,openai,typesafe:** Move Decision onto M.E.AI's IDecisionClient (#884) ([ff71f9a](https://github.com/umbraco/Umbraco.AI/commit/ff71f9acf824bf05205465160ccb0814a5d63286)), closes [#884](https://github.com/umbraco/Umbraco.AI/issues/884)

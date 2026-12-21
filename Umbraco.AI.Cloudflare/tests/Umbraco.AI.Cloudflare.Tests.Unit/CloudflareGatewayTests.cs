@@ -4,7 +4,11 @@
 // {GatewayEndpoint}/{AccountId}/{GatewayId}/workers-ai so usage and cost show in the gateway's analytics.
 // Model search and the connection check are not inference, so they keep using the Cloudflare API.
 
+using System.ClientModel.Primitives;
 using System.Net;
+
+using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Cloudflare.Tests.Unit.Fakes;
 using Umbraco.AI.Core.Extraction;
 
@@ -115,6 +119,76 @@ public class CloudflareGatewayTests
             await CloudflareTestHost.CreateChatCapability(handler).GetModelsAsync(GatewaySettings());
 
             handler.Requests.Single().RequestUri!.Host.ShouldBe("api.cloudflare.com");
+        }
+
+        [Fact]
+        public async Task ModelSearchDoesNotSendTheGatewayToken()
+        {
+            var handler = new ScriptedHttpMessageHandler(ScriptedHttpMessageHandler.Json(CloudflareTestHost.ModelSearchAnswer));
+
+            await CloudflareTestHost.CreateChatCapability(handler).GetModelsAsync(GatewaySettings(gatewayToken: GatewayToken));
+
+            handler.Requests.Single().Headers.Contains(CloudflareApi.GatewayAuthHeader).ShouldBeFalse();
+        }
+
+        [Fact]
+        public async Task TheConnectionCheckDoesNotSendTheGatewayToken()
+        {
+            var handler = new ScriptedHttpMessageHandler(ScriptedHttpMessageHandler.Json(CloudflareTestHost.ModelSearchAnswer));
+
+            await CloudflareTestHost.CreateProvider(handler).EnsureConnectionValidAsync(GatewaySettings(gatewayToken: GatewayToken));
+
+            handler.Requests.Single().Headers.Contains(CloudflareApi.GatewayAuthHeader).ShouldBeFalse();
+        }
+    }
+
+    public class GivenChatThroughTheGateway
+    {
+        private const string ChatAnswer =
+            """{"id":"c1","object":"chat.completion","created":1,"model":"m","choices":[{"index":0,"message":{"role":"assistant","content":"hi"},"finish_reason":"stop"}],"usage":{"prompt_tokens":1,"completion_tokens":1,"total_tokens":2}}""";
+
+        private static async Task<HttpRequestMessage> ChatAsync(CloudflareProviderSettings settings)
+        {
+            var handler = new ScriptedHttpMessageHandler(ScriptedHttpMessageHandler.Json(ChatAnswer));
+            var transport = new HttpClientPipelineTransport(new HttpClient(handler));
+            var client = CloudflareProvider.CreateOpenAIClient(settings, transport).GetChatClient("@cf/meta/llama").AsIChatClient();
+
+            await client.GetResponseAsync("hello");
+
+            return handler.Requests.Single();
+        }
+
+        [Fact]
+        public async Task PostsToTheGatewaysChatCompletionsRoute()
+        {
+            var request = await ChatAsync(GatewaySettings());
+
+            request.RequestUri.ShouldBe(
+                new Uri("https://gateway.ai.cloudflare.com/v1/test-account/my-gateway/workers-ai/v1/chat/completions"));
+        }
+
+        [Fact]
+        public async Task AuthenticatesWithTheApiToken()
+        {
+            var request = await ChatAsync(GatewaySettings());
+
+            request.Headers.GetValues("Authorization").Single().ShouldBe($"Bearer {CloudflareTestHost.ApiToken}");
+        }
+
+        [Fact]
+        public async Task SendsTheGatewayTokenAsABearerHeader()
+        {
+            var request = await ChatAsync(GatewaySettings(gatewayToken: GatewayToken));
+
+            request.Headers.GetValues(CloudflareApi.GatewayAuthHeader).Single().ShouldBe($"Bearer {GatewayToken}");
+        }
+
+        [Fact]
+        public async Task OmitsTheGatewayHeaderWhenNoGatewayTokenIsSet()
+        {
+            var request = await ChatAsync(GatewaySettings(gatewayToken: null));
+
+            request.Headers.Contains(CloudflareApi.GatewayAuthHeader).ShouldBeFalse();
         }
     }
 

@@ -174,7 +174,7 @@ internal sealed partial class CloudflareExtractionClient : IAIExtractionClient
     {
         for (var attempt = 1; attempt <= MaxAttempts; attempt++)
         {
-            using var request = CloudflareApi.CreateRequest(HttpMethod.Post, requestUri, _settings, requestJson);
+            using var request = CloudflareApi.CreateRequest(HttpMethod.Post, requestUri, _settings, requestJson, isInference: true);
             var response = await _httpClient.SendAsync(request, cancellationToken);
 
             if (response.IsSuccessStatusCode)

@@ -1,5 +1,7 @@
 using Microsoft.Extensions.AI;
+
 using OpenAI;
+
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Providers;
 
@@ -20,6 +22,9 @@ public class CloudflareChatCapability(CloudflareProvider provider)
     private const string DefaultChatModel = "@cf/meta/llama-3.3-70b-instruct-fp8-fast";
 
     private new CloudflareProvider Provider => (CloudflareProvider)base.Provider;
+
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
 
     /// <inheritdoc />
     /// <remarks>

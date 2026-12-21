@@ -2,7 +2,9 @@
 // route) and chat itself goes through the OpenAI client pointed at {Endpoint}/accounts/{AccountId}/ai/v1.
 
 using System.Net;
+
 using Microsoft.Extensions.Caching.Memory;
+
 using Umbraco.AI.Cloudflare.Tests.Unit.Fakes;
 
 namespace Umbraco.AI.Cloudflare.Tests.Unit;

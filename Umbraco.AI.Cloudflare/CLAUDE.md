@@ -30,12 +30,18 @@ Model search, the connection check and Extraction call Cloudflare directly over 
 
 | Project                 | Purpose                                               |
 | ----------------------- | ----------------------------------------------------- |
-| `Umbraco.AI.Cloudflare` | Provider, extraction capability, client, and settings |
+| `Umbraco.AI.Cloudflare` | Provider, chat and extraction capabilities, client, and settings |
 
 The test project (`tests/Umbraco.AI.Cloudflare.Tests.Unit`) fakes only the `HttpMessageHandler`, since
 the client is hand-written wire mapping. It is listed in the root `Umbraco.AI.slnx`, which is what CI runs.
 
-### Capability
+### Capabilities
+
+**Chat** (`CloudflareChatCapability`) extends `AIChatCapabilityBase<CloudflareProviderSettings>`. Chat goes
+through Workers AI's OpenAI-compatible route (`{Endpoint}/accounts/{AccountId}/ai/v1`, or the AI Gateway route
+when `GatewayId` is set) with the official OpenAI client (`CloudflareProvider.CreateOpenAIClient`). Models come
+from Cloudflare's model search (Text Generation), cached for an hour, because that API has no `/models` route.
+The gateway token is sent only on inference requests, never on model search or the connection check.
 
 **Extraction** (`CloudflareExtractionCapability`) extends `AIExtractionCapabilityBase<CloudflareProviderSettings>`.
 The model list is a static `["@cf/cloudflare/clairic"]`, because Cloudflare's model search cannot tell

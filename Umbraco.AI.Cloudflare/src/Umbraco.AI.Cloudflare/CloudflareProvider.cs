@@ -68,7 +68,7 @@ public class CloudflareProvider : AIProviderBase<CloudflareProviderSettings>
     /// Creates an <see cref="OpenAIClient"/> pointed at the account's OpenAI-compatible Workers AI route
     /// (through AI Gateway when a gateway ID is set), authenticated with the Cloudflare API token.
     /// </summary>
-    internal static OpenAIClient CreateOpenAIClient(CloudflareProviderSettings settings)
+    internal static OpenAIClient CreateOpenAIClient(CloudflareProviderSettings settings, PipelineTransport? transport = null)
     {
         CloudflareApi.ValidateSettings(settings);
 
@@ -77,6 +77,11 @@ public class CloudflareProvider : AIProviderBase<CloudflareProviderSettings>
             Endpoint = CloudflareApi.BuildInferenceUri(settings, "v1", isRun: false),
             RetryPolicy = AIClientRetryPolicy.Default,
         };
+
+        if (transport is not null)
+        {
+            options.Transport = transport;
+        }
 
         if (CloudflareApi.UsesGateway(settings) && !string.IsNullOrWhiteSpace(settings.GatewayToken))
         {

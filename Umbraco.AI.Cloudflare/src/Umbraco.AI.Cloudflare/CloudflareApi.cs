@@ -83,7 +83,11 @@ internal static class CloudflareApi
             $"{endpoint}/{Uri.EscapeDataString(settings.AccountId!)}/{Uri.EscapeDataString(settings.GatewayId!.Trim())}/workers-ai/{workersAiPath}");
     }
 
-    public static HttpRequestMessage CreateRequest(HttpMethod method, Uri uri, CloudflareProviderSettings settings, string? json = null)
+    /// <summary>
+    /// Builds a request with the API token. <paramref name="isInference"/> also adds the gateway token, which
+    /// must only go to the gateway, never to <c>Endpoint</c> (model search, connection check).
+    /// </summary>
+    public static HttpRequestMessage CreateRequest(HttpMethod method, Uri uri, CloudflareProviderSettings settings, string? json = null, bool isInference = false)
     {
         var request = new HttpRequestMessage(method, uri);
         if (json is not null)
@@ -92,7 +96,7 @@ internal static class CloudflareApi
         }
 
         request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", settings.ApiToken);
-        if (UsesGateway(settings) && !string.IsNullOrWhiteSpace(settings.GatewayToken))
+        if (isInference && UsesGateway(settings) && !string.IsNullOrWhiteSpace(settings.GatewayToken))
         {
             request.Headers.TryAddWithoutValidation(GatewayAuthHeader, $"Bearer {settings.GatewayToken}");
         }

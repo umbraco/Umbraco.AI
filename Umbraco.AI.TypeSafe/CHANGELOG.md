@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [17.1.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.TypeSafe@17.0.3...Umbraco.AI.TypeSafe@17.1.0) (2026-12-21)
 
+### Breaking (experimental API)
+
+* `TypeSafeDecisionClient` no longer implements `Umbraco.AI.Core.Decision.IAIDecisionClient`, which was marked `[Experimental]` and has been removed in favour of Microsoft.Extensions.AI's `IDecisionClient`
+
 ### feat
 
 * **core,agent,automate,openai,typesafe:** Move Decision onto M.E.AI's IDecisionClient (#890) ([a0f4a2a](https://github.com/umbraco/Umbraco.AI/commit/a0f4a2a066b334b687f537cd19c01c2a5557969c)), closes [#890](https://github.com/umbraco/Umbraco.AI/issues/890) [#884](https://github.com/umbraco/Umbraco.AI/issues/884)

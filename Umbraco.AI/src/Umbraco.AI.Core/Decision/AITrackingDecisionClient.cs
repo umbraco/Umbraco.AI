@@ -1,7 +1,13 @@
+using System.Text.Encodings.Web;
+using System.Text.Json;
+
+using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Observability;
 
-#pragma warning disable UMBRACOAI_DECISION // IAIDecisionClient is experimental
+#pragma warning disable UMBRACOAI_DECISION // The decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Core.Decision;
 
@@ -9,23 +15,30 @@ namespace Umbraco.AI.Core.Decision;
 /// Decision client that records usage analytics and audit entries around a decision request, by
 /// delegating to the shared <see cref="IAIOperationTracker"/>. One call — however many questions it
 /// carries — is one usage record. Mirrors <c>AITrackingSpeechToTextClient</c> — the non-streaming half
-/// of it, since <see cref="IAIDecisionClient"/> has no streaming variant.
+/// of it, since <see cref="IDecisionClient"/> has no streaming variant.
 /// </summary>
-internal sealed class AITrackingDecisionClient : IAIDecisionClient
+internal sealed class AITrackingDecisionClient : DelegatingDecisionClient
 {
-    private readonly IAIDecisionClient _innerClient;
+    // The audit pipeline stringifies unknown objects with ToString(), so the snapshots are handed over
+    // as readable JSON instead.
+    private static readonly JsonSerializerOptions s_jsonOptions = new()
+    {
+        Encoder = JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+    };
+
     private readonly IAIOperationTracker _tracker;
 
-    public AITrackingDecisionClient(IAIDecisionClient innerClient, IAIOperationTracker tracker)
+    public AITrackingDecisionClient(IDecisionClient innerClient, IAIOperationTracker tracker)
+        : base(innerClient ?? throw new ArgumentNullException(nameof(innerClient)))
     {
-        _innerClient = innerClient ?? throw new ArgumentNullException(nameof(innerClient));
         _tracker = tracker ?? throw new ArgumentNullException(nameof(tracker));
     }
 
     /// <inheritdoc />
-    public async Task<AIDecisionResponse> GetResponseAsync(
-        AIDecisionRequest request,
-        AIDecisionOptions? options = null,
+    public override async Task<DecisionResponse> GetDecisionAsync(
+        DecisionRequest request,
+        DecisionOptions? options = null,
         CancellationToken cancellationToken = default)
     {
         var descriptor = BuildDescriptor(request);
@@ -34,8 +47,8 @@ internal sealed class AITrackingDecisionClient : IAIDecisionClient
             descriptor,
             async token =>
             {
-                var response = await _innerClient.GetResponseAsync(request, options, token);
-                return new AITrackedOperationResult<AIDecisionResponse>
+                var response = await base.GetDecisionAsync(request, options, token);
+                return new AITrackedOperationResult<DecisionResponse>
                 {
                     Result = response,
                     Usage = response.Usage,
@@ -47,60 +60,101 @@ internal sealed class AITrackingDecisionClient : IAIDecisionClient
         return tracked.Result;
     }
 
-    /// <inheritdoc />
-    public object? GetService(Type serviceType, object? serviceKey = null)
-    {
-        // Return self if this exact type is requested
-        if (serviceType == GetType())
-        {
-            return this;
-        }
-
-        // Delegate to inner client for other services
-        return _innerClient.GetService(serviceType, serviceKey);
-    }
-
-    /// <inheritdoc />
-    public void Dispose() => _innerClient.Dispose();
-
-    private static AIOperationDescriptor BuildDescriptor(AIDecisionRequest request) => new()
+    private static AIOperationDescriptor BuildDescriptor(DecisionRequest request) => new()
     {
         Capability = AICapability.Decision,
         PromptData = BuildPromptData(request),
     };
 
     /// <summary>
-    /// Builds a descriptive prompt data object for audit logging: the shared state plus one entry per
-    /// question (id, kind, instructions, and the kind's own criteria/option keys/level descriptions).
+    /// Builds a descriptive prompt data JSON string for audit logging: the shared state plus one entry per
+    /// question (id, kind, instructions, and the kind's own descriptions/candidates/levels).
     /// </summary>
-    private static object BuildPromptData(AIDecisionRequest request) => new
-    {
-        request.State,
-        Questions = request.Questions.Select(BuildQuestionSnapshot).ToList(),
-    };
+    private static string BuildPromptData(DecisionRequest request) => JsonSerializer.Serialize(
+        new
+        {
+            request.State,
+            Contents = request.Contents?.Select(BuildContentSummary).ToList() ?? [],
+            Questions = request.Questions.Select(BuildQuestionSnapshot).ToList(),
+        },
+        s_jsonOptions);
 
-    private static object BuildQuestionSnapshot(AIDecisionQuestion question) => question switch
+    /// <summary>
+    /// Summarizes a request content item as its media type, name and byte size — never its data, which
+    /// would bloat the audit log with image bytes.
+    /// </summary>
+    private static object BuildContentSummary(AIContent content) => content switch
     {
-        AIBinaryDecisionQuestion q => new { q.Id, Kind = "binary", q.Instructions, q.TrueCriteria, q.FalseCriteria },
-        AIChoiceDecisionQuestion q => new { q.Id, Kind = "choice", q.Instructions, Options = q.Options.Select(o => o.Key) },
-        AIScoreDecisionQuestion q => new { q.Id, Kind = "score", q.Instructions, Levels = q.Levels.Select(l => l.Description) },
-        _ => new { question.Id, Kind = question.GetType().Name, question.Instructions },
+        DataContent data => new { data.MediaType, data.Name, Size = (int?)data.Data.Length },
+        UriContent uri => new { uri.MediaType, Name = UriFileName(uri.Uri), Size = (int?)null },
+        _ => new { MediaType = (string?)null, Name = (string?)null, Size = (int?)null, Type = (string?)content.GetType().Name },
     };
 
     /// <summary>
-    /// Builds a descriptive response data object for audit logging: one answer per question id.
+    /// The file name of an http(s) URI's path, or null for anything else — a data: URI carries its payload
+    /// in the path and a relative URI has no <see cref="Uri.AbsolutePath"/>. The query string is never read.
     /// </summary>
-    private static object BuildResponseData(AIDecisionResponse response) => new
-    {
-        response.ModelId,
-        Answers = response.Answers.ToDictionary(kv => kv.Key, kv => BuildAnswerSnapshot(kv.Value)),
-    };
+    private static string? UriFileName(Uri uri)
+        => uri.IsAbsoluteUri && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps)
+            ? Path.GetFileName(uri.AbsolutePath)
+            : null;
 
-    private static object BuildAnswerSnapshot(AIDecisionAnswer answer) => answer switch
+    private static object BuildQuestionSnapshot(DecisionQuestion question)
     {
-        AIBinaryDecisionAnswer a => new { Kind = "binary", a.TrueProbability },
-        AIChoiceDecisionAnswer a => new { Kind = "choice", a.Choice, a.Confidence, a.Probabilities },
-        AIScoreDecisionAnswer a => new { Kind = "score", a.Score, a.Confidence, a.Probabilities },
-        _ => new { Kind = answer.GetType().Name },
-    };
+        var instructions = DecisionContentText.Of(question.Instructions);
+
+        return question switch
+        {
+            BinaryDecisionQuestion q => new
+            {
+                q.Id,
+                Kind = AIDecisionExceptionFactory.KindName(q.Kind),
+                Instructions = instructions,
+                TrueDescription = DecisionContentText.Of(q.TrueDescription),
+                FalseDescription = DecisionContentText.Of(q.FalseDescription),
+            },
+            ChoiceDecisionQuestion q => new
+            {
+                q.Id,
+                Kind = AIDecisionExceptionFactory.KindName(q.Kind),
+                Instructions = instructions,
+                Candidates = q.Candidates.Select(c => new { c.Id, Description = DecisionContentText.Of(c.Description) }).ToList(),
+            },
+            ScoreDecisionQuestion q => new
+            {
+                q.Id,
+                Kind = AIDecisionExceptionFactory.KindName(q.Kind),
+                Instructions = instructions,
+                Levels = q.Levels.Select(l => new { l.Id, Description = DecisionContentText.Of(l.Description) }).ToList(),
+            },
+            _ => new { question.Id, Kind = AIDecisionExceptionFactory.KindName(question.Kind), Instructions = instructions },
+        };
+    }
+
+    /// <summary>
+    /// Builds a descriptive response data JSON string for audit logging: one answer per question id.
+    /// </summary>
+    private static string BuildResponseData(DecisionResponse response) => JsonSerializer.Serialize(
+        new
+        {
+            response.ModelId,
+            Answers = response.Answers.ToDictionary(a => a.QuestionId, BuildAnswerSnapshot),
+        },
+        s_jsonOptions);
+
+    private static object BuildAnswerSnapshot(DecisionAnswer answer)
+    {
+        var kind = AIDecisionExceptionFactory.KindName(answer.Kind);
+        object? confidence = null;
+        answer.AdditionalProperties?.TryGetValue(AIDecisionAnswerProperties.Confidence, out confidence);
+
+        return answer switch
+        {
+            BinaryDecisionAnswer a => new { Kind = kind, a.TrueProbability },
+            ChoiceDecisionAnswer a => new { Kind = kind, Choice = a.SelectedCandidateId, Confidence = confidence, a.Probabilities },
+            ScoreDecisionAnswer a => new { Kind = kind, a.Score, Confidence = confidence, a.Probabilities },
+            UnansweredDecisionAnswer a => new { Kind = kind, Unanswered = true, Reason = a.Reason?.ToString().ToLowerInvariant() },
+            _ => new { Kind = answer.GetType().Name },
+        };
+    }
 }

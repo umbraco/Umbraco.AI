@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Umbraco.AI.Agent.Core.Agents;
+using Umbraco.AI.Agent.Extensions;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
@@ -156,6 +157,8 @@ internal sealed class EFCoreAIAgentRepository : IAIAgentRepository
 
         var savedAgent = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIAgentEntity>(cancellationToken);
+
             var existing = await db.Agents.FirstOrDefaultAsync(e => e.Id == agent.Id, cancellationToken);
 
             if (existing is null)
@@ -195,6 +198,8 @@ internal sealed class EFCoreAIAgentRepository : IAIAgentRepository
 
         var deleted = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIAgentEntity>(cancellationToken);
+
             var entity = await db.Agents.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
             if (entity is null)
             {

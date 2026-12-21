@@ -5,6 +5,18 @@ All notable changes to Umbraco.AI.Agent will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.6.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@17.5.1...Umbraco.AI.Agent@17.6.0) (2026-12-21)
+
+### feat
+
+* **agent:** Add agent memory and the personal context switch (v17 port) (#850) ([8597ea0](https://github.com/umbraco/Umbraco.AI/commit/8597ea0ddfa5b1b60d0390eb5919ff77a61238fe)), closes [#850](https://github.com/umbraco/Umbraco.AI/issues/850)
+* **core,agent,automate,openai,typesafe:** Move Decision onto M.E.AI's IDecisionClient (#890) ([a0f4a2a](https://github.com/umbraco/Umbraco.AI/commit/a0f4a2a066b334b687f537cd19c01c2a5557969c)), closes [#890](https://github.com/umbraco/Umbraco.AI/issues/890) [#884](https://github.com/umbraco/Umbraco.AI/issues/884)
+
+### fix
+
+* **agent:** Grant frontend tools from user group scope allows (#929) ([e65bd43](https://github.com/umbraco/Umbraco.AI/commit/e65bd432ad49d4969f4cede0cbcef1c9dfac963a)), closes [#929](https://github.com/umbraco/Umbraco.AI/issues/929) [#908](https://github.com/umbraco/Umbraco.AI/issues/908) [#916](https://github.com/umbraco/Umbraco.AI/issues/916)
+* **core,search,agent,prompt,conversations:** Start SQLite write scopes with a write (#924) ([69b8b0f](https://github.com/umbraco/Umbraco.AI/commit/69b8b0fb610bbb7533f868f18346b6d8477cbc3a)), closes [#924](https://github.com/umbraco/Umbraco.AI/issues/924) [#901](https://github.com/umbraco/Umbraco.AI/issues/901) [#892](https://github.com/umbraco/Umbraco.AI/issues/892) [#892](https://github.com/umbraco/Umbraco.AI/issues/892)
+
 ## [17.5.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent@17.5.0...Umbraco.AI.Agent@17.5.1) (2026-12-14)
 
 ### fix

@@ -33,6 +33,16 @@ internal static class CultureVariantContentTestSupport
         return navigation.Object;
     }
 
+    private static IMediaNavigationQueryService BuildRootMediaNavigation()
+    {
+        var navigation = new Mock<IMediaNavigationQueryService>();
+        Guid? parentKey = null;
+        navigation.Setup(x => x.TryGetParentKey(It.IsAny<Guid>(), out parentKey)).Returns(true);
+        IEnumerable<Guid> ancestorKeys = [];
+        navigation.Setup(x => x.TryGetAncestorsKeys(It.IsAny<Guid>(), out ancestorKeys)).Returns(true);
+        return navigation.Object;
+    }
+
     /// <summary>
     /// Builds the services the <c>Url()</c>, <c>Parent()</c> and <c>Ancestors()</c> extensions reach for
     /// through <see cref="StaticServiceProvider"/>. On CMS 17 the friendly extensions resolve every service
@@ -47,10 +57,10 @@ internal static class CultureVariantContentTestSupport
             .Setup(x => x.GetUrl(It.IsAny<IPublishedContent>(), It.IsAny<UrlMode>(), It.IsAny<string?>(), It.IsAny<Uri?>()))
             .Returns("/url");
 
-        return new LooseMockServiceProvider(urlProvider.Object, BuildRootNavigation());
+        return new LooseMockServiceProvider(urlProvider.Object, BuildRootNavigation(), BuildRootMediaNavigation());
     }
 
-    private sealed class LooseMockServiceProvider(IPublishedUrlProvider urlProvider, IDocumentNavigationQueryService navigation)
+    private sealed class LooseMockServiceProvider(IPublishedUrlProvider urlProvider, IDocumentNavigationQueryService navigation, IMediaNavigationQueryService mediaNavigation)
         : IServiceProvider
     {
         public object? GetService(Type serviceType)
@@ -63,6 +73,11 @@ internal static class CultureVariantContentTestSupport
             if (serviceType == typeof(IDocumentNavigationQueryService))
             {
                 return navigation;
+            }
+
+            if (serviceType == typeof(IMediaNavigationQueryService))
+            {
+                return mediaNavigation;
             }
 
             return ((Mock)Activator.CreateInstance(typeof(Mock<>).MakeGenericType(serviceType))!).Object;

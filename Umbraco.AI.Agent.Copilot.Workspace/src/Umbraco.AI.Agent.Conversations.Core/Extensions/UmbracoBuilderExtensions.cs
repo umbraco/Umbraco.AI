@@ -55,6 +55,9 @@ public static class UmbracoBuilderExtensions
         // the same IBackOfficeSecurityAccessor reason as the services above.
         builder.Services.AddScoped<IAIConversationShareReadService, AIConversationShareReadService>();
 
+        // Redacts held memories out of the messages a recipient reads (they can only be kept or discarded by someone who can write the space).
+        builder.Services.AddScoped<AIHeldMemoryRedactor>();
+
         // Block deleting a project that still owns conversations (mirrors the connection/profile guard).
         builder.AddNotificationAsyncHandler<AIProjectDeletingNotification, AIProjectDeletingNotificationHandler>();
 

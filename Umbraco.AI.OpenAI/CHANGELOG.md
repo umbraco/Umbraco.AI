@@ -5,6 +5,13 @@ All notable changes to Umbraco.AI.OpenAI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.4.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.OpenAI@17.3.5...Umbraco.AI.OpenAI@17.4.0) (2026-12-21)
+
+### feat
+
+* **core,agent,automate,openai,typesafe:** Move Decision onto M.E.AI's IDecisionClient (#890) ([a0f4a2a](https://github.com/umbraco/Umbraco.AI/commit/a0f4a2a066b334b687f537cd19c01c2a5557969c)), closes [#890](https://github.com/umbraco/Umbraco.AI/issues/890) [#884](https://github.com/umbraco/Umbraco.AI/issues/884)
+* **openai:** Declare which file types the models can read, so PDFs fall back to text where a model can't read them (#885) ([16abc27](https://github.com/umbraco/Umbraco.AI/commit/16abc27302815c86c80e47b44e1216f5326343d7)), closes [#885](https://github.com/umbraco/Umbraco.AI/issues/885) [#883](https://github.com/umbraco/Umbraco.AI/issues/883)
+
 ## [17.3.5](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.OpenAI@17.3.4...Umbraco.AI.OpenAI@17.3.5) (2026-12-14)
 
 ### fix

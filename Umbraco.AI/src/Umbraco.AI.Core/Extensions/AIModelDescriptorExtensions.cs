@@ -83,6 +83,17 @@ public static class AIModelDescriptorExtensions
     public static bool? SupportsImageMask(this AIModelDescriptor model)
         => ReadBool(model, AIModelMetadataKeys.ImageSupportsMask);
 
+    /// <summary>
+    /// Whether this model reads PDF files natively, or <c>null</c> when not declared.
+    /// </summary>
+    /// <param name="model">The model descriptor.</param>
+    /// <remarks>
+    /// Nullable on purpose: an absent declaration is silence, which is not the same as an explicit
+    /// <c>false</c>.
+    /// </remarks>
+    public static bool? SupportsPdfInput(this AIModelDescriptor model)
+        => ReadBool(model, AIModelMetadataKeys.InputPdf);
+
     private static int? ReadInt(AIModelDescriptor model, string metadataKey)
     {
         ArgumentNullException.ThrowIfNull(model);

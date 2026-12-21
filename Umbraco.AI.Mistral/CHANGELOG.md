@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Mistral will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.0.8](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Mistral@17.0.7...Umbraco.AI.Mistral@17.0.8) (2026-12-21)
+
+### Internal
+
+* Updated to align with Umbraco.AI 17.11.0
+
 ## [17.0.7](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Mistral@17.0.6...Umbraco.AI.Mistral@17.0.7) (2026-12-14)
 
 ### fix

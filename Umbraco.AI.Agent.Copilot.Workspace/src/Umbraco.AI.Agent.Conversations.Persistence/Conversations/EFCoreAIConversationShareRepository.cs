@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
+using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Agent.Conversations.Persistence.Conversations;
@@ -23,6 +25,8 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         using IEfCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIConversationShareEntity>(cancellationToken);
+
             var existing = await db.ConversationShares.FirstOrDefaultAsync(
                 e => e.ConversationId == share.ConversationId &&
                      e.SharedWithUserKey == share.SharedWithUserKey &&
@@ -60,6 +64,18 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         return entities.Select(AIConversationShareEntityFactory.BuildDomain).ToList();
     }
 
+    public async Task<bool> AnyByConversationAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default)
+    {
+        using IEfCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var any = await scope.ExecuteWithContextAsync(async db =>
+            await db.ConversationShares.AsNoTracking()
+                .AnyAsync(e => e.ConversationId == conversationId, cancellationToken));
+        scope.Complete();
+        return any;
+    }
+
     public async Task<AIConversationShare?> GetActiveShareAsync(
         Guid conversationId,
         Guid viewerUserKey,
@@ -85,6 +101,8 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         using IEfCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var revoked = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIConversationShareEntity>(cancellationToken);
+
             var entity = await db.ConversationShares.FirstOrDefaultAsync(
                 e => e.ConversationId == conversationId &&
                      e.SharedWithUserKey == userKey &&

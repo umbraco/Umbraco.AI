@@ -108,12 +108,83 @@ public class AITrackingEmbeddingGeneratorTests
             It.IsAny<AIAuditPrompt?>(),
             It.Is<AIAuditResponse?>(r =>
                 r != null &&
-                ReferenceEquals(r.Data, result) &&
+                r.Data is string &&
                 r.Usage == usage),
             CancellationToken.None), Times.Once);
 
         record.InputTokens.ShouldBe(8);
         record.TotalTokens.ShouldBe(8);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_OnSuccess_ResponseSnapshotIsReadableSummaryWithoutVectors()
+    {
+        // Arrange — the audit log stringifies unknown objects with ToString(), which for
+        // GeneratedEmbeddings is only its type name (#915), so the tracker must hand over a summary.
+        var usage = new UsageDetails { InputTokenCount = 8, TotalTokenCount = 8 };
+        var fakeGenerator = new FakeEmbeddingGenerator((values, _, _) =>
+        {
+            var embeddings = values
+                .Select(_ => new Embedding<float>(new[] { 0.123f, 0.456f, 0.789f }) { ModelId = "text-embedding-test" })
+                .ToList();
+            return Task.FromResult(new GeneratedEmbeddings<Embedding<float>>(embeddings) { Usage = usage });
+        });
+        var generator = CreateGenerator(fakeGenerator);
+        AIAuditResponse? captured = null;
+        _auditLogServiceMock
+            .Setup(x => x.QueueCompleteAuditLogAsync(It.IsAny<AIAuditLog>(), It.IsAny<AIAuditPrompt?>(), It.IsAny<AIAuditResponse?>(), It.IsAny<CancellationToken>()))
+            .Callback<AIAuditLog, AIAuditPrompt?, AIAuditResponse?, CancellationToken>((_, _, r, _) => captured = r)
+            .Returns(ValueTask.CompletedTask);
+
+        // Act
+        await generator.GenerateAsync(["hello", "world"]);
+
+        // Assert
+        var snapshot = captured?.Data.ShouldBeOfType<string>();
+        snapshot.ShouldNotBeNull();
+        snapshot.ShouldNotContain("System.");
+        snapshot.ShouldNotContain("Microsoft.");
+        snapshot.ShouldNotContain("0.123");
+        snapshot.ShouldNotContain("0.456");
+
+        using var json = System.Text.Json.JsonDocument.Parse(snapshot);
+        var root = json.RootElement;
+        root.GetProperty("modelId").GetString().ShouldBe("text-embedding-test");
+        root.GetProperty("count").GetInt32().ShouldBe(2);
+        root.GetProperty("dimensions").GetInt32().ShouldBe(3);
+        root.GetProperty("usage").GetProperty("inputTokenCount").GetInt64().ShouldBe(8);
+        root.GetProperty("usage").GetProperty("totalTokenCount").GetInt64().ShouldBe(8);
+    }
+
+    [Fact]
+    public async Task GenerateAsync_MixedSizesWithoutModelOrUsage_ListsEachSizeAndOmitsMissingFields()
+    {
+        // Arrange
+        var fakeGenerator = new FakeEmbeddingGenerator((_, _, _) => Task.FromResult(
+            new GeneratedEmbeddings<Embedding<float>>(
+            [
+                new Embedding<float>(new[] { 0.1f, 0.2f }),
+                new Embedding<float>(new[] { 0.1f, 0.2f, 0.3f }),
+            ])));
+        var generator = CreateGenerator(fakeGenerator);
+        AIAuditResponse? captured = null;
+        _auditLogServiceMock
+            .Setup(x => x.QueueCompleteAuditLogAsync(It.IsAny<AIAuditLog>(), It.IsAny<AIAuditPrompt?>(), It.IsAny<AIAuditResponse?>(), It.IsAny<CancellationToken>()))
+            .Callback<AIAuditLog, AIAuditPrompt?, AIAuditResponse?, CancellationToken>((_, _, r, _) => captured = r)
+            .Returns(ValueTask.CompletedTask);
+
+        // Act
+        await generator.GenerateAsync(["a", "b"]);
+
+        // Assert
+        var snapshot = captured?.Data.ShouldBeOfType<string>();
+        snapshot.ShouldNotBeNull();
+        using var json = System.Text.Json.JsonDocument.Parse(snapshot);
+        var root = json.RootElement;
+        root.GetProperty("count").GetInt32().ShouldBe(2);
+        root.GetProperty("dimensions").EnumerateArray().Select(e => e.GetInt32()).ShouldBe([2, 3]);
+        root.TryGetProperty("modelId", out _).ShouldBeFalse();
+        root.TryGetProperty("usage", out _).ShouldBeFalse();
     }
 
     [Fact]

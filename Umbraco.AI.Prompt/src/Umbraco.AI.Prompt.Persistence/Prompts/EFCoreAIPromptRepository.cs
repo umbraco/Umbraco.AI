@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Umbraco.AI.Prompt.Core.Prompts;
+using Umbraco.AI.Prompt.Extensions;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
@@ -110,6 +111,8 @@ internal sealed class EFCoreAIPromptRepository : IAIPromptRepository
 
         var savedPrompt = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIPromptEntity>(cancellationToken);
+
             var existing = await db.Prompts.FirstOrDefaultAsync(e => e.Id == prompt.Id, cancellationToken);
 
             if (existing is null)
@@ -149,6 +152,8 @@ internal sealed class EFCoreAIPromptRepository : IAIPromptRepository
 
         var deleted = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIPromptEntity>(cancellationToken);
+
             var entity = await db.Prompts.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
             if (entity is null)
             {

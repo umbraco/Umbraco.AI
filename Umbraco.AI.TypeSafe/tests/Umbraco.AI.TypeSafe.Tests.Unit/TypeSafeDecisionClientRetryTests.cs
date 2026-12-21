@@ -1,8 +1,9 @@
 // DR-2 — Connect to TypeSafe AI (AC11-AC14: retries and error statuses)
 #pragma warning disable UMBRACOAI_DECISION // Exercises the experimental decision capability
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 using System.Net;
-using Umbraco.AI.Core.Decision;
+using Microsoft.Extensions.AI;
 using Umbraco.AI.TypeSafe.Tests.Unit.Fakes;
 
 namespace Umbraco.AI.TypeSafe.Tests.Unit;
@@ -19,10 +20,10 @@ public class TypeSafeDecisionClientRetryTests
 {
     private const string BinaryAnswer = """{"model":"jev-latest","answers":{"q":{"noul":0.97}},"usage":{"input_tokens":1,"output_tokens":1}}""";
 
-    private static readonly AIBinaryDecisionQuestion Question = new() { Id = "q", Instructions = "Is this spam?" };
+    private static readonly BinaryDecisionQuestion Question = new("q", "Is this spam?");
 
-    private static Task<AIDecisionResponse> GetResponseAsync(TypeSafeDecisionClient client)
-        => client.GetResponseAsync(new AIDecisionRequest { Questions = [Question] });
+    private static Task<DecisionResponse> GetResponseAsync(TypeSafeDecisionClient client)
+        => client.GetDecisionAsync(new DecisionRequest([Question]));
 
     private sealed class Harness
     {
@@ -64,7 +65,7 @@ public class TypeSafeDecisionClientRetryTests
         {
             var response = await GetResponseAsync(_harness.Client);
 
-            response.Answers["q"].ShouldBeOfType<AIBinaryDecisionAnswer>();
+            response.Answers.Single().ShouldBeOfType<BinaryDecisionAnswer>();
         }
 
         [Fact]

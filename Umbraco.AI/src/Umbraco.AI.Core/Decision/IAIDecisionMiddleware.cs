@@ -1,4 +1,7 @@
 using System.Diagnostics.CodeAnalysis;
+using Microsoft.Extensions.AI;
+
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Core.Decision;
 
@@ -18,5 +21,5 @@ public interface IAIDecisionMiddleware
     /// </summary>
     /// <param name="client">The decision client to wrap with middleware.</param>
     /// <returns>The wrapped decision client with middleware applied.</returns>
-    IAIDecisionClient Apply(IAIDecisionClient client);
+    IDecisionClient Apply(IDecisionClient client);
 }

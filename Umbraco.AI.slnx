@@ -72,6 +72,7 @@
     <Project Path="Umbraco.AI/src/Umbraco.AI/Umbraco.AI.csproj" />
     <Project Path="Umbraco.AI/tests/Umbraco.AI.Tests.Common/Umbraco.AI.Tests.Common.csproj" />
     <Project Path="Umbraco.AI/tests/Umbraco.AI.Tests.Integration/Umbraco.AI.Tests.Integration.csproj" />
+    <Project Path="Umbraco.AI/tests/Umbraco.AI.Tests.Integration.Cms/Umbraco.AI.Tests.Integration.Cms.csproj" />
     <Project Path="Umbraco.AI/tests/Umbraco.AI.Tests.Unit/Umbraco.AI.Tests.Unit.csproj" />
   </Folder>
   <Folder Name="/Deploy/">

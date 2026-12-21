@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Cloudflare will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [17.1.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Cloudflare@17.0.2...Umbraco.AI.Cloudflare@17.1.0) (2026-12-21)
+
+### feat
+
+* **cloudflare:** Add a Chat capability for Workers AI models (v17) (#803), thanks to [@Jeavon](https://github.com/Jeavon) ([19eeb1a](https://github.com/umbraco/Umbraco.AI/commit/19eeb1ae8e59bef4b238d3621f68da8c1415a093)), closes [#803](https://github.com/umbraco/Umbraco.AI/issues/803)
+
 ## [17.0.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Cloudflare@17.0.1...Umbraco.AI.Cloudflare@17.0.2) (2026-12-14)
 
 ### fix

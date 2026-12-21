@@ -75,7 +75,9 @@ public interface IAIVersionableEntityAdapter
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A task that completes when the rollback is finished.</returns>
     /// <exception cref="InvalidOperationException">
-    /// Thrown when the entity or version is not found.
+    /// Thrown when the rollback is refused, for example because the version no longer passes validation.
+    /// Callers check that the entity and version exist first, so a missing entity or version is not expected
+    /// to reach here, though implementations may still throw this for those.
     /// </exception>
     /// <remarks>
     /// Rollback creates a new version with the state from the target version.
@@ -92,9 +94,10 @@ public interface IAIVersionableEntityAdapter
     /// <remarks>
     /// This method retrieves the live entity state, which represents the current version
     /// that may not yet have a snapshot in the version history table.
-    /// It is also how version history reads (list, snapshot, comparison) are limited: return <c>null</c> for an
-    /// entity the current user may not see, the same as its detail endpoint does, and its history is treated as
-    /// missing too.
+    /// It is also how version history reads (list, snapshot, comparison) and rollback are limited: return
+    /// <c>null</c> for an entity that is missing or that the current user may not see, the same as its detail
+    /// endpoint does, and its history is treated as missing too. Rollback then answers 404 "entity not found"
+    /// before <see cref="RollbackAsync"/> is called.
     /// </remarks>
     Task<object?> GetEntityAsync(Guid entityId, CancellationToken cancellationToken = default);
 }

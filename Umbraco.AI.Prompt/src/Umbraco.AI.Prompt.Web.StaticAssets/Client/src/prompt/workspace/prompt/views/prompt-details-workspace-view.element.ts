@@ -76,6 +76,17 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
         );
     }
 
+    #onIncludePersonalContextChange(event: Event) {
+        event.stopPropagation();
+        const checked = (event.target as HTMLInputElement).checked;
+        this.#workspaceContext?.handleCommand(
+            new UaiPartialUpdateCommand<UaiPromptDetailModel>(
+                { includePersonalContext: checked },
+                "includePersonalContext",
+            ),
+        );
+    }
+
     #onDisplayModeChange(event: UmbChangeEvent) {
         event.stopPropagation();
         const select = event.target as HTMLElement & { value: string };
@@ -89,7 +100,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
         const current = this._model?.displayMode ?? "PropertyAction";
         return [
             { name: "Property Action", value: "PropertyAction", selected: current === "PropertyAction" },
-            { name: "TipTap Tool", value: "TipTapTool", selected: current === "TipTapTool" },
+            { name: "Rich Text Editor (TipTap)", value: "TipTapTool", selected: current === "TipTapTool" },
         ];
     }
 
@@ -204,6 +215,19 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                     ></uui-toggle>
                 </umb-property-layout>
 
+                <umb-property-layout
+                    label=${this.localize.term("uaiPrompt_includePersonalContext")}
+                    description=${this.localize.term("uaiPrompt_includePersonalContextDescription")}
+                >
+                    <uui-toggle
+                        slot="editor"
+                        label=${this.localize.term("uaiPrompt_includePersonalContext")}
+                        ?checked=${this._model.includePersonalContext}
+                        @change=${this.#onIncludePersonalContextChange}
+                        ><span></span
+                    ></uui-toggle>
+                </umb-property-layout>
+
                 <umb-property-layout label="Instructions" description="The prompt instructions template" mandatory>
                     <umb-input-markdown
                         slot="editor"
@@ -253,10 +277,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                       `
                     : nothing}
 
-                <umb-property-layout
-                    label="Display Mode"
-                    description="Where this prompt appears in the UI"
-                >
+                <umb-property-layout label="Display Mode" description="Where this prompt appears in the UI">
                     <uui-select
                         slot="editor"
                         .value=${this._model.displayMode ?? "PropertyAction"}
@@ -267,7 +288,10 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                     <div slot="description" style="margin-top: var(--uui-size-space-2);">
                         <ul style="margin: 0; padding-left: var(--uui-size-space-5); list-style: disc;">
                             <li><strong>Property Action:</strong> Appears as an action on property editors</li>
-                            <li><strong>TipTap Tool:</strong> Appears in the rich text editor toolbar. Use <code>{{selection}}</code> in instructions to reference selected text.</li>
+                            <li>
+                                <strong>Rich Text Editor (TipTap):</strong> Appears in the rich text editor toolbar. Use
+                                <code>{{selection}}</code> in instructions to reference selected text.
+                            </li>
                         </ul>
                     </div>
                 </umb-property-layout>

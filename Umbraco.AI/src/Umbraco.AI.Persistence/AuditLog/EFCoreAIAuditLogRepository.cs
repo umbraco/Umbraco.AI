@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Core.AuditLog;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.AuditLog;
@@ -163,6 +165,8 @@ internal class EFCoreAIAuditLogRepository : IAIAuditLogRepository
 
         await scope.ExecuteWithContextAsync<object?>(async db =>
         {
+            await db.BeginWriteAsync<AIAuditLogEntity>(ct);
+
             AIAuditLogEntity? existing = await db.AuditLogs.FindAsync([trace.Id], ct);
 
             if (existing is null)
@@ -192,6 +196,8 @@ internal class EFCoreAIAuditLogRepository : IAIAuditLogRepository
 
         bool deleted = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIAuditLogEntity>(ct);
+
             AIAuditLogEntity? entity = await db.AuditLogs.FindAsync([id], ct);
             if (entity is null)
             {
@@ -214,6 +220,8 @@ internal class EFCoreAIAuditLogRepository : IAIAuditLogRepository
 
         int deletedCount = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIAuditLogEntity>(ct);
+
             List<AIAuditLogEntity> oldAuditLogs = await db.AuditLogs
                 .Where(t => t.StartTime < threshold)
                 .ToListAsync(ct);
@@ -239,6 +247,8 @@ internal class EFCoreAIAuditLogRepository : IAIAuditLogRepository
 
         int updatedCount = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIAuditLogEntity>(ct);
+
             List<AIAuditLogEntity> staleAuditLogs = await db.AuditLogs
                 .Where(t => t.Status == (int)AIAuditLogStatus.Running && t.StartTime < threshold)
                 .ToListAsync(ct);

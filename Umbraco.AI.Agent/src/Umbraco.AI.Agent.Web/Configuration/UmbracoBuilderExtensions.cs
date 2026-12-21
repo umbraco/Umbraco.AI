@@ -3,6 +3,7 @@ using Microsoft.OpenApi;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Agent.Web.Api.Management.File;
 using Umbraco.AI.Agent.Web.Api.Management.Agent.Mapping;
+using Umbraco.AI.Agent.Web.Api.Management.Memory.Mapping;
 using Umbraco.AI.Agent.Web.Authorization;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Mapping;
@@ -30,7 +31,8 @@ public static class UmbracoBuilderExtensions
 
         // Register map definitions
         builder.WithCollectionBuilder<MapDefinitionCollectionBuilder>()
-            .Add<AgentMapDefinition>();
+            .Add<AgentMapDefinition>()
+            .Add<MemoryMapDefinition>();
 
         // Configure Management API
         builder.WithUmbracoAIManagementApi(Constants.ManagementApi.ApiName, options =>

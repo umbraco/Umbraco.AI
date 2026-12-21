@@ -122,6 +122,18 @@ public class OpenAIChatCapability(
     }
 
     /// <inheritdoc />
+    /// <remarks>
+    /// Declares <c>Pdf = true</c> for models that take image input, so core sends a PDF through as a file
+    /// part (the Responses API's <c>input_file</c>) instead of converting it to text. OpenAI's models list
+    /// reports no capabilities, so this is decided by the ID pattern in
+    /// <see cref="OpenAIModelUtilities.SupportsPdfInput"/>; any other model stays undeclared and gets text.
+    /// </remarks>
+    public override AIModelInputSupport GetInputSupport(string modelId)
+        => OpenAIModelUtilities.SupportsPdfInput(modelId)
+            ? new AIModelInputSupport { Pdf = true }
+            : AIModelInputSupport.Default;
+
+    /// <inheritdoc />
     [Experimental("OPENAI001")]
     protected override IChatClient CreateClient(OpenAIProviderSettings settings, string? modelId)
     {

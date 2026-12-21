@@ -1,17 +1,18 @@
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Core.Chat;
 using Umbraco.AI.Core.Connections;
 using Umbraco.AI.Core.Contexts;
+using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.Embeddings;
+using Umbraco.AI.Core.Guardrails;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.Providers;
-using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Settings;
-using Umbraco.AI.Core.Guardrails;
 using Umbraco.AI.Core.Tools;
 using Umbraco.AI.Core.Tools.Scopes;
 using Umbraco.AI.Core.Versioning;
@@ -19,6 +20,7 @@ using Umbraco.AI.Tests.Common.Builders;
 using Umbraco.AI.Tests.Common.Fakes;
 using Umbraco.Cms.Core.Cache;
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Sync;
 
 namespace Umbraco.AI.Tests.Integration;
 
@@ -454,6 +456,8 @@ public class EndToEndServiceFlowTests : IDisposable
         services.AddSingleton<IAppPolicyCache>(NoAppCache.Instance);
         services.AddSingleton<IAISettingsRepository, InMemoryAISettingsRepository>();
         services.AddSingleton<IAISettingsService, AISettingsService>();
+        services.AddSingleton(new AISettingsProviderCollection(() => []));
+        services.AddSingleton(new DistributedCache(new Mock<IServerMessenger>().Object, new CacheRefresherCollection(() => [])));
 
         // Event aggregator (required by services that publish notifications)
         services.AddSingleton(new Mock<IEventAggregator>().Object);

@@ -267,7 +267,7 @@ public class OpenXmlFileProcessingHandlerTests
     #region Truncation
 
     [Fact]
-    public async Task ProcessAsync_WithLargeContent_TruncatesAndIndicates()
+    public async Task ProcessAsync_WithLargeContent_ReturnsFullText()
     {
         // Arrange - create a docx with content exceeding 100K characters
         var data = CreateDocx(doc =>
@@ -284,9 +284,9 @@ public class OpenXmlFileProcessingHandlerTests
             "test.docx");
 
         // Assert
-        result.WasTruncated.ShouldBeTrue();
-        result.Content.ShouldContain("[Content truncated due to size limits]");
-        result.Content.Length.ShouldBeLessThan(110_000);
+        result.WasTruncated.ShouldBeFalse();
+        result.Content.ShouldNotContain("[Content truncated due to size limits]");
+        result.Content.Length.ShouldBeGreaterThanOrEqualTo(110_000);
     }
 
     #endregion

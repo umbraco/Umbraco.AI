@@ -73,7 +73,7 @@ with a write (an insert, an `ExecuteUpdate`/`ExecuteDelete`) are left alone.
   `DeleteDocumentAsync` and `ResetAsync` (single `ExecuteDeleteAsync`). WAL tests for all four in
   `Umbraco.AI.Search.Tests.Unit`, plus behavior tests (upsert replaces, deletes match the right
   rows, reset leaves other indexes alone).
-- [ ] Agent and Prompt: each product's internal copy of the helper, applied to every write scope
+- [x] Agent and Prompt: each product's internal copy of the helper, applied to every write scope
   that reads before it writes (Agent, Memory, Prompt). One WAL test per product.
 - [ ] Copilot Workspace (`Umbraco.AI.Agent.Conversations.Persistence`): the helper copy, applied
   to Conversations, ConversationShares and Projects write scopes that read first. One WAL test.
@@ -101,6 +101,7 @@ Choices made during the build that this file left open. Dated, with who decided.
 
 - 21-12-2026: Replacing an existing vector row now gives it a new surrogate Id (delete then insert); nothing reads Id (change-build, task 2, agent)
 - 21-12-2026: Search WAL test harness is a Search-local copy of task 1's, not shared from Umbraco.AI.Tests.Common, to keep Search tests off the Core test project (change-build, task 2, agent)
+- 21-12-2026: Agent and Prompt WAL harnesses are local copies of task 1's (it is tied to the Core DbContext, migrations assembly and scope), not shared from Tests.Common (change-build, task 3, agent)
 
 ## Follow-ups
 
@@ -113,3 +114,4 @@ rebuild) runs once at the end.
 
 - Task 1: `0d90ecca0`. WAL SQLite tests (audit log SaveAsync insert+update, Connections save) fail with SQLite Error 5 when the helper is disabled and pass with it (5/5 runs); build 0 errors; dotnet test Unit 2975, Integration 44, Cms 1 all pass; dotnet format and devkit checks clean; reviewer PASS in 2 rounds; smoke = WAL tests through the real repositories, no demo site
 - Task 2: `85f5d2ae6`. WAL tests: 5 fail with SQLite Error 5 on old code, 12/12 pass with fix (3 runs); build 0 errors; dotnet test Search 64/64 pass; dotnet format verify clean on changed files; devkit checks clean; reviewer FAIL round 1 (using-group whitespace only), fixed, no code change; smoke = WAL tests through real EFCoreAIVectorStore, no demo site
+- Task 3: `2b52a4fbb`. WAL tests fail without the helper (5/5 DbUpdateException) and pass with it (Agent 3, Prompt 2, 3 runs); build 0 errors; dotnet test Agent 950+109, Prompt 204+47 pass; dotnet format clean on changed files; devkit checks clean; reviewer PASS round 1; smoke = WAL tests through real repositories, no demo site

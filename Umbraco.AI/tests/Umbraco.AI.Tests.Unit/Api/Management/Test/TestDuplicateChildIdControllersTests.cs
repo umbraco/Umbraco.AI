@@ -8,6 +8,7 @@ using Moq;
 using Shouldly;
 
 using Umbraco.AI.Core.Tests;
+using Umbraco.AI.Web.Api.Management.Test;
 using Umbraco.AI.Web.Api.Management.Test.Controllers;
 using Umbraco.AI.Web.Api.Management.Test.Mapping;
 using Umbraco.AI.Web.Api.Management.Test.Models;
@@ -155,6 +156,21 @@ public class TestDuplicateChildIdControllersTests
         var problem = ProblemOf(result);
         problem.Detail.ShouldContain(DuplicateId.ToString());
         problem.Detail.ShouldContain("Variation");
+    }
+
+    private sealed class StatusProbeController : TestControllerBase
+    {
+        public IActionResult Map(TestOperationStatus status) => TestOperationStatusResult(status);
+    }
+
+    [Theory]
+    [InlineData(TestOperationStatus.DuplicateGraderId, "Duplicate grader ID")]
+    [InlineData(TestOperationStatus.DuplicateVariationId, "Duplicate variation ID")]
+    public void TestOperationStatusResult_ForDuplicateChildId_Returns400(TestOperationStatus status, string title)
+    {
+        var result = new StatusProbeController().Map(status);
+
+        ProblemOf(result).Title.ShouldBe(title);
     }
 
     [Fact]

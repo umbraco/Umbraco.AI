@@ -1389,6 +1389,7 @@
           "DocumentFormat.OpenXml": "[3.5.1, 3.999.999)",
           "Microsoft.Extensions.AI": "[11.1.0, 11.999.999)",
           "Microsoft.Extensions.Caching.Memory": "[11.0.1, 11.999.999)",
+          "PdfPig": "[0.1.14, 0.999.999)",
           "SixLabors.ImageSharp": "[4.1.4, 4.999.999)",
           "SmartReader": "[0.11.1, 0.999.999)",
           "System.ClientModel": "[1.5.0, 1.999.999)",
@@ -1439,6 +1440,12 @@
         "requested": "[11.0.1, 11.999.999)",
         "resolved": "11.0.1",
         "contentHash": "l0+sfyZZaxfG4W+2Sg7czwF0tui9FWGGh9/PtCfS3drwZS6AOWGaD2ryykclNgf81sAxrB6lWr3/lefPcV3Mgw=="
+      },
+      "PdfPig": {
+        "type": "CentralTransitive",
+        "requested": "[0.1.14, 0.999.999)",
+        "resolved": "0.1.14",
+        "contentHash": "V2Anq0Yvyn3bGGG8WCQxqEAshG0KHIehB0QOotCz14vTkEk1PR3ErPOSmbnEsyOewhdF3G5XpQHywK2L50Xu+A=="
       },
       "SixLabors.ImageSharp": {
         "type": "CentralTransitive",

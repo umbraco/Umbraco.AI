@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Agent.UI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [19.1.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.UI@19.0.1...Umbraco.AI.Agent.UI@19.1.0) (2026-12-21)
+
+### feat
+
+* **agent-ui:** Style markdown tables in chat messages (#882) ([378fb36](https://github.com/umbraco/Umbraco.AI/commit/378fb36fc261742480d4f77a8ff6280738629f92)), closes [#882](https://github.com/umbraco/Umbraco.AI/issues/882) [#880](https://github.com/umbraco/Umbraco.AI/issues/880)
+
 ## [19.0.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.UI@19.0.0...Umbraco.AI.Agent.UI@19.0.1) (2026-12-14)
 
 ### Internal

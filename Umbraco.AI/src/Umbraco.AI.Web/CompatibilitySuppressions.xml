@@ -1,0 +1,79 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Intended break: the Decision feature is [Experimental(AIDecisionDiagnostics.DiagnosticId)] and
+  moved onto Microsoft.Extensions.AI's IDecisionClient (#884). These Management API models changed
+  to match; they only serve the backoffice Decision UI. Every entry below is part of that move.
+-->
+<!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
+<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Suppression>
+    <DiagnosticId>CP0001</DiagnosticId>
+    <Target>T:Umbraco.AI.Web.Api.Management.Decision.Models.DecisionOptionModel</Target>
+    <Left>lib/net11.0/Umbraco.AI.Web.dll</Left>
+    <Right>lib/net11.0/Umbraco.AI.Web.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Umbraco.AI.Web.Api.Management.Decision.Models.BinaryDecisionQuestionModel.get_FalseCriteria</Target>
+    <Left>lib/net11.0/Umbraco.AI.Web.dll</Left>
+    <Right>lib/net11.0/Umbraco.AI.Web.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Umbraco.AI.Web.Api.Management.Decision.Models.BinaryDecisionQuestionModel.get_TrueCriteria</Target>
+    <Left>lib/net11.0/Umbraco.AI.Web.dll</Left>
+    <Right>lib/net11.0/Umbraco.AI.Web.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Umbraco.AI.Web.Api.Management.Decision.Models.BinaryDecisionQuestionModel.set_FalseCriteria(System.String)</Target>
+    <Left>lib/net11.0/Umbraco.AI.Web.dll</Left>
+    <Right>lib/net11.0/Umbraco.AI.Web.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Umbraco.AI.Web.Api.Management.Decision.Models.BinaryDecisionQuestionModel.set_TrueCriteria(System.String)</Target>
+    <Left>lib/net11.0/Umbraco.AI.Web.dll</Left>
+    <Right>lib/net11.0/Umbraco.AI.Web.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Umbraco.AI.Web.Api.Management.Decision.Models.ChoiceDecisionQuestionModel.get_Options</Target>
+    <Left>lib/net11.0/Umbraco.AI.Web.dll</Left>
+    <Right>lib/net11.0/Umbraco.AI.Web.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Umbraco.AI.Web.Api.Management.Decision.Models.ChoiceDecisionQuestionModel.set_Options(System.Collections.Generic.IReadOnlyList{Umbraco.AI.Web.Api.Management.Decision.Models.DecisionOptionModel})</Target>
+    <Left>lib/net11.0/Umbraco.AI.Web.dll</Left>
+    <Right>lib/net11.0/Umbraco.AI.Web.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Umbraco.AI.Web.Api.Management.Decision.Models.ChoiceDecisionResponseModel.get_Choice</Target>
+    <Left>lib/net11.0/Umbraco.AI.Web.dll</Left>
+    <Right>lib/net11.0/Umbraco.AI.Web.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Umbraco.AI.Web.Api.Management.Decision.Models.ChoiceDecisionResponseModel.set_Choice(System.String)</Target>
+    <Left>lib/net11.0/Umbraco.AI.Web.dll</Left>
+    <Right>lib/net11.0/Umbraco.AI.Web.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Umbraco.AI.Web.Api.Management.Decision.Models.ScoreDecisionResponseModel.get_Probabilities</Target>
+    <Left>lib/net11.0/Umbraco.AI.Web.dll</Left>
+    <Right>lib/net11.0/Umbraco.AI.Web.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+</Suppressions>

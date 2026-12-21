@@ -1,5 +1,7 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
+using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Agent.Conversations.Persistence.Conversations;
@@ -166,6 +168,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+
             var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == conversation.Id, cancellationToken);
             if (entity is null)
             {
@@ -236,6 +240,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+
             var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
             if (entity is not null)
             {
@@ -265,6 +271,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+
             var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
             if (entity is null)
             {
@@ -352,6 +360,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                 using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
                 await scope.ExecuteWithContextAsync(async db =>
                 {
+                    await db.BeginWriteAsync<AIMessageEntity>(cancellationToken);
+
                     var maxSequence = await db.Messages
                         .Where(m => m.ConversationId == conversationId)
                         .Select(m => (int?)m.Sequence)
@@ -390,6 +400,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIMessageEntity>(cancellationToken);
+
             var toDelete = await db.Messages
                 .Where(m => m.ConversationId == conversationId && m.Sequence >= fromSequence)
                 .ToListAsync(cancellationToken);
@@ -429,6 +441,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIMessageEntity>(cancellationToken);
+
             // Scoped to the conversation: an id from another conversation is never loaded, so never touched.
             var rows = await db.Messages
                 .Where(m => m.ConversationId == conversationId && ids.Contains(m.Id))
@@ -459,6 +473,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var deleted = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIMessageEntity>(cancellationToken);
+
             // Role is persisted as the M.E.AI ChatRole value, so the user turn is the literal "user".
             var lastUserSequence = await db.Messages
                 .Where(m => m.ConversationId == conversationId && m.Role == UserRole)

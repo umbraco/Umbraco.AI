@@ -1,6 +1,8 @@
 using System.Numerics.Tensors;
 using System.Text.Json;
+
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Search.Core.VectorStore;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
@@ -35,29 +37,21 @@ internal class EFCoreAIVectorStore : IAIVectorStore
 
         await scope.ExecuteWithContextAsync<bool>(async db =>
         {
-            AIVectorEntryEntity? existing = await db.VectorEntries
-                .FirstOrDefaultAsync(e => e.IndexName == indexName && e.DocumentId == documentId && e.Culture == culture && e.ChunkIndex == chunkIndex, cancellationToken);
+            // Delete then insert, so the scope's first statement is a write. On SQLite a deferred transaction
+            // that reads first can't become a writer once another connection has committed (busy snapshot).
+            await db.VectorEntries
+                .Where(e => e.IndexName == indexName && e.DocumentId == documentId && e.Culture == culture && e.ChunkIndex == chunkIndex)
+                .ExecuteDeleteAsync(cancellationToken);
 
-            string vectorJson = VectorToJson(vector);
-            string? metadataJson = metadata is not null ? JsonSerializer.Serialize(metadata) : null;
-
-            if (existing is null)
+            db.VectorEntries.Add(new AIVectorEntryEntity
             {
-                db.VectorEntries.Add(new AIVectorEntryEntity
-                {
-                    IndexName = indexName,
-                    DocumentId = documentId,
-                    Culture = culture,
-                    ChunkIndex = chunkIndex,
-                    Vector = vectorJson,
-                    Metadata = metadataJson,
-                });
-            }
-            else
-            {
-                existing.Vector = vectorJson;
-                existing.Metadata = metadataJson;
-            }
+                IndexName = indexName,
+                DocumentId = documentId,
+                Culture = culture,
+                ChunkIndex = chunkIndex,
+                Vector = VectorToJson(vector),
+                Metadata = metadata is not null ? JsonSerializer.Serialize(metadata) : null,
+            });
 
             await db.SaveChangesAsync(cancellationToken);
             return true;
@@ -73,15 +67,9 @@ internal class EFCoreAIVectorStore : IAIVectorStore
 
         await scope.ExecuteWithContextAsync<bool>(async db =>
         {
-            List<AIVectorEntryEntity> entities = await db.VectorEntries
+            await db.VectorEntries
                 .Where(e => e.IndexName == indexName && e.DocumentId == documentId && e.Culture == culture)
-                .ToListAsync(cancellationToken);
-
-            if (entities.Count > 0)
-            {
-                db.VectorEntries.RemoveRange(entities);
-                await db.SaveChangesAsync(cancellationToken);
-            }
+                .ExecuteDeleteAsync(cancellationToken);
 
             return true;
         });
@@ -96,15 +84,9 @@ internal class EFCoreAIVectorStore : IAIVectorStore
 
         await scope.ExecuteWithContextAsync<bool>(async db =>
         {
-            List<AIVectorEntryEntity> entities = await db.VectorEntries
+            await db.VectorEntries
                 .Where(e => e.IndexName == indexName && e.DocumentId == documentId)
-                .ToListAsync(cancellationToken);
-
-            if (entities.Count > 0)
-            {
-                db.VectorEntries.RemoveRange(entities);
-                await db.SaveChangesAsync(cancellationToken);
-            }
+                .ExecuteDeleteAsync(cancellationToken);
 
             return true;
         });
@@ -190,15 +172,9 @@ internal class EFCoreAIVectorStore : IAIVectorStore
 
         await scope.ExecuteWithContextAsync<bool>(async db =>
         {
-            List<AIVectorEntryEntity> entries = await db.VectorEntries
+            await db.VectorEntries
                 .Where(e => e.IndexName == indexName)
-                .ToListAsync(cancellationToken);
-
-            if (entries.Count > 0)
-            {
-                db.VectorEntries.RemoveRange(entries);
-                await db.SaveChangesAsync(cancellationToken);
-            }
+                .ExecuteDeleteAsync(cancellationToken);
 
             return true;
         });

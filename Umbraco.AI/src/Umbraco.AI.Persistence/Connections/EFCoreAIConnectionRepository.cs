@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using Umbraco.AI.Core;
 using Umbraco.AI.Core.Connections;
 using Umbraco.AI.Core.Models;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.Connections;
@@ -128,6 +129,8 @@ internal class EFCoreAIConnectionRepository : IAIConnectionRepository
 
         var savedConnection = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIConnectionEntity>(cancellationToken);
+
             AIConnectionEntity? existing = await db.Connections.FindAsync([connection.Id], cancellationToken);
 
             if (existing is null)
@@ -167,6 +170,8 @@ internal class EFCoreAIConnectionRepository : IAIConnectionRepository
 
         bool deleted = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIConnectionEntity>(cancellationToken);
+
             AIConnectionEntity? entity = await db.Connections.FindAsync([id], cancellationToken);
             if (entity is null)
             {

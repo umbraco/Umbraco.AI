@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging;
 using Umbraco.AI.Core.Analytics.Usage;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.Analytics.Usage;
@@ -204,6 +205,8 @@ internal sealed class EFCoreAIUsageStatisticsRepository : IAIUsageStatisticsRepo
 
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIUsageStatisticsHourlyEntity>(ct);
+
             var statsToDelete = await db.UsageStatisticsHourly
                 .Where(s => s.Period == period)
                 .ToListAsync(ct);
@@ -235,6 +238,8 @@ internal sealed class EFCoreAIUsageStatisticsRepository : IAIUsageStatisticsRepo
 
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIUsageStatisticsDailyEntity>(ct);
+
             var statsToDelete = await db.UsageStatisticsDaily
                 .Where(s => s.Period == period)
                 .ToListAsync(ct);
@@ -266,6 +271,8 @@ internal sealed class EFCoreAIUsageStatisticsRepository : IAIUsageStatisticsRepo
 
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIUsageStatisticsHourlyEntity>(ct);
+
             var statsToDelete = await db.UsageStatisticsHourly
                 .Where(s => s.Period < olderThan)
                 .ToListAsync(ct);
@@ -297,6 +304,8 @@ internal sealed class EFCoreAIUsageStatisticsRepository : IAIUsageStatisticsRepo
 
         await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIUsageStatisticsDailyEntity>(ct);
+
             var statsToDelete = await db.UsageStatisticsDaily
                 .Where(s => s.Period < olderThan)
                 .ToListAsync(ct);

@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Umbraco.AI.Core.PersonalContext;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.PersonalContext;
@@ -56,6 +57,8 @@ internal sealed class EFCoreAIPersonalContextRepository : IAIPersonalContextRepo
 
         AIPersonalContext saved = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIPersonalContextEntity>(cancellationToken);
+
             AIPersonalContextEntity? existing = await db.PersonalContexts
                 .Include(p => p.Resources)
                 .FirstOrDefaultAsync(p => p.UserKey == personalContext.UserKey, cancellationToken);
@@ -105,6 +108,8 @@ internal sealed class EFCoreAIPersonalContextRepository : IAIPersonalContextRepo
 
         await scope.ExecuteWithContextAsync<object?>(async db =>
         {
+            await db.BeginWriteAsync<AIPersonalContextEntity>(cancellationToken);
+
             // Resources go with the set through the cascade.
             AIPersonalContextEntity? existing = await db.PersonalContexts
                 .FirstOrDefaultAsync(p => p.UserKey == userKey, cancellationToken);
@@ -128,6 +133,8 @@ internal sealed class EFCoreAIPersonalContextRepository : IAIPersonalContextRepo
 
         await scope.ExecuteWithContextAsync<object?>(async db =>
         {
+            await db.BeginWriteAsync<AIPersonalContextEntity>(cancellationToken);
+
             // The ids are a JSON array in one column, so the database narrows the rows with a text match
             // (case-insensitive on some providers) and the exact match happens here.
             string needle = contextId.ToString();

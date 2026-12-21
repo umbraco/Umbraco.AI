@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Umbraco.AI.Core.Guardrails;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.Guardrails;
@@ -118,6 +119,8 @@ internal class EFCoreAIGuardrailRepository : IAIGuardrailRepository
 
         var savedGuardrail = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIGuardrailEntity>(cancellationToken);
+
             AIGuardrailEntity? existing = await db.Guardrails
                 .Include(g => g.Rules)
                 .FirstOrDefaultAsync(g => g.Id == guardrail.Id, cancellationToken);
@@ -184,6 +187,8 @@ internal class EFCoreAIGuardrailRepository : IAIGuardrailRepository
 
         bool deleted = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIGuardrailEntity>(cancellationToken);
+
             AIGuardrailEntity? entity = await db.Guardrails
                 .Include(g => g.Rules)
                 .FirstOrDefaultAsync(g => g.Id == id, cancellationToken);

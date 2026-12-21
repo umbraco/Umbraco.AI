@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Profiles;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.Profiles;
@@ -129,6 +130,8 @@ internal class EFCoreAIProfileRepository : IAIProfileRepository
 
         var savedProfile = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIProfileEntity>(cancellationToken);
+
             AIProfileEntity? existing = await db.Profiles.FindAsync([profile.Id], cancellationToken);
 
             if (existing is null)
@@ -168,6 +171,8 @@ internal class EFCoreAIProfileRepository : IAIProfileRepository
 
         bool deleted = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AIProfileEntity>(cancellationToken);
+
             AIProfileEntity? entity = await db.Profiles.FindAsync([id], cancellationToken);
             if (entity is null)
             {

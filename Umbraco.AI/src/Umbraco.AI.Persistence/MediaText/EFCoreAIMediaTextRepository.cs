@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 
 using Umbraco.AI.Core.Media;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.MediaText;
@@ -36,6 +37,8 @@ internal sealed class EFCoreAIMediaTextRepository : IAIMediaTextRepository
 
         await scope.ExecuteWithContextAsync<object?>(async db =>
         {
+            await db.BeginWriteAsync<AIMediaTextEntity>(cancellationToken);
+
             AIMediaTextEntity? existing = await db.MediaTexts
                 .FirstOrDefaultAsync(e => e.MediaKey == row.MediaKey, cancellationToken);
 
@@ -86,6 +89,8 @@ internal sealed class EFCoreAIMediaTextRepository : IAIMediaTextRepository
 
         await scope.ExecuteWithContextAsync<object?>(async db =>
         {
+            await db.BeginWriteAsync<AIMediaTextEntity>(cancellationToken);
+
             List<AIMediaTextEntity> rows = await db.MediaTexts
                 .Where(e => keys.Contains(e.MediaKey))
                 .ToListAsync(cancellationToken);

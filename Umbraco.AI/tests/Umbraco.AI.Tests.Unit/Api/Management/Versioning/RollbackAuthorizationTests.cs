@@ -30,6 +30,8 @@ public class RollbackAuthorizationTests
         var adapter = new Mock<IAIVersionableEntityAdapter>();
         adapter.SetupGet(a => a.EntityTypeName).Returns(entityTypeName);
         adapter.SetupGet(a => a.RollbackPermission).Returns(rollbackPermission);
+        adapter.Setup(a => a.GetEntityAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new object());
         adapter.Setup(a => a.RollbackAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
         return adapter;
@@ -40,8 +42,11 @@ public class RollbackAuthorizationTests
         string[] rights)
     {
         var adapters = new AIVersionableEntityAdapterCollection(() => [adapter.Object]);
+        var versionService = new Mock<IAIEntityVersionService>();
+        versionService.Setup(v => v.GetVersionAsync(It.IsAny<Guid>(), It.IsAny<string>(), It.IsAny<int>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AIEntityVersion());
         return new EntityVersionHistoryController(
-            Mock.Of<IAIEntityVersionService>(),
+            versionService.Object,
             adapters,
             Mock.Of<IUmbracoMapper>(),
             CreateAuthorizationService(hasSection: true, verbs: rights))

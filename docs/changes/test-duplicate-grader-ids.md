@@ -69,3 +69,5 @@ Demo site: none started for the task loop; final check on the v18 worktree demo 
 
 - Task 1: `a66435110`. build ok; 76 AITest unit tests + 2984 full unit suite pass through SaveTestAsync/RollbackTestAsync; dotnet format clean; reviewer PASS
 - Task 2: `cb3b830b8`. build ok; 7 new controller tests + 2991 full unit suite pass; dotnet format clean on changed lines (pre-existing using-group blank-line findings at HEAD); reviewer PASS; no live check
+- Fold-in: `317766db7`. 400 cases for the new statuses; whole-change review PASS (86/86 AITest + controller tests)
+- Live check (v18 demo site, Management API): PUT with duplicate grader id -> 400 naming the id; duplicate variation id -> 400; POST with duplicate grader id -> 400; two new graders with empty ids -> 204; unchanged test -> 204

@@ -5,6 +5,12 @@ All notable changes to Umbraco.AI.Search will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.1.2](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Search@18.1.1...Umbraco.AI.Search@18.1.2) (2026-12-21)
+
+### fix
+
+* **core,search,agent,prompt,conversations:** Start SQLite write scopes with a write (#901) ([721cc78](https://github.com/umbraco/Umbraco.AI/commit/721cc78a96c4143a33f5e72a665c9ef121933a3b)), closes [#901](https://github.com/umbraco/Umbraco.AI/issues/901) [#892](https://github.com/umbraco/Umbraco.AI/issues/892)
+
 ## [18.1.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Search@18.1.0...Umbraco.AI.Search@18.1.1) (2026-12-14)
 
 ### Internal

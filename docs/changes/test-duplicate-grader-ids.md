@@ -38,7 +38,7 @@ surface as a `500`.
 
 ## Tasks
 
-- [ ] Core: add the duplicate-id helper, call it in `SaveTestAsync` and `RollbackTestAsync`,
+- [x] Core: add the duplicate-id helper, call it in `SaveTestAsync` and `RollbackTestAsync`,
       unit tests for duplicate grader ids, duplicate variation ids, and the rollback path
 - [ ] Web: `CreateTestController` and `UpdateTestController` return a `400` naming the
       duplicate id (new `TestOperationStatus` value), unit tests for both controllers
@@ -51,6 +51,9 @@ surface as a `500`.
 
 ## Decisions
 
+- 21-12-2026: Rollback duplicate check runs before the RollingBack notification and version save so a rejected rollback has no side effects (change-build, task 1, agent)
+- 21-12-2026: Duplicate result exposes AITestChildKind enum + Message for task 2 controllers (change-build, task 1, agent)
+
 ## Follow-ups
 
 ## Log
@@ -58,3 +61,5 @@ surface as a `500`.
 PR: https://github.com/umbraco/Umbraco.AI/pull/907
 
 Demo site: none started for the task loop; final check on the v18 worktree demo site (port from `git wdp-port`).
+
+- Task 1: `a66435110`. build ok; 76 AITest unit tests + 2984 full unit suite pass through SaveTestAsync/RollbackTestAsync; dotnet format clean; reviewer PASS

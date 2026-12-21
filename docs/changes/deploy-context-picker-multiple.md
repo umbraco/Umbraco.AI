@@ -45,7 +45,7 @@ changing what the picker stores.
 
 ## Tasks
 
-- [ ] Read and write JSON arrays in `UmbracoAIContextPickerValueConnector` (both directions,
+- [x] Read and write JSON arrays in `UmbracoAIContextPickerValueConnector` (both directions,
   one Match dependency per context, order kept) and add unit tests in
   `Umbraco.AI.Deploy/tests/Umbraco.AI.Deploy.Tests.Unit/Connectors/ValueConnectors/` for
   single, multiple, empty and legacy-GUID values in both directions
@@ -59,6 +59,9 @@ changing what the picker stores.
 
 Choices made during the build that this file left open. Dated, with who decided.
 
+- 21-12-2026: A string starting with [ is parsed as a JSON array; malformed JSON falls back to single-value handling (change-build, task 1, agent)
+- 21-12-2026: Block-nested pickers arrive as List<string> or JsonElement, so both are read as arrays (change-build, task 1, agent, from reviewer)
+
 ## Follow-ups
 
 ## Log
@@ -67,3 +70,5 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/893
 
 Demo site: none used. Umbraco Deploy isn't installed on the demo site, so the fix is
 verified by unit tests through the connector's public methods.
+
+- Task 1: `895ddded8`. dotnet build + test on Umbraco.AI.Deploy.slnx: 110 passed, 0 failed (new tests red before fix, green after); format clean. Not verified end to end: no Umbraco Deploy on the demo site

@@ -110,6 +110,14 @@ Choices made during the build that this file left open. Dated, with who decided.
 
 ## Follow-ups
 
+- Callers that read in an outer scope before calling a repository are still exposed on SQLite
+  (the repository's helper call is then not the transaction's first statement). Draft issue.
+- The WAL test harness exists as five near-identical copies (Core, Search, Agent, Prompt,
+  Conversations). A shared test-only package or linked source would keep them in step. Draft issue.
+- UmbracoDocs: `umbracoAIDbDSN` moves all Umbraco AI data, not only Search vectors. Draft docs note.
+- Two upserts of a brand-new vector chunk at the same moment can still both insert on SQL Server
+  and hit the unique index. Same as before this change; not worth a fix unless it's reported.
+
 ## Log
 
 PR: https://github.com/umbraco/Umbraco.AI/pull/901
@@ -121,3 +129,10 @@ rebuild) runs once at the end.
 - Task 2: `85f5d2ae6`. WAL tests: 5 fail with SQLite Error 5 on old code, 12/12 pass with fix (3 runs); build 0 errors; dotnet test Search 64/64 pass; dotnet format verify clean on changed files; devkit checks clean; reviewer FAIL round 1 (using-group whitespace only), fixed, no code change; smoke = WAL tests through real EFCoreAIVectorStore, no demo site
 - Task 3: `2b52a4fbb`. WAL tests fail without the helper (5/5 DbUpdateException) and pass with it (Agent 3, Prompt 2, 3 runs); build 0 errors; dotnet test Agent 950+109, Prompt 204+47 pass; dotnet format clean on changed files; devkit checks clean; reviewer PASS round 1; smoke = WAL tests through real repositories, no demo site
 - Task 4: `5ed4291a2`. WAL test fails without the helper (DbUpdateException, SQLite Error 5) and passes with it; build 0 errors; dotnet test Workspace Unit 269 + Integration 11 pass; dotnet format clean on changed files; reviewer PASS round 1; smoke = WAL test through real EFCoreAIConversationRepository, no demo site
+- Fold-in after whole-branch review: `9988f84f8`. Upsert is update-first, then insert; keeps the row Id
+  and SQL Server last-wins; Search 65/65; WAL upsert tests fail if a read is put first; reviewer PASS
+- Finish: full root suite `dotnet test Umbraco.AI.slnx` all pass (Core Unit 2975, Agent 950+109, Prompt
+  204+47, Search 64, Workspace 269+11, others); whole-branch review PASS (note on the SQL Server upsert
+  race folded in above). Demo site (v18, SQLite WAL, audit log + analytics on): Settings > Search >
+  Rebuild Index on UmbAI_Search went 60 -> 2 -> 60 vectors in about 19 s, with a Save and publish of
+  Home during it; 0 "database is locked"/SQLite Error/517 lines, 0 audit logs left Running. PASS

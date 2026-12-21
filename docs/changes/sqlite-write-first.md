@@ -102,3 +102,8 @@ Choices made during the build that this file left open. Dated, with who decided.
 ## Follow-ups
 
 ## Log
+
+PR: https://github.com/umbraco/Umbraco.AI/pull/901
+Demo site: not started per task; this change has no screen or endpoint of its own, so each
+task's real-entry-point check is its WAL SQLite test, and the demo site (SQLite, AI Search
+rebuild) runs once at the end.

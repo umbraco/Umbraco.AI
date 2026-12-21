@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Umbraco.AI.Core.Settings;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.Settings;
@@ -43,6 +44,8 @@ internal sealed class EFCoreAISettingsRepository : IAISettingsRepository
 
         var updatedEntities = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AISettingsEntity>(cancellationToken);
+
             // Get existing entities
             var existingEntities = await db.Settings.ToListAsync(cancellationToken);
             var existingDict = existingEntities.ToDictionary(e => e.Key, e => e);

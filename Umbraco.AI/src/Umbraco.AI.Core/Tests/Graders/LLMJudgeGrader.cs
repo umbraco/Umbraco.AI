@@ -16,7 +16,7 @@ public class LLMJudgeGraderConfig
     /// The profile ID to use for LLM judgment (optional, uses default if not specified).
     /// </summary>
     [AIField(
-        Label = "Judge Profile ID",
+        Label = "Judge Profile",
         Description = "AI profile to use for judgment (leave empty for default)",
         EditorUiAlias = "Uai.PropertyEditorUi.ProfilePicker",
         SortOrder = 1)]

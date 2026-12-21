@@ -69,7 +69,7 @@ with a write (an insert, an `ExecuteUpdate`/`ExecuteDelete`) are left alone.
   helper to `EFCoreAIAuditLogRepository.SaveAsync` and every other Core repository write scope that
   reads before it writes. WAL tests for the audit log `SaveAsync` (insert and update) and at least
   one swept repository; each fails without the fix.
-- [ ] Search (`Umbraco.AI.Search.Db`): rewrite `UpsertAsync` (delete-then-insert), `DeleteAsync`,
+- [x] Search (`Umbraco.AI.Search.Db`): rewrite `UpsertAsync` (delete-then-insert), `DeleteAsync`,
   `DeleteDocumentAsync` and `ResetAsync` (single `ExecuteDeleteAsync`). WAL tests for all four in
   `Umbraco.AI.Search.Tests.Unit`, plus behavior tests (upsert replaces, deletes match the right
   rows, reset leaves other indexes alone).
@@ -99,6 +99,9 @@ Choices made during the build that this file left open. Dated, with who decided.
   InternalsVisibleTo from Core, so a patch never forces add-ons to raise their Core floor
   (issue-resolve, plan, agent)
 
+- 21-12-2026: Replacing an existing vector row now gives it a new surrogate Id (delete then insert); nothing reads Id (change-build, task 2, agent)
+- 21-12-2026: Search WAL test harness is a Search-local copy of task 1's, not shared from Umbraco.AI.Tests.Common, to keep Search tests off the Core test project (change-build, task 2, agent)
+
 ## Follow-ups
 
 ## Log
@@ -109,3 +112,4 @@ task's real-entry-point check is its WAL SQLite test, and the demo site (SQLite,
 rebuild) runs once at the end.
 
 - Task 1: `0d90ecca0`. WAL SQLite tests (audit log SaveAsync insert+update, Connections save) fail with SQLite Error 5 when the helper is disabled and pass with it (5/5 runs); build 0 errors; dotnet test Unit 2975, Integration 44, Cms 1 all pass; dotnet format and devkit checks clean; reviewer PASS in 2 rounds; smoke = WAL tests through the real repositories, no demo site
+- Task 2: `85f5d2ae6`. WAL tests: 5 fail with SQLite Error 5 on old code, 12/12 pass with fix (3 runs); build 0 errors; dotnet test Search 64/64 pass; dotnet format verify clean on changed files; devkit checks clean; reviewer FAIL round 1 (using-group whitespace only), fixed, no code change; smoke = WAL tests through real EFCoreAIVectorStore, no demo site

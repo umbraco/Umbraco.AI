@@ -100,7 +100,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
         const current = this._model?.displayMode ?? "PropertyAction";
         return [
             { name: "Property Action", value: "PropertyAction", selected: current === "PropertyAction" },
-            { name: "TipTap Tool", value: "TipTapTool", selected: current === "TipTapTool" },
+            { name: "Rich Text Editor (TipTap)", value: "TipTapTool", selected: current === "TipTapTool" },
         ];
     }
 
@@ -289,7 +289,7 @@ export class UaiPromptDetailsWorkspaceViewElement extends UmbLitElement {
                         <ul style="margin: 0; padding-left: var(--uui-size-space-5); list-style: disc;">
                             <li><strong>Property Action:</strong> Appears as an action on property editors</li>
                             <li>
-                                <strong>TipTap Tool:</strong> Appears in the rich text editor toolbar. Use
+                                <strong>Rich Text Editor (TipTap):</strong> Appears in the rich text editor toolbar. Use
                                 <code>{{selection}}</code> in instructions to reference selected text.
                             </li>
                         </ul>

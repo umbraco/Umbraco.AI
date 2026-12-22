@@ -80,7 +80,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   frees it.
   depends-on: T1
 
-- [ ] **T26** - story: S7 (2, 4). Chats whose starter left the project (SPEC R21). The access
+- [x] **T26** - story: S7 (2, 4). Chats whose starter left the project (SPEC R21). The access
   service gives a chat's starter Owner only while they own its project or are an active
   Collaborator there, and gives the project's owner Owner-level access while the starter isn't.
   Hand over and moving the chat out stay with the starter. Owner checks that compare `UserKey`

@@ -137,7 +137,7 @@ public class AIConversationServiceTruncateTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationService(repository.Object, fileStore.Object, accessor.Object, aggregator.Object, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()));
+        var service = new AIConversationService(repository.Object, fileStore.Object, accessor.Object, aggregator.Object, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()), TestAttachmentGuard.Unused());
         return (service, repository, aggregator);
     }
 }

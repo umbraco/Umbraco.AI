@@ -274,7 +274,7 @@ public class OldChatRepeatedTurnRepairTests
             accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
             var service = new AIConversationService(
-                _repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), Repairer(_repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()));
+                _repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), Repairer(_repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()), TestAttachmentGuard.Unused());
 
             return (await service.GetMessagesPagedAsync(ConversationId, 0, 100)).Items;
         }

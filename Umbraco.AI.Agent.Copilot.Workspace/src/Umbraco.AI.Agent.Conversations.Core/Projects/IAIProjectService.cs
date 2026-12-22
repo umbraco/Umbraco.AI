@@ -21,6 +21,23 @@ public interface IAIProjectService
     Task<AIProject> SaveProjectAsync(AIProject project, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Replaces a project's contexts and resources, for its owner or a collaborator, and returns it. Nothing
+    /// else changes. A collaborator can remove or change only what they added, and can add only what they
+    /// can use.
+    /// </summary>
+    /// <remarks>
+    /// A default interface member so existing implementers keep compiling; the built-in service
+    /// overrides it.
+    /// </remarks>
+    Task<AIProject> UpdateProjectAttachmentsAsync(
+        Guid id,
+        IReadOnlyList<Guid> contextIds,
+        IReadOnlyList<AIAttachedResource> resources,
+        CancellationToken cancellationToken = default)
+        => throw new NotSupportedException(
+            $"{GetType().Name} does not implement {nameof(UpdateProjectAttachmentsAsync)}.");
+
+    /// <summary>
     /// Deletes one of the acting user's projects. Its directly-attached resources cascade-delete. The
     /// delete is blocked (via <see cref="AIProjectDeletingNotification"/>) if the project still owns any
     /// conversations — they must be moved to another project or deleted first.

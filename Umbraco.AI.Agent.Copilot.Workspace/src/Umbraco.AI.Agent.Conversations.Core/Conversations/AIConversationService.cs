@@ -1,4 +1,5 @@
 using Umbraco.AI.Agent.Conversations.Core.Access;
+using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
@@ -20,6 +21,7 @@ internal sealed class AIConversationService : IAIConversationService
     private readonly AIRepeatedTurnRepairer _repeatedTurnRepairer;
     private readonly IAIConversationAccessService _accessService;
     private readonly AIHeldMemoryRedactor _heldMemoryRedactor;
+    private readonly AIAttachmentAccessGuard _attachmentGuard;
 
     public AIConversationService(
         IAIConversationRepository repository,
@@ -28,7 +30,8 @@ internal sealed class AIConversationService : IAIConversationService
         IEventAggregator eventAggregator,
         AIRepeatedTurnRepairer repeatedTurnRepairer,
         IAIConversationAccessService accessService,
-        AIHeldMemoryRedactor heldMemoryRedactor)
+        AIHeldMemoryRedactor heldMemoryRedactor,
+        AIAttachmentAccessGuard attachmentGuard)
     {
         _repository = repository;
         _fileStore = fileStore;
@@ -37,6 +40,7 @@ internal sealed class AIConversationService : IAIConversationService
         _repeatedTurnRepairer = repeatedTurnRepairer;
         _accessService = accessService;
         _heldMemoryRedactor = heldMemoryRedactor;
+        _attachmentGuard = attachmentGuard;
     }
 
     public async Task<AIConversation?> GetConversationAsync(Guid id, CancellationToken cancellationToken = default)
@@ -111,6 +115,11 @@ internal sealed class AIConversationService : IAIConversationService
             throw new AIConversationSaveCancelledException(DescribeMessages(messages));
         }
 
+        // Checked after the notification, which may have changed the entity.
+        await EnsureProjectUsableAsync(conversation.ProjectId, conversation.UserKey, cancellationToken);
+        Apply(conversation, AIAttachmentReconciler.Reconcile(
+            null, AttachmentsOf(conversation), conversation.UserKey, conversation.UserKey));
+
         var created = await _repository.CreateAsync(conversation, cancellationToken);
 
         var savedNotification = new AIConversationSavedNotification(created, messages).WithStateFrom(savingNotification);
@@ -134,10 +143,68 @@ internal sealed class AIConversationService : IAIConversationService
             throw new AIConversationSaveCancelledException(DescribeMessages(messages));
         }
 
-        await _repository.UpdateAsync(conversation, cancellationToken);
+        if (conversation.ProjectId != existing.ProjectId)
+        {
+            await EnsureProjectUsableAsync(conversation.ProjectId, existing.UserKey, cancellationToken);
+        }
+
+        await _repository.UpdateAsync(
+            conversation,
+            stored =>
+            {
+                // Ownership can have moved since the check above; this is the owner at the time of the write.
+                if (stored.UserKey != existing.UserKey)
+                {
+                    throw new InvalidOperationException($"Conversation '{conversation.Id}' was not found for the acting user.");
+                }
+
+                Apply(conversation, AIAttachmentReconciler.Reconcile(
+                    AttachmentsOf(stored), AttachmentsOf(conversation), existing.UserKey, stored.UserKey));
+            },
+            cancellationToken);
 
         var savedNotification = new AIConversationSavedNotification(conversation, messages).WithStateFrom(savingNotification);
         await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+    }
+
+    public async Task<AIConversation> UpdateConversationAttachmentsAsync(
+        Guid id,
+        IReadOnlyList<Guid> contextIds,
+        IReadOnlyList<AIAttachedResource> resources,
+        CancellationToken cancellationToken = default)
+    {
+        var userKey = GetRequiredActingUserKey();
+        var conversation = await GetForMemberOrThrowAsync(id, cancellationToken);
+        var before = AttachmentsOf(conversation);
+
+        // Handlers see the conversation as it would be saved; only its attachments are written.
+        conversation.ContextIds = contextIds.Distinct().ToList();
+        conversation.Resources = resources.ToList();
+
+        var messages = new EventMessages();
+        var savingNotification = new AIConversationSavingNotification(conversation, messages);
+        await _eventAggregator.PublishAsync(savingNotification, cancellationToken);
+        if (savingNotification.Cancel)
+        {
+            throw new AIConversationSaveCancelledException(DescribeMessages(messages));
+        }
+
+        var requested = AttachmentsOf(conversation);
+        var vetted = userKey == conversation.UserKey
+            ? null
+            : await _attachmentGuard.VetAsync(before, requested, cancellationToken);
+
+        var updated = await _repository.UpdateAttachmentsAsync(
+                id,
+                stored => Apply(stored, AIAttachmentReconciler.Reconcile(
+                    AttachmentsOf(stored), requested, userKey, stored.UserKey, vetted)),
+                cancellationToken)
+            ?? throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
+
+        var savedNotification = new AIConversationSavedNotification(updated, messages).WithStateFrom(savingNotification);
+        await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+
+        return updated;
     }
 
     public async Task DeleteConversationAsync(Guid id, CancellationToken cancellationToken = default)
@@ -230,6 +297,25 @@ internal sealed class AIConversationService : IAIConversationService
     private async Task<AIConversation> GetForMemberOrThrowAsync(Guid id, CancellationToken cancellationToken)
         => await GetConversationForMemberAsync(id, cancellationToken)
             ?? throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
+
+    private async Task EnsureProjectUsableAsync(Guid? projectId, Guid userKey, CancellationToken cancellationToken)
+    {
+        if (projectId is { } id
+            && await _accessService.GetProjectAccessAsync(id, userKey, cancellationToken) < AIConversationAccessLevel.Collaborator)
+        {
+            throw new AIProjectUnavailableException(id);
+        }
+    }
+
+    private static AIAttachmentSet AttachmentsOf(AIConversation conversation)
+        => new(conversation.ContextIds, conversation.ContextAddedBy, conversation.Resources);
+
+    private static void Apply(AIConversation conversation, AIAttachmentSet attachments)
+    {
+        conversation.ContextIds = attachments.ContextIds;
+        conversation.ContextAddedBy = attachments.ContextAddedBy;
+        conversation.Resources = attachments.Resources;
+    }
 
     private Guid? GetActingUserKeyOrNull()
         => _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Key;

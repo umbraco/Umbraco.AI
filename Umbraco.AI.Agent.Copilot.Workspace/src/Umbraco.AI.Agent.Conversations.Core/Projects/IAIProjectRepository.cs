@@ -21,7 +21,24 @@ internal interface IAIProjectRepository
     /// Creates or updates a project. On update, reconciles the resource collection (adds new, updates
     /// existing, removes deleted) and bumps <see cref="AIProject.Version"/>.
     /// </summary>
-    Task<AIProject> SaveAsync(AIProject project, CancellationToken cancellationToken = default);
+    /// <remarks>
+    /// <paramref name="reconcile"/> is given the stored project (null on create) inside the write scope and
+    /// may change <paramref name="project"/> or throw.
+    /// </remarks>
+    Task<AIProject> SaveAsync(
+        AIProject project,
+        Action<AIProject?> reconcile,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Updates only a project's contexts and resources. <paramref name="apply"/> is given the stored project
+    /// inside the write scope; only the context ids, their contributors and the resources it leaves on it are
+    /// saved. Returns it, or null if it no longer exists.
+    /// </summary>
+    Task<AIProject?> UpdateAttachmentsAsync(
+        Guid id,
+        Action<AIProject> apply,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Deletes a project. Its directly-attached resources cascade-delete. Callers block deletion of a

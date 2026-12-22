@@ -6,16 +6,17 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
-- **From T1, for T3:** test an update that carries a contributor through to storage.
 - **From T1, for T8:** fix the code comments that still say "Snapshot or Live" only.
 - **From T1, for the PR:** undoing the migration on SQL Server cuts context lists longer than 4000 characters.
-- **From T2, for T3 (must land before T5):** setting or changing a chat's `ProjectId` needs Collaborator access or better on that project; an unchanged `ProjectId` must still save. Today any project id is accepted, which puts the chat in that project's lists.
-- **From T2, for T3:** if member attachment updates publish the conversation saving notification, check the agent saving handler, which reads owner-only.
 - **From T2, for T4 (and T23):** the owner's read skips held-memory redaction, so after a transfer the new owner could read the old owner's held memory text. Decide and test.
 - **From T2, for T5 or T9:** the project delete guard counts only the caller's own chats, so other members' chats would lose their project.
 - **From T2, for T8:** `GET /conversations/{id}` is still 404 for other users' chats that the list returns, and rows have no `access` yet; make `AIConversationShareReadService.ApplyCutoff` fail closed on an unknown `ScopeMode` with no cutoff.
 - **From T2, for T10:** the stream loads project context through the owner-only `GetProjectAsync`, so a member's run would get none; and the member check costs more than the one extra query SPEC allows.
 - **From T2, for T23:** `Viewer` does not tell Live from Snapshot (memory read needs Live); until T23 a Collaborator sees held memory text as hidden.
+- **From T3, for T4:** collaborator access is checked before the write only, so a member removed mid-request can still land one attachment save (SPEC R11). Anything that changes a chat's or project's contributors or owner must write its row first in the same transaction, as the attachment saves do.
+- **From T3, for T8 and T9:** map `AIAttachmentForbiddenException` to 403; it derives from `InvalidOperationException`, so catch it before the catch that answers 404.
+- **From T3, for T10 (needs a decision):** attachments are access-checked only when a non-owner adds them. An owner (a member too, on their own chat in a shared project) can attach content they can't browse, and it resolves in a collaborator's run with the collaborator's rights. The same holds for a member who loses access after attaching.
+- **From T3, for T16 and T19:** a member's save must send other people's resources back unchanged (position aside), and a new resource a member adds comes back with a new id, so reload from the response.
 
 ## Tasks
 

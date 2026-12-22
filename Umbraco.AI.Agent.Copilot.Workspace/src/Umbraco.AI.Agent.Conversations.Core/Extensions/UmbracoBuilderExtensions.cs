@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 
 using Umbraco.AI.Agent.Conversations.Core.Access;
+using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Core.FileStore;
@@ -45,6 +46,9 @@ public static class UmbracoBuilderExtensions
 
         // Answers who can do what with a chat or a project (owner, its shares, its project's shares).
         builder.Services.AddScoped<IAIConversationAccessService, AIConversationAccessService>();
+
+        // Checks what a member adds to someone else's chat or project against their own access.
+        builder.Services.AddScoped<AIAttachmentAccessGuard>();
 
         // Ownership-enforcing services over the internal repositories (repos registered by the
         // persistence layer). Controllers and the stream endpoint go through these, never the repos.

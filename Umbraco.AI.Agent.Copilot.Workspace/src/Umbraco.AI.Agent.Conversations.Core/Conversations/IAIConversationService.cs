@@ -44,11 +44,35 @@ public interface IAIConversationService
     /// </summary>
     Task<bool> ConversationsExistInProjectAsync(Guid projectId, CancellationToken cancellationToken = default);
 
-    /// <summary>Creates a conversation owned by the acting user.</summary>
+    /// <summary>
+    /// Creates a conversation owned by the acting user. Putting it in a project needs collaborator access
+    /// to that project.
+    /// </summary>
     Task<AIConversation> CreateConversationAsync(AIConversation conversation, CancellationToken cancellationToken = default);
 
-    /// <summary>Updates one of the acting user's conversations (title, pin, archive, project, profile, agent).</summary>
+    /// <summary>
+    /// Updates one of the acting user's conversations (title, pin, archive, project, profile, agent,
+    /// attachments). Moving it to another project needs collaborator access to that project; keeping or
+    /// clearing the project doesn't.
+    /// </summary>
     Task UpdateConversationAsync(AIConversation conversation, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Replaces a conversation's contexts and resources, for its owner or a collaborator, and returns it.
+    /// Nothing else changes. A collaborator can remove or change only what they added, and can add only
+    /// what they can use.
+    /// </summary>
+    /// <remarks>
+    /// A default interface member so existing implementers keep compiling; the built-in service
+    /// overrides it.
+    /// </remarks>
+    Task<AIConversation> UpdateConversationAttachmentsAsync(
+        Guid id,
+        IReadOnlyList<Guid> contextIds,
+        IReadOnlyList<AIAttachedResource> resources,
+        CancellationToken cancellationToken = default)
+        => throw new NotSupportedException(
+            $"{GetType().Name} does not implement {nameof(UpdateConversationAttachmentsAsync)}.");
 
     /// <summary>Deletes one of the acting user's conversations and purges its uploaded files.</summary>
     Task DeleteConversationAsync(Guid id, CancellationToken cancellationToken = default);

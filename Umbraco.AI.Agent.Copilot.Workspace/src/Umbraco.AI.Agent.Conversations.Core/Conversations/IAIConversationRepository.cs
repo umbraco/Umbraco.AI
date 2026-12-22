@@ -35,8 +35,25 @@ internal interface IAIConversationRepository
     /// <summary>Creates a conversation.</summary>
     Task<AIConversation> CreateAsync(AIConversation conversation, CancellationToken cancellationToken = default);
 
-    /// <summary>Updates conversation metadata (title, pin, archive, project, profile, agent).</summary>
-    Task UpdateAsync(AIConversation conversation, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Updates a conversation's metadata and attachments. <paramref name="reconcile"/> is given the stored
+    /// conversation inside the write scope and may change <paramref name="conversation"/> or throw, so a
+    /// rule about what is stored can't be overtaken by another write. Does nothing if it no longer exists.
+    /// </summary>
+    Task UpdateAsync(
+        AIConversation conversation,
+        Action<AIConversation> reconcile,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Updates only a conversation's contexts and resources. <paramref name="apply"/> is given the stored
+    /// conversation inside the write scope; only the context ids, their contributors and the resources it
+    /// leaves on it are saved. Returns it, or null if it no longer exists.
+    /// </summary>
+    Task<AIConversation?> UpdateAttachmentsAsync(
+        Guid id,
+        Action<AIConversation> apply,
+        CancellationToken cancellationToken = default);
 
     /// <summary>Deletes a conversation (cascades to its messages).</summary>
     Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);

@@ -145,7 +145,7 @@ internal sealed class CollaborationStorageTests : UmbracoIntegrationTest
             UserKey = owner,
             ContextIds = [contextId],
             Resources = [new AIAttachedResource { Id = resource.Id, ResourceTypeId = "text" }],
-        });
+        }, _ => { });
 
         AIConversation read = (await _conversations.GetByIdAsync(created.Id))!;
         read.ContextAddedBy.ShouldContainKeyAndValue(contextId, member);
@@ -166,7 +166,7 @@ internal sealed class CollaborationStorageTests : UmbracoIntegrationTest
             ContextIds = [contextId],
             ContextAddedBy = new Dictionary<Guid, Guid> { [contextId] = member },
             Resources = [resource],
-        });
+        }, _ => { });
 
         await _projects.SaveAsync(new AIProject
         {
@@ -175,7 +175,7 @@ internal sealed class CollaborationStorageTests : UmbracoIntegrationTest
             UserKey = owner,
             ContextIds = [contextId],
             Resources = [new AIAttachedResource { Id = resource.Id, ResourceTypeId = "text" }],
-        });
+        }, _ => { });
 
         AIProject read = (await _projects.GetByIdAsync(created.Id))!;
         read.ContextAddedBy.ShouldContainKeyAndValue(contextId, member);
@@ -199,7 +199,7 @@ internal sealed class CollaborationStorageTests : UmbracoIntegrationTest
         }
 
         created.Title = "Renamed";
-        await _conversations.UpdateAsync(created);
+        await _conversations.UpdateAsync(created, _ => { });
 
         await using var read = CreateDbContext();
         AIConversationEntity after = await read.Conversations.AsNoTracking().SingleAsync(c => c.Id == created.Id);
@@ -212,7 +212,7 @@ internal sealed class CollaborationStorageTests : UmbracoIntegrationTest
     public async Task ProjectShare_AllowsOneActiveRowPerRecipient()
     {
         await MigrateAsync();
-        AIProject project = await _projects.SaveAsync(new AIProject { Name = "P", UserKey = Guid.NewGuid() });
+        AIProject project = await _projects.SaveAsync(new AIProject { Name = "P", UserKey = Guid.NewGuid() }, _ => { });
         Guid recipient = Guid.NewGuid();
         await AddShareAsync(project.Id, recipient, revoked: true);
         await AddShareAsync(project.Id, recipient, revoked: false);
@@ -225,7 +225,7 @@ internal sealed class CollaborationStorageTests : UmbracoIntegrationTest
     public async Task ProjectDelete_RemovesItsShares()
     {
         await MigrateAsync();
-        AIProject project = await _projects.SaveAsync(new AIProject { Name = "P", UserKey = Guid.NewGuid() });
+        AIProject project = await _projects.SaveAsync(new AIProject { Name = "P", UserKey = Guid.NewGuid() }, _ => { });
         await AddShareAsync(project.Id, Guid.NewGuid(), revoked: false);
 
         await _projects.DeleteAsync(project.Id);

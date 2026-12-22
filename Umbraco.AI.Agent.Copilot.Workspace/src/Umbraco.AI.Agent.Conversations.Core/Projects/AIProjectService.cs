@@ -1,3 +1,5 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
+using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Security;
@@ -12,15 +14,21 @@ internal sealed class AIProjectService : IAIProjectService
     private readonly IAIProjectRepository _repository;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly IEventAggregator _eventAggregator;
+    private readonly IAIConversationAccessService _accessService;
+    private readonly AIAttachmentAccessGuard _attachmentGuard;
 
     public AIProjectService(
         IAIProjectRepository repository,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
-        IEventAggregator eventAggregator)
+        IEventAggregator eventAggregator,
+        IAIConversationAccessService accessService,
+        AIAttachmentAccessGuard attachmentGuard)
     {
         _repository = repository;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _eventAggregator = eventAggregator;
+        _accessService = accessService;
+        _attachmentGuard = attachmentGuard;
     }
 
     public async Task<AIProject?> GetProjectAsync(Guid id, CancellationToken cancellationToken = default)
@@ -76,12 +84,72 @@ internal sealed class AIProjectService : IAIProjectService
             throw new InvalidOperationException($"Project save cancelled: {errorMessages}");
         }
 
-        var saved = await _repository.SaveAsync(project, cancellationToken);
+        var saved = await _repository.SaveAsync(
+            project,
+            stored =>
+            {
+                if (stored is not null && stored.UserKey != userKey)
+                {
+                    throw new InvalidOperationException($"Project '{project.Id}' was not found for the acting user.");
+                }
+
+                Apply(project, AIAttachmentReconciler.Reconcile(
+                    stored is null ? null : AttachmentsOf(stored), AttachmentsOf(project), userKey, userKey));
+            },
+            cancellationToken);
 
         var savedNotification = new AIProjectSavedNotification(saved, messages).WithStateFrom(savingNotification);
         await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
 
         return saved;
+    }
+
+    public async Task<AIProject> UpdateProjectAttachmentsAsync(
+        Guid id,
+        IReadOnlyList<Guid> contextIds,
+        IReadOnlyList<AIAttachedResource> resources,
+        CancellationToken cancellationToken = default)
+    {
+        var userKey = GetRequiredActingUserKey();
+        var project = await _accessService.GetProjectAccessAsync(id, userKey, cancellationToken) >= AIConversationAccessLevel.Collaborator
+            ? await _repository.GetByIdAsync(id, cancellationToken)
+            : null;
+        if (project is null)
+        {
+            throw new InvalidOperationException($"Project '{id}' was not found for the acting user.");
+        }
+
+        var before = AttachmentsOf(project);
+
+        // Handlers see the project as it would be saved; only its attachments are written.
+        project.ContextIds = contextIds.Distinct().ToList();
+        project.Resources = resources.ToList();
+
+        var messages = new EventMessages();
+        var savingNotification = new AIProjectSavingNotification(project, messages);
+        await _eventAggregator.PublishAsync(savingNotification, cancellationToken);
+        if (savingNotification.Cancel)
+        {
+            var errorMessages = string.Join("; ", messages.GetAll().Select(m => m.Message));
+            throw new InvalidOperationException($"Project save cancelled: {errorMessages}");
+        }
+
+        var requested = AttachmentsOf(project);
+        var vetted = userKey == project.UserKey
+            ? null
+            : await _attachmentGuard.VetAsync(before, requested, cancellationToken);
+
+        var updated = await _repository.UpdateAttachmentsAsync(
+                id,
+                stored => Apply(stored, AIAttachmentReconciler.Reconcile(
+                    AttachmentsOf(stored), requested, userKey, stored.UserKey, vetted)),
+                cancellationToken)
+            ?? throw new InvalidOperationException($"Project '{id}' was not found for the acting user.");
+
+        var savedNotification = new AIProjectSavedNotification(updated, messages).WithStateFrom(savingNotification);
+        await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+
+        return updated;
     }
 
     public async Task DeleteProjectAsync(Guid id, CancellationToken cancellationToken = default)
@@ -110,6 +178,16 @@ internal sealed class AIProjectService : IAIProjectService
 
         var deletedNotification = new AIProjectDeletedNotification(id, messages).WithStateFrom(deletingNotification);
         await _eventAggregator.PublishAsync(deletedNotification, cancellationToken);
+    }
+
+    private static AIAttachmentSet AttachmentsOf(AIProject project)
+        => new(project.ContextIds, project.ContextAddedBy, project.Resources);
+
+    private static void Apply(AIProject project, AIAttachmentSet attachments)
+    {
+        project.ContextIds = attachments.ContextIds;
+        project.ContextAddedBy = attachments.ContextAddedBy;
+        project.Resources = attachments.Resources;
     }
 
     private Guid? GetActingUserKeyOrNull()

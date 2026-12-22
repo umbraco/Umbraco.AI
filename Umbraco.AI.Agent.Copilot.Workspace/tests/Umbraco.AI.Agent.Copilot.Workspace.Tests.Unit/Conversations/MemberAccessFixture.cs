@@ -121,7 +121,8 @@ internal sealed class MemberAccessFixture
                 Mock.Of<IEventAggregator>(),
                 ResentTurnFixtures.Repairer(Conversations.Object),
                 Access,
-                new AIHeldMemoryRedactor(memories.Object));
+                new AIHeldMemoryRedactor(memories.Object),
+                TestAttachmentGuard.Unused());
         }
     }
 

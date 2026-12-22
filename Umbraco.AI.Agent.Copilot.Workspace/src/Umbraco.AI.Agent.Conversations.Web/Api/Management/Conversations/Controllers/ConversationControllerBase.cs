@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Common.Controllers;
 using Umbraco.AI.Web.Api.Management.Common.Routing;
@@ -36,6 +37,18 @@ public abstract class ConversationControllerBase : ConversationsManagementContro
             Detail = exception.Reason,
             Status = StatusCodes.Status400BadRequest,
         });
+
+    /// <summary>
+    /// Returns a 400 Bad Request response for a save naming a project the user can't use. The same answer
+    /// covers a project that doesn't exist.
+    /// </summary>
+    private protected IActionResult ConversationProjectUnavailable() => BadRequest(new ProblemDetails
+    {
+        Type = "Error",
+        Title = "Project not available",
+        Detail = "The specified project could not be found for the current user.",
+        Status = StatusCodes.Status400BadRequest,
+    });
 
     /// <summary>
     /// Returns a 400 Bad Request response for a Snapshot share that couldn't be anchored to a message.

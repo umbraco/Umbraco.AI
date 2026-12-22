@@ -172,18 +172,24 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         return conversation;
     }
 
-    public async Task UpdateAsync(AIConversation conversation, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(
+        AIConversation conversation,
+        Action<AIConversation> reconcile,
+        CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+            await LockConversationAsync(db, conversation.Id, cancellationToken);
 
             var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == conversation.Id, cancellationToken);
             if (entity is null)
             {
                 return 0;
             }
+
+            reconcile(await BuildStoredAsync(db, entity, cancellationToken));
 
             entity.Title = conversation.Title;
             entity.ProjectId = conversation.ProjectId;
@@ -200,6 +206,57 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
             return await db.SaveChangesAsync(cancellationToken);
         });
         scope.Complete();
+    }
+
+    public async Task<AIConversation?> UpdateAttachmentsAsync(
+        Guid id,
+        Action<AIConversation> apply,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var updated = await scope.ExecuteWithContextAsync(async db =>
+        {
+            await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+            await LockConversationAsync(db, id, cancellationToken);
+
+            var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+            if (entity is null)
+            {
+                return null;
+            }
+
+            var conversation = await BuildStoredAsync(db, entity, cancellationToken);
+            apply(conversation);
+
+            entity.Contexts = AttachedContextsJson.Serialize(conversation.ContextIds, conversation.ContextAddedBy, entity.Contexts);
+            entity.DateModified = conversation.DateModified = DateTime.UtcNow;
+            entity.Version++;
+            conversation.Version = entity.Version;
+
+            await ReconcileResourcesAsync(db, conversation, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            return conversation;
+        });
+        scope.Complete();
+        return updated;
+    }
+
+    // Holds the row until the transaction ends, so no other save of this conversation's attachments can
+    // land between the read and the write. SQL Server needs it: BeginWriteAsync only locks on SQLite.
+    private static Task LockConversationAsync(UmbracoAIConversationsDbContext db, Guid id, CancellationToken cancellationToken)
+        => db.Conversations
+            .Where(e => e.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.Version, e => e.Version), cancellationToken);
+
+    private async Task<AIConversation> BuildStoredAsync(
+        UmbracoAIConversationsDbContext db,
+        AIConversationEntity entity,
+        CancellationToken cancellationToken)
+    {
+        var resources = await db.ConversationResources.AsNoTracking()
+            .Where(r => r.ConversationId == entity.Id)
+            .ToListAsync(cancellationToken);
+        return _factory.BuildDomain(entity, resources);
     }
 
     /// <summary>

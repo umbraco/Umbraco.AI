@@ -89,7 +89,10 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
         return (items, result.total);
     }
 
-    public async Task<AIProject> SaveAsync(AIProject project, CancellationToken cancellationToken = default)
+    public async Task<AIProject> SaveAsync(
+        AIProject project,
+        Action<AIProject?> reconcile,
+        CancellationToken cancellationToken = default)
     {
         var now = DateTime.UtcNow;
         if (project.Id == Guid.Empty)
@@ -97,20 +100,15 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
             project.Id = Guid.NewGuid();
         }
 
-        foreach (var resource in project.Resources)
-        {
-            if (resource.Id == Guid.Empty)
-            {
-                resource.Id = Guid.NewGuid();
-            }
-        }
-
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIProjectEntity>(cancellationToken);
+            await LockProjectAsync(db, project.Id, cancellationToken);
 
             var existing = await db.Projects.FirstOrDefaultAsync(e => e.Id == project.Id, cancellationToken);
+            reconcile(existing is null ? null : await BuildStoredAsync(db, existing, cancellationToken));
+            AssignResourceIds(project);
 
             if (existing is null)
             {
@@ -130,31 +128,7 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
                 project.Version = existing.Version + 1;
                 _factory.UpdateEntity(existing, project);
 
-                var existingResources = await db.ProjectResources
-                    .Where(r => r.ProjectId == project.Id)
-                    .ToListAsync(cancellationToken);
-
-                var existingById = existingResources.ToDictionary(r => r.Id);
-                var incomingIds = project.Resources.Select(r => r.Id).ToHashSet();
-
-                // Remove deleted.
-                foreach (var stale in existingResources.Where(r => !incomingIds.Contains(r.Id)))
-                {
-                    db.ProjectResources.Remove(stale);
-                }
-
-                // Add new / update existing.
-                foreach (var resource in project.Resources)
-                {
-                    if (existingById.TryGetValue(resource.Id, out var existingResource))
-                    {
-                        _factory.UpdateResourceEntity(existingResource, resource);
-                    }
-                    else
-                    {
-                        db.ProjectResources.Add(_factory.BuildResourceEntity(resource, project.Id));
-                    }
-                }
+                await ReconcileResourcesAsync(db, project, cancellationToken);
             }
 
             return await db.SaveChangesAsync(cancellationToken);
@@ -162,6 +136,101 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
         scope.Complete();
 
         return project;
+    }
+
+    public async Task<AIProject?> UpdateAttachmentsAsync(
+        Guid id,
+        Action<AIProject> apply,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var updated = await scope.ExecuteWithContextAsync(async db =>
+        {
+            await db.BeginWriteAsync<AIProjectEntity>(cancellationToken);
+            await LockProjectAsync(db, id, cancellationToken);
+
+            var entity = await db.Projects.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+            if (entity is null)
+            {
+                return null;
+            }
+
+            var project = await BuildStoredAsync(db, entity, cancellationToken);
+            apply(project);
+            AssignResourceIds(project);
+
+            entity.Contexts = AttachedContextsJson.Serialize(project.ContextIds, project.ContextAddedBy, entity.Contexts);
+            entity.DateModified = project.DateModified = DateTime.UtcNow;
+            entity.Version++;
+            project.Version = entity.Version;
+
+            await ReconcileResourcesAsync(db, project, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            return project;
+        });
+        scope.Complete();
+        return updated;
+    }
+
+    private static void AssignResourceIds(AIProject project)
+    {
+        foreach (var resource in project.Resources)
+        {
+            if (resource.Id == Guid.Empty)
+            {
+                resource.Id = Guid.NewGuid();
+            }
+        }
+    }
+
+    // Holds the row until the transaction ends, so no other save of this project's attachments can land
+    // between the read and the write. SQL Server needs it: BeginWriteAsync only locks on SQLite.
+    private static Task LockProjectAsync(UmbracoAIConversationsDbContext db, Guid id, CancellationToken cancellationToken)
+        => db.Projects
+            .Where(e => e.Id == id)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.Version, e => e.Version), cancellationToken);
+
+    private async Task<AIProject> BuildStoredAsync(
+        UmbracoAIConversationsDbContext db,
+        AIProjectEntity entity,
+        CancellationToken cancellationToken)
+    {
+        var resources = await db.ProjectResources.AsNoTracking()
+            .Where(r => r.ProjectId == entity.Id)
+            .ToListAsync(cancellationToken);
+        return _factory.BuildDomain(entity, resources);
+    }
+
+    private async Task ReconcileResourcesAsync(
+        UmbracoAIConversationsDbContext db,
+        AIProject project,
+        CancellationToken cancellationToken)
+    {
+        var existingResources = await db.ProjectResources
+            .Where(r => r.ProjectId == project.Id)
+            .ToListAsync(cancellationToken);
+
+        var existingById = existingResources.ToDictionary(r => r.Id);
+        var incomingIds = project.Resources.Select(r => r.Id).ToHashSet();
+
+        // Remove deleted.
+        foreach (var stale in existingResources.Where(r => !incomingIds.Contains(r.Id)))
+        {
+            db.ProjectResources.Remove(stale);
+        }
+
+        // Add new / update existing.
+        foreach (var resource in project.Resources)
+        {
+            if (existingById.TryGetValue(resource.Id, out var existingResource))
+            {
+                _factory.UpdateResourceEntity(existingResource, resource);
+            }
+            else
+            {
+                db.ProjectResources.Add(_factory.BuildResourceEntity(resource, project.Id));
+            }
+        }
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)

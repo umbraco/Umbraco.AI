@@ -1,9 +1,14 @@
 using Moq;
+
 using Shouldly;
+
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
+using Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Projects;
@@ -31,7 +36,7 @@ public class AIProjectServiceDeleteTests
                 n.Cancel = true;
             })
             .Returns(Task.CompletedTask);
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object);
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
 
         // Act / Assert
         var ex = await Should.ThrowAsync<InvalidOperationException>(() => service.DeleteProjectAsync(projectId));
@@ -54,13 +59,13 @@ public class AIProjectServiceDeleteTests
                 n.Cancel = true;
             })
             .Returns(Task.CompletedTask);
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object);
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
         var project = new AIProject { Id = projectId, Name = "Docs", UserKey = UserKey };
 
         // Act / Assert
         var ex = await Should.ThrowAsync<InvalidOperationException>(() => service.SaveProjectAsync(project));
         ex.Message.ShouldContain("cancelled");
-        repository.Verify(r => r.SaveAsync(It.IsAny<AIProject>(), It.IsAny<CancellationToken>()), Times.Never);
+        repository.Verify(r => r.SaveAsync(It.IsAny<AIProject>(), It.IsAny<Action<AIProject?>>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -71,13 +76,13 @@ public class AIProjectServiceDeleteTests
         var repository = BuildRepositoryForOwnedProject(projectId);
         var project = new AIProject { Id = projectId, Name = "Docs", UserKey = UserKey };
         repository
-            .Setup(r => r.SaveAsync(It.IsAny<AIProject>(), It.IsAny<CancellationToken>()))
+            .Setup(r => r.SaveAsync(It.IsAny<AIProject>(), It.IsAny<Action<AIProject?>>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(project);
         var aggregator = new Mock<IEventAggregator>();
         aggregator
             .Setup(x => x.PublishAsync(It.IsAny<AIProjectSavingNotification>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object);
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
 
         // Act
         await service.SaveProjectAsync(project);
@@ -96,7 +101,7 @@ public class AIProjectServiceDeleteTests
         aggregator
             .Setup(x => x.PublishAsync(It.IsAny<AIProjectDeletingNotification>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object);
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
 
         // Act
         await service.DeleteProjectAsync(projectId);

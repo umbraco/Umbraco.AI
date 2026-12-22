@@ -58,7 +58,8 @@ internal sealed class CopilotWorkspaceConversationAgentSavingNotificationHandler
         }
 
         // Unchanged agent on an existing conversation: let it through (see remarks).
-        var existing = await _conversationService.GetConversationAsync(notification.Entity.Id, cancellationToken);
+        // A collaborator saving attachments doesn't own the conversation, so read it as a member.
+        var existing = await _conversationService.GetConversationForMemberAsync(notification.Entity.Id, cancellationToken);
         if (existing is not null
             && string.Equals(existing.AgentIdOrAlias, agentIdOrAlias, StringComparison.OrdinalIgnoreCase))
         {

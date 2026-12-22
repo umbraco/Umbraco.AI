@@ -1,6 +1,9 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.Cms.Core.Mapping;
@@ -48,6 +51,10 @@ public class UpdateConversationController : ConversationControllerBase
         catch (AIConversationSaveCancelledException ex)
         {
             return ConversationSaveCancelled(ex);
+        }
+        catch (AIProjectUnavailableException)
+        {
+            return ConversationProjectUnavailable();
         }
         catch (InvalidOperationException)
         {

@@ -107,6 +107,30 @@ public class ConversationSaveCancelledApiTests
         AssertSaveCancelled(result);
     }
 
+    [Fact]
+    public async Task Create_InAProjectTheUserCannotUse_Returns400()
+    {
+        var harness = new Harness(cancelSaves: false);
+        var controller = new CreateConversationController(harness.Service, harness.Mapper);
+
+        var result = await controller.Create(new CreateConversationRequestModel { ProjectId = Guid.NewGuid() });
+
+        var problem = result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBeOfType<ProblemDetails>();
+        problem.Title.ShouldBe("Project not available");
+    }
+
+    [Fact]
+    public async Task Update_IntoAProjectTheUserCannotUse_Returns400()
+    {
+        var harness = new Harness(cancelSaves: false);
+        var controller = new UpdateConversationController(harness.Service, harness.Mapper);
+
+        var result = await controller.Update(ConversationId, new UpdateConversationRequestModel { ProjectId = Guid.NewGuid() });
+
+        var problem = result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBeOfType<ProblemDetails>();
+        problem.Title.ShouldBe("Project not available");
+    }
+
     private static void AssertSaveCancelled(IActionResult result)
     {
         var badRequest = result.ShouldBeOfType<BadRequestObjectResult>();
@@ -148,7 +172,7 @@ public class ConversationSaveCancelledApiTests
             var accessor = new Mock<IBackOfficeSecurityAccessor>();
             accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-            Service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, aggregator.Object, Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()));
+            Service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, aggregator.Object, Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestAttachmentGuard.Unused());
 
             Mapper = new UmbracoMapper(
                 new MapDefinitionCollection(() => new IMapDefinition[]

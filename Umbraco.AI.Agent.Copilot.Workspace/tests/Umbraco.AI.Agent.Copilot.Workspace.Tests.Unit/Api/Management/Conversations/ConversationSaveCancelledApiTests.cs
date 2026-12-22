@@ -1,19 +1,25 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
+
 using Moq;
+
 using Shouldly;
+
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controllers;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Mapping;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Projects.Mapping;
 using Umbraco.AI.Agent.Core.FileStore;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Api.Management.Conversations;
@@ -142,7 +148,7 @@ public class ConversationSaveCancelledApiTests
             var accessor = new Mock<IBackOfficeSecurityAccessor>();
             accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-            Service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, aggregator.Object, Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(repository.Object));
+            Service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, aggregator.Object, Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()));
 
             Mapper = new UmbracoMapper(
                 new MapDefinitionCollection(() => new IMapDefinition[]

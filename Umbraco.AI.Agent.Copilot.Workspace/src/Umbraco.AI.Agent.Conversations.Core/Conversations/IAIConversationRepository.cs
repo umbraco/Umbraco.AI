@@ -13,7 +13,8 @@ internal interface IAIConversationRepository
     Task<AIConversation?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets a paged list of a user's conversations, newest activity first. Optionally filters by
+    /// Gets a paged list of the conversations a user takes part in, newest activity first: their own, and
+    /// those in projects they own or have an active Collaborative share on. Optionally filters by
     /// project, a search term (matched against title AND message content), and archived state.
     /// </summary>
     Task<(IReadOnlyList<AIConversation> Items, int Total)> GetPagedAsync(

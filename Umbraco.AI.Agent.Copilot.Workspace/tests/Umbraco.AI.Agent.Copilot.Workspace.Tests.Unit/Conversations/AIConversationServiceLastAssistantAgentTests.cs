@@ -1,11 +1,16 @@
 // S7 - Workspace auto mode uses my selection rules (AC5 previous-pick source)
 using Moq;
+
 using Shouldly;
+
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Core.FileStore;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
@@ -100,7 +105,7 @@ public class AIConversationServiceLastAssistantAgentTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), ResentTurnFixtures.Repairer(repository.Object));
+        var service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()));
         return (service, repository);
     }
 }

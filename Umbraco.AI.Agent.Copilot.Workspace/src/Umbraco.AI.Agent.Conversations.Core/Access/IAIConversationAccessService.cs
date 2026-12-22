@@ -1,0 +1,29 @@
+namespace Umbraco.AI.Agent.Conversations.Core.Access;
+
+/// <summary>
+/// Answers what a given user can do with a conversation or a project. It takes the user key explicitly
+/// and never reads the signed-in user, so it can be asked outside a request. The caller decides which
+/// level an operation needs.
+/// </summary>
+public interface IAIConversationAccessService
+{
+    /// <summary>
+    /// Gets a user's access to a conversation: the highest of ownership, the conversation's own active
+    /// share and, when it is in a project, access through that project. A project's owner is a
+    /// <see cref="AIConversationAccessLevel.Collaborator"/> on the conversations in it that others own.
+    /// A missing conversation gives <see cref="AIConversationAccessLevel.None"/>.
+    /// </summary>
+    Task<AIConversationAccessLevel> GetConversationAccessAsync(
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a user's access to a project: ownership or the project's own active share. A missing project
+    /// gives <see cref="AIConversationAccessLevel.None"/>.
+    /// </summary>
+    Task<AIConversationAccessLevel> GetProjectAccessAsync(
+        Guid projectId,
+        Guid userKey,
+        CancellationToken cancellationToken = default);
+}

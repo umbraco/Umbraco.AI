@@ -1,3 +1,4 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
@@ -6,7 +7,7 @@ using Umbraco.Cms.Core.Security;
 namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 
 /// <summary>
-/// Default <see cref="IAIConversationService"/>. Enforces per-user ownership on top of the repository
+/// Default <see cref="IAIConversationService"/>. Enforces per-user access on top of the repository
 /// and purges a conversation's uploaded files (keyed by conversation id, per the
 /// <c>threadId := conversationId</c> scheme) when it is deleted.
 /// </summary>
@@ -17,19 +18,25 @@ internal sealed class AIConversationService : IAIConversationService
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly IEventAggregator _eventAggregator;
     private readonly AIRepeatedTurnRepairer _repeatedTurnRepairer;
+    private readonly IAIConversationAccessService _accessService;
+    private readonly AIHeldMemoryRedactor _heldMemoryRedactor;
 
     public AIConversationService(
         IAIConversationRepository repository,
         IAIFileStore fileStore,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         IEventAggregator eventAggregator,
-        AIRepeatedTurnRepairer repeatedTurnRepairer)
+        AIRepeatedTurnRepairer repeatedTurnRepairer,
+        IAIConversationAccessService accessService,
+        AIHeldMemoryRedactor heldMemoryRedactor)
     {
         _repository = repository;
         _fileStore = fileStore;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _eventAggregator = eventAggregator;
         _repeatedTurnRepairer = repeatedTurnRepairer;
+        _accessService = accessService;
+        _heldMemoryRedactor = heldMemoryRedactor;
     }
 
     public async Task<AIConversation?> GetConversationAsync(Guid id, CancellationToken cancellationToken = default)
@@ -42,6 +49,24 @@ internal sealed class AIConversationService : IAIConversationService
 
         var conversation = await _repository.GetByIdAsync(id, cancellationToken);
         return conversation is not null && conversation.UserKey == userKey.Value ? conversation : null;
+    }
+
+    public async Task<AIConversation?> GetConversationForMemberAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var userKey = GetActingUserKeyOrNull();
+        if (userKey is null)
+        {
+            return null;
+        }
+
+        var conversation = await _repository.GetByIdAsync(id, cancellationToken);
+        if (conversation is null || conversation.UserKey == userKey.Value)
+        {
+            return conversation;
+        }
+
+        var access = await _accessService.GetConversationAccessAsync(id, userKey.Value, cancellationToken);
+        return access >= AIConversationAccessLevel.Collaborator ? conversation : null;
     }
 
     public async Task<(IReadOnlyList<AIConversation> Items, int Total)> GetConversationsPagedAsync(
@@ -145,23 +170,30 @@ internal sealed class AIConversationService : IAIConversationService
         int take,
         CancellationToken cancellationToken = default)
     {
-        await GetOwnedOrThrowAsync(conversationId, cancellationToken);
+        var conversation = await GetForMemberOrThrowAsync(conversationId, cancellationToken);
+        var userKey = GetRequiredActingUserKey();
+        var isOwner = conversation.UserKey == userKey;
 
         // A repeat can span pages, so the repair reads the whole chat (it writes nothing when there is no repeat)
-        // and the page is cut from those rows, so a display read is one load.
-        var history = await _repeatedTurnRepairer.RepairRepeatedTurnsAsync(conversationId, cancellationToken);
-        return (history.Rows.Skip(skip).Take(take).ToList(), history.Rows.Count);
+        // and the page is cut from those rows, so a display read is one load. Only the owner's read saves it.
+        var history = await _repeatedTurnRepairer.RepairRepeatedTurnsAsync(conversationId, cancellationToken, persist: isOwner);
+
+        // Redacted before paging: a remember call and its result can fall on different pages.
+        var rows = isOwner
+            ? history.Rows
+            : await _heldMemoryRedactor.RedactAsync(history.Rows, userKey, cancellationToken);
+        return (rows.Skip(skip).Take(take).ToList(), rows.Count);
     }
 
     public async Task<string?> GetLastUserMessageTextAsync(Guid conversationId, CancellationToken cancellationToken = default)
     {
-        await GetOwnedOrThrowAsync(conversationId, cancellationToken);
+        await GetForMemberOrThrowAsync(conversationId, cancellationToken);
         return await _repository.GetLastUserMessageTextAsync(conversationId, cancellationToken);
     }
 
     public async Task<Guid?> GetLastAssistantAgentIdAsync(Guid conversationId, CancellationToken cancellationToken = default)
     {
-        await GetOwnedOrThrowAsync(conversationId, cancellationToken);
+        await GetForMemberOrThrowAsync(conversationId, cancellationToken);
         return await _repository.GetLastAssistantAgentIdAsync(conversationId, cancellationToken);
     }
 
@@ -193,6 +225,11 @@ internal sealed class AIConversationService : IAIConversationService
         return conversation
             ?? throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
     }
+
+    // Reads only: a write goes through GetOwnedOrThrowAsync.
+    private async Task<AIConversation> GetForMemberOrThrowAsync(Guid id, CancellationToken cancellationToken)
+        => await GetConversationForMemberAsync(id, cancellationToken)
+            ?? throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
 
     private Guid? GetActingUserKeyOrNull()
         => _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Key;

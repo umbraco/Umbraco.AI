@@ -1,5 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Core.FileStore;
@@ -41,6 +43,9 @@ public static class UmbracoBuilderExtensions
                 sp.GetRequiredService<ILogger<ConversationChatHistoryProvider>>(),
                 sp.GetRequiredService<AIRepeatedTurnRepairer>()));
 
+        // Answers who can do what with a chat or a project (owner, its shares, its project's shares).
+        builder.Services.AddScoped<IAIConversationAccessService, AIConversationAccessService>();
+
         // Ownership-enforcing services over the internal repositories (repos registered by the
         // persistence layer). Controllers and the stream endpoint go through these, never the repos.
         builder.Services.AddScoped<IAIConversationService, AIConversationService>();
@@ -55,7 +60,7 @@ public static class UmbracoBuilderExtensions
         // the same IBackOfficeSecurityAccessor reason as the services above.
         builder.Services.AddScoped<IAIConversationShareReadService, AIConversationShareReadService>();
 
-        // Redacts held memories out of the messages a recipient reads (they can only be kept or discarded by someone who can write the space).
+        // Redacts held memories out of the messages a recipient or a collaborator reads (they can only be kept or discarded by someone who can write the space).
         builder.Services.AddScoped<AIHeldMemoryRedactor>();
 
         // Block deleting a project that still owns conversations (mirrors the connection/profile guard).

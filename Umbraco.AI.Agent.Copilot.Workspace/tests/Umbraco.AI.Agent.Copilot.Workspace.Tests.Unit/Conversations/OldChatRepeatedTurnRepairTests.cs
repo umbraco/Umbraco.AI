@@ -7,8 +7,10 @@ using Moq;
 
 using Shouldly;
 
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Core.FileStore;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
@@ -272,7 +274,7 @@ public class OldChatRepeatedTurnRepairTests
             accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
             var service = new AIConversationService(
-                _repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), Repairer(_repository.Object));
+                _repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), Repairer(_repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()));
 
             return (await service.GetMessagesPagedAsync(ConversationId, 0, 100)).Items;
         }

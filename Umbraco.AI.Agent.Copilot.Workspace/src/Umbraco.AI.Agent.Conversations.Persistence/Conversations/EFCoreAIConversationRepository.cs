@@ -61,8 +61,17 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
+            // Own chats, plus chats in projects the user owns or collaborates on: the same people
+            // AIConversationAccessService lets read them. Direct chat shares and read-only project
+            // shares are listed under "shared with me" instead.
             IQueryable<AIConversationEntity> query = db.Conversations.AsNoTracking()
-                .Where(c => c.UserKey == userKey);
+                .Where(c => c.UserKey == userKey ||
+                            (c.ProjectId != null &&
+                             (db.Projects.Any(p => p.Id == c.ProjectId && p.UserKey == userKey) ||
+                              db.ProjectShares.Any(s => s.ProjectId == c.ProjectId &&
+                                                        s.SharedWithUserKey == userKey &&
+                                                        s.DateRevoked == null &&
+                                                        s.ScopeMode == (int)AIConversationShareScopeMode.Collaborative))));
 
             if (!includeArchived)
             {

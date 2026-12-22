@@ -2,16 +2,34 @@ namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 
 /// <summary>
 /// Service for conversation and message operations. All operations are scoped to the acting backoffice
-/// user (resolved from the ambient backoffice security context): reads only return the caller's own
-/// conversations, and writes are rejected for conversations the caller does not own. This is the
-/// server-side ownership boundary behind the section-access authorization (F-SEC / B7).
+/// user (resolved from the ambient backoffice security context). Writes are rejected for conversations
+/// the caller does not own. Message reads and <see cref="GetConversationForMemberAsync"/> also allow a
+/// collaborator, and the list includes the chats of projects the caller takes part in. This is the
+/// server-side access boundary behind the section-access authorization (F-SEC / B7).
 /// </summary>
 public interface IAIConversationService
 {
     /// <summary>Gets one of the acting user's conversations by id, or null if missing or not owned.</summary>
     Task<AIConversation?> GetConversationAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Gets a paged list of the acting user's conversations, newest activity first.</summary>
+    /// <summary>
+    /// Gets a conversation by id when the acting user owns it or takes part in it as a collaborator
+    /// (through its own share or its project's), or null otherwise. For reads only: a write that needs
+    /// ownership uses <see cref="GetConversationAsync"/>. A Live or Snapshot recipient gets null here and
+    /// reads through <see cref="IAIConversationShareReadService"/>.
+    /// </summary>
+    /// <remarks>
+    /// A default interface member so existing implementers keep compiling; the built-in service
+    /// overrides it.
+    /// </remarks>
+    Task<AIConversation?> GetConversationForMemberAsync(Guid id, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException(
+            $"{GetType().Name} does not implement {nameof(GetConversationForMemberAsync)}.");
+
+    /// <summary>
+    /// Gets a paged list of the acting user's conversations, plus the conversations in projects they own
+    /// or are a collaborator on, newest activity first. A chat or project shared read-only is not listed.
+    /// </summary>
     Task<(IReadOnlyList<AIConversation> Items, int Total)> GetConversationsPagedAsync(
         int skip,
         int take,
@@ -35,7 +53,10 @@ public interface IAIConversationService
     /// <summary>Deletes one of the acting user's conversations and purges its uploaded files.</summary>
     Task DeleteConversationAsync(Guid id, CancellationToken cancellationToken = default);
 
-    /// <summary>Gets a page of a conversation's messages in sequence order (ownership-checked).</summary>
+    /// <summary>
+    /// Gets a page of a conversation's messages in sequence order, for its owner or a collaborator. A
+    /// collaborator doesn't get the text of a held memory they can't change.
+    /// </summary>
     Task<(IReadOnlyList<AIMessage> Items, int Total)> GetMessagesPagedAsync(
         Guid conversationId,
         int skip,
@@ -44,19 +65,19 @@ public interface IAIConversationService
 
     /// <summary>
     /// Gets the text of the conversation's most recent user message, or null when it has none
-    /// (ownership-checked). Used to prompt agent auto-selection on a run that carries no inbound user
+    /// (owner or collaborator). Used to prompt agent auto-selection on a run that carries no inbound user
     /// message of its own.
     /// </summary>
     Task<string?> GetLastUserMessageTextAsync(Guid conversationId, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets the agent ID of the conversation's newest assistant message, or null when it has none
-    /// (ownership-checked). This is Copilot Workspace's previous pick for auto agent selection.
+    /// (owner or collaborator). This is Copilot Workspace's previous pick for auto agent selection.
     /// </summary>
     /// <remarks>
     /// Added after this interface first shipped, so it has a default body to keep existing
     /// implementations compiling. The default pages backwards through
-    /// <see cref="GetMessagesPagedAsync"/> (which does the ownership check) until it finds an
+    /// <see cref="GetMessagesPagedAsync"/> (which does the access check) until it finds an
     /// assistant message. Implementations should override it with a single targeted query.
     /// </remarks>
     async Task<Guid?> GetLastAssistantAgentIdAsync(Guid conversationId, CancellationToken cancellationToken = default)

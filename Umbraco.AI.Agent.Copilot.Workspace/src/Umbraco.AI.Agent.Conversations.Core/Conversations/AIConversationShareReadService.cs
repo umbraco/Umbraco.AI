@@ -7,8 +7,8 @@ namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 /// <see cref="IAIConversationRepository"/> directly from a specialized reader outside
 /// <see cref="AIConversationService"/>: <c>ConversationChatHistoryProvider</c> (same assembly) already
 /// does this for its own read path. Deliberately never depends on <see cref="IAIConversationService"/>
-/// — that service's reads are owner-gated, which is exactly wrong for a recipient; shared access and
-/// owned access are two independently auditable paths, not one path with a widened equality check.
+/// — that service's reads are for the owner and collaborators, which is exactly wrong for a read-only
+/// recipient; the shared view and member access are two independently auditable paths.
 /// </summary>
 internal sealed class AIConversationShareReadService : IAIConversationShareReadService
 {

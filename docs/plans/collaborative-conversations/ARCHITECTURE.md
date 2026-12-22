@@ -44,7 +44,7 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   order to reach members on another server. Without one, members on other servers catch up when
   they reopen the chat or reconnect, and the run lock still stops two replies running at once.
 - **One run at a time, with a lock on the conversation row** (`ActiveRunUserKey`,
-  `ActiveRunHeartbeatAt`). `stream-agui` takes it with a conditional update, so it holds across
+  `ActiveRunHeartbeatAt`, and `ActiveRunLockId`, which tells one user's two runs apart). `stream-agui` takes it with a conditional update, so it holds across
   servers, and returns 409 while it's held. This is the only server state for turn-taking. The
   lock is released when the run ends, fails or the sender disconnects. While a run streams, it
   refreshes `ActiveRunHeartbeatAt` every 30 seconds; a lock not refreshed for 90 seconds is
@@ -156,7 +156,7 @@ Umbraco.AI.Agent.Copilot.Workspace/src/
 │   │   ├── AIConversationShareScopeMode.cs       # adds Collaborative = 2
 │   │   ├── AIConversationService.cs              # attributes context changes to the caller
 │   │   ├── AIConversationShareService.cs         # leave, stop sharing, transfer owner
-│   │   ├── AIConversationRunLock.cs              # take / release the run lock
+│   │   ├── IAIConversationRunLock.cs             # take / release the run lock (class in Persistence)
 │   │   └── AIMessage.cs                          # adds SenderUserKey
 │   ├── Projects/
 │   │   ├── AIProject.cs                          # adds ContextAddedBy

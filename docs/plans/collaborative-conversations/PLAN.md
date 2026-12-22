@@ -73,7 +73,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: unit tests that a member's run stores their key and a snapshot carries the name.
   depends-on: T2
 
-- [ ] **T7** - story: S4 (3, 7). Run lock: `AIConversationRunLock` with `TryTakeAsync`,
+- [x] **T7** - story: S4 (3, 7). Run lock: `AIConversationRunLock` with `TryTakeAsync`,
   `HeartbeatAsync`, `ReleaseAsync`, each one conditional `ExecuteUpdateAsync`; stale after 90
   seconds without a heartbeat.
   Acceptance: integration tests on SQLite: second take fails, stale lock can be taken, release

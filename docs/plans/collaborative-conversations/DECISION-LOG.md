@@ -174,3 +174,6 @@
 - **22-12-2026** An exact replay of someone else's earlier message is stored again under the original sender, because the repeated-turn repair needs the repeated row (feature-build, task 6, agent)
 - **22-12-2026** Saving a user message with no sender throws rather than guessing; a resent old message with no sender counts as the chat owner's (feature-build, task 6, agent)
 - **22-12-2026** The messages endpoint returns the AG-UI message id as its own field, beside the server id, and tabs match on it; corrects the architecture, which took them to be the same (feature-build, agent)
+- **22-12-2026** A new ActiveRunLockId column tells runs apart, added by amending the unreleased Collaboration migrations; any database that already ran them needs the column added by hand (feature-build, task 7, agent)
+- **22-12-2026** IAIConversationRunLock is in Core and its class in Persistence; ReleaseAsync takes no cancellation token; a lock is stale at exactly 90 seconds, and a late heartbeat succeeds if nobody took over (feature-build, task 7, agent)
+- **22-12-2026** The lock uses the registered TimeProvider, else TimeProvider.System (feature-build, task 7, agent)

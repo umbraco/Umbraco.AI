@@ -11,13 +11,13 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T2, for T8:** `GET /conversations/{id}` is still 404 for other users' chats that the list returns, and rows have no `access` yet; make `AIConversationShareReadService.ApplyCutoff` fail closed on an unknown `ScopeMode` with no cutoff.
 - **From T2, for T10:** the stream loads project context through the owner-only `GetProjectAsync`, so a member's run would get none; and the member check costs more than the one extra query SPEC allows.
 - **From T2, for T23:** `Viewer` does not tell Live from Snapshot (memory read needs Live); until T23 a Collaborator sees held memory text as hidden.
-- **From T3 and T4, for T7:** code that needs both rows locks the conversation, then the project
-  (T5 did the project side).
+- **From T3 and T4:** code that needs both rows locks the conversation, then the project
+  (T5 did the project side). The run lock (T7) only touches the conversation row.
 - **From T3, for T8 and T9:** map `AIAttachmentForbiddenException` to 403; it derives from `InvalidOperationException`, so catch it before the catch that answers 404.
 - **From T3, for T10 (decided, see SPEC R19):** a run checks the sender only; T25 checks everyone when they attach.
 - **From T3, for T16 and T19:** a member's save must send other people's resources back unchanged (position aside), and a new resource a member adds comes back with a new id, so reload from the response.
-- **From T3, for T7:** CI never runs `SqlServerAttachmentLockTests` or
-  `SqlServerOwnershipLockTests` (opt-in, projects included). Set `UMBRACO_AI_TEST_SQLSERVER` and run them by hand when
+- **From T3 and T7:** CI never runs `SqlServerAttachmentLockTests` or
+  `SqlServerOwnershipLockTests` or `SqlServerRunLockTests` (opt-in, projects included). Set `UMBRACO_AI_TEST_SQLSERVER` and run them by hand when
   these repositories change.
 - **From T4, for T8:** map `AIConversationOwnerCannotLeaveException` and
   `AIConversationNewOwnerInvalidException` to 400, before the catch that answers 404. Truncate
@@ -69,9 +69,19 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   fold the two older copies of that text into it. A user row with no sender means the owner.
 - **From T6, for T8 and T16 (decided):** `AIMessage.Id` is a server Guid, not the AG-UI message id. The
   messages response adds the AG-UI id from `ContentJson` as its own field, and tabs match on that.
-- **From T6, for T7 and T10:** `AIResentTurnMerger` anchors only on the last user message, so if
+- **From T6, for T10:** `AIResentTurnMerger` anchors only on the last user message, so if
   another member posts between someone's frontend tool call and its result, the model can get the
   call twice. The resume path still doesn't drop client-resent messages before the model.
+- **From T7, for T10 (run lock wiring):** start the heartbeat timer with
+  `ExecutionContext.SuppressFlow()` so it doesn't share the request's database scope, and stop and
+  await it before releasing. Release outside any open scope. When a take fails with no holder
+  (the run just ended or the chat was deleted), retry once, then 404 if the chat is gone, else
+  409 with a null `activeRunUserKey`. Release if a later setup step refuses or throws, or the
+  stream is never read. Decide what a run does when `HeartbeatAsync` returns false; one failed
+  database call shouldn't end the stream. The lock is internal and the stream controller is
+  public, so don't add it to a public constructor.
+- **From T7, for T10 (no task names it):** SPEC has `DELETE .../messages/after-last-user` answer
+  409 while a reply runs. Holding the run lock around the delete does it.
 
 ## Tasks
 
@@ -83,3 +93,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T5** `2d7243179` Workspace solution build 0 errors; unit 482 passed, 3 skipped; integration 91 passed, 50 skipped (opt-in SQL Server lock tests); reviewer ran all 141 with none skipped on a throwaway SQL Server 2022 container, read-committed snapshot on and off; format: only pre-existing using-block blank lines in untouched lines; pre-review checks clean; review PASS in 1 round; demo site smoke PASS through the Management API on SQLite (project create, read, list, update, attachments, delete; chats inside a project; delete refused with own chat; non-member 400/404). Not exercised live: the project share service, a shared project and the other-members'-chats delete refusal (no route until T9), SQL Server, UI.
 - **T25** `fec9d02b3` Workspace solution build 0 errors; unit 542 passed, 3 skipped; integration 91 passed, 50 skipped (opt-in SQL Server lock tests, not run; no persistence change); format and pre-review checks clean; review PASS in 1 round; demo site smoke PASS through the Management API on SQLite (member owner: 403 on create, update and repoint with unreadable content and contexts, saved with readable; older chat and project re-saved after access was narrowed; admin content and media create; deleted and recycled pages still accepted for a root start node, not tried with a limited one). Not exercised: attachment-save routes (none until T8/T9), UI, SQL Server.
 - **T6** `fd704cb7d` Both solutions build with 0 errors; Workspace unit 573 passed, 3 skipped; integration 93 passed, 56 skipped (opt-in SQL Server); all 149 integration tests passed on a throwaway SQL Server container after the persistence change (none since); Agent unit 966, integration 109 passed; format and pre-review checks clean; review PASS in 3 rounds (rounds 1 and 2: a resent message could be credited to a colleague by swapping its attachment); demo site smoke PASS through stream-agui with Anthropic on SQLite (reply finished, sender stored on user rows only, snapshot carried the real name over a forged one). Not exercised live: two different users in one chat, SQL Server, UI.
+- **T7** `9984c06af` Workspace solution build 0 errors; unit 573 passed, 3 skipped; integration 107 passed, 60 skipped (opt-in SQL Server); all 167 passed with none skipped on a throwaway SQL Server 2022 container (builder, including concurrent takes); no pending model changes on either provider; format clean; one pre-review finding kept (opt-in Assert.Ignore, judged fine); review PASS in 1 round; demo site smoke PASS on SQLite (new chat, one Anthropic turn, rename, re-read). The lock has no caller until T10, so it was not exercised live; the amended migration was not applied to a fresh demo database (the column was added by hand to the existing one).

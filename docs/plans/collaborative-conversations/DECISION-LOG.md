@@ -135,3 +135,7 @@
   read its memory, matching a chat's. (feature-build, agent)
 - **2026-12-22** — The build runs on the plan's own branch and PR #854, brought up to date with
   `v18/dev`, not a new branch. (feature-build, agent)
+- **22-12-2026** Both migrations hand-edited from drop-and-add to RenameColumn (plus AlterColumn to nvarchar(max) on SQL Server) to keep context data (feature-build, task 1, agent)
+- **22-12-2026** An update that carries no contributor keeps the stored one for contexts and resources; T3 must set kept items from the stored record, and cover an update that does carry one (feature-build, task 1, agent)
+- **22-12-2026** Run lock fields are on the entity only, not on AIConversation as ARCHITECTURE's file tree says; T7 owns them (feature-build, task 1, agent)
+- **22-12-2026** Until T8, the share endpoint already parses Collaborative; the recipient gets read access like Live and no write access (feature-build, task 1, agent)

@@ -122,6 +122,10 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   optional parameters in SPEC "Project chats" and returns who started each chat, with names looked
   up in one batch. Sorting and paging run in the database, with a stable tie-break. Parameters it
   already has keep their names.
+  Also what the "shared" signs need: chat rows, the by-id chat and project responses add the
+  owner's name and a correct `hasActiveShares` (filled for the owner only), in batched queries; and
+  `GET /conversations/{id}/shares` opens to Collaborators, as T9 did for projects. The Workspace
+  `CLAUDE.md` describes project sharing and its routes.
   Acceptance: unit and integration tests for each filter and order, paging with no gaps or repeats,
   each access level, and today's call unchanged.
   depends-on: T8, T9

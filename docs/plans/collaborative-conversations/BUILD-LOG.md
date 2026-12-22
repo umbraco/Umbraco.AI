@@ -74,7 +74,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   409 while a reply runs. Holding the run lock around the delete does it.
 - **From T8, for T10 (no task names it):** `DELETE .../messages/after-last-user` is for the owner
   or the member who sent the last user message, 403 for anyone else, and 409 while a reply runs.
-- **From T8, needed before T18:** list rows have no owner name for "Shared by <owner>".
 - **From T8, for T15 and T18:** the current client lists a Viewer's chats but can't open them;
   they open through `shared-view`.
 - **From T8 (check):** `isArchived` is the owner's setting but is shown to members, and it hides
@@ -83,14 +82,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T8, for T10 or T18 (check):** `GET /conversations/{id}` answers `hasActiveShares: false` even to the owner of a shared chat, while the list says true (older behaviour: the by-id read never fills it).
 - **From T8, to decide:** a pin stays on the chat through hand-over, so the new owner sees the old owner's pin. SPEC says nothing about it.
 - **From T8, for T22:** the invite email wasn't verified live: the demo site's mail pickup folder `umbraco/Data/TEMP/Emails` doesn't exist, so sends fail with `DirectoryNotFoundException`.
-- **From T9, before T18 (no task names it):** `GET /conversations/{id}/shares` is still owner-only,
-  but the member mockup lists who a chat is shared with. Open it to Collaborators, as T9 did for
-  projects.
-- **From T9, to decide before T15:** project responses have no owner name and no `hasActiveShares`,
-  so there is nothing for "Shared by <owner>" or the owner's "Shared" sign. If added, fill
-  `hasActiveShares` for the owner only, in one batched query.
-- **From T9, docs (no task names it):** the Workspace `CLAUDE.md` still says projects are private per
-  user, and its endpoint table lacks the project share routes.
 - **From T9, small:** `PUT /projects/{id}` still answers 404 when a handler cancels the save;
   `AIProjectSaveCancelledException` can now answer 400.
 

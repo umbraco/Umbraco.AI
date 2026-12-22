@@ -26,8 +26,8 @@ internal sealed class ProjectMapDefinition : IMapDefinition
             (_, _) => new AIAttachedResource { ResourceTypeId = string.Empty }, MapFromRequest);
     }
 
-    // Names need a lookup, so ProjectResponseModelFactory fills the attributions.
-    // Umbraco.Code.MapAll -ContextAttributions -AttributedResources
+    // Names need a lookup, so ProjectResponseModelFactory fills them in, and hides what only the owner sees.
+    // Umbraco.Code.MapAll -ContextAttributions -AttributedResources -OwnerName -HasActiveShares
     private static void MapToResponse(AIProject source, ProjectResponseModel target, MapperContext context)
     {
         target.Id = source.Id;
@@ -69,7 +69,7 @@ internal sealed class ProjectMapDefinition : IMapDefinition
         target.InjectionMode = source.InjectionMode.ToString();
     }
 
-    // Umbraco.Code.MapAll -Id -UserKey -DateCreated -DateModified -Version -ContextAddedBy -Access
+    // Umbraco.Code.MapAll -Id -UserKey -DateCreated -DateModified -Version -ContextAddedBy -Access -HasActiveShares
     private static void MapFromRequest(ProjectRequestModel source, AIProject target, MapperContext context)
     {
         target.Name = source.Name;

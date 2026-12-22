@@ -20,8 +20,8 @@ internal sealed class ConversationMapDefinition : IMapDefinition
         mapper.Define<UpdateConversationRequestModel, AIConversation>((_, _) => new AIConversation(), MapFromUpdate);
     }
 
-    // Names need a lookup, so ConversationResponseModelFactory fills the attributions.
-    // Umbraco.Code.MapAll -ContextAttributions -AttributedResources
+    // Names need a lookup, so ConversationResponseModelFactory fills them in.
+    // Umbraco.Code.MapAll -ContextAttributions -AttributedResources -StartedByName
     private static void MapToResponse(AIConversation source, ConversationResponseModel target, MapperContext context)
     {
         target.Id = source.Id;
@@ -38,6 +38,7 @@ internal sealed class ConversationMapDefinition : IMapDefinition
         target.LastMessageAt = source.LastMessageAt;
         target.HasActiveShares = source.HasActiveShares;
         target.Access = source.Access.ToString();
+        target.StartedByUserKey = source.UserKey;
         target.IsStandingIn = source.IsStandingIn;
     }
 

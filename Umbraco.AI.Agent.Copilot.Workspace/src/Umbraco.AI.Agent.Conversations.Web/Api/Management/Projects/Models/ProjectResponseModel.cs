@@ -40,6 +40,15 @@ public sealed class ProjectResponseModel
     [JsonPropertyName("resources")]
     public IEnumerable<AttributedResourceResponseModel> AttributedResources { get; set; } = [];
 
+    /// <summary>The name of the project's owner, or "Unknown user".</summary>
+    public string OwnerName { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Whether the project is shared with anyone. Always <c>false</c> unless <see cref="Access"/> is
+    /// <c>"Owner"</c>.
+    /// </summary>
+    public bool HasActiveShares { get; set; }
+
     /// <summary>
     /// What the acting user can do with the project: <c>"Owner"</c>, <c>"Collaborator"</c> or <c>"Viewer"</c>.
     /// <c>"None"</c> only in the answer to handing it over and leaving.

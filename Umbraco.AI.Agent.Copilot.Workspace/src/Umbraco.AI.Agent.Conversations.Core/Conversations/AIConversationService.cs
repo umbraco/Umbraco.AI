@@ -70,12 +70,23 @@ internal sealed class AIConversationService : IAIConversationService
         return conversation;
     }
 
-    public async Task<(IReadOnlyList<AIConversation> Items, int Total)> GetConversationsPagedAsync(
+    public Task<(IReadOnlyList<AIConversation> Items, int Total)> GetConversationsPagedAsync(
         int skip,
         int take,
         Guid? projectId = null,
         string? search = null,
         bool includeArchived = false,
+        CancellationToken cancellationToken = default)
+        => GetConversationsPagedAsync(
+            new AIConversationListQuery { ProjectId = projectId, Search = search, IncludeArchived = includeArchived },
+            skip,
+            take,
+            cancellationToken);
+
+    public async Task<(IReadOnlyList<AIConversation> Items, int Total)> GetConversationsPagedAsync(
+        AIConversationListQuery query,
+        int skip,
+        int take,
         CancellationToken cancellationToken = default)
     {
         var userKey = GetActingUserKeyOrNull();
@@ -84,8 +95,7 @@ internal sealed class AIConversationService : IAIConversationService
             return ([], 0);
         }
 
-        return await _repository.GetPagedAsync(
-            userKey.Value, skip, take, projectId, search, includeArchived, cancellationToken);
+        return await _repository.GetPagedAsync(userKey.Value, skip, take, query, cancellationToken);
     }
 
     public async Task<bool> ConversationsExistInProjectAsync(Guid projectId, CancellationToken cancellationToken = default)

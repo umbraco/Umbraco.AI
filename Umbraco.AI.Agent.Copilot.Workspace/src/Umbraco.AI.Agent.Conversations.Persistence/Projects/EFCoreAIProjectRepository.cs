@@ -29,21 +29,35 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
-            var entity = await db.Projects.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
-            if (entity is null)
+            var row = await db.Projects.AsNoTracking()
+                .Where(e => e.Id == id)
+                .Select(e => new
+                {
+                    Entity = e,
+                    HasActiveShares = db.ProjectShares.Any(s => s.ProjectId == e.Id && s.DateRevoked == null),
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (row is null)
             {
-                return ((AIProjectEntity?)null, new List<AIProjectResourceEntity>());
+                return ((AIProjectEntity?)null, new List<AIProjectResourceEntity>(), false);
             }
 
             var resources = await db.ProjectResources.AsNoTracking()
                 .Where(r => r.ProjectId == id)
                 .ToListAsync(cancellationToken);
 
-            return (entity, resources);
+            return (row.Entity, resources, row.HasActiveShares);
         });
         scope.Complete();
 
-        return result.Item1 is null ? null : _factory.BuildDomain(result.Item1, result.Item2);
+        if (result.Item1 is null)
+        {
+            return null;
+        }
+
+        var project = _factory.BuildDomain(result.Item1, result.Item2);
+        project.HasActiveShares = result.Item3;
+        return project;
     }
 
     public async Task<(IReadOnlyList<AIProject> Items, int Total)> GetPagedAsync(
@@ -70,9 +84,14 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
                 .OrderByDescending(p => p.DateModified)
                 .Skip(skip)
                 .Take(take)
+                .Select(p => new
+                {
+                    Entity = p,
+                    HasActiveShares = db.ProjectShares.Any(s => s.ProjectId == p.Id && s.DateRevoked == null),
+                })
                 .ToListAsync(cancellationToken);
 
-            var projectIds = projects.Select(p => p.Id).ToList();
+            var projectIds = projects.Select(p => p.Entity.Id).ToList();
             var resources = await db.ProjectResources.AsNoTracking()
                 .Where(r => projectIds.Contains(r.ProjectId))
                 .ToListAsync(cancellationToken);
@@ -83,7 +102,12 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
 
         var byProject = result.resources.ToLookup(r => r.ProjectId);
         var items = result.projects
-            .Select(p => _factory.BuildDomain(p, byProject[p.Id]))
+            .Select(p =>
+            {
+                var project = _factory.BuildDomain(p.Entity, byProject[p.Entity.Id]);
+                project.HasActiveShares = p.HasActiveShares;
+                return project;
+            })
             .ToList();
 
         return (items, result.total);
@@ -174,6 +198,8 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
 
             await ReconcileResourcesAsync(db, project, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
+            project.HasActiveShares = await db.ProjectShares
+                .AnyAsync(s => s.ProjectId == id && s.DateRevoked == null, cancellationToken);
             return project;
         });
         scope.Complete();

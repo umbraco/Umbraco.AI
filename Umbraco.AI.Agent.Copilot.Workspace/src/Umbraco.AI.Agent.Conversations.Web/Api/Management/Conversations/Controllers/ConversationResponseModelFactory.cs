@@ -27,7 +27,8 @@ internal static class ConversationResponseModelFactory
     {
         var names = await AIUserNames.ResolveAsync(
             userService,
-            conversations.SelectMany(c => AIAttributionResponses.UserKeys(c.ContextAddedBy, c.Resources)));
+            conversations.SelectMany(c =>
+                AIAttributionResponses.UserKeys(c.ContextAddedBy, c.Resources).Append(c.UserKey)));
 
         return conversations.Select(conversation => Map(umbracoMapper, conversation, names)).ToList();
     }
@@ -61,6 +62,8 @@ internal static class ConversationResponseModelFactory
             model.IsPinned = false;
             model.HasActiveShares = false;
         }
+
+        model.StartedByName = names[conversation.UserKey];
 
         if (conversation.HidesProject)
         {

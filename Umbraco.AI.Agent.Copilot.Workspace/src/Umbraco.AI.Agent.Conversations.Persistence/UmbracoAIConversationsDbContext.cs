@@ -41,6 +41,9 @@ public class UmbracoAIConversationsDbContext : DbContext
     {
     }
 
+    /// <summary>The longest a conversation title can be.</summary>
+    internal const int TitleMaxLength = 255;
+
     /// <summary>
     /// The shared migrations history table name for all Umbraco AI packages.
     /// </summary>
@@ -136,7 +139,7 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.HasKey(e => e.Id);
 
             entity.Property(e => e.ProjectId).IsRequired(false);
-            entity.Property(e => e.Title).HasMaxLength(255);
+            entity.Property(e => e.Title).HasMaxLength(TitleMaxLength);
             entity.Property(e => e.UserKey).IsRequired();
             entity.Property(e => e.AgentIdOrAlias).HasMaxLength(255);
             entity.Property(e => e.ProfileId).IsRequired(false);

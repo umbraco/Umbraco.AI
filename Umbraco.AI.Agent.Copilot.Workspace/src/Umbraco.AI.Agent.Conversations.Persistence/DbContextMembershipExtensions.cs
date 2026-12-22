@@ -77,11 +77,13 @@ internal static class DbContextMembershipExtensions
     /// <summary>
     /// The conversations in a user's own list: theirs outside a project, plus every conversation in the
     /// projects they own or are shared on, to collaborate or to read. So one they started in a project they've
-    /// left isn't listed. Direct conversation shares are listed under "shared with me" instead.
+    /// left isn't listed. Direct conversation shares are listed under "shared with me" instead. With a
+    /// <paramref name="projectId"/>, only that project's, which is none when the user takes no part in it.
     /// </summary>
     internal static IQueryable<AIConversationEntity> ListedConversations(
         this UmbracoAIConversationsDbContext db,
-        Guid userKey)
+        Guid userKey,
+        Guid? projectId = null)
     {
         IQueryable<Guid?> projectIds = db.Projects
             .Where(p => p.UserKey == userKey)
@@ -92,6 +94,12 @@ internal static class DbContextMembershipExtensions
                             (s.ScopeMode == (int)AIConversationShareScopeMode.Collaborative ||
                              s.ScopeMode == (int)AIConversationShareScopeMode.Live))
                 .Select(s => (Guid?)s.ProjectId));
+
+        // One project needs no set of ids: it is read straight off its index.
+        if (projectId is { } project)
+        {
+            return db.Conversations.Where(c => c.ProjectId == project && projectIds.Contains(c.ProjectId));
+        }
 
         // Two sets of ids joined, not one OR: SQL Server can then seek an index for each instead of
         // reading every conversation.

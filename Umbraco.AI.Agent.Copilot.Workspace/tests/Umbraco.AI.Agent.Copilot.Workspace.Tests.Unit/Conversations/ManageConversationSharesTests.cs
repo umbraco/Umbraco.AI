@@ -1,5 +1,6 @@
 using Moq;
 using Shouldly;
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
@@ -9,11 +10,10 @@ using Xunit;
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
 
 /// <summary>
-/// Tests for the owner-side listing and revoking of a conversation's shares —
+/// Tests for listing and revoking of a conversation's shares —
 /// <see cref="AIConversationShareService.GetConversationSharesAsync"/> and
-/// <see cref="AIConversationShareService.RevokeConversationShareAsync"/>. Both enforce the same
-/// ownership boundary as <see cref="AIConversationShareService.ShareConversationAsync"/>: not-found
-/// and not-owned are deliberately indistinguishable.
+/// <see cref="AIConversationShareService.RevokeConversationShareAsync"/>. Listing is for owners and
+/// collaborators, revoking for the owner; not-found and not-allowed are deliberately indistinguishable.
 /// </summary>
 public class ManageConversationSharesTests
 {
@@ -27,8 +27,9 @@ public class ManageConversationSharesTests
     {
         // Arrange
         var conversationId = Guid.NewGuid();
-        var (service, conversations, shares, _) = BuildService();
-        SetupOwnedConversation(conversations, conversationId);
+        var (service, _, shares, _) = BuildService(Mock.Of<IAIConversationAccessService>(a =>
+            a.GetConversationAccessAsync(conversationId, OwnerKey, It.IsAny<CancellationToken>())
+            == Task.FromResult(AIConversationAccessLevel.Owner)));
         var expected = new[]
         {
             new AIConversationShare
@@ -204,7 +205,7 @@ public class ManageConversationSharesTests
         AIConversationShareService Service,
         Mock<IAIConversationService> Conversations,
         Mock<IAIConversationShareRepository> Shares,
-        Mock<IEventAggregator> Aggregator) BuildService()
+        Mock<IEventAggregator> Aggregator) BuildService(IAIConversationAccessService? access = null)
     {
         var conversations = new Mock<IAIConversationService>();
         var shares = new Mock<IAIConversationShareRepository>();
@@ -217,7 +218,8 @@ public class ManageConversationSharesTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = ShareServiceFactory.Create(shares.Object, conversations.Object, accessor.Object, aggregator.Object);
+        var service = ShareServiceFactory.Create(
+            shares.Object, conversations.Object, accessor.Object, aggregator.Object, access: access);
         return (service, conversations, shares, aggregator);
     }
 }

@@ -59,8 +59,8 @@ public sealed class AIConversation
 
     /// <summary>
     /// Whether at least one active (non-revoked) share exists for this conversation. Read-only and
-    /// server-computed — only populated by the paged list query (<see cref="IAIConversationRepository.GetPagedAsync"/>);
-    /// never set by a caller, the same posture as <see cref="UserKey"/>.
+    /// server-computed, by the reads that return a conversation; never set by a caller, the same posture as
+    /// <see cref="UserKey"/>.
     /// </summary>
     public bool HasActiveShares { get; set; }
 

@@ -154,7 +154,7 @@ internal sealed class SqlServerOwnershipLockTests
         Guid chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _member, ProjectId = _project })).Id;
 
         async Task<AIConversationAccessLevel> AccessAsync(Guid userKey)
-            => (await _conversations.GetPagedAsync(userKey, 0, 10, _project)).Items.Single(c => c.Id == chat).Access;
+            => (await _conversations.GetPagedAsync(userKey, 0, 10, new AIConversationListQuery { ProjectId = _project })).Items.Single(c => c.Id == chat).Access;
 
         (await AccessAsync(_member), await AccessAsync(_owner), await AccessAsync(_third), await AccessAsync(viewer))
             .ShouldBe((

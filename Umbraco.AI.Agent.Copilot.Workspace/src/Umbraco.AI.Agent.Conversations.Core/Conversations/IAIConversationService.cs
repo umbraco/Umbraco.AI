@@ -42,6 +42,30 @@ public interface IAIConversationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// The same list as
+    /// <see cref="GetConversationsPagedAsync(int, int, Guid?, string?, bool, CancellationToken)"/>, narrowed
+    /// and sorted as <paramref name="query"/> says.
+    /// </summary>
+    /// <remarks>
+    /// A default interface member so existing implementers keep compiling; the built-in service
+    /// overrides it. The default serves a query with no filter, started-by-me or order through the older
+    /// list, and throws <see cref="NotSupportedException"/> otherwise.
+    /// </remarks>
+    Task<(IReadOnlyList<AIConversation> Items, int Total)> GetConversationsPagedAsync(
+        AIConversationListQuery query,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+        => string.IsNullOrWhiteSpace(query.Filter)
+           && !query.StartedByMe
+           && query.OrderBy == AIConversationOrderBy.LastActivity
+           && query.OrderDirection is null
+            ? GetConversationsPagedAsync(
+                skip, take, query.ProjectId, query.Search, query.IncludeArchived, cancellationToken)
+            : throw new NotSupportedException(
+                $"{GetType().Name} does not implement {nameof(GetConversationsPagedAsync)} with a query.");
+
+    /// <summary>
     /// Returns true if the acting user started any conversation (archived included) in the given project and
     /// still collaborates on it.
     /// Used to block deletion of a project that still owns conversations.

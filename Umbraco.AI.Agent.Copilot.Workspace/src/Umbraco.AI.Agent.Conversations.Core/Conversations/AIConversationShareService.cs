@@ -195,7 +195,13 @@ internal sealed class AIConversationShareService : IAIConversationShareService
         Guid conversationId,
         CancellationToken cancellationToken = default)
     {
-        await GetOwnedConversationOrThrowAsync(conversationId, cancellationToken);
+        // Collaborators see who else is on the chat; changing that stays the owner's.
+        if (await _accessService.GetConversationAccessAsync(conversationId, GetRequiredActingUserKey(), cancellationToken)
+            < AIConversationAccessLevel.Collaborator)
+        {
+            throw NotFound(conversationId);
+        }
+
         return await _shareRepository.GetActiveByConversationAsync(conversationId, cancellationToken);
     }
 

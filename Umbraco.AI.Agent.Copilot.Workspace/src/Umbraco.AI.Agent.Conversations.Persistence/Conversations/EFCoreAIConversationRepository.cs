@@ -34,65 +34,83 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
-            var entity = await db.Conversations.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
-            if (entity is null)
+            var row = await db.Conversations.AsNoTracking()
+                .Where(e => e.Id == id)
+                .Select(e => new
+                {
+                    Entity = e,
+                    HasActiveShares = db.ConversationShares.Any(s => s.ConversationId == e.Id && s.DateRevoked == null),
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (row is null)
             {
-                return ((AIConversationEntity?)null, new List<AIConversationResourceEntity>());
+                return ((AIConversationEntity?)null, new List<AIConversationResourceEntity>(), false);
             }
 
             var resources = await db.ConversationResources.AsNoTracking()
                 .Where(r => r.ConversationId == id)
                 .ToListAsync(cancellationToken);
 
-            return (entity, resources);
+            return (row.Entity, resources, row.HasActiveShares);
         });
         scope.Complete();
-        return result.Item1 is null ? null : _factory.BuildDomain(result.Item1, result.Item2);
+
+        if (result.Item1 is null)
+        {
+            return null;
+        }
+
+        var conversation = _factory.BuildDomain(result.Item1, result.Item2);
+        conversation.HasActiveShares = result.Item3;
+        return conversation;
     }
 
     public async Task<(IReadOnlyList<AIConversation> Items, int Total)> GetPagedAsync(
         Guid userKey,
         int skip,
         int take,
-        Guid? projectId = null,
-        string? search = null,
-        bool includeArchived = false,
+        AIConversationListQuery? query = null,
         CancellationToken cancellationToken = default)
     {
+        var shape = query ?? new AIConversationListQuery();
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
-            IQueryable<AIConversationEntity> query = db.ListedConversations(userKey).AsNoTracking();
+            IQueryable<AIConversationEntity> listed = db.ListedConversations(userKey, shape.ProjectId).AsNoTracking();
 
-            if (!includeArchived)
+            if (!shape.IncludeArchived)
             {
-                query = query.Where(c => !c.IsArchived);
+                listed = listed.Where(c => !c.IsArchived);
             }
 
-            if (projectId.HasValue)
+            if (shape.StartedByMe)
             {
-                query = query.Where(c => c.ProjectId == projectId.Value);
+                listed = listed.Where(c => c.UserKey == userKey);
             }
 
-            if (!string.IsNullOrWhiteSpace(search))
+            if (!string.IsNullOrWhiteSpace(shape.Filter))
             {
-                var s = search.ToLower();
+                listed = listed.WhereTitleContains(db, shape.Filter);
+            }
+
+            if (!string.IsNullOrWhiteSpace(shape.Search))
+            {
+                var s = shape.Search.ToLower();
                 // Title OR message-content match (content search — decision #2).
-                query = query.Where(c =>
+                listed = listed.Where(c =>
                     (c.Title != null && c.Title.ToLower().Contains(s)) ||
                     db.Messages.Any(m => m.ConversationId == c.Id &&
                                          m.ContentText != null &&
                                          m.ContentText.ToLower().Contains(s)));
             }
 
-            var total = await query.CountAsync(cancellationToken);
+            var total = await listed.CountAsync(cancellationToken);
             const int collaborative = (int)AIConversationShareScopeMode.Collaborative;
 
             // What the user can do with each row, and whether it is shared, are read in the same projection
             // (correlated subqueries, not a follow-up query per conversation) to avoid an N+1.
-            var items = await query
-                .OrderByDescending(c => c.LastMessageAt ?? c.DateCreated)
-                .ThenByDescending(c => c.DateCreated)
+            var items = await listed
+                .Sorted(shape.OrderBy, shape.OrderDirection)
                 .Skip(skip)
                 .Take(take)
                 .Select(c => new
@@ -303,6 +321,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
 
             await ReconcileResourcesAsync(db, conversation, cancellationToken);
             await db.SaveChangesAsync(cancellationToken);
+            conversation.HasActiveShares = await db.ConversationShares
+                .AnyAsync(s => s.ConversationId == id && s.DateRevoked == null, cancellationToken);
             return conversation;
         });
         scope.Complete();

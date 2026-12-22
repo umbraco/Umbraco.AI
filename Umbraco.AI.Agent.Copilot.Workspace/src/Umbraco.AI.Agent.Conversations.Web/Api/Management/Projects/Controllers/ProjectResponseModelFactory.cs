@@ -1,3 +1,4 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Common.Controllers;
@@ -25,11 +26,14 @@ internal static class ProjectResponseModelFactory
     {
         var names = await AIUserNames.ResolveAsync(
             userService,
-            projects.SelectMany(p => AIAttributionResponses.UserKeys(p.ContextAddedBy, p.Resources)));
+            projects.SelectMany(p =>
+                AIAttributionResponses.UserKeys(p.ContextAddedBy, p.Resources).Append(p.UserKey)));
 
         return projects.Select(project =>
         {
             var model = umbracoMapper.Map<ProjectResponseModel>(project)!;
+            model.OwnerName = names[project.UserKey];
+            model.HasActiveShares = project.Access == AIConversationAccessLevel.Owner && project.HasActiveShares;
             model.ContextAttributions = AIAttributionResponses.Contexts(project.ContextIds, project.ContextAddedBy, names);
             model.AttributedResources = AIAttributionResponses.Resources(umbracoMapper, project.Resources, names);
             return model;

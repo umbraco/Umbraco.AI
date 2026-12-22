@@ -27,7 +27,7 @@ public interface IAIConversationShareService
         AIConversationShareScopeMode scopeMode,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Gets the active (non-revoked) shares for one of the acting user's own conversations.</summary>
+    /// <summary>Gets the active (non-revoked) shares of a conversation the acting user owns or collaborates on.</summary>
     Task<IReadOnlyList<AIConversationShare>> GetConversationSharesAsync(
         Guid conversationId,
         CancellationToken cancellationToken = default);

@@ -205,7 +205,8 @@ internal sealed class MemberAccessStorageTests : UmbracoIntegrationTest
     }
 
     private async Task<List<Guid>> ListAsync(Guid? projectId = null, string? search = null)
-        => (await _conversations.GetPagedAsync(_user, 0, 50, projectId, search)).Items.Select(c => c.Id).ToList();
+        => (await _conversations.GetPagedAsync(
+            _user, 0, 50, new AIConversationListQuery { ProjectId = projectId, Search = search })).Items.Select(c => c.Id).ToList();
 
     private async Task<Guid> AddProjectAsync(Guid owner)
     {

@@ -49,6 +49,12 @@ public sealed class AIProject
     /// </summary>
     public AIConversationAccessLevel Access { get; set; }
 
+    /// <summary>
+    /// Whether the project has at least one active (non-revoked) share. Server-computed by the reads that
+    /// return a project; never stored or taken from a caller.
+    /// </summary>
+    public bool HasActiveShares { get; set; }
+
     /// <summary>Creation timestamp.</summary>
     public DateTime DateCreated { get; set; }
 

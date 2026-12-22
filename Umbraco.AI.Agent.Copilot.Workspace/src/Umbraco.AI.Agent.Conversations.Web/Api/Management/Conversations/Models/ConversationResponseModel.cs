@@ -46,6 +46,15 @@ public sealed class ConversationResponseModel
     public IEnumerable<AttributedResourceResponseModel> AttributedResources { get; set; } = [];
 
     /// <summary>
+    /// The key of the person who started the conversation, or was handed it: the owner named by the "shared"
+    /// signs.
+    /// </summary>
+    public Guid StartedByUserKey { get; set; }
+
+    /// <summary>The name of <see cref="StartedByUserKey"/>, or "Unknown user".</summary>
+    public string StartedByName { get; set; } = string.Empty;
+
+    /// <summary>
     /// What the acting user can do with the conversation: <c>"Owner"</c>, <c>"Collaborator"</c> or
     /// <c>"Viewer"</c> (read it through <c>shared-view</c>). <c>"None"</c> only in the answer to handing it over
     /// and leaving.
@@ -66,9 +75,8 @@ public sealed class ConversationResponseModel
 
     /// <summary>
     /// Whether at least one active (non-revoked) share exists for this conversation.
-    /// Only accurate when returned from the paged list endpoint (<c>GET /conversations</c>); always
-    /// <c>false</c> from <c>GET /conversations/{id}</c> or the create/update endpoints, which don't
-    /// compute it, and always <c>false</c> unless <see cref="Access"/> is <c>"Owner"</c>.
+    /// Counts shares of the conversation itself, not of its project. Always <c>false</c> unless
+    /// <see cref="Access"/> is <c>"Owner"</c>.
     /// </summary>
     public bool HasActiveShares { get; set; }
 

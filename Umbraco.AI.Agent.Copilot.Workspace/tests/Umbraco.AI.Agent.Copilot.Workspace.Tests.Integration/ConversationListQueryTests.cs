@@ -17,6 +17,19 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Integration;
 internal sealed class ConversationListQueryTests
 {
     [Test]
+    public void OneProjectIsReadStraightFromItsIndex()
+    {
+        var options = new DbContextOptionsBuilder<UmbracoAIConversationsDbContext>();
+        UmbracoAIConversationsDbContext.ConfigureProvider(options, "Server=unused", "Microsoft.Data.SqlClient");
+        using var db = new UmbracoAIConversationsDbContext(options.Options);
+
+        string sql = db.ListedConversations(Guid.NewGuid(), Guid.NewGuid()).ToQueryString();
+
+        sql.ShouldContain("[ProjectId] = @", Case.Sensitive);
+        sql.ShouldNotContain("[Id] IN (", Case.Sensitive);
+    }
+
+    [Test]
     public void TheListIsFilteredWithoutACase()
     {
         var options = new DbContextOptionsBuilder<UmbracoAIConversationsDbContext>();

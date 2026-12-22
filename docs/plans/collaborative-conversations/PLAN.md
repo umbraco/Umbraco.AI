@@ -43,7 +43,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   with no attribution.
   depends-on: T2
 
-- [ ] **T4** - story: S1 (1, 3, 4), S6 (1, 2, 3, 4, 5). Conversation share service: Collaborative
+- [x] **T4** - story: S1 (1, 3, 4), S6 (1, 2, 3, 4, 5). Conversation share service: Collaborative
   shares; `LeaveConversationAsync` (revokes own share; owner refused); `StopSharingConversationAsync`
   (revokes all, owner only); `TransferConversationOwnerAsync(userKey, leave)` (target must be an
   active Collaborator; old owner gets a Collaborative share unless leaving; target's share

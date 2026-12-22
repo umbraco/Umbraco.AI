@@ -130,7 +130,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   each access level, and today's call unchanged.
   depends-on: T8, T9
 
-- [ ] **T29** - story: S2, S5. What a member's run loads, and what others see of it (SPEC R24).
+- [x] **T29** - story: S2, S5. What a member's run loads, and what others see of it (SPEC R24).
   Must land before T10 lets members run.
   Reads: held memory text is hidden by the reader's own memory rights for everyone, the chat's owner
   included (replaces T4's exception); the text of an "about you" memory in a saved tool call or

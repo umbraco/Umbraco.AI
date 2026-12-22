@@ -206,3 +206,8 @@
 - **22-12-2026** A projectId filter reads that project's chats directly after the same access check, instead of the joined id sets, for speed (feature-build, task 27, agent)
 - **22-12-2026** Pins are per user (R25) (user)
 - **22-12-2026** Archiving a shared chat asks "just me" or "everyone" (R26, T30, T31) (user). Only the owner is asked; everyone else archives for themselves, because one member shouldn't clear a chat from their colleagues' lists (feature-build, agent)
+- **22-12-2026** Memory hiding never pairs a result with a call: a call's text shows only to the person whose run made it, a result is judged by its own content, and anything unknown is hidden, so others see blank remember arguments even for shared memories (feature-build, task T29, agent)
+- **22-12-2026** Saved rows are stamped with the run's sender as they are written; unstamped rows count as the first sender's only until a second person writes, then as nobody's (feature-build, task T29, agent)
+- **22-12-2026** A project Viewer counts as having access to the project for what a run loads (feature-build, task T29, agent)
+- **22-12-2026** Run session state (frozen memory list, stored approvals) is kept per sender inside the existing column, with no schema change (feature-build, task T29, agent)
+- **22-12-2026** Files open through a new IAIFileThreadAccessProvider extension point in Umbraco.AI.Agent; a Snapshot viewer opens only files inside the snapshot, the Workspace section is required, and StoreAsync now refuses thread ids it could not read back (feature-build, task T29, agent)

@@ -1,3 +1,5 @@
+
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 
 namespace Umbraco.AI.Agent.Conversations.Extensions;
@@ -19,4 +21,15 @@ internal static class AIConversationOwnershipExtensions
         => conversation.ProjectId is { } projectId
             ? repository.IsProjectConversationOwnerAsync(projectId, conversation.UserKey, userKey, cancellationToken)
             : Task.FromResult(conversation.UserKey == userKey);
+
+    /// <summary>Records on the conversation what <paramref name="userKey"/> can do with it.</summary>
+    public static AIConversation WithAccessFor(
+        this AIConversation conversation,
+        Guid userKey,
+        AIConversationAccessLevel access)
+    {
+        conversation.Access = access;
+        conversation.IsStandingIn = access == AIConversationAccessLevel.Owner && conversation.UserKey != userKey;
+        return conversation;
+    }
 }

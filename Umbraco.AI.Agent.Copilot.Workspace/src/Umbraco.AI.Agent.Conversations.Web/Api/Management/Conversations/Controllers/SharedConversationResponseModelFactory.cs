@@ -1,3 +1,4 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.Cms.Core.Mapping;
@@ -15,23 +16,20 @@ namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Contro
 /// </summary>
 internal static class SharedConversationResponseModelFactory
 {
-    private const string UnknownUserDisplayName = "Unknown user";
-
     /// <summary>Maps a page of "shared with me" summaries, resolving each owner's display name.</summary>
     public static async Task<IReadOnlyList<SharedConversationSummaryResponseModel>> MapSummariesAsync(
         IUmbracoMapper umbracoMapper,
         IUserService userService,
         IReadOnlyList<AISharedConversationSummary> summaries)
     {
-        var models = new List<SharedConversationSummaryResponseModel>(summaries.Count);
-        foreach (var summary in summaries)
+        var names = await AIUserNames.ResolveAsync(userService, summaries.Select(s => s.OwnerUserKey));
+
+        return summaries.Select(summary =>
         {
             var model = umbracoMapper.Map<SharedConversationSummaryResponseModel>(summary)!;
-            model.OwnerDisplayName = await ResolveOwnerDisplayNameAsync(userService, summary.OwnerUserKey);
-            models.Add(model);
-        }
-
-        return models;
+            model.OwnerDisplayName = names[summary.OwnerUserKey];
+            return model;
+        }).ToList();
     }
 
     /// <summary>
@@ -56,10 +54,14 @@ internal static class SharedConversationResponseModelFactory
         AIConversationShareScopeMode scopeMode)
     {
         var model = umbracoMapper.Map<SharedConversationResponseModel>(conversation)!;
-        model.Messages = umbracoMapper.MapEnumerable<AIMessage, MessageResponseModel>(messages);
-        model.OwnerDisplayName = await ResolveOwnerDisplayNameAsync(userService, conversation.UserKey);
+        model.Messages = await ConversationResponseModelFactory.MapMessagesAsync(umbracoMapper, userService, messages);
+        model.OwnerDisplayName = (await AIUserNames.ResolveAsync(userService, [conversation.UserKey]))[conversation.UserKey];
+        model.Access = scopeMode == AIConversationShareScopeMode.Collaborative
+            ? nameof(AIConversationAccessLevel.Collaborator)
+            : nameof(AIConversationAccessLevel.Viewer);
 
-        if (scopeMode == AIConversationShareScopeMode.Snapshot && messages.Count > 0)
+        if (scopeMode is not (AIConversationShareScopeMode.Live or AIConversationShareScopeMode.Collaborative)
+            && messages.Count > 0)
         {
             // No messages to anchor to (decision 8 should normally prevent a brand-new Snapshot share
             // from ever reaching here with zero messages, but don't assume that holds for every code
@@ -71,11 +73,5 @@ internal static class SharedConversationResponseModelFactory
         }
 
         return model;
-    }
-
-    private static async Task<string> ResolveOwnerDisplayNameAsync(IUserService userService, Guid ownerUserKey)
-    {
-        var owner = await userService.GetAsync(ownerUserKey);
-        return string.IsNullOrWhiteSpace(owner?.Name) ? UnknownUserDisplayName : owner.Name;
     }
 }

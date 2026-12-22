@@ -92,6 +92,29 @@ public abstract class ConversationControllerBase : ConversationsManagementContro
             Status = StatusCodes.Status400BadRequest,
         });
 
+    /// <summary>Returns a 400 Bad Request response for an owner trying to leave their own conversation.</summary>
+    private protected IActionResult ConversationOwnerCannotLeave() => BadRequest(new ProblemDetails
+    {
+        Type = "Error",
+        Title = "The owner can't leave",
+        Detail = "Hand the conversation over to a collaborator first, or delete it.",
+        Status = StatusCodes.Status400BadRequest,
+    });
+
+    /// <summary>
+    /// Returns a 400 Bad Request response for a hand-over to someone who can't be the owner. Catch it ahead of
+    /// <see cref="InvalidOperationException"/>, which it derives from.
+    /// </summary>
+    /// <param name="exception">The rejection raised by the share service.</param>
+    private protected IActionResult ConversationNewOwnerInvalid(AIConversationNewOwnerInvalidException exception)
+        => BadRequest(new ProblemDetails
+        {
+            Type = "Error",
+            Title = "New owner not valid",
+            Detail = exception.Message,
+            Status = StatusCodes.Status400BadRequest,
+        });
+
     /// <summary>Returns a 400 Bad Request response for a share request naming an unrecognized scope mode.</summary>
     /// <param name="scopeMode">The unrecognized value the caller sent.</param>
     private protected IActionResult ConversationShareScopeModeInvalid(string scopeMode)

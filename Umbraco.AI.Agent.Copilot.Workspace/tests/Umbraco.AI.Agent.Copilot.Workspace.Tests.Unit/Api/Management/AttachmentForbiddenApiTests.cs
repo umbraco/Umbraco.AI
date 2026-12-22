@@ -18,6 +18,7 @@ using Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Attachments;
 using Umbraco.AI.Web.Api.Management.Context.Models;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Scoping;
+using Umbraco.Cms.Core.Services;
 
 using Xunit;
 
@@ -49,7 +50,7 @@ public class AttachmentForbiddenApiTests
 
     [Fact]
     public async Task CreatingAChat_WithContentTheUserCannotRead_Returns403()
-        => ShouldBeForbidden(await new CreateConversationController(_fixture.ConversationService, _mapper)
+        => ShouldBeForbidden(await new CreateConversationController(_fixture.ConversationService, Mock.Of<IUserService>(), _mapper)
             .Create(new CreateConversationRequestModel { Resources = [UnreadableContent()] }));
 
     [Fact]

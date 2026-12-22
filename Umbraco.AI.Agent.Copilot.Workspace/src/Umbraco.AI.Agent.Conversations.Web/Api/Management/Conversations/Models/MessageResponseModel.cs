@@ -32,6 +32,18 @@ public sealed class MessageResponseModel
     /// </summary>
     public Guid? AgentId { get; set; }
 
+    /// <summary>The user who sent this message. Null on anything but a user message.</summary>
+    public Guid? SenderUserKey { get; set; }
+
+    /// <summary>The sender's display name, resolved at request time.</summary>
+    public string? SenderName { get; set; }
+
+    /// <summary>
+    /// The AG-UI id the sender's client gave a user message. Null on anything else: the ids of a streamed
+    /// reply aren't the stored ones. <see cref="Id"/> is the stored row's own id.
+    /// </summary>
+    public string? AguiMessageId { get; set; }
+
     /// <summary>Creation timestamp.</summary>
     public DateTime DateCreated { get; set; }
 }

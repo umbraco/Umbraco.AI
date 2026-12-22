@@ -117,7 +117,9 @@ public sealed class StarterLeftProjectTests : IAsyncLifetime
 
         (await _f.Service.GetConversationAsync(_f.ChatId)).ShouldBeNull();
         (await _f.Service.GetConversationForMemberAsync(_f.ChatId)).ShouldBeNull();
-        (await _f.Service.GetConversationsPagedAsync(0, 10)).Items.ShouldBeEmpty();
+        // A project Viewer still has it in their list, to read like any Viewer.
+        (await _f.Service.GetConversationsPagedAsync(0, 10)).Items.Select(c => c.Access)
+            .ShouldBe(departure == Departure.MadeViewer ? [Level.Viewer] : []);
         (await _f.Service.ConversationsExistInProjectAsync(_f.ProjectId)).ShouldBeFalse();
         await RefusedAsync(() => _f.Service.GetMessagesPagedAsync(_f.ChatId, 0, 10));
         await RefusedAsync(() => _f.Service.GetLastUserMessageTextAsync(_f.ChatId));

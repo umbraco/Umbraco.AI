@@ -17,13 +17,16 @@ public interface IAIProjectService
         string? search = null,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Creates or updates a project owned by the acting user.</summary>
+    /// <summary>
+    /// Creates or updates a project owned by the acting user. Throws when it adds or repoints an attachment
+    /// the acting user can't use.
+    /// </summary>
     Task<AIProject> SaveProjectAsync(AIProject project, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Replaces a project's contexts and resources, for its owner or a collaborator, and returns it. Nothing
-    /// else changes. A collaborator can remove or change only what they added, and can add only what they
-    /// can use.
+    /// else changes. A collaborator can remove or change only what they added. Nobody, the owner included,
+    /// can add or repoint an attachment to something they can't use; that throws.
     /// </summary>
     /// <remarks>
     /// A default interface member so existing implementers keep compiling; the built-in service

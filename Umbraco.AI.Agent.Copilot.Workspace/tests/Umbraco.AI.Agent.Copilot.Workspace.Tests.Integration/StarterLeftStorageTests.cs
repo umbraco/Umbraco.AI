@@ -125,7 +125,8 @@ internal sealed class StarterLeftStorageTests : UmbracoIntegrationTest
         (await _chatShares.TransferOwnerAsync(_chat, _starter, _member, leave: false))
             .ShouldBe(AIConversationTransferResult.NotOwner);
         (await _chatShares.LeaveAsync(_chat, _starter)).ShouldBe(AIConversationLeaveResult.NotShared);
-        (await ListAsync(_starter)).ShouldBeEmpty();
+        // A project Viewer still has it in their list, to read.
+        (await ListAsync(_starter)).ShouldBe(departure == Departure.MadeViewer ? [_chat] : []);
         (await _conversations.ExistsByProjectAsync(_starter, _project)).ShouldBeFalse();
         (await ReadAsync()).Title.ShouldBe("Chat");
     }

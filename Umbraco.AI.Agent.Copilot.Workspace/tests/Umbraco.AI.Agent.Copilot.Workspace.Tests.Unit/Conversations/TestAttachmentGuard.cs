@@ -5,6 +5,7 @@ using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.Tools.Umbraco;
+using Umbraco.Cms.Core.Services;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
 
@@ -17,5 +18,6 @@ internal static class TestAttachmentGuard
             Mock.Of<IAIContextService>(),
             new AIContextResourceTypeCollection(() => []),
             Mock.Of<IAIEditableModelResolver>(),
-            Mock.Of<IUmbracoReadAuthorizer>());
+            Mock.Of<IUmbracoReadAuthorizer>(),
+            Mock.Of<IEntityService>());
 }

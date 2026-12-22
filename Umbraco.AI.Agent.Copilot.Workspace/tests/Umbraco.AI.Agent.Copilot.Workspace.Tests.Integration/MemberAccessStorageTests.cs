@@ -77,10 +77,10 @@ internal sealed class MemberAccessStorageTests : UmbracoIntegrationTest
     }
 
     [TestCase(AIConversationShareScopeMode.Collaborative, false, true)]
-    [TestCase(AIConversationShareScopeMode.Live, false, false)]
+    [TestCase(AIConversationShareScopeMode.Live, false, true)]
     [TestCase(AIConversationShareScopeMode.Snapshot, false, false)]
     [TestCase(AIConversationShareScopeMode.Collaborative, true, false)]
-    public async Task List_ProjectShare_HoldsItsChatsOnlyWhileCollaborative(
+    public async Task List_ProjectShare_HoldsItsChatsForMembersAndViewers(
         AIConversationShareScopeMode mode, bool revoked, bool listed)
     {
         Guid project = await AddProjectAsync(_other);

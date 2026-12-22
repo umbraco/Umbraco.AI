@@ -5,13 +5,15 @@ using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.Contexts.ResourceTypes.BuiltIn;
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.Tools.Umbraco;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Services;
 
 namespace Umbraco.AI.Agent.Conversations.Core.Attachments;
 
 /// <summary>
 /// Checks that the acting user can use what they are adding to a conversation or project, their own
 /// included. What is already attached is left alone, so it keeps saving when access changes or the item
-/// is deleted.
+/// is deleted. Content or media that no longer exists is not refused.
 /// </summary>
 internal sealed class AIAttachmentAccessGuard
 {
@@ -19,17 +21,20 @@ internal sealed class AIAttachmentAccessGuard
     private readonly AIContextResourceTypeCollection _resourceTypes;
     private readonly IAIEditableModelResolver _modelResolver;
     private readonly IUmbracoReadAuthorizer _readAuthorizer;
+    private readonly IEntityService _entityService;
 
     public AIAttachmentAccessGuard(
         IAIContextService contextService,
         AIContextResourceTypeCollection resourceTypes,
         IAIEditableModelResolver modelResolver,
-        IUmbracoReadAuthorizer readAuthorizer)
+        IUmbracoReadAuthorizer readAuthorizer,
+        IEntityService entityService)
     {
         _contextService = contextService;
         _resourceTypes = resourceTypes;
         _modelResolver = modelResolver;
         _readAuthorizer = readAuthorizer;
+        _entityService = entityService;
     }
 
     /// <summary>
@@ -79,6 +84,10 @@ internal sealed class AIAttachmentAccessGuard
 
         return vetted;
     }
+
+    // The CMS denies a key that names nothing to users with limited start nodes. There is nothing to protect
+    // then, so it is let through. A recycled item still exists.
+    private bool IsGone(Guid key, UmbracoObjectTypes objectType) => !_entityService.Exists(key, objectType);
 
     private static bool HasBlankContentId(object settings)
     {
@@ -169,14 +178,18 @@ internal sealed class AIAttachmentAccessGuard
             }
 
             var contentId = _modelResolver.ResolveModel<ContentResourceSettings>(settings)?.ContentId;
-            return contentId is null || await _readAuthorizer.CanReadContentAsync(contentId.Value);
+            return contentId is null
+                || await _readAuthorizer.CanReadContentAsync(contentId.Value)
+                || IsGone(contentId.Value, UmbracoObjectTypes.Document);
         }
 
         if (resourceType.SettingsType == typeof(MediaResourceSettings))
         {
             foreach (var picked in _modelResolver.ResolveModel<MediaResourceSettings>(settings)?.Media ?? [])
             {
-                if (picked.MediaKey is { } mediaKey && !await _readAuthorizer.CanReadMediaAsync(mediaKey))
+                if (picked.MediaKey is { } mediaKey
+                    && !await _readAuthorizer.CanReadMediaAsync(mediaKey)
+                    && !IsGone(mediaKey, UmbracoObjectTypes.Media))
                 {
                     return false;
                 }

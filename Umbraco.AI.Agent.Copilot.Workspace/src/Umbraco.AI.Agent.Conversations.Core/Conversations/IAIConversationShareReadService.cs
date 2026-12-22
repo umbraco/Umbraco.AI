@@ -13,22 +13,17 @@ namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 public interface IAIConversationShareReadService
 {
     /// <summary>
-    /// Gets the conversation and its visible messages for an active share addressed to the acting
-    /// user, or <c>null</c> when there is no active (non-revoked) share for
-    /// <paramref name="conversationId"/> and the acting user — including when there is no acting user
-    /// at all. For a <see cref="AIConversationShareScopeMode.Snapshot"/> share, only messages whose
-    /// <see cref="AIMessage.Sequence"/> is at or before the share's cutoff message's own sequence are
-    /// returned; if that cutoff message can no longer be found (e.g. a regenerate truncated past it),
-    /// every message that still exists is returned instead — never an error, and never a reason to
-    /// reveal more than what remains. For a
-    /// <see cref="AIConversationShareScopeMode.Live"/> share, every message is returned. Attachments
-    /// (<see cref="AIConversation.Resources"/>/<see cref="AIConversation.ContextIds"/>) are never
-    /// filtered per-viewer — the same attachment list the owner sees is returned as-is, with no
-    /// per-viewer redaction. <see cref="AIConversationShareScopeMode"/> is included alongside the
-    /// conversation/messages because the Web layer needs it to decide whether to freeze
-    /// <c>dateModified</c>/<c>lastMessageAt</c> at the cutoff (ARCHITECTURE.md decision 9) — this
-    /// service only ever surfaces the share's own scope mode, it never computes the frozen dates
-    /// itself.
+    /// Gets the conversation and its visible messages for the acting user, when an active share on the
+    /// conversation or on its project reaches them, or <c>null</c> otherwise, including when there is no acting
+    /// user. The returned <see cref="AIConversationShareScopeMode"/> is the most any of those grants gives:
+    /// <see cref="AIConversationShareScopeMode.Collaborative"/> for a collaborator,
+    /// <see cref="AIConversationShareScopeMode.Live"/> for a read-only reader who sees new messages, and
+    /// <see cref="AIConversationShareScopeMode.Snapshot"/> only when a Snapshot share is all they have. Then
+    /// only messages up to the share's cutoff are returned; if the cutoff message can no longer be found, only
+    /// messages that existed when the share was made. Attachments
+    /// (<see cref="AIConversation.Resources"/>/<see cref="AIConversation.ContextIds"/>) are returned as the
+    /// owner sees them. Every user message carries its sender. A held memory the reader can't change is
+    /// returned without its text.
     /// </summary>
     Task<(AIConversation Conversation, IReadOnlyList<AIMessage> Messages, AIConversationShareScopeMode ScopeMode)?> GetSharedConversationAsync(
         Guid conversationId,

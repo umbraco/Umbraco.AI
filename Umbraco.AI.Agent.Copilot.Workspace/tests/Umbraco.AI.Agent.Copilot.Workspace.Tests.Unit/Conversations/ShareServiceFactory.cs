@@ -38,7 +38,7 @@ internal static class ShareServiceFactory
     private static IUserService EveryUser()
     {
         var users = new Mock<IUserService>();
-        users.Setup(u => u.GetAsync(It.IsAny<Guid>())).ReturnsAsync(Mock.Of<IUser>());
+        users.Setup(u => u.GetAsync(It.IsAny<Guid>())).ReturnsAsync(Mock.Of<IUser>(u => u.IsApproved));
         return users.Object;
     }
 }

@@ -17,7 +17,8 @@ There's no limit on how many people a chat or project is shared with.
 cutoff.
 
 **Changed: `GET /conversations/{id}/messages`** now also for members. Each message adds
-`senderUserKey` and `senderName` (null on assistant and tool messages). Messages are in
+`senderUserKey`, `senderName` and `aguiMessageId` (all null on assistant and tool messages).
+Messages are in
 `Sequence` order, the order replies ran.
 
 **Changed: `POST /conversations/{id}/stream-agui`** now also for members. The request is still
@@ -35,6 +36,12 @@ who sent the last user message. **403** for anyone else; **409** while a reply r
 **Changed: `GET /conversations/{id}`** and the project equivalent add `contextAttributions`
 (`contextId`, `addedByUserKey`, `addedByName`) and, per resource, `addedByUserKey` and
 `addedByName`. `contextIds` and `resources` are unchanged.
+
+Every conversation response also adds `access` (`"Owner"`, `"Collaborator"` or `"Viewer"`;
+`"None"` only after handing over and leaving) and `isStandingIn` (true for a project's owner in
+the starter's place, who can't hand over or move the chat). `isPinned` and `hasActiveShares` are
+false unless `access` is `"Owner"`, and `projectId` is null for a caller with no access to the
+project.
 
 **New: `PUT /conversations/{id}/attachments`** `{ contextIds, resources }`, the full lists in
 today's shapes; the server records who added each new item
@@ -144,8 +151,8 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
   started, neither is offered. Closing the tab, leaving or being removed drops it.
 - **R9** A user message stores its sender. Messages from before this feature show as the owner's.
 - **R10** Every tab ends a run with the saved messages: on `runFinished`, after a gap in `seq`,
-  and after reconnecting, it refetches `…/messages` and replaces what it streamed, matched by
-  message id. Opening a chat calls `Watch` first, then fetches.
+  and after reconnecting, it refetches `…/messages` and replaces what it streamed. User messages
+  match by `aguiMessageId`; how replies match is settled in T10 and T16. Opening a chat calls `Watch` first, then fetches.
 - **R11** Leaving or being removed takes effect at once: the chat leaves the user's lists, open
   tabs get `accessRemoved`, and later calls return **404**. Their messages and attachments stay.
 - **R12** The owner can't leave without handing over to an active Collaborative member; they

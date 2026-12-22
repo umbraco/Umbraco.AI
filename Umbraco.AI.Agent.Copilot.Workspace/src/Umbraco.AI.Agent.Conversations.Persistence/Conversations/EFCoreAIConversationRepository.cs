@@ -86,9 +86,10 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
             }
 
             var total = await query.CountAsync(cancellationToken);
+            const int collaborative = (int)AIConversationShareScopeMode.Collaborative;
 
-            // HasActiveShares is computed in the same projection (a correlated subquery, not a
-            // follow-up query per conversation) to avoid an N+1 — ARCHITECTURE.md decision 6.
+            // What the user can do with each row, and whether it is shared, are read in the same projection
+            // (correlated subqueries, not a follow-up query per conversation) to avoid an N+1.
             var items = await query
                 .OrderByDescending(c => c.LastMessageAt ?? c.DateCreated)
                 .ThenByDescending(c => c.DateCreated)
@@ -98,6 +99,15 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                 {
                     Conversation = c,
                     HasActiveShares = db.ConversationShares.Any(s => s.ConversationId == c.Id && s.DateRevoked == null),
+                    OwnsProject = db.Projects.Any(p => p.Id == c.ProjectId && p.UserKey == userKey),
+                    CollaboratesOnProject = db.ProjectShares.Any(s => s.ProjectId == c.ProjectId &&
+                        s.SharedWithUserKey == userKey && s.DateRevoked == null && s.ScopeMode == collaborative),
+                    StarterInProject =
+                        db.Projects.Any(p => p.Id == c.ProjectId && p.UserKey == c.UserKey) ||
+                        db.ProjectShares.Any(s => s.ProjectId == c.ProjectId &&
+                            s.SharedWithUserKey == c.UserKey && s.DateRevoked == null && s.ScopeMode == collaborative),
+                    CollaboratesOnChat = db.ConversationShares.Any(s => s.ConversationId == c.Id &&
+                        s.SharedWithUserKey == userKey && s.DateRevoked == null && s.ScopeMode == collaborative),
                 })
                 .ToListAsync(cancellationToken);
 
@@ -110,7 +120,18 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         return (result.items.Select(e =>
         {
             var conversation = _factory.BuildDomain(e.Conversation, []);
+
+            // The same rule as AIConversationAccessService, over what the query read.
+            var inProject = e.OwnsProject || e.CollaboratesOnProject;
+            var access = conversation.ProjectId is null ||
+                         (conversation.UserKey == userKey ? inProject : e.OwnsProject && !e.StarterInProject)
+                ? AIConversationAccessLevel.Owner
+                : inProject || e.CollaboratesOnChat
+                    ? AIConversationAccessLevel.Collaborator
+                    : AIConversationAccessLevel.Viewer;
+            conversation.WithAccessFor(userKey, access);
             conversation.HasActiveShares = e.HasActiveShares;
+
             return conversation;
         }).ToList(), result.total);
     }

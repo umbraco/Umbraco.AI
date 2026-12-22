@@ -16,8 +16,10 @@ using Umbraco.AI.Core.Contexts.ResourceTypes.BuiltIn;
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core.Events;
+using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Services;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Attachments;
 
@@ -225,7 +227,9 @@ internal sealed class AttachmentServiceFixture
             contexts.Object,
             new AIContextResourceTypeCollection(() => types),
             resolver.Object,
-            authorizer.Object);
+            authorizer.Object,
+            // Every key names something.
+            Mock.Of<IEntityService>(e => e.Exists(It.IsAny<Guid>(), It.IsAny<UmbracoObjectTypes>())));
     }
 
     private static void SetUpContext(Mock<IAIContextService> contexts, Guid contextId, Guid contentId)

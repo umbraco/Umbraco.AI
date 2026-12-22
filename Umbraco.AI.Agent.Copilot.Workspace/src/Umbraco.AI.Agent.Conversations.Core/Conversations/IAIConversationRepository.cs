@@ -25,8 +25,9 @@ internal interface IAIConversationRepository
 
     /// <summary>
     /// Gets a paged list of the conversations a user takes part in, newest activity first: their own outside
-    /// a project, and every one in projects they own or have an active Collaborative share on. Optionally filters by
-    /// project, a search term (matched against title AND message content), and archived state.
+    /// a project, and every one in projects they own or are shared on. Each comes back with what the user can do
+    /// with it (<see cref="AIConversation.Access"/>). Optionally filters by project, a search term (matched
+    /// against title AND message content), and archived state.
     /// </summary>
     Task<(IReadOnlyList<AIConversation> Items, int Total)> GetPagedAsync(
         Guid userKey,

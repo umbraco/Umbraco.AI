@@ -219,7 +219,7 @@ internal sealed class ProjectOwnershipStorageTests : UmbracoIntegrationTest
         await ShareAsync(_member, Mode.Live);
 
         (await _access.GetConversationAccessAsync(chat, _member)).ShouldBe(Level.Viewer);
-        (await ListAsync(_member)).ShouldBeEmpty();
+        (await ListAsync(_member)).ShouldBe([chat]);
         (await _projects.UpdateAttachmentsAsync(_project, _member, _ => { })).ShouldBeNull();
         await Should.ThrowAsync<AIProjectUnavailableException>(() => NewChatAsync(_member));
     }

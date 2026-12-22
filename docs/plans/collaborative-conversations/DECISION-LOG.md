@@ -183,3 +183,8 @@
 - **22-12-2026** The project's owner standing in reads held memory text by their own memory rights, like any member, and their read saves no repair (feature-build, task 26, agent)
 - **22-12-2026** A starter who is now a project Viewer drops out of the chat list and member reads, like any other Viewer, until T8 adds the Viewer's list and shared view (feature-build, task 26, agent)
 - **22-12-2026** Busy projects get "Load more" in the sidebar and a searchable Chats tab (T27, T28), copying how the CMS handles large trees and list views. Projects still expand, unlike a CMS list view node. Folders are left for later: they only help when kept tidy, and shared ones need rules on who can move and rename (user)
+- **22-12-2026** A conversation response says what the caller can do in `access` (`Owner`, `Collaborator`, `Viewer`; `None` only in the answer to handing over and leaving) and `isStandingIn` (the project's owner in the starter's place: no hand over, no move) (feature-build, task 8, agent)
+- **22-12-2026** Pinned and shared state are the owner's: responses say false to anyone else, and `projectId` is null for a caller with no access to the project (feature-build, task 8, agent)
+- **22-12-2026** A chat can only be handed to a user who exists, is approved and isn't locked out; the same for projects (feature-build, task 8, agent)
+- **22-12-2026** The attach check ignores content and media that no longer exist, so one deleted page doesn't block a whole context (feature-build, task 8, agent)
+- **22-12-2026** A reader with more than one share gets the widest: the whole chat if any of them is not a Snapshot. A share that isn't Live or Collaborative and has no cutoff shows nothing, a Snapshot included (feature-build, task 8, agent)

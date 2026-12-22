@@ -2,12 +2,15 @@ using Asp.Versioning;
 
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
 
 using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
+using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Mapping;
+using Umbraco.Cms.Core.Services;
 
 namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controllers;
 
@@ -18,13 +21,26 @@ namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Contro
 public class CreateConversationController : ConversationControllerBase
 {
     private readonly IAIConversationService _conversationService;
+    private readonly IUserService _userService;
     private readonly IUmbracoMapper _umbracoMapper;
 
     /// <summary>Initializes a new instance of the <see cref="CreateConversationController"/> class.</summary>
-    public CreateConversationController(IAIConversationService conversationService, IUmbracoMapper umbracoMapper)
+    [ActivatorUtilitiesConstructor]
+    public CreateConversationController(
+        IAIConversationService conversationService,
+        IUserService userService,
+        IUmbracoMapper umbracoMapper)
     {
         _conversationService = conversationService;
+        _userService = userService;
         _umbracoMapper = umbracoMapper;
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="CreateConversationController"/> class.</summary>
+    [Obsolete("Use the constructor that takes an IUserService. Will be removed in v21.")]
+    public CreateConversationController(IAIConversationService conversationService, IUmbracoMapper umbracoMapper)
+        : this(conversationService, StaticServiceProvider.Instance.GetRequiredService<IUserService>(), umbracoMapper)
+    {
     }
 
     /// <summary>Creates a conversation owned by the acting user.</summary>
@@ -63,6 +79,6 @@ public class CreateConversationController : ConversationControllerBase
             nameof(ByIdConversationController.GetById),
             "ByIdConversation",
             new { id = created.Id },
-            _umbracoMapper.Map<ConversationResponseModel>(created));
+            await ConversationResponseModelFactory.MapAsync(_umbracoMapper, _userService, created));
     }
 }

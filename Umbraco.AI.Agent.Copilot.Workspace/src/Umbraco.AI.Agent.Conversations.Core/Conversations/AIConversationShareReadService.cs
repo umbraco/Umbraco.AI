@@ -1,3 +1,5 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
+using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.Cms.Core.Security;
 
 namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
@@ -16,17 +18,20 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
     private readonly IAIConversationRepository _conversationRepository;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly AIHeldMemoryRedactor _heldMemoryRedactor;
+    private readonly IAIConversationAccessService _accessService;
 
     public AIConversationShareReadService(
         IAIConversationShareRepository shareRepository,
         IAIConversationRepository conversationRepository,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
-        AIHeldMemoryRedactor heldMemoryRedactor)
+        AIHeldMemoryRedactor heldMemoryRedactor,
+        IAIConversationAccessService accessService)
     {
         _shareRepository = shareRepository;
         _conversationRepository = conversationRepository;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _heldMemoryRedactor = heldMemoryRedactor;
+        _accessService = accessService;
     }
 
     public async Task<(AIConversation Conversation, IReadOnlyList<AIMessage> Messages, AIConversationShareScopeMode ScopeMode)?> GetSharedConversationAsync(
@@ -40,10 +45,6 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
         }
 
         var share = await _shareRepository.GetActiveShareAsync(conversationId, viewerUserKey.Value, cancellationToken);
-        if (share is null)
-        {
-            return null;
-        }
 
         // Unfiltered by ownership — calling the repository directly (not IAIConversationService) is
         // the whole point: the acting user is the recipient, never the owner.
@@ -55,11 +56,39 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
             return null;
         }
 
+        var projectAccess = conversation.ProjectId is { } projectId
+            ? await _accessService.GetProjectAccessAsync(projectId, viewerUserKey.Value, cancellationToken)
+            : AIConversationAccessLevel.None;
+
+        // With no share on the chat, only its project opens it, and whoever has the owner's controls reads it
+        // as its owner, not here.
+        if (share is null
+            && (projectAccess == AIConversationAccessLevel.None
+                || await _conversationRepository.IsOwnerAsync(conversation, viewerUserKey.Value, cancellationToken)))
+        {
+            return null;
+        }
+
+        // The most either grant gives: a Snapshot cutoff only binds someone whose project gives them nothing.
+        AIConversationShareScopeMode scopeMode =
+            projectAccess >= AIConversationAccessLevel.Collaborator
+            || share?.ScopeMode == AIConversationShareScopeMode.Collaborative
+                ? AIConversationShareScopeMode.Collaborative
+                : projectAccess == AIConversationAccessLevel.Viewer
+                    ? AIConversationShareScopeMode.Live
+                    : share!.ScopeMode;
+
         var messages = await _conversationRepository.GetMessagesAsync(conversationId, cancellationToken);
+        if (ApplyCutoff(messages, scopeMode, share) is not { } bounded)
+        {
+            return null;
+        }
+
         // Live and Snapshot alike: a held memory's text is blanked by its state now, not at share time, so a
         // snapshot taken while it was held can't leak it either.
-        var visible = await _heldMemoryRedactor.RedactAsync(ApplyCutoff(messages, share), viewerUserKey.Value, cancellationToken);
-        return (conversation, visible, share.ScopeMode);
+        var visible = await _heldMemoryRedactor.RedactAsync(bounded, viewerUserKey.Value, cancellationToken);
+        AIStoredSenders.FillOwner(visible, conversation.UserKey);
+        return (conversation, visible, scopeMode);
     }
 
     public async Task<(IReadOnlyList<AISharedConversationSummary> Items, int Total)> GetSharedConversationsPagedAsync(
@@ -78,7 +107,8 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
     }
 
     /// <summary>
-    /// A <see cref="AIConversationShareScopeMode.Live"/> share has no ceiling. A
+    /// <see cref="AIConversationShareScopeMode.Live"/> and
+    /// <see cref="AIConversationShareScopeMode.Collaborative"/> have no ceiling. A
     /// <see cref="AIConversationShareScopeMode.Snapshot"/> share returns every message whose
     /// <see cref="AIMessage.Sequence"/> is at or before the cutoff message's own sequence.
     /// <para>
@@ -100,15 +130,27 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
     /// Here, at read time, the share already exists and must still honor its own frozen-at-sharing-time
     /// promise even once the anchor message is gone.
     /// </para>
+    /// <para>
+    /// Any other value with no cutoff, a Snapshot included, gives null: there is nothing to bound it
+    /// by, so nothing is shown.
+    /// </para>
     /// </summary>
-    private static IReadOnlyList<AIMessage> ApplyCutoff(IReadOnlyList<AIMessage> messages, AIConversationShare share)
+    private static IReadOnlyList<AIMessage>? ApplyCutoff(
+        IReadOnlyList<AIMessage> messages,
+        AIConversationShareScopeMode scopeMode,
+        AIConversationShare? share)
     {
-        if (share.ScopeMode == AIConversationShareScopeMode.Live || share.CutoffMessageId is null)
+        if (scopeMode is AIConversationShareScopeMode.Live or AIConversationShareScopeMode.Collaborative)
         {
             return messages;
         }
 
-        var cutoff = messages.FirstOrDefault(m => m.Id == share.CutoffMessageId.Value);
+        if (share?.CutoffMessageId is not { } cutoffMessageId)
+        {
+            return null;
+        }
+
+        var cutoff = messages.FirstOrDefault(m => m.Id == cutoffMessageId);
         if (cutoff is not null)
         {
             return messages.Where(m => m.Sequence <= cutoff.Sequence).ToList();

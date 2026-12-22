@@ -34,10 +34,13 @@ public sealed class SharedConversationResponseModel
     public IEnumerable<ContextResourceModel> Resources { get; set; } = [];
 
     /// <summary>
-    /// The conversation's visible messages, in ascending order — every message for a <c>Live</c>
-    /// share, or only those at or before the <c>Snapshot</c> cutoff.
+    /// The conversation's visible messages, in ascending order — only those at or before the cutoff when a
+    /// <c>Snapshot</c> share is all the acting user has, every message otherwise.
     /// </summary>
     public IEnumerable<MessageResponseModel> Messages { get; set; } = [];
+
+    /// <summary>What the acting user can do with it: <c>"Collaborator"</c> or <c>"Viewer"</c>.</summary>
+    public string Access { get; set; } = string.Empty;
 
     /// <summary>Creation timestamp.</summary>
     public DateTime DateCreated { get; set; }

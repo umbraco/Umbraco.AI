@@ -17,7 +17,7 @@ public interface IAIConversationService
     /// <summary>
     /// Gets a conversation by id when the acting user owns it or takes part in it as a collaborator
     /// (through its own share or its project's), or null otherwise. For reads only: a write that needs
-    /// ownership uses <see cref="GetConversationAsync"/>. A Live or Snapshot recipient gets null here and
+    /// ownership uses <see cref="GetConversationAsync"/>. A read-only (Live or Snapshot) recipient gets null here and
     /// reads through <see cref="IAIConversationShareReadService"/>.
     /// </summary>
     /// <remarks>
@@ -29,8 +29,9 @@ public interface IAIConversationService
             $"{GetType().Name} does not implement {nameof(GetConversationForMemberAsync)}.");
 
     /// <summary>
-    /// Gets a paged list of the acting user's conversations, plus the conversations in projects they own
-    /// or are a collaborator on, newest activity first. A chat or project shared read-only is not listed.
+    /// Gets a paged list of the acting user's conversations, plus the conversations in projects they own or
+    /// that are shared with them, newest activity first. Each says what the acting user can do with it
+    /// (<see cref="AIConversation.Access"/>). A chat shared on its own with a user is not listed here.
     /// </summary>
     Task<(IReadOnlyList<AIConversation> Items, int Total)> GetConversationsPagedAsync(
         int skip,
@@ -49,21 +50,21 @@ public interface IAIConversationService
 
     /// <summary>
     /// Creates a conversation owned by the acting user. Putting it in a project needs collaborator access
-    /// to that project.
+    /// to that project. Throws when it attaches something the acting user can't use.
     /// </summary>
     Task<AIConversation> CreateConversationAsync(AIConversation conversation, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Updates one of the acting user's conversations (title, pin, archive, project, profile, agent,
     /// attachments). Moving it to another project needs collaborator access to that project. Only its starter
-    /// can change its project.
+    /// can change its project. Throws when it adds or repoints an attachment the acting user can't use.
     /// </summary>
     Task UpdateConversationAsync(AIConversation conversation, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Replaces a conversation's contexts and resources, for its owner or a collaborator, and returns it.
-    /// Nothing else changes. A collaborator can remove or change only what they added, and can add only
-    /// what they can use.
+    /// Nothing else changes. A collaborator can remove or change only what they added. Nobody, the owner
+    /// included, can add or repoint an attachment to something they can't use; that throws.
     /// </summary>
     /// <remarks>
     /// A default interface member so existing implementers keep compiling; the built-in service
@@ -82,7 +83,8 @@ public interface IAIConversationService
 
     /// <summary>
     /// Gets a page of a conversation's messages in sequence order, for its owner or a collaborator. A
-    /// collaborator doesn't get the text of a held memory they can't change.
+    /// collaborator doesn't get the text of a held memory they can't change. A user message saved with no
+    /// sender comes back with the owner as its sender.
     /// </summary>
     Task<(IReadOnlyList<AIMessage> Items, int Total)> GetMessagesPagedAsync(
         Guid conversationId,

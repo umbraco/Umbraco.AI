@@ -39,7 +39,7 @@ public class ProjectMembershipTests
 
     public ProjectMembershipTests()
     {
-        _users.Setup(u => u.GetAsync(It.IsAny<Guid>())).ReturnsAsync(Mock.Of<IUser>());
+        _users.Setup(u => u.GetAsync(It.IsAny<Guid>())).ReturnsAsync(Mock.Of<IUser>(u => u.IsApproved));
         _events
             .Setup(e => e.PublishAsync(It.IsAny<AIProjectMembersChangedNotification>(), It.IsAny<CancellationToken>()))
             .Callback((AIProjectMembersChangedNotification n, CancellationToken _) => _changes.Add(n))
@@ -366,6 +366,26 @@ public class ProjectMembershipTests
 
         exception.ShouldNotBeOfType<AIProjectNewOwnerInvalidException>();
         _changes.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("disabled")]
+    [InlineData("locked out")]
+    public async Task HandingOverToSomeoneWhoCannotUseTheBackofficeIsRefused(string state)
+    {
+        ActingUserOwnsTheProject();
+        TransferReturns(AIConversationTransferResult.Transferred);
+        _users.Setup(u => u.GetAsync(_other)).ReturnsAsync(state == "missing"
+            ? null
+            : Mock.Of<IUser>(u => u.IsApproved == (state != "disabled") && u.IsLockedOut == (state == "locked out")));
+
+        await Should.ThrowAsync<AIProjectNewOwnerInvalidException>(() => Service.TransferProjectOwnerAsync(_id, _other, leave: false));
+
+        _shares.Verify(
+            r => r.TransferOwnerAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]

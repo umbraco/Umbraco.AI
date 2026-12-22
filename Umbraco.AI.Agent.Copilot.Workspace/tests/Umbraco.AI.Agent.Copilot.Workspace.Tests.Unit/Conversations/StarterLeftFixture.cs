@@ -116,6 +116,13 @@ internal sealed class StarterLeftFixture : IDisposable
         }
     }
 
+    // Rows as they were stored before senders were recorded.
+    public void ClearSenders()
+    {
+        using UmbracoAIConversationsDbContext db = CreateContext();
+        db.Messages.ExecuteUpdate(s => s.SetProperty(m => m.SenderUserKey, (Guid?)null));
+    }
+
     public StarterLeftFixture SignIn(Guid userKey)
     {
         _user.Setup(u => u.Key).Returns(userKey);

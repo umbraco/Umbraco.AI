@@ -37,7 +37,7 @@ public class ConversationMembershipTests
 
     public ConversationMembershipTests()
     {
-        _users.Setup(u => u.GetAsync(It.IsAny<Guid>())).ReturnsAsync(Mock.Of<IUser>());
+        _users.Setup(u => u.GetAsync(It.IsAny<Guid>())).ReturnsAsync(Mock.Of<IUser>(u => u.IsApproved));
         _events
             .Setup(e => e.PublishAsync(It.IsAny<AIConversationMembersChangedNotification>(), It.IsAny<CancellationToken>()))
             .Callback((AIConversationMembersChangedNotification n, CancellationToken _) => _changes.Add(n))
@@ -301,6 +301,26 @@ public class ConversationMembershipTests
 
         exception.ShouldNotBeOfType<AIConversationNewOwnerInvalidException>();
         _changes.ShouldBeEmpty();
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("disabled")]
+    [InlineData("locked out")]
+    public async Task HandingOverToSomeoneWhoCannotUseTheBackofficeIsRefused(string state)
+    {
+        ActingUserOwnsTheChat();
+        TransferReturns(AIConversationTransferResult.Transferred);
+        _users.Setup(u => u.GetAsync(_other)).ReturnsAsync(state == "missing"
+            ? null
+            : Mock.Of<IUser>(u => u.IsApproved == (state != "disabled") && u.IsLockedOut == (state == "locked out")));
+
+        await Should.ThrowAsync<AIConversationNewOwnerInvalidException>(() => Service.TransferConversationOwnerAsync(_id, _other, leave: false));
+
+        _shares.Verify(
+            r => r.TransferOwnerAsync(
+                It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
+            Times.Never);
     }
 
     [Fact]

@@ -19,6 +19,7 @@ using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Services;
 
 using Xunit;
 
@@ -42,7 +43,7 @@ public class ConversationSaveCancelledApiTests
     {
         // Arrange
         var harness = new Harness(cancelSaves: true);
-        var controller = new CreateConversationController(harness.Service, harness.Mapper);
+        var controller = new CreateConversationController(harness.Service, Mock.Of<IUserService>(), harness.Mapper);
 
         // Act
         var result = await controller.Create(new CreateConversationRequestModel { AgentIdOrAlias = "nope" });
@@ -56,7 +57,7 @@ public class ConversationSaveCancelledApiTests
     {
         // Arrange
         var harness = new Harness(cancelSaves: false);
-        var controller = new CreateConversationController(harness.Service, harness.Mapper);
+        var controller = new CreateConversationController(harness.Service, Mock.Of<IUserService>(), harness.Mapper);
 
         // Act
         var result = await controller.Create(new CreateConversationRequestModel { AgentIdOrAlias = "auto" });
@@ -108,10 +109,21 @@ public class ConversationSaveCancelledApiTests
     }
 
     [Fact]
+    public async Task UpdateAttachments_WhenSaveIsCancelled_Returns400WithTheReason()
+    {
+        var harness = new Harness(cancelSaves: true);
+        var controller = new UpdateConversationAttachmentsController(harness.Service, Mock.Of<IUserService>(), harness.Mapper);
+
+        var result = await controller.UpdateAttachments(ConversationId, new ConversationAttachmentsRequestModel());
+
+        AssertSaveCancelled(result);
+    }
+
+    [Fact]
     public async Task Create_InAProjectTheUserCannotUse_Returns400()
     {
         var harness = new Harness(cancelSaves: false);
-        var controller = new CreateConversationController(harness.Service, harness.Mapper);
+        var controller = new CreateConversationController(harness.Service, Mock.Of<IUserService>(), harness.Mapper);
 
         var result = await controller.Create(new CreateConversationRequestModel { ProjectId = Guid.NewGuid() });
 

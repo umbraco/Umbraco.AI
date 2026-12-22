@@ -158,6 +158,10 @@ internal sealed class AIProjectShareService : IAIProjectShareService
         CancellationToken cancellationToken = default)
     {
         var oldOwnerKey = (await GetOwnedProjectOrThrowAsync(projectId, cancellationToken)).UserKey;
+        if (!await _userService.IsUsableBackOfficeUserAsync(newOwnerUserKey))
+        {
+            throw new AIProjectNewOwnerInvalidException(projectId, newOwnerUserKey);
+        }
 
         switch (await _shareRepository.TransferOwnerAsync(
                     projectId, oldOwnerKey, newOwnerUserKey, leave, cancellationToken))

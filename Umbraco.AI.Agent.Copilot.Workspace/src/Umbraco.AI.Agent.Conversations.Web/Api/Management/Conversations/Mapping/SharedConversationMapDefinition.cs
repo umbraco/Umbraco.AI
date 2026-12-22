@@ -38,7 +38,7 @@ internal sealed class SharedConversationMapDefinition : IMapDefinition
         target.DateShared = source.DateShared;
     }
 
-    // Umbraco.Code.MapAll -OwnerDisplayName -Messages
+    // Umbraco.Code.MapAll -OwnerDisplayName -Messages -Access
     private static void MapToResponse(AIConversation source, SharedConversationResponseModel target, MapperContext context)
     {
         target.Id = source.Id;

@@ -6,23 +6,18 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
-- **From T1, for T8:** fix the code comments that still say "Snapshot or Live" only.
 - **From T1, for the PR:** undoing the migration on SQL Server cuts context lists longer than 4000 characters.
-- **From T2, for T8:** `GET /conversations/{id}` is still 404 for other users' chats that the list returns, and rows have no `access` yet; make `AIConversationShareReadService.ApplyCutoff` fail closed on an unknown `ScopeMode` with no cutoff.
 - **From T2, for T10:** the stream loads project context through the owner-only `GetProjectAsync`, so a member's run would get none; and the member check costs more than the one extra query SPEC allows (a member's read of a
   project chat also asks once whether they have the owner's controls).
 - **From T2, for T23:** `Viewer` does not tell Live from Snapshot (memory read needs Live); until T23 a Collaborator sees held memory text as hidden.
 - **From T3 and T4:** code that needs both rows locks the conversation, then the project
   (T5 did the project side). The run lock (T7) only touches the conversation row.
-- **From T3, for T8 and T9:** map `AIAttachmentForbiddenException` to 403; it derives from `InvalidOperationException`, so catch it before the catch that answers 404.
+- **From T3, for T9:** map `AIAttachmentForbiddenException` to 403; it derives from `InvalidOperationException`, so catch it before the catch that answers 404.
 - **From T3, for T10 (decided, see SPEC R19):** a run checks the sender only; T25 checks everyone when they attach.
 - **From T3, for T16 and T19:** a member's save must send other people's resources back unchanged (position aside), and a new resource a member adds comes back with a new id, so reload from the response.
 - **From T3 and T7:** CI never runs `SqlServerAttachmentLockTests` or
   `SqlServerOwnershipLockTests` or `SqlServerRunLockTests` (opt-in, projects included). Set `UMBRACO_AI_TEST_SQLSERVER` and run them by hand when
   these repositories change.
-- **From T4, for T8:** map `AIConversationOwnerCannotLeaveException` and
-  `AIConversationNewOwnerInvalidException` to 400, before the catch that answers 404. Transfer
-  doesn't check the new owner is still a usable user.
 - **From T4, for T10 (check):** run session state is per conversation, so remembered tool
   approvals might carry over to other members and to a new owner.
 - **From T4, for T13 and T14:** changing a Collaborator to Viewer publishes no notification, so
@@ -35,13 +30,10 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   query and the member read of a project (`GetProjectAsync` stays owner-only). `UpdateProjectAttachmentsAsync` returns the whole project,
   instructions included, to a Collaborator, so decide what the response shows. The owner's delete
   can answer "other people's chats" for their own chat started mid-request.
-- **From T5, for T8 and T9 (decided, see SPEC R20):** a project Viewer reads the project and all its chats.
+- **From T5, for T9 (decided, see SPEC R20):** a project Viewer reads the project and all its chats.
 - **From T5, for T10 and T23 (security):** when a run or memory read loads project instructions,
   contexts, resources or memory, check the sender's access to the project, not to the chat. A
   chat-only share gives chat access and no project access.
-- **From T26, for T8:** responses need `access` so the screen can tell the project's owner standing
-  in (no hand over, no move) from the starter. A starter made a project Viewer must get the chat in
-  the list and `shared-view` through the project share, like any Viewer.
 - **From T26, for T10 (check):** the project's owner can now run a chat whose starter is away, and
   gets its stored run session state, remembered tool approvals included.
 - **From T26, for T23:** the chat memory space now goes to whoever has the chat owner's controls,
@@ -49,24 +41,17 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T26, for T13 and T14:** leaving or being removed from a project also moves the owner's
   controls on that person's chats to the project's owner, and being added back moves them back.
   Nothing is published for it beyond the project's members-changed notification.
-- **From T26, for T8 or T10 (security):** `Umbraco.AI.Agent`'s `GetFileController` has no
+- **From T26, for T10 (security):** `Umbraco.AI.Agent`'s `GetFileController` has no
   per-chat access check. `AIFileStore` only lets the uploader read a file, so a removed starter or
   member who kept a URL can still download the files they uploaded to the chat (against SPEC R11),
   and other members can't open each other's files through this route.
-- **From T26, for the PR:** T8 must ship before the PR does. A starter made a project Viewer has no
-  read path until then.
 - **From T5, for T14:** project shares are gone by `AIProjectDeletedNotification`, so collect
   members before the delete. Changing Collaborator to Viewer publishes nothing. The project and
   conversation saved and deleted notifications are published with the request's token, so a
   client disconnect can skip handlers (older code); publish them as the share notifications are.
-- **From T5, for T8 or T9:** hand-over doesn't check the new project owner is still a usable user,
-  same as chats.
-- **From T25, for T8 and T9:** the new attachment routes need
+- **From T25, for T9:** the new project attachment route needs
   `catch (AIAttachmentForbiddenException)` with `AttachmentForbidden(ex)`, before the catch that
-  answers 404. `IAIConversationService` and `IAIProjectService` docs don't mention the new refusal,
-  and `AIVettedAttachments` still says "a non-owner".
-- **From T25, for T8:** a context holding a deleted page or file may be refused for someone with
-  limited start nodes. Test it, and make the check ignore items that no longer exist for anyone.
+  answers 404.
 - **From T25, for T20:** the refusal message doesn't name the refused item. The client's `#write`
   (`conversation-workspace.context.ts`) updates the screen first and doesn't roll back, so after a
   403 every later save resends the item and fails too: roll back as well as showing the message.
@@ -81,10 +66,10 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   `filename`, type and MIME type are written by the client and not checked. Take the label from
   `IAIFileStore` (or drop the client's) before relaying. A snapshot is only sent when files are
   rewritten, so members can't learn sender names from it in general.
-- **From T6, for T8:** reuse `AIUserNames.ResolveAsync` (one batched lookup, "Unknown user") and
-  fold the two older copies of that text into it. A user row with no sender means the owner.
-- **From T6, for T8 and T16 (decided):** `AIMessage.Id` is a server Guid, not the AG-UI message id. The
-  messages response adds the AG-UI id from `ContentJson` as its own field, and tabs match on that.
+- **From T8, for T10 and T16:** only user messages keep the client's AG-UI id. A streamed reply's
+  assistant and tool ids come from `AGUIEventEmitter`, the stored `ChatMessage.MessageId` from the
+  model response. Store the streamed ids, or match replies another way, or a streamed reply shows
+  twice after a refetch.
 - **From T6, for T10:** `AIResentTurnMerger` anchors only on the last user message, so if
   another member posts between someone's frontend tool call and its result, the model can get the
   call twice. The resume path still doesn't drop client-resent messages before the model.
@@ -98,6 +83,15 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   public, so don't add it to a public constructor.
 - **From T7, for T10 (no task names it):** SPEC has `DELETE .../messages/after-last-user` answer
   409 while a reply runs. Holding the run lock around the delete does it.
+- **From T8, for T10 (no task names it):** `DELETE .../messages/after-last-user` is for the owner
+  or the member who sent the last user message, 403 for anyone else, and 409 while a reply runs.
+- **From T8, needed before T18:** list rows have no owner name for "Shared by <owner>".
+- **From T8, for T15 and T18:** the current client lists a Viewer's chats but can't open them;
+  they open through `shared-view`.
+- **From T8, for T9:** reuse `ContextAttributionResponseModel`, `AttributedResourceResponseModel`
+  and the usable-user check for project responses and hand-over.
+- **From T8 (check):** `isArchived` is the owner's setting but is shown to members, and it hides
+  the chat from their lists too.
 
 ## Tasks
 

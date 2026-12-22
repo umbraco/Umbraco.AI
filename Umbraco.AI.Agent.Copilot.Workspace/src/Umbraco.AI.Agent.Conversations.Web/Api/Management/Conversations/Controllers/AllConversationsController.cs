@@ -1,10 +1,15 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.Cms.Api.Common.ViewModels.Pagination;
+using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Mapping;
+using Umbraco.Cms.Core.Services;
 
 namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controllers;
 
@@ -15,16 +20,32 @@ namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Contro
 public class AllConversationsController : ConversationControllerBase
 {
     private readonly IAIConversationService _conversationService;
+    private readonly IUserService _userService;
     private readonly IUmbracoMapper _umbracoMapper;
 
     /// <summary>Initializes a new instance of the <see cref="AllConversationsController"/> class.</summary>
-    public AllConversationsController(IAIConversationService conversationService, IUmbracoMapper umbracoMapper)
+    [ActivatorUtilitiesConstructor]
+    public AllConversationsController(
+        IAIConversationService conversationService,
+        IUserService userService,
+        IUmbracoMapper umbracoMapper)
     {
         _conversationService = conversationService;
+        _userService = userService;
         _umbracoMapper = umbracoMapper;
     }
 
-    /// <summary>Gets a paged list of the acting user's conversations, newest activity first.</summary>
+    /// <summary>Initializes a new instance of the <see cref="AllConversationsController"/> class.</summary>
+    [Obsolete("Use the constructor that takes an IUserService. Will be removed in v21.")]
+    public AllConversationsController(IAIConversationService conversationService, IUmbracoMapper umbracoMapper)
+        : this(conversationService, StaticServiceProvider.Instance.GetRequiredService<IUserService>(), umbracoMapper)
+    {
+    }
+
+    /// <summary>
+    /// Gets a paged list of the acting user's conversations and those in projects shared with them, newest
+    /// activity first. Each says what the user can do with it in <c>access</c>.
+    /// </summary>
     /// <param name="projectId">Optional project filter.</param>
     /// <param name="search">Optional search over title and message content.</param>
     /// <param name="includeArchived">Whether to include archived conversations.</param>
@@ -49,7 +70,7 @@ public class AllConversationsController : ConversationControllerBase
         return Ok(new PagedViewModel<ConversationResponseModel>
         {
             Total = total,
-            Items = _umbracoMapper.MapEnumerable<AIConversation, ConversationResponseModel>(items),
+            Items = await ConversationResponseModelFactory.MapAsync(_umbracoMapper, _userService, items),
         });
     }
 }

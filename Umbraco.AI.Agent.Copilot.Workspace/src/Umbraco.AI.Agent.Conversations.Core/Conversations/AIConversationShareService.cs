@@ -94,10 +94,19 @@ internal sealed class AIConversationShareService : IAIConversationShareService
         bool leave,
         CancellationToken cancellationToken = default)
     {
-        await GetOwnedConversationOrThrowAsync(conversationId, cancellationToken);
-
-        // The storage refuses anyone but the starter, so a stand-in can't hand the chat over.
+        var owned = await GetOwnedConversationOrThrowAsync(conversationId, cancellationToken);
         var oldOwnerKey = GetRequiredActingUserKey();
+
+        // Only the starter hands a chat over, not whoever is standing in for them. The storage checks again.
+        if (owned.UserKey != oldOwnerKey)
+        {
+            throw NotFound(conversationId);
+        }
+
+        if (!await _userService.IsUsableBackOfficeUserAsync(newOwnerUserKey))
+        {
+            throw new AIConversationNewOwnerInvalidException(conversationId, newOwnerUserKey);
+        }
 
         switch (await _shareRepository.TransferOwnerAsync(
                     conversationId, oldOwnerKey, newOwnerUserKey, leave, cancellationToken))
@@ -112,6 +121,9 @@ internal sealed class AIConversationShareService : IAIConversationShareService
         // committed, so a client that has gone must not stop it being announced.
         var conversation = await _conversationRepository.GetByIdAsync(conversationId, CancellationToken.None)
             ?? throw NotFound(conversationId);
+        conversation.WithAccessFor(
+            oldOwnerKey,
+            await _accessService.GetConversationAccessAsync(conversationId, oldOwnerKey, CancellationToken.None));
 
         await PublishMembersChangedAsync(conversationId, leave ? [oldOwnerKey] : []);
 

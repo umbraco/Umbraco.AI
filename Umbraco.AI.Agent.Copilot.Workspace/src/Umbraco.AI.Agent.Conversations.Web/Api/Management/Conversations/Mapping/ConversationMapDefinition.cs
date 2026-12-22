@@ -20,7 +20,8 @@ internal sealed class ConversationMapDefinition : IMapDefinition
         mapper.Define<UpdateConversationRequestModel, AIConversation>((_, _) => new AIConversation(), MapFromUpdate);
     }
 
-    // Umbraco.Code.MapAll
+    // Names need a lookup, so ConversationResponseModelFactory fills the attributions.
+    // Umbraco.Code.MapAll -ContextAttributions -AttributedResources
     private static void MapToResponse(AIConversation source, ConversationResponseModel target, MapperContext context)
     {
         target.Id = source.Id;
@@ -36,9 +37,11 @@ internal sealed class ConversationMapDefinition : IMapDefinition
         target.DateModified = source.DateModified;
         target.LastMessageAt = source.LastMessageAt;
         target.HasActiveShares = source.HasActiveShares;
+        target.Access = source.Access.ToString();
+        target.IsStandingIn = source.IsStandingIn;
     }
 
-    // Umbraco.Code.MapAll
+    // Umbraco.Code.MapAll -SenderName
     private static void MapToResponse(AIMessage source, MessageResponseModel target, MapperContext context)
     {
         target.Id = source.Id;
@@ -49,10 +52,15 @@ internal sealed class ConversationMapDefinition : IMapDefinition
         target.InputTokens = source.InputTokens;
         target.OutputTokens = source.OutputTokens;
         target.AgentId = source.AgentId;
+        target.SenderUserKey = source.Role == "user" ? source.SenderUserKey : null;
+        // Only a user message keeps its AG-UI id: a streamed reply's ids aren't the ones stored.
+        target.AguiMessageId = source.Role == "user"
+            ? AIStoredMessageMapper.TryDeserialize(source.ContentJson)?.MessageId
+            : null;
         target.DateCreated = source.DateCreated;
     }
 
-    // Umbraco.Code.MapAll -Id -UserKey -IsPinned -IsArchived -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy
+    // Umbraco.Code.MapAll -Id -UserKey -IsPinned -IsArchived -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy -Access -IsStandingIn -HidesProject
     private static void MapFromCreate(CreateConversationRequestModel source, AIConversation target, MapperContext context)
     {
         target.ProjectId = source.ProjectId;
@@ -63,7 +71,7 @@ internal sealed class ConversationMapDefinition : IMapDefinition
         target.Resources = context.MapEnumerable<ContextResourceModel, AIAttachedResource>(source.Resources);
     }
 
-    // Umbraco.Code.MapAll -Id -UserKey -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy
+    // Umbraco.Code.MapAll -Id -UserKey -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy -Access -IsStandingIn -HidesProject
     private static void MapFromUpdate(UpdateConversationRequestModel source, AIConversation target, MapperContext context)
     {
         target.Title = source.Title;

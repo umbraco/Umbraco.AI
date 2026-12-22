@@ -49,7 +49,7 @@ public class SharedConversationControllersTests
         var owner = new Mock<IUser>();
         owner.Setup(u => u.Name).Returns("Dagny Hansen");
         var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetAsync(OwnerUserKey)).ReturnsAsync(owner.Object);
+        userService.Setup(u => u.GetAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync([Keyed(owner, OwnerUserKey)]);
 
         var controller = new SharedWithMeConversationsController(shareReadService.Object, userService.Object, BuildMapper());
 
@@ -85,7 +85,7 @@ public class SharedConversationControllersTests
             .ReturnsAsync((new[] { summary }, 1));
 
         var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetAsync(OwnerUserKey)).ReturnsAsync((IUser?)null);
+        userService.Setup(u => u.GetAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync([]);
 
         var controller = new SharedWithMeConversationsController(shareReadService.Object, userService.Object, BuildMapper());
 
@@ -170,7 +170,7 @@ public class SharedConversationControllersTests
         var owner = new Mock<IUser>();
         owner.Setup(u => u.Name).Returns("Dagny Hansen");
         var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetAsync(OwnerUserKey)).ReturnsAsync(owner.Object);
+        userService.Setup(u => u.GetAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync([Keyed(owner, OwnerUserKey)]);
 
         var controller = new SharedViewConversationController(shareReadService.Object, userService.Object, BuildMapper());
 
@@ -273,4 +273,10 @@ public class SharedConversationControllersTests
             }),
             Mock.Of<ICoreScopeProvider>(),
             NullLogger<UmbracoMapper>.Instance);
+
+    private static IUser Keyed(Mock<IUser> user, Guid key)
+    {
+        user.Setup(u => u.Key).Returns(key);
+        return user.Object;
+    }
 }

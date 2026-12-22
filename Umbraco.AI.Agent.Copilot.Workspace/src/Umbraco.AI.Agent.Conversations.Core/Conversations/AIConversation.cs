@@ -1,3 +1,5 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
+
 namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 
 /// <summary>
@@ -61,6 +63,23 @@ public sealed class AIConversation
     /// never set by a caller, the same posture as <see cref="UserKey"/>.
     /// </summary>
     public bool HasActiveShares { get; set; }
+
+    /// <summary>
+    /// What the acting user can do with this conversation. Server-computed by the reads and writes that return
+    /// a conversation, never stored or taken from a caller; <see cref="AIConversationAccessLevel.None"/>
+    /// otherwise.
+    /// </summary>
+    public AIConversationAccessLevel Access { get; set; }
+
+    /// <summary>
+    /// Whether the acting user has the owner's controls only because the person who owns this conversation is
+    /// no longer on its project. Such a user can't hand it over or move it out of the project. Server-computed,
+    /// like <see cref="Access"/>.
+    /// </summary>
+    public bool IsStandingIn { get; set; }
+
+    /// <summary>Whether the acting user has no access to the conversation's project, so isn't told it.</summary>
+    internal bool HidesProject { get; set; }
 
     /// <summary>Creation timestamp.</summary>
     public DateTime DateCreated { get; set; }

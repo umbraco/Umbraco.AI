@@ -61,11 +61,13 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   to store, migrate and expire, for messages that aren't messages yet), and the server running a
   queued message itself (frontend tools and approvals live in the sender's browser).
 - **The database is the one copy of the message list; tabs reconcile to it.** Each
-  saved message keeps the AG-UI message id the sender's tab gave it, in `ContentJson` (`AIMessage.Id`
-  is a separate server id). The messages endpoint returns it, so a streamed copy and a fetched copy
-  match by it. Every hub `aguiEvent` carries its `runId` and a per-run `seq`. A tab
+  saved user message keeps the AG-UI message id the sender's tab gave it, in `ContentJson`
+  (`AIMessage.Id` is a separate server id), and the messages endpoint returns it, so those copies
+  match by it. A streamed reply's assistant and tool ids are made while streaming and are not the
+  ones saved, so the endpoint returns none for them. T10 must save the streamed ids, or T16 must
+  match replies another way, or a streamed reply shows twice after a refetch. Every hub `aguiEvent` carries its `runId` and a per-run `seq`. A tab
   that misses a `seq`, reconnects, or gets `runFinished` refetches the messages and replaces its
-  streamed copy, by id. `Watch` returns the active run and the queue, so a tab that opens a chat
+  streamed copy. `Watch` returns the active run and the queue, so a tab that opens a chat
   starts from the same state as everyone else. A tab that opens a chat mid-reply shows
   "Sam's reply is running…" and then the full reply, rather than the partial text. Rejected:
   buffering each run's events for replay, which only works when the tab and the run share a

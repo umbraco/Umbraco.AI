@@ -55,12 +55,20 @@ internal sealed class AIConversationService : IAIConversationService
         var conversation = await _repository.GetByIdAsync(id, cancellationToken);
         return conversation is not null
                && await _repository.IsOwnerAsync(conversation, userKey.Value, cancellationToken)
-            ? conversation
+            ? conversation.WithAccessFor(userKey.Value, AIConversationAccessLevel.Owner)
             : null;
     }
 
     public async Task<AIConversation?> GetConversationForMemberAsync(Guid id, CancellationToken cancellationToken = default)
-        => (await FindForMemberAsync(id, cancellationToken)).Conversation;
+    {
+        var (conversation, isOwner) = await FindForMemberAsync(id, cancellationToken);
+        if (conversation is not null && !isOwner)
+        {
+            await HideProjectIfNoAccessAsync(conversation, GetRequiredActingUserKey(), cancellationToken);
+        }
+
+        return conversation;
+    }
 
     public async Task<(IReadOnlyList<AIConversation> Items, int Total)> GetConversationsPagedAsync(
         int skip,
@@ -112,6 +120,7 @@ internal sealed class AIConversationService : IAIConversationService
             null, requested, conversation.UserKey, conversation.UserKey, vetted));
 
         var created = await _repository.CreateAsync(conversation, cancellationToken);
+        created.WithAccessFor(created.UserKey, AIConversationAccessLevel.Owner);
 
         var savedNotification = new AIConversationSavedNotification(created, messages).WithStateFrom(savingNotification);
         await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
@@ -182,14 +191,24 @@ internal sealed class AIConversationService : IAIConversationService
         var requested = AttachmentsOf(conversation);
         var vetted = await _attachmentGuard.VetAsync(before, requested, cancellationToken);
 
+        var access = AIConversationAccessLevel.Collaborator;
         var updated = await _repository.UpdateAttachmentsAsync(
                 id,
                 userKey,
                 // Guid.Empty is nobody, so a collaborator is held to a collaborator's limits.
-                (stored, isOwner) => Apply(stored, AIAttachmentReconciler.Reconcile(
-                    AttachmentsOf(stored), requested, userKey, isOwner ? userKey : Guid.Empty, vetted)),
+                (stored, isOwner) =>
+                {
+                    access = isOwner ? AIConversationAccessLevel.Owner : AIConversationAccessLevel.Collaborator;
+                    Apply(stored, AIAttachmentReconciler.Reconcile(
+                        AttachmentsOf(stored), requested, userKey, isOwner ? userKey : Guid.Empty, vetted));
+                },
                 cancellationToken)
             ?? throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
+        updated.WithAccessFor(userKey, access);
+        if (access != AIConversationAccessLevel.Owner)
+        {
+            await HideProjectIfNoAccessAsync(updated, userKey, cancellationToken);
+        }
 
         var savedNotification = new AIConversationSavedNotification(updated, messages).WithStateFrom(savingNotification);
         await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
@@ -250,6 +269,7 @@ internal sealed class AIConversationService : IAIConversationService
         var rows = isOwnRead
             ? history.Rows
             : await _heldMemoryRedactor.RedactAsync(history.Rows, userKey, cancellationToken);
+        AIStoredSenders.FillOwner(rows, conversation.UserKey);
         return (rows.Skip(skip).Take(take).ToList(), rows.Count);
     }
 
@@ -318,12 +338,19 @@ internal sealed class AIConversationService : IAIConversationService
 
         if (await _repository.IsOwnerAsync(conversation, userKey.Value, cancellationToken))
         {
-            return (conversation, true);
+            return (conversation.WithAccessFor(userKey.Value, AIConversationAccessLevel.Owner), true);
         }
 
         var access = await _accessService.GetConversationAccessAsync(id, userKey.Value, cancellationToken);
-        return access >= AIConversationAccessLevel.Collaborator ? (conversation, false) : default;
+        return access >= AIConversationAccessLevel.Collaborator
+            ? (conversation.WithAccessFor(userKey.Value, access), false)
+            : default;
     }
+
+    // A share on the chat alone gives no access to its project.
+    private async Task HideProjectIfNoAccessAsync(AIConversation conversation, Guid userKey, CancellationToken cancellationToken)
+        => conversation.HidesProject = conversation.ProjectId is { } projectId
+            && await _accessService.GetProjectAccessAsync(projectId, userKey, cancellationToken) == AIConversationAccessLevel.None;
 
     private static InvalidOperationException NotFound(Guid id)
         => new($"Conversation '{id}' was not found for the acting user.");

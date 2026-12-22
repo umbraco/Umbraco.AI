@@ -13,6 +13,8 @@ using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.Contexts.ResourceTypes.BuiltIn;
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.Tools.Umbraco;
+using Umbraco.Cms.Core.Models;
+using Umbraco.Cms.Core.Services;
 
 using Xunit;
 
@@ -25,6 +27,7 @@ public class AIAttachmentAccessGuardTests
 {
     private readonly Guid _allowed = Guid.NewGuid();
     private readonly Guid _denied = Guid.NewGuid();
+    private readonly Guid _deleted = Guid.NewGuid();
     private readonly Mock<IAIContextService> _contexts = new();
     private readonly Mock<IUmbracoReadAuthorizer> _authorizer = new();
     private readonly Mock<IAIContextResourceType> _custom = ResourceType("custom", null);
@@ -130,6 +133,17 @@ public class AIAttachmentAccessGuardTests
         await Should.ThrowAsync<AIAttachmentForbiddenException>(() => Guard().VetAsync(Set(stored), Set(changed)));
     }
 
+    // The CMS denies a key that names nothing to someone with limited start nodes.
+    [Fact]
+    public Task ContentThatNoLongerExists_IsIgnored() => Should.NotThrowAsync(() => Vet(Content(_deleted)));
+
+    [Fact]
+    public Task MediaThatNoLongerExists_IsIgnored() => Should.NotThrowAsync(() => Vet(Media(_deleted)));
+
+    [Fact]
+    public Task AContextHoldingADeletedPage_IsAccepted()
+        => Should.NotThrowAsync(() => VetContext(ContextWithContent(_deleted)));
+
     private Task Refused(AIAttachedResource resource)
         => Should.ThrowAsync<AIAttachmentForbiddenException>(() => Vet(resource));
 
@@ -178,7 +192,12 @@ public class AIAttachmentAccessGuardTests
 
         IAIContextResourceType[] types = [content.Object, media.Object, hidden.Object, _custom.Object];
         return new AIAttachmentAccessGuard(
-            _contexts.Object, new AIContextResourceTypeCollection(() => types), resolver.Object, _authorizer.Object);
+            _contexts.Object,
+            new AIContextResourceTypeCollection(() => types),
+            resolver.Object,
+            _authorizer.Object,
+            Mock.Of<IEntityService>(e => e.Exists(_allowed, It.IsAny<UmbracoObjectTypes>())
+                && e.Exists(_denied, It.IsAny<UmbracoObjectTypes>())));
     }
 
     private static TModel? Read<TModel>(object? data)

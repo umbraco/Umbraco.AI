@@ -138,6 +138,32 @@ internal sealed class SqlServerOwnershipLockTests
         (await _shares.GetActiveShareAsync(_chat, added)).ShouldBeNull();
     }
 
+    // The list works out each row's access in SQL, which the SQLite tests don't prove for this server.
+    [Test]
+    public async Task TheListSaysWhatEachUserCanDoWithAProjectChat()
+    {
+        await ArrangeAsync(readCommittedSnapshot: true);
+        Guid viewer = Guid.NewGuid();
+        await _projectShares.SaveAsync(new AIProjectShare
+        {
+            ProjectId = _project,
+            SharedWithUserKey = viewer,
+            SharedByUserKey = _owner,
+            ScopeMode = AIConversationShareScopeMode.Live,
+        });
+        Guid chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _member, ProjectId = _project })).Id;
+
+        async Task<AIConversationAccessLevel> AccessAsync(Guid userKey)
+            => (await _conversations.GetPagedAsync(userKey, 0, 10, _project)).Items.Single(c => c.Id == chat).Access;
+
+        (await AccessAsync(_member), await AccessAsync(_owner), await AccessAsync(_third), await AccessAsync(viewer))
+            .ShouldBe((
+                AIConversationAccessLevel.Owner,
+                AIConversationAccessLevel.Collaborator,
+                AIConversationAccessLevel.Collaborator,
+                AIConversationAccessLevel.Viewer));
+    }
+
     // A run stores its messages while the chat is handed over. Both take the chat row first.
     [Test]
     public async Task StoringARunsMessagesAgainstAHandOver([Values] bool readCommittedSnapshot, [Values] bool transferFirst)

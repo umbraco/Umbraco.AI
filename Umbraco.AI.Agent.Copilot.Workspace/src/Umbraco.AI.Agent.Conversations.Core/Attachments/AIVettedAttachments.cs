@@ -1,7 +1,7 @@
 namespace Umbraco.AI.Agent.Conversations.Core.Attachments;
 
 /// <summary>
-/// The new or changed attachments that a non-owner was checked as allowed to use. Resources are matched
+/// The new or changed attachments that the acting user was checked as allowed to use. Resources are matched
 /// by instance.
 /// </summary>
 internal sealed class AIVettedAttachments

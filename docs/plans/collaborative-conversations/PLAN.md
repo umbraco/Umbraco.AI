@@ -24,7 +24,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   the integration tests.
   depends-on: none
 
-- [ ] **T2** - story: S2 (1, 6, 7), S7 (2). `IAIConversationAccessService` returning `Owner`,
+- [x] **T2** - story: S2 (1, 6, 7), S7 (2). `IAIConversationAccessService` returning `Owner`,
   `Collaborator`, `Viewer` or `None` for a chat (its own shares, then its project's shares) and
   for a project. `AIConversationService` reads (messages, last user text, last agent) allow
   Collaborators; writes stay owner-only except where later tasks open them. `GetConversationAsync`

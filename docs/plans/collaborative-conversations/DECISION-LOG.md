@@ -139,3 +139,7 @@
 - **22-12-2026** An update that carries no contributor keeps the stored one for contexts and resources; T3 must set kept items from the stored record, and cover an update that does carry one (feature-build, task 1, agent)
 - **22-12-2026** Run lock fields are on the entity only, not on AIConversation as ARCHITECTURE's file tree says; T7 owns them (feature-build, task 1, agent)
 - **22-12-2026** Until T8, the share endpoint already parses Collaborative; the recipient gets read access like Live and no write access (feature-build, task 1, agent)
+- **22-12-2026** A project owner counts as Collaborator on a chat another user started in their project, in access checks and the chat list (feature-build, task 2, agent)
+- **22-12-2026** A member's message read merges repeated turns in memory and writes nothing; only the owner's read saves the repair (feature-build, task 2, agent)
+- **22-12-2026** Members get held memory text hidden by their own memory rights; the owner's read is unchanged (feature-build, task 2, agent)
+- **22-12-2026** The ProjectId access check on create and move is left to T3 (feature-build, task 2, agent)

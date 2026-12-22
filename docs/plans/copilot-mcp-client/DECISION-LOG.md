@@ -3,6 +3,19 @@
 Newest first. The current model lives in [FEASIBILITY.md](FEASIBILITY.md); this file records
 when and why each call was made.
 
+## 22-12-2026: Collaboration first, both sign-in types in phase 1
+
+- **Collaborative conversations is built before MCP** (PR #854). MCP needs its server side (T1 to
+  T10), so each call can run as the person who sent the message. Answers old question 6.
+- **Personal sign-in moves from phase 2 to phase 1,** next to shared sign-in. MCP is needed by
+  February 2027. Writes and user-added servers stay in phase 2. This replaces the 11-11 finding
+  that phase 1 needs no acting user: in a collaborative chat the sender may not be the owner.
+- **Shared sign-ins work in collaborative chats too,** for any sender whose user group is allowed
+  the server. They stay read-only. Rejected: blocking them in collaborative chats; dropping them
+  for now (Automate has nobody to sign in).
+- **The share warning moves from phase 3 to phase 1,** because everyone in a chat sees what any
+  member fetched.
+
 ## 11-11-2026: Review of the feasibility study
 
 Six single-lens reviewers (hidden assumptions, failure cases, phasing, over-building, security,

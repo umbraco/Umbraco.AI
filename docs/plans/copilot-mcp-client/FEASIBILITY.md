@@ -11,7 +11,7 @@ make it safe and usable do not exist yet: a list of approved servers, our own si
 tool source that works on every route, enforced read-only, and per-call audit.
 
 > [!IMPORTANT]
-> **6 questions need the team.**
+> **5 questions need the team.**
 >
 > 1. Which two servers do we prove it with? We need ones that speak Streamable HTTP. Whether
 >    they allow automatic client registration decides if admins must paste a client ID.\
@@ -24,16 +24,12 @@ tool source that works on every route, enforced read-only, and per-call audit.
 >    packages to 10.0.14 on both lines (we declare 10.7.0 and 10.0.9 today).\
 >    _If not:_ we write our own MCP client.
 > 4. Legal/DPA review of sending outside personal data (CRM records) to AI providers. Phase 1
->    already does this through a shared account.\
+>    already does this, through shared and personal sign-ins.\
 >    _If not done:_ phase 1 can't ship.
 > 5. In Workspace, outside text will sit next to Umbraco write tools (create/update content).
 >    Workspace does not block destructive backend tools today. Keep it that way, relying on
 >    approval prompts?\
 >    _If not:_ Workspace needs the same lock as the sidebar, or a narrower one.
-> 6. "A colleague continues a shared conversation, fetching as themselves": fork, multi-writer,
->    or drop it? The 21-10 update says share-conversations will grow multi-writer, but it isn't
->    decided.\
->    _If not decided:_ the acting-user work (see Collaboration) has no target.
 
 **Terms used here.** A _server_ is an MCP server an admin added to Umbraco. A _sign-in_ is a
 stored token for a server. "Connections" in the UI wording below means servers a user turned on.
@@ -51,7 +47,7 @@ None of this is the existing Umbraco.AI **Connections** entity (provider API key
 - **Two sign-in modes per server:**
     - **Shared account** (phase 1). An admin signs in once. Every allowed editor sees whatever that
       account can see. We should advise a dedicated service account, not a person's login.
-    - **Each user signs in** (phase 2). Each editor uses their own account and sees only what it
+    - **Each user signs in** (phase 1). Each editor uses their own account and sees only what it
       can see.
 - **The admin's server list is the only way in.** Each server has a name, URL, sign-in mode,
   allowed tools (each flagged read or write) and allowed user groups. Editors can't add an
@@ -105,7 +101,7 @@ sequenceDiagram
   that the server points to by ID, and the cleanup job for sign-ins that were started but never
   finished.
 
-### Personal sign-in (phase 2)
+### Personal sign-in (phase 1)
 
 - **Where editors connect.** Inline in chat when needed: Copilot leaves out that server's tools,
   says "Connect HubSpot to use this", and shows a Connect button. A "My connections" panel in the
@@ -115,7 +111,8 @@ sequenceDiagram
 - **Cleanup.** A user's tokens go when the user is deleted or disabled. All tokens for a server
   go when the server is removed.
 - **Acting user.** Calls run as the person who sent the message, not the conversation owner. The
-  run only knows the owner today (`UserKey`).
+  run only knows the owner today (`UserKey`); collaborative conversations, built first, adds the
+  sender.
 - **Background runs.** Automate and scheduled agents have no editor present, so they use shared
   servers only.
 
@@ -215,8 +212,8 @@ writes.
 
 ## What must be built
 
-Sizes are relative guesses, not estimates. Phase 1 alone is roughly the size of Copilot Workspace
-projects; the whole non-sharing scope is about twice that.
+Sizes are relative guesses, not estimates. Phase 1 was roughly the size of Copilot Workspace
+projects before personal sign-in moved into it on 22-12-2026, so it is now bigger; the whole non-sharing scope is about twice that.
 
 **MCP library** · S
 
@@ -304,20 +301,24 @@ third-party MCP servers, which matches the audit plan.
 
 ## Collaboration and share-conversations
 
-Share-conversations (`v18/feature/share-conversations`, not merged) gives named people a
-read-only view. Build MCP phases 1 and 2 without waiting for it.
+Read-only sharing has shipped. Collaborative conversations
+([plan, PR #854](https://github.com/umbraco/Umbraco.AI/pull/854)) lets several people chat in one
+conversation, and is built before MCP. MCP needs its server side (tasks T1 to T10), which records
+who sent each message.
 
 - **History shared in full:** fits. Same "show as-is, warn when sharing" rule as attachments.
 - **Share warning listing outside systems and who fetched:** partly. Today's banner is a yes/no
   flag (`hasAttachments`). Needs a field built from source labels, and new wording.
 - **Per-server "not shareable" policy:** new. A check in the share endpoint plus a disabled state
   in the picker.
-- **A colleague continues the chat, fetching as themselves:** doesn't fit. Recipients can't send
-  (question 6).
+- **A colleague continues the chat, fetching as themselves:** fits, once collaborative
+  conversations is in. Each message runs as its sender.
 - **Whose access is used:** with a shared account, everyone who chats fetches through the admin's
   account; that is the point of shared mode. With personal sign-in, calls must run as the sender,
-  never through another participant's token, so a multi-writer conversation needs an acting user
-  per message. Detail lives in the design doc "Copilot MCP client in Umbraco.AI".
+  never through another participant's token. Both modes work in collaborative chats; server access
+  is always checked against the sender's user groups.
+- **Results are visible to everyone in the chat,** whoever fetched them. Separate sign-ins don't
+  hide them, so the share warning ships in phase 1. Detail lives in the design doc "Copilot MCP client in Umbraco.AI".
 
 ## Risks
 
@@ -387,25 +388,26 @@ read-only view. Build MCP phases 1 and 2 without waiting for it.
 
 ## Phasing
 
-1. **Shared account, read-only.**
+1. **Shared and personal sign-in, read-only** (needed by February 2027, after collaborative
+   conversations T1 to T10).
     - Server list with per-tool read/write flags (unflagged = blocked), allowed tools and user
       groups.
     - Our own sign-in flow, token table with a user column, refresh under a lock, tokens tied to
       the server URL, write-only secrets. Static key/token where offered.
     - "Always use these servers" on agents, and the tool source on every route.
-    - Source labels (live), per-call audit with call details only.
+    - "Each user signs in", Connect in chat (plus profile if it works), "not connected" handling,
+      calls run as the sender, token cleanup.
+    - Source labels (live and saved), and a share warning built from them.
+    - Per-call audit with call details only.
     - Agent Deploy flags missing servers.
     - Must-fix: block internal addresses, don't offer sampling, simplify tool schemas.
     - Proves the value with one CRM and one analytics server.
-2. **Personal sign-in, user choice and writes.**
-    - "Each user signs in", Connect in chat (plus profile if it works), "not connected" handling,
-      acting user per message, token cleanup.
+2. **User choice and writes.**
     - User-added servers per chat or project, the "Let users add" switch (default No), candidate
       filtering, the "not available to this agent" note.
     - Write tools for personal sign-in only, with approval; blocked in the sidebar with a pointer to
       Workspace.
-3. **Sharing** (after share-conversations merges). Share warning built from source labels,
-   per-server sharing policy.
+3. **Sharing policy.** A per-server "not shareable" setting.
 4. **Server Deploy**, once the credential-handling fix lands. Credentials stay out of Deploy files.
 
 ## Sources

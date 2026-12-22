@@ -235,7 +235,10 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
                 DropAlreadyPersistedLeadingMessages: async (messages, ct) =>
                     await _historyProvider.DropAlreadyPersistedLeadingMessagesAsync(id, messages, ct),
                 ResolveLastPersistedMessageId: async ct =>
-                    await _historyProvider.GetLastPersistedMessageIdAsync(id, ct)),
+                    await _historyProvider.GetLastPersistedMessageIdAsync(id, ct))
+            {
+                NameSnapshotMessages = (messages, ct) => _historyProvider.NameSnapshotSendersAsync(id, messages, ct),
+            },
         };
 
         var options = new AIAgentExecutionOptions

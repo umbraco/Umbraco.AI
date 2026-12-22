@@ -1,12 +1,17 @@
 // S8 - Workspace remembers which agent answered (AC1, AC2)
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging.Abstractions;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Core.RuntimeContext;
+
 using Xunit;
+
 using AgentConstants = Umbraco.AI.Agent.Core.Constants;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
@@ -41,7 +46,9 @@ public class ConversationMessageAgentAttributionTests
             Mock.Of<IAIFileStore>(),
             accessor.Object,
             NullLogger<ConversationChatHistoryProvider>.Instance,
-            ResentTurnFixtures.Repairer(Mock.Of<IAIConversationRepository>()));
+            ResentTurnFixtures.Repairer(Mock.Of<IAIConversationRepository>()),
+            Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
+            Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
     }
 
     public class GivenARunByAgentA
@@ -114,7 +121,9 @@ public class ConversationMessageAgentAttributionTests
                 Mock.Of<IAIFileStore>(),
                 accessor.Object,
                 NullLogger<ConversationChatHistoryProvider>.Instance,
-                ResentTurnFixtures.Repairer(Mock.Of<IAIConversationRepository>()));
+                ResentTurnFixtures.Repairer(Mock.Of<IAIConversationRepository>()),
+                Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
+                Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
 
             ChatMessage[] request = [new(ChatRole.User, "Hello")];
             ChatMessage[] response = [new(ChatRole.Assistant, "Hi")];

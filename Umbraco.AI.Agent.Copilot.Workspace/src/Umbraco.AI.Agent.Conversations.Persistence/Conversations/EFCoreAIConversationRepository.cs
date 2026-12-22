@@ -446,6 +446,12 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
             return;
         }
 
+        // Checked here so no path can save one: a user message with no sender reads as the owner's.
+        if (messages.Any(m => m.Role == UserRole && m.SenderUserKey is null))
+        {
+            throw new ArgumentException("A user message must have a sender.", nameof(messages));
+        }
+
         // Server-assigned sequence with retry-on-conflict (interrogation B1): a concurrent writer may
         // grab the same next sequence, tripping the unique (ConversationId, Sequence) index. Re-read the
         // max and retry so the streamed response is never lost.
@@ -457,6 +463,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                 await scope.ExecuteWithContextAsync(async db =>
                 {
                     await db.BeginWriteAsync<AIMessageEntity>(cancellationToken);
+                    // Before the inserts: their foreign key check also holds the row, which can deadlock a hand-over.
+                    await db.LockConversationAsync(conversationId, cancellationToken);
 
                     var maxSequence = await db.Messages
                         .Where(m => m.ConversationId == conversationId)

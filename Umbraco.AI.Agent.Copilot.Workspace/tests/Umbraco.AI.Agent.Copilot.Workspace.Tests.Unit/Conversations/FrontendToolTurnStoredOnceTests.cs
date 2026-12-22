@@ -189,7 +189,9 @@ public class FrontendToolTurnStoredOnceThroughProviderTests
             Mock.Of<IAIFileStore>(),
             Mock.Of<IAIRuntimeContextAccessor>(),
             NullLogger<ConversationChatHistoryProvider>.Instance,
-            Repairer(repository.Object));
+            Repairer(repository.Object),
+            Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
+            Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
 
         var passed = await provider.DropAlreadyPersistedLeadingMessagesAsync(ConversationId, candidates);
 

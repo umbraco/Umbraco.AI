@@ -1,5 +1,8 @@
+using System.Data.Common;
+
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
 
 using Moq;
 
@@ -44,6 +47,7 @@ internal sealed class SqlServerOwnershipLockTests
     private EFCoreAIProjectRepository _projects = null!;
     private EFCoreAIProjectShareRepository _projectShares = null!;
     private TransactionScopeProvider _scopes = null!;
+    private IInterceptor? _commands;
     private Guid _chat;
     private Guid _project;
 
@@ -58,6 +62,7 @@ internal sealed class SqlServerOwnershipLockTests
         SqlConnection.ClearAllPools();
         await ExecuteAsync(_server, $"ALTER DATABASE [{_database}] SET SINGLE_USER WITH ROLLBACK IMMEDIATE; DROP DATABASE [{_database}];");
         _database = null!;
+        _commands = null;
     }
 
     [Test]
@@ -131,6 +136,50 @@ internal sealed class SqlServerOwnershipLockTests
         transfer.ShouldBe(Result.Transferred);
         shared.ShouldBeNull();
         (await _shares.GetActiveShareAsync(_chat, added)).ShouldBeNull();
+    }
+
+    // A run stores its messages while the chat is handed over. Both take the chat row first.
+    [Test]
+    public async Task StoringARunsMessagesAgainstAHandOver([Values] bool readCommittedSnapshot, [Values] bool transferFirst)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        Func<Task<bool>> store = async () =>
+        {
+            await _conversations.AddMessagesAsync(
+                _chat,
+                [new AIMessage { Role = "user", SenderUserKey = _owner, ContentJson = "{}" }]);
+            return true;
+        };
+
+        Result transfer = transferFirst
+            ? (await OverlapAsync(Transfer(_member), store)).Item1
+            : (await OverlapAsync(store, Transfer(_member))).Item2;
+
+        transfer.ShouldBe(Result.Transferred);
+        (await OwnerAsync()).ShouldBe(_member);
+        (await _conversations.GetMessagesAsync(_chat)).ShouldHaveSingleItem().SenderUserKey.ShouldBe(_owner);
+    }
+
+    // Holding the row from the start keeps a hand-over from getting in between the store's read and its writes,
+    // which is how the two could deadlock.
+    [Test]
+    public async Task StoringARunsMessagesHoldsTheChatBeforeItWrites([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        using var hasRead = new ManualResetEventSlim();
+        using var mayWrite = new ManualResetEventSlim();
+        _commands = new PauseAfterRead("MAX(", hasRead, mayWrite);
+        Task store = Task.Run(() => _conversations.AddMessagesAsync(
+            _chat, [new AIMessage { Role = "user", SenderUserKey = _owner, ContentJson = "{}" }]));
+        hasRead.Wait(TimeSpan.FromSeconds(30)).ShouldBeTrue();
+
+        Task<Result> transfer = Task.Run(Transfer(_member));
+        SpinWait.SpinUntil(() => transfer.IsCompleted || BlockedCount() >= 1, TimeSpan.FromSeconds(30)).ShouldBeTrue();
+        bool handedOverDuringTheStore = transfer.IsCompleted;
+        mayWrite.Set();
+        await Task.WhenAll(store, transfer);
+
+        handedOverDuringTheStore.ShouldBeFalse();
     }
 
     // The leave is queued for the row first, so the save reaches it after the member is gone.
@@ -514,6 +563,11 @@ internal sealed class SqlServerOwnershipLockTests
     {
         var options = new DbContextOptionsBuilder<UmbracoAIConversationsDbContext>();
         UmbracoAIConversationsDbContext.ConfigureProvider(options, _connectionString, "Microsoft.Data.SqlClient");
+        if (_commands is not null)
+        {
+            options.AddInterceptors(_commands);
+        }
+
         return new UmbracoAIConversationsDbContext(options.Options);
     }
 
@@ -523,5 +577,25 @@ internal sealed class SqlServerOwnershipLockTests
         await connection.OpenAsync();
         await using var command = new SqlCommand(sql, connection);
         await command.ExecuteNonQueryAsync();
+    }
+
+    // Holds the first query whose SQL contains the given text, once it has run.
+    private sealed class PauseAfterRead(string sql, ManualResetEventSlim hasRead, ManualResetEventSlim mayGoOn)
+        : DbCommandInterceptor
+    {
+        public override ValueTask<DbDataReader> ReaderExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            DbDataReader result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!hasRead.IsSet && command.CommandText.Contains(sql))
+            {
+                hasRead.Set();
+                mayGoOn.Wait(TimeSpan.FromSeconds(30), cancellationToken);
+            }
+
+            return ValueTask.FromResult(result);
+        }
     }
 }

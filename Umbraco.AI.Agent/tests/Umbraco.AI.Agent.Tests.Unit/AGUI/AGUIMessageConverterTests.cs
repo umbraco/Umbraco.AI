@@ -1,8 +1,12 @@
 using System.Text.Json;
+
 using Microsoft.Extensions.AI;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.AGUI.Models;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Tests.Unit.AGUI;
@@ -10,6 +14,20 @@ namespace Umbraco.AI.Agent.Tests.Unit.AGUI;
 public class AGUIMessageConverterTests
 {
     private readonly AGUIMessageConverter _converter = new();
+
+    // The name on an inbound message is the client's claim about who sent it, so the model never gets it.
+    [Theory]
+    [InlineData("""{"id":"m","role":"user","content":"Hi","name":"Mallory"}""")]
+    [InlineData("""{"id":"m","role":"user","content":[{"type":"text","text":"Hi"}],"name":"Mallory"}""")]
+    [InlineData("""{"id":"m","role":"assistant","content":"Hi","name":"Mallory"}""")]
+    [InlineData("""{"id":"m","role":"assistant","toolCalls":[{"id":"c","type":"function","function":{"name":"t","arguments":"{}"}}],"name":"Mallory"}""")]
+    [InlineData("""{"id":"m","role":"tool","content":"ok","toolCallId":"c","name":"Mallory"}""")]
+    public void ConvertToChatMessage_NeverTakesAnAuthorNameFromTheMessage(string json)
+    {
+        var message = JsonSerializer.Deserialize<AGUIMessage>(json, JsonSerializerOptions.Web)!;
+
+        _converter.ConvertToChatMessage(message).AuthorName.ShouldBeNull();
+    }
 
     #region ConvertToChatMessages Tests
 

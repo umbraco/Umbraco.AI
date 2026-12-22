@@ -112,7 +112,8 @@ internal interface IAIConversationRepository
     /// Appends new messages to a conversation. The repository assigns each message an authoritative,
     /// contiguous <see cref="AIMessage.Sequence"/> server-side and retries on a unique-key conflict from
     /// a concurrent writer (interrogation B1), so a streamed response is never lost. Updates the
-    /// conversation's <c>LastMessageAt</c> and bumps its <c>Version</c>.
+    /// conversation's <c>LastMessageAt</c> and bumps its <c>Version</c>. Throws <see cref="ArgumentException"/>,
+    /// saving nothing, when a user message has no <see cref="AIMessage.SenderUserKey"/>.
     /// </summary>
     Task AddMessagesAsync(Guid conversationId, IReadOnlyList<AIMessage> messages, CancellationToken cancellationToken = default);
 

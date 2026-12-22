@@ -19,9 +19,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T3, for T7:** CI never runs `SqlServerAttachmentLockTests` or
   `SqlServerOwnershipLockTests` (opt-in, projects included). Set `UMBRACO_AI_TEST_SQLSERVER` and run them by hand when
   these repositories change.
-- **From T4, for T6 (required before T8):** `AddMessagesAsync` must call `LockConversationAsync`
-  first (possible SQL Server deadlock with a hand-over, not reproduced), and no user message may be
-  saved with a null sender, including from a run in flight during a hand-over.
 - **From T4, for T8:** map `AIConversationOwnerCannotLeaveException` and
   `AIConversationNewOwnerInvalidException` to 400, before the catch that answers 404. Truncate
   checks the owner only before its transaction, so re-check inside it. Transfer doesn't check the
@@ -62,6 +59,18 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T25, for the PR:** existing single-user behaviour changes. A context holding any page or
   media the person can't read can no longer be attached by them (before, the run left that part
   out), and someone without the Content section can't attach a context that holds a page.
+- **From T6, for T12 (required before snapshots reach other members):** a snapshot part's
+  `filename`, type and MIME type are written by the client and not checked. Take the label from
+  `IAIFileStore` (or drop the client's) before relaying. A snapshot is only sent when files are
+  rewritten, so members can't learn sender names from it in general.
+- **From T6, for T8:** reuse `AIUserNames.ResolveAsync` (one batched lookup, "Unknown user") and
+  fold the two older copies of that text into it. A user row with no sender means the owner.
+- **From T6, for T8 and T16:** `AIMessage.Id` is a server Guid, not the AG-UI message id that
+  ARCHITECTURE says it is; the AG-UI id lives only in `ContentJson`. Settle this before live
+  messages are matched with fetched ones.
+- **From T6, for T7 and T10:** `AIResentTurnMerger` anchors only on the last user message, so if
+  another member posts between someone's frontend tool call and its result, the model can get the
+  call twice. The resume path still doesn't drop client-resent messages before the model.
 
 ## Tasks
 

@@ -1,13 +1,16 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
+
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Core.AGUI;
-using AIConversationPersistenceSync = Umbraco.AI.Agent.Core.Agents.AIConversationPersistenceSync;
 using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Events.Lifecycle;
 using Umbraco.AI.AGUI.Events.Messages;
@@ -19,7 +22,10 @@ using Umbraco.AI.Core.Guardrails;
 using Umbraco.AI.Core.Guardrails.Evaluators;
 using Umbraco.AI.Core.Providers.Errors;
 using Umbraco.AI.Core.Tools;
+
 using Xunit;
+
+using AIConversationPersistenceSync = Umbraco.AI.Agent.Core.Agents.AIConversationPersistenceSync;
 
 namespace Umbraco.AI.Agent.Tests.Unit.AGUI;
 
@@ -56,6 +62,42 @@ public class AGUIStreamingServiceTests
                     ResolvedMessages = msgs ?? []
                 });
     }
+
+    #region Messages snapshot naming
+
+    [Fact]
+    public async Task StreamAgentAsync_PersistedRunWithASnapshot_CarriesTheNamesTheConsumerSets()
+    {
+        // Arrange: a rewritten list is what makes the service emit MESSAGES_SNAPSHOT.
+        _mockFileProcessor
+            .Setup(x => x.ProcessInboundAsync(It.IsAny<IEnumerable<AGUIMessage>?>(), It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AGUIFileProcessorResult
+            {
+                RewrittenMessages = [new AGUIMessage { Id = "u1", Role = AGUIMessageRole.User, Name = "Mallory" }],
+                ResolvedMessages = []
+            });
+        var sync = new AIConversationPersistenceSync(null, null)
+        {
+            NameSnapshotMessages = (messages, _) =>
+            {
+                messages[0].Name = "Mo";
+                return ValueTask.CompletedTask;
+            }
+        };
+        var agent = CreateMockAgent(AsyncEnumerable.Empty<ChatResponseUpdate>());
+
+        // Act
+        var events = new List<IAGUIEvent>();
+        await foreach (var evt in _service.StreamAgentAsync(agent, CreateRequest(), null, null, null, null, sync))
+        {
+            events.Add(evt);
+        }
+
+        // Assert
+        events.OfType<MessagesSnapshotEvent>().Single().Messages.Single().Name.ShouldBe("Mo");
+    }
+
+    #endregion
 
     #region Basic Event Flow Tests
 
@@ -577,7 +619,8 @@ public class AGUIStreamingServiceTests
 
         var request = new AGUIRunRequest
         {
-            ThreadId = "thread-1", RunId = "run-1",
+            ThreadId = "thread-1",
+            RunId = "run-1",
             Messages = [new() { Id = Guid.NewGuid().ToString(), Role = AGUIMessageRole.User, Content = "Delete content 42" }],
             Resume = [new()
             {
@@ -626,7 +669,8 @@ public class AGUIStreamingServiceTests
 
         var request = new AGUIRunRequest
         {
-            ThreadId = "t1", RunId = "r1",
+            ThreadId = "t1",
+            RunId = "r1",
             Messages = [new() { Id = Guid.NewGuid().ToString(), Role = AGUIMessageRole.User, Content = "deny" }],
             Resume = [new()
             {
@@ -663,7 +707,8 @@ public class AGUIStreamingServiceTests
 
         var request = new AGUIRunRequest
         {
-            ThreadId = "t1", RunId = "r1",
+            ThreadId = "t1",
+            RunId = "r1",
             Messages = [new() { Id = Guid.NewGuid().ToString(), Role = AGUIMessageRole.User, Content = "hi" }],
             Resume = [new()
             {
@@ -701,7 +746,8 @@ public class AGUIStreamingServiceTests
 
         var request = new AGUIRunRequest
         {
-            ThreadId = "t1", RunId = "r1",
+            ThreadId = "t1",
+            RunId = "r1",
             Messages = [new() { Id = Guid.NewGuid().ToString(), Role = AGUIMessageRole.User, Content = "hi" }],
             Resume = [new()
             {
@@ -734,7 +780,8 @@ public class AGUIStreamingServiceTests
 
         var request = new AGUIRunRequest
         {
-            ThreadId = "t1", RunId = "r1",
+            ThreadId = "t1",
+            RunId = "r1",
             Messages = [new() { Id = Guid.NewGuid().ToString(), Role = AGUIMessageRole.User, Content = "hi" }],
             Resume = [new()
             {
@@ -762,7 +809,8 @@ public class AGUIStreamingServiceTests
 
         var request = new AGUIRunRequest
         {
-            ThreadId = "t1", RunId = "r1",
+            ThreadId = "t1",
+            RunId = "r1",
             Messages = [new() { Id = Guid.NewGuid().ToString(), Role = AGUIMessageRole.User, Content = "x" }],
             Resume = [new()
             {
@@ -801,7 +849,8 @@ public class AGUIStreamingServiceTests
 
         var request = new AGUIRunRequest
         {
-            ThreadId = "t1", RunId = "r1",
+            ThreadId = "t1",
+            RunId = "r1",
             Messages = [new() { Id = Guid.NewGuid().ToString(), Role = AGUIMessageRole.User, Content = "ok" }],
             Resume = [new()
             {
@@ -843,7 +892,8 @@ public class AGUIStreamingServiceTests
 
         var request = new AGUIRunRequest
         {
-            ThreadId = "t1", RunId = "r1",
+            ThreadId = "t1",
+            RunId = "r1",
             Messages = [new() { Id = Guid.NewGuid().ToString(), Role = AGUIMessageRole.User, Content = "something else" }],
         };
 

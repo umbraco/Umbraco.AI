@@ -286,7 +286,9 @@ public class OldChatRepeatedTurnRepairTests
                 Mock.Of<IAIFileStore>(),
                 Mock.Of<IAIRuntimeContextAccessor>(),
                 NullLogger<ConversationChatHistoryProvider>.Instance,
-                Repairer(_repository.Object));
+                Repairer(_repository.Object),
+                Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
+                Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
 
             var session = new TestSession();
             provider.BindConversation(session, ConversationId);

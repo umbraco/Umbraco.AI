@@ -1,5 +1,7 @@
 using Microsoft.Extensions.AI;
 
+using Umbraco.AI.AGUI.Models;
+
 namespace Umbraco.AI.Agent.Core.Agents;
 
 /// <summary>
@@ -26,4 +28,12 @@ namespace Umbraco.AI.Agent.Core.Agents;
 /// </param>
 public sealed record AIConversationPersistenceSync(
     Func<IReadOnlyList<ChatMessage>, CancellationToken, ValueTask<IReadOnlyList<ChatMessage>>>? DropAlreadyPersistedLeadingMessages,
-    Func<CancellationToken, ValueTask<string?>>? ResolveLastPersistedMessageId);
+    Func<CancellationToken, ValueTask<string?>>? ResolveLastPersistedMessageId)
+{
+    /// <summary>
+    /// Optional. Given the client-supplied messages that are about to be echoed in <c>MESSAGES_SNAPSHOT</c>,
+    /// sets each message's <see cref="AGUIMessage.Name"/> from the consumer's own records, replacing
+    /// whatever the client sent.
+    /// </summary>
+    public Func<IReadOnlyList<AGUIMessage>, CancellationToken, ValueTask>? NameSnapshotMessages { get; init; }
+}

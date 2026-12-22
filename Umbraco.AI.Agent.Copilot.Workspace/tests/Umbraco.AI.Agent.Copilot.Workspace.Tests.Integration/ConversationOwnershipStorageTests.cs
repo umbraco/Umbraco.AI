@@ -1,6 +1,9 @@
+using Microsoft.Agents.AI;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 
 using Moq;
@@ -15,10 +18,15 @@ using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Conversations.Persistence;
 using Umbraco.AI.Agent.Conversations.Persistence.Conversations;
 using Umbraco.AI.Agent.Conversations.Persistence.Projects;
+using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.EditableModels;
+using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 using Umbraco.Cms.Tests.Common.Testing;
 using Umbraco.Cms.Tests.Integration.Testing;
@@ -174,6 +182,43 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
         (await ActiveAsync()).ShouldHaveSingleItem();
     }
 
+    // --- Senders ---
+
+    [Test]
+    public async Task AUserMessageWithNoSenderIsRefusedAndNothingIsSaved()
+    {
+        await Should.ThrowAsync<ArgumentException>(
+            () => _conversations.AddMessagesAsync(_chat, [NewMessage("assistant", null), NewMessage("user", null)]));
+
+        (await _conversations.GetMessagesAsync(_chat)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task ARunInFlightAcrossAHandOverStoresTheUserWhoSentIt()
+    {
+        await ShareAsync(_member, Mode.Collaborative);
+        var security = new Mock<IBackOfficeSecurity>();
+        security.SetupGet(x => x.CurrentUser).Returns(Mock.Of<IUser>(u => u.Key == _owner));
+        var provider = new ConversationChatHistoryProvider(
+            _conversations,
+            Mock.Of<IAIFileStore>(),
+            Mock.Of<IAIRuntimeContextAccessor>(),
+            NullLogger<ConversationChatHistoryProvider>.Instance,
+            new AIRepeatedTurnRepairer(_conversations, NullLogger<AIRepeatedTurnRepairer>.Instance),
+            Mock.Of<IBackOfficeSecurityAccessor>(a => a.BackOfficeSecurity == security.Object),
+            Mock.Of<IUserService>());
+        var session = new TestSession();
+        provider.BindConversation(session, _chat);
+
+        (await TransferAsync()).ShouldBe(Result.Transferred);
+#pragma warning disable MAAI001 // InvokedContext is marked evaluation-only.
+        await provider.InvokedAsync(new ChatHistoryProvider.InvokedContext(
+            Mock.Of<AIAgent>(), session, [new ChatMessage(ChatRole.User, "Hello")], []));
+#pragma warning restore MAAI001
+
+        (await _conversations.GetMessagesAsync(_chat)).ShouldHaveSingleItem().SenderUserKey.ShouldBe(_owner);
+    }
+
     // --- Hand over ---
 
     [Test]
@@ -230,8 +275,8 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
         });
         _chat = chat.Id;
         await ShareAsync(_member, Mode.Collaborative);
-        await _conversations.AddMessagesAsync(
-            _chat, [NewMessage("user", null), NewMessage("assistant", null), NewMessage("user", _third)]);
+        await AddOldMessageAsync();
+        await _conversations.AddMessagesAsync(_chat, [NewMessage("assistant", null), NewMessage("user", _third)]);
 
         await TransferAsync();
 
@@ -299,7 +344,7 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
     public async Task AFailedHandOverChangesNothing()
     {
         await ShareAsync(_member, Mode.Collaborative);
-        await _conversations.AddMessagesAsync(_chat, [NewMessage("user", null)]);
+        await AddOldMessageAsync();
         await using (var db = CreateDbContext())
         {
             // The old owner's share is the last thing inserted.
@@ -411,6 +456,18 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
         });
         await db.SaveChangesAsync();
     }
+
+    // A user message from before sharing has no sender. The repository no longer writes one like that.
+    private async Task AddOldMessageAsync()
+    {
+        AIMessage message = NewMessage("user", _owner);
+        await _conversations.AddMessagesAsync(_chat, [message]);
+        await using var db = CreateDbContext();
+        await db.Messages.Where(m => m.Id == message.Id)
+            .ExecuteUpdateAsync(s => s.SetProperty(m => m.SenderUserKey, (Guid?)null));
+    }
+
+    private sealed class TestSession : AgentSession;
 
     private static AIMessage NewMessage(string role, Guid? sender) => new()
     {

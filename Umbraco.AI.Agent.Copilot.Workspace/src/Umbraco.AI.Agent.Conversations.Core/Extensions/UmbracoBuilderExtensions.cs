@@ -8,6 +8,8 @@ using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Services;
 using Umbraco.Extensions;
 
 namespace Umbraco.AI.Agent.Conversations.Extensions;
@@ -42,7 +44,11 @@ public static class UmbracoBuilderExtensions
                 sp.GetRequiredService<IAIFileStore>(),
                 sp.GetRequiredService<IAIRuntimeContextAccessor>(),
                 sp.GetRequiredService<ILogger<ConversationChatHistoryProvider>>(),
-                sp.GetRequiredService<AIRepeatedTurnRepairer>()));
+                sp.GetRequiredService<AIRepeatedTurnRepairer>(),
+                sp.GetRequiredService<IBackOfficeSecurityAccessor>(),
+                sp.GetRequiredService<IUserService>(),
+                // Registered by the agent's web layer, so absent in a host without it.
+                sp.GetService<IAIFileUrlProvider>()));
 
         // Answers who can do what with a chat or a project (owner, its shares, its project's shares).
         builder.Services.AddScoped<IAIConversationAccessService, AIConversationAccessService>();

@@ -230,7 +230,8 @@ internal sealed class ProjectOwnershipStorageTests : UmbracoIntegrationTest
         await ShareAsync(_member, Mode.Collaborative);
         Guid theirs = await NewChatAsync(_member);
         Guid ownersChat = await NewChatAsync(_owner);
-        await _conversations.AddMessagesAsync(ownersChat, [new AIMessage { Id = Guid.NewGuid(), Role = "user", ContentJson = "{}" }]);
+        await _conversations.AddMessagesAsync(
+            ownersChat, [new AIMessage { Id = Guid.NewGuid(), Role = "user", ContentJson = "{}", SenderUserKey = _owner }]);
 
         await _shares.RevokeAsync(_project, _owner, _member);
 
@@ -356,7 +357,15 @@ internal sealed class ProjectOwnershipStorageTests : UmbracoIntegrationTest
         await ShareAsync(_member, Mode.Collaborative);
         AIConversation chat = await _conversations.CreateAsync(
             new AIConversation { UserKey = _owner, ProjectId = _project, ContextIds = [Guid.NewGuid()] });
-        await _conversations.AddMessagesAsync(chat.Id, [new AIMessage { Id = Guid.NewGuid(), Role = "user", ContentJson = "{}" }]);
+        await _conversations.AddMessagesAsync(
+            chat.Id, [new AIMessage { Id = Guid.NewGuid(), Role = "user", ContentJson = "{}", SenderUserKey = _owner }]);
+        // A message from before sharing has no sender. The repository no longer writes one like that.
+        await using (var db = CreateDbContext())
+        {
+            await db.Messages.Where(m => m.ConversationId == chat.Id)
+                .ExecuteUpdateAsync(s => s.SetProperty(m => m.SenderUserKey, (Guid?)null));
+        }
+
 
         await TransferAsync(leave: true);
 

@@ -1,9 +1,9 @@
 using System.Runtime.CompilerServices;
+
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
-using AIApprovalDenialHelper = Umbraco.AI.Agent.Core.Agents.AIApprovalDenialHelper;
-using AIConversationPersistenceSync = Umbraco.AI.Agent.Core.Agents.AIConversationPersistenceSync;
+
 using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Events.Special;
 using Umbraco.AI.AGUI.Events.State;
@@ -12,6 +12,9 @@ using Umbraco.AI.AGUI.Streaming;
 using Umbraco.AI.Core.Guardrails;
 using Umbraco.AI.Core.Providers.Errors;
 using Umbraco.AI.Core.Tools;
+
+using AIApprovalDenialHelper = Umbraco.AI.Agent.Core.Agents.AIApprovalDenialHelper;
+using AIConversationPersistenceSync = Umbraco.AI.Agent.Core.Agents.AIConversationPersistenceSync;
 
 namespace Umbraco.AI.Agent.Core.AGUI;
 
@@ -224,9 +227,15 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
         // without disrupting the conversation when no files are present.
         if (!ReferenceEquals(fileResult.RewrittenMessages, fileResult.ResolvedMessages))
         {
+            var snapshot = fileResult.RewrittenMessages.ToList();
+            if (persistenceSync?.NameSnapshotMessages is { } nameSnapshotMessages)
+            {
+                await nameSnapshotMessages(snapshot, cancellationToken);
+            }
+
             yield return new MessagesSnapshotEvent
             {
-                Messages = fileResult.RewrittenMessages,
+                Messages = snapshot,
                 Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
             };
         }

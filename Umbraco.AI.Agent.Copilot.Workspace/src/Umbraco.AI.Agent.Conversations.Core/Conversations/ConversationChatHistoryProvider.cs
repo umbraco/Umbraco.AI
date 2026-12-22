@@ -1,10 +1,16 @@
 using System.Text.Json;
+
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
+
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.FileStore;
+using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.Core.RuntimeContext;
+using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Services;
+
 using AgentConstants = Umbraco.AI.Agent.Core.Constants;
 
 namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
@@ -41,6 +47,9 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
     private readonly IAIRuntimeContextAccessor _runtimeContextAccessor;
     private readonly ILogger<ConversationChatHistoryProvider> _logger;
     private readonly AIRepeatedTurnRepairer _repeatedTurnRepairer;
+    private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
+    private readonly IUserService _userService;
+    private readonly IAIFileUrlProvider? _fileUrlProvider;
     private readonly ProviderSessionState<ConversationSessionState> _sessionState;
 
     internal ConversationChatHistoryProvider(
@@ -48,8 +57,14 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         IAIFileStore fileStore,
         IAIRuntimeContextAccessor runtimeContextAccessor,
         ILogger<ConversationChatHistoryProvider> logger,
-        AIRepeatedTurnRepairer repeatedTurnRepairer)
+        AIRepeatedTurnRepairer repeatedTurnRepairer,
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
+        IUserService userService,
+        IAIFileUrlProvider? fileUrlProvider = null)
     {
+        _fileUrlProvider = fileUrlProvider;
+        _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
+        _userService = userService;
         _repository = repository;
         _fileStore = fileStore;
         _runtimeContextAccessor = runtimeContextAccessor;
@@ -67,14 +82,30 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
     /// <summary>
     /// Binds a session to a persisted conversation. Called by the host's stream endpoint before the
     /// run so <see cref="ProvideChatHistoryAsync"/>/<see cref="StoreChatHistoryAsync"/> know which
-    /// conversation to load/persist.
+    /// conversation to load/persist. The signed-in backoffice user at this point is stored as the sender of
+    /// the run's user messages, whoever owns the conversation by the time the run ends.
     /// </summary>
     public void BindConversation(AgentSession session, Guid conversationId)
     {
         var state = _sessionState.GetOrInitializeState(session);
         state.ConversationId = conversationId;
+        // Always overwritten: a restored session still holds the previous run's sender.
+        state.SenderUserKey = ActingUserKey;
         _sessionState.SaveState(session, state);
     }
+
+    /// <summary>
+    /// Sets the sender names on the messages a run echoes back to the client (see
+    /// <see cref="AIConversationSnapshotSenders"/>). Names are never added to the history the model gets.
+    /// </summary>
+    internal async ValueTask NameSnapshotSendersAsync(
+        Guid conversationId,
+        IReadOnlyList<AGUIMessage> messages,
+        CancellationToken cancellationToken = default)
+        => await AIConversationSnapshotSenders.NameAsync(
+            _repository, _userService, conversationId, ActingUserKey, _fileUrlProvider, messages, cancellationToken);
+
+    private Guid? ActingUserKey => _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Key;
 
     /// <summary>
     /// Loads the conversation's persisted MAF session-state blob (see
@@ -444,14 +475,15 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         InvokedContext context,
         CancellationToken cancellationToken = default)
     {
-        var conversationId = _sessionState.GetOrInitializeState(context.Session).ConversationId;
+        var state = _sessionState.GetOrInitializeState(context.Session);
+        var conversationId = state.ConversationId;
         if (conversationId == Guid.Empty)
         {
             // No conversation bound to this run (e.g. a non-persisted surface) — nothing to store.
             return;
         }
 
-        var newMessages = await ToStoredMessagesAsync(conversationId, context.RequestMessages, context.ResponseMessages, cancellationToken);
+        var newMessages = await ToStoredMessagesAsync(conversationId, context.RequestMessages, context.ResponseMessages, state.SenderUserKey, cancellationToken);
 
         if (newMessages.Count == 0)
         {
@@ -477,12 +509,17 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
     /// Never throws: a comparison that finds no overlap just leaves <paramref name="candidates"/>
     /// untouched, so a false negative here costs a duplicate row rather than a failed run. Logs at
     /// information level so a drop is diagnosable rather than silently disappearing.
+    /// Among the rest, a resent copy of a stored user message keeps that message's sender (see
+    /// <see cref="AIStoredUserMessages"/>), so a person is never credited with someone else's words.
     /// </summary>
     internal async Task<IReadOnlyList<AIMessage>> DropAlreadyPersistedTailAsync(
         Guid conversationId,
         IReadOnlyList<AIMessage> candidates,
         CancellationToken cancellationToken = default)
     {
+        // Read before the messages: a hand-over in between fills in the old owner on the rows, so a row still
+        // without a sender belongs to the owner read here.
+        var ownerUserKey = (await _repository.GetByIdAsync(conversationId, cancellationToken))?.UserKey;
         var stored = await _repository.GetMessagesAsync(conversationId, cancellationToken);
         var maxOverlap = Math.Min(candidates.Count, stored.Count);
 
@@ -510,10 +547,31 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
                 conversationId,
                 overlap);
 
-            return candidates.Skip(overlap).ToList();
+            return KeepStoredSenders(stored, ownerUserKey, candidates.Skip(overlap));
         }
 
-        return candidates;
+        return KeepStoredSenders(stored, ownerUserKey, candidates);
+    }
+
+    private static List<AIMessage> KeepStoredSenders(
+        IReadOnlyList<AIMessage> stored,
+        Guid? ownerUserKey,
+        IEnumerable<AIMessage> candidates)
+    {
+        var storedUsers = new AIStoredUserMessages(stored);
+        var result = candidates.ToList();
+
+        foreach (var candidate in result.Where(c => c.Role == ChatRole.User.Value))
+        {
+            if (AIStoredMessageMapper.TryDeserialize(candidate.ContentJson) is { } message
+                && storedUsers.Find(message) is { } row)
+            {
+                // A row from before sharing has no sender, so it is the owner's.
+                candidate.SenderUserKey = row.SenderUserKey ?? ownerUserKey ?? candidate.SenderUserKey;
+            }
+        }
+
+        return result;
     }
 
     /// <summary>
@@ -558,6 +616,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         Guid conversationId,
         IEnumerable<ChatMessage> requestMessages,
         IEnumerable<ChatMessage>? responseMessages,
+        Guid? senderUserKey = null,
         CancellationToken cancellationToken = default)
     {
         var toStore = requestMessages
@@ -567,15 +626,27 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         var result = new List<AIMessage>();
         foreach (var message in toStore)
         {
-            result.Add(await ToDomainAsync(conversationId, message, cancellationToken));
+            result.Add(await ToDomainAsync(conversationId, message, senderUserKey, cancellationToken));
         }
 
         return result;
     }
 
-    private async Task<AIMessage> ToDomainAsync(Guid conversationId, ChatMessage message, CancellationToken cancellationToken)
+    private async Task<AIMessage> ToDomainAsync(
+        Guid conversationId,
+        ChatMessage message,
+        Guid? senderUserKey,
+        CancellationToken cancellationToken)
     {
         var storable = await StripAttachmentsAsync(conversationId, message, cancellationToken);
+
+        // The sender is the column below. A name on the message would be replayed to the model provider.
+        if (storable.Role == ChatRole.User && storable.AuthorName is not null)
+        {
+            storable = AIStoredMessageMapper.WithContents(storable, storable.Contents);
+            storable.AuthorName = null;
+        }
+
         return new AIMessage
         {
             Role = storable.Role.Value,
@@ -583,6 +654,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
             ContentText = storable.Text,
             SchemaVersion = 2,
             AgentId = storable.Role == ChatRole.Assistant ? RunningAgentId : null,
+            SenderUserKey = storable.Role == ChatRole.User ? senderUserKey : null,
         };
     }
 

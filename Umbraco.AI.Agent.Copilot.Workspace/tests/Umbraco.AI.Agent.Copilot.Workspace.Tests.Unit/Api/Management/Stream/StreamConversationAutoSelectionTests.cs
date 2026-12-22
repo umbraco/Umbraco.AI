@@ -88,6 +88,10 @@ public class StreamConversationAutoSelectionTests
         [Fact]
         public void StillBindsTheConversationHistory()
             => _harness.CapturedOptions!.ConversationHistory.ShouldNotBeNull();
+
+        [Fact]
+        public void TellsTheStreamHowToNameTheSnapshotsSenders()
+            => _harness.CapturedOptions!.ConversationHistory!.PersistenceSync!.NameSnapshotMessages.ShouldNotBeNull();
     }
 
     public class GivenAnAutoConversationWhoseLastReplyWasByAgentA
@@ -433,7 +437,9 @@ public class StreamConversationAutoSelectionTests
                 Mock.Of<IAIFileStore>(),
                 Mock.Of<IAIRuntimeContextAccessor>(),
                 NullLogger<ConversationChatHistoryProvider>.Instance,
-                Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(Mock.Of<IAIConversationRepository>()));
+                Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(Mock.Of<IAIConversationRepository>()),
+                Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
+                Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
 
             _controller = new StreamConversationAGUIController(
                 conversationService.Object,

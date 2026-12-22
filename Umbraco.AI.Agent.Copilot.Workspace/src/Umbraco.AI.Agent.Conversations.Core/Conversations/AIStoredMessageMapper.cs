@@ -82,6 +82,7 @@ internal static class AIStoredMessageMapper
             Sequence = row.Sequence,
             Role = row.Role,
             AgentId = row.AgentId,
+            SenderUserKey = row.SenderUserKey,
             ContentJson = Serialize(message),
             ContentText = message.Text,
             SchemaVersion = row.SchemaVersion,

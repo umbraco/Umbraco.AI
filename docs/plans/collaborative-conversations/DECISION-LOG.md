@@ -126,3 +126,12 @@
   that MCP tools run as the sender. Killed: blocking shared sign-ins in collaborative chats.
 - **2026-12-22** — This feature is built before the MCP client, so MCP can rely on knowing who sent
   each message. MCP needs the server side only (T1 to T10).
+
+## Before the build
+
+- **2026-12-22** — Added R18 and tasks T23 and T24: agent memory shipped after this plan was
+  written, and only lets owners change shared memory. Collaborators now can too, as the
+  agent-memory plan said they would once collaborative chats shipped. A project's Live Viewers
+  read its memory, matching a chat's. (feature-build, agent)
+- **2026-12-22** — The build runs on the plan's own branch and PR #854, brought up to date with
+  `v18/dev`, not a new branch. (feature-build, agent)

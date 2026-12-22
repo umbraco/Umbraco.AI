@@ -137,6 +137,11 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
 - **R16** Live and Snapshot shares behave as today: read-only, no hub events except
   `accessRemoved`.
 - **R17** Deleting a chat or project sends `accessRemoved` to every member.
+- **R18** Agent memory follows the role. A Collaborator reads and changes a shared chat's memory,
+  and a Collaborative project's memory, the same as the owner. A Viewer with Live updates reads
+  it and can't change it. A Snapshot Viewer, or anyone removed, sees none. Someone who only has
+  access to one chat never sees its project's memory list. "About you" memory and personal
+  context in a run are always the sender's.
 
 ## Collaborative chat (member)
 

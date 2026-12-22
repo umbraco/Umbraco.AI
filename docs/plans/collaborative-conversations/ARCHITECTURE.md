@@ -132,6 +132,10 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   takes the backoffice bearer token the same way core's hubs do. Copied events reach watchers'
   browsers through the same sanitising markdown renderer the sender uses; a tool result in them
   discloses no more than the saved message already does.
+- **Memory access uses the same access service.** `WorkspaceMemorySpaceResolver` checks the
+  owner and Live shares itself today; it asks `IAIConversationAccessService` instead, by the
+  `userKey` it's given: write needs Collaborator, read needs a Live share or better. This is the
+  step agent memory left for this feature (its SPEC guess 3, R11, R12, R34).
 - **Sender name, colour and queued messages live in the shared chat library**
   (`Umbraco.AI.Agent.UI`), as optional fields and an optional queue on the chat context, so the
   sidebar Copilot is unaffected until it uses them.

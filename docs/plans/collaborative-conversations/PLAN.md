@@ -1,6 +1,8 @@
 # Plan: Collaborative conversations
 
-Tasks run top to bottom. Paths are under `Umbraco.AI.Agent.Copilot.Workspace/src/` unless they
+Tasks run top to bottom, in the order listed (T23 and T24 were added later, so the numbers jump).
+A repository scope that reads before it writes starts with `BeginWriteAsync`
+(`DbContextWriteFirstExtensions`), or SQLite can lock. Paths are under `Umbraco.AI.Agent.Copilot.Workspace/src/` unless they
 start with another product. Every server task runs `dotnet build` and `dotnet test` on the
 Workspace solution; every frontend task runs `npm run build:copilot-workspace` (and
 `build:agent-ui` when it touches the chat library) and the matching `npm run test:*`.
@@ -16,6 +18,8 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   both forms; `SenderUserKey`, `AddedByUserKey`, `ActiveRunUserKey`, `ActiveRunHeartbeatAt`
   columns; `ProjectShare` table with the filtered unique index. One
   `UmbracoAIConversations_Collaboration` migration for SQL Server and SQLite.
+  Commit 7dc85d11 is an earlier, reverted and unreviewed try at this task: use it as a starting
+  point, checked against today's code.
   Acceptance: factory round-trip tests for both `Contexts` forms; migrations apply on SQLite in
   the integration tests.
   depends-on: none
@@ -82,6 +86,13 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   attachments`, and `GET /projects/shared-with-me`; project responses add `access` and
   attribution.
   Acceptance: controller unit tests for each status code.
+  depends-on: T5, T8
+
+- [ ] **T23** - story: S2, S7. Memory access. `WorkspaceMemorySpaceResolver` resolves chat and
+  project memory through the access service, per SPEC R18; the section check stays. Reads on the
+  member paths keep hiding held memory text from people who can't change it.
+  Acceptance: unit tests for owner, Collaborator, Live Viewer, Snapshot Viewer, revoked and
+  no-section users, for a chat and a project; a chat-only member can't read its project's memory.
   depends-on: T5, T8
 
 - [ ] **T10** - **wire: run lock and member access into `stream-agui`.** story: S2 (1, 6), S4 (3,
@@ -163,6 +174,12 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   and resources; sidebar applies `projectChanged` and `accessRemoved` live.
   Acceptance: vitest for the sidebar handler; build passes.
   depends-on: T17, T18, T20
+
+- [ ] **T24** - story: S2, S7. Memory for members in the backoffice. Collaborators get the owner's
+  memory actions in the chat's Memory section and the project's Memory tab; Viewers see the same
+  list with no actions (SPEC R18).
+  Acceptance: vitest for both views by role; build passes.
+  depends-on: T21, T23
 
 ## Email
 

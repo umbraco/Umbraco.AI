@@ -49,6 +49,11 @@ internal class AIConversationEntity
     /// </summary>
     public Guid? ActiveRunUserKey { get; set; }
 
+    /// <summary>
+    /// Identifies the run holding the run lock, as one user can have two runs going (two tabs).
+    /// </summary>
+    public Guid? ActiveRunLockId { get; set; }
+
     /// <summary>When the running request last refreshed the run lock.</summary>
     public DateTime? ActiveRunHeartbeatAt { get; set; }
 

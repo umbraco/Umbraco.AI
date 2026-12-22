@@ -29,6 +29,9 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Sqlite.Migrations
                     b.Property<DateTime?>("ActiveRunHeartbeatAt")
                         .HasColumnType("TEXT");
 
+                    b.Property<Guid?>("ActiveRunLockId")
+                        .HasColumnType("TEXT");
+
                     b.Property<Guid?>("ActiveRunUserKey")
                         .HasColumnType("TEXT");
 

@@ -68,6 +68,12 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                 nullable: true);
 
             migrationBuilder.AddColumn<Guid>(
+                name: "ActiveRunLockId",
+                table: "umbracoAIConversationsConversation",
+                type: "uniqueidentifier",
+                nullable: true);
+
+            migrationBuilder.AddColumn<Guid>(
                 name: "ActiveRunUserKey",
                 table: "umbracoAIConversationsConversation",
                 type: "uniqueidentifier",
@@ -129,6 +135,10 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
 
             migrationBuilder.DropColumn(
                 name: "ActiveRunHeartbeatAt",
+                table: "umbracoAIConversationsConversation");
+
+            migrationBuilder.DropColumn(
+                name: "ActiveRunLockId",
                 table: "umbracoAIConversationsConversation");
 
             migrationBuilder.DropColumn(

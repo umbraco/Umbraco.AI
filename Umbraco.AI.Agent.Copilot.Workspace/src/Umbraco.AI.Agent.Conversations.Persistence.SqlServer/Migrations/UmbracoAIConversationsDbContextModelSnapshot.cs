@@ -31,6 +31,9 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                     b.Property<DateTime?>("ActiveRunHeartbeatAt")
                         .HasColumnType("datetime2");
 
+                    b.Property<Guid?>("ActiveRunLockId")
+                        .HasColumnType("uniqueidentifier");
+
                     b.Property<Guid?>("ActiveRunUserKey")
                         .HasColumnType("uniqueidentifier");
 

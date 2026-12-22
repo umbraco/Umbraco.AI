@@ -48,6 +48,12 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Sqlite.Migrations
                 nullable: true);
 
             migrationBuilder.AddColumn<Guid>(
+                name: "ActiveRunLockId",
+                table: "umbracoAIConversationsConversation",
+                type: "TEXT",
+                nullable: true);
+
+            migrationBuilder.AddColumn<Guid>(
                 name: "ActiveRunUserKey",
                 table: "umbracoAIConversationsConversation",
                 type: "TEXT",
@@ -109,6 +115,10 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Sqlite.Migrations
 
             migrationBuilder.DropColumn(
                 name: "ActiveRunHeartbeatAt",
+                table: "umbracoAIConversationsConversation");
+
+            migrationBuilder.DropColumn(
+                name: "ActiveRunLockId",
                 table: "umbracoAIConversationsConversation");
 
             migrationBuilder.DropColumn(

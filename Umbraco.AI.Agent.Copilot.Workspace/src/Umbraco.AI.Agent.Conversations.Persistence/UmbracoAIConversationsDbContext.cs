@@ -150,6 +150,7 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.Property(e => e.Version).IsRequired().HasDefaultValue(1);
             entity.Property(e => e.SessionStateJson);
             entity.Property(e => e.ActiveRunUserKey).IsRequired(false);
+            entity.Property(e => e.ActiveRunLockId).IsRequired(false);
             entity.Property(e => e.ActiveRunHeartbeatAt).IsRequired(false);
 
             entity.HasIndex(e => e.UserKey);

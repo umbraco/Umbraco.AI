@@ -9,6 +9,7 @@ using Umbraco.AI.Agent.Extensions;
 using Umbraco.AI.Core.Configuration;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Persistence.EFCore.Scoping;
 using Umbraco.Extensions;
 
 namespace Umbraco.AI.Agent.Conversations.Persistence.Configuration;
@@ -43,6 +44,11 @@ public static class UmbracoBuilderExtensions
         // Conversation share repository (EF Core) — see IAIConversationShareRepository's doc comment
         // for why this stays separate from the conversation repository above.
         builder.Services.AddSingleton<IAIConversationShareRepository, EFCoreAIConversationShareRepository>();
+
+        // One reply at a time per conversation. The clock is the registered TimeProvider, if a host has one.
+        builder.Services.AddSingleton<IAIConversationRunLock>(sp => new AIConversationRunLock(
+            sp.GetRequiredService<IEFCoreScopeProvider<UmbracoAIConversationsDbContext>>(),
+            sp.GetService<TimeProvider>() ?? TimeProvider.System));
 
         // Tell the file store's retention sweep that a persisted conversation's attachments should not
         // age out on a fixed clock — see ConversationFileThreadLifecycleProvider.

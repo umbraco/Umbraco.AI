@@ -1,3 +1,5 @@
+using System.Text.Json;
+
 using Moq;
 
 using Umbraco.AI.Agent.Conversations.Core;
@@ -10,6 +12,7 @@ using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Contexts.ResourceTypes;
+using Umbraco.AI.Core.Contexts.ResourceTypes.BuiltIn;
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core.Events;
@@ -46,6 +49,22 @@ internal sealed class AttachmentServiceFixture
     public AIProject? SavedProject { get; private set; }
 
     public const string ResourceTypeId = "text";
+
+    // A type another package registers: it resolves whenever it is installed.
+    public const string OtherPackageTypeId = "other-package";
+
+    // What the stored chat and project already have attached.
+    public List<AIAttachedResource> StoredResources { get; } = [];
+
+    // The only content and media the acting user can read, whoever they are.
+    public Guid ReadableContent { get; } = Guid.NewGuid();
+
+    public Guid ReadableMedia { get; } = Guid.NewGuid();
+
+    // Contexts holding a content resource that is, and isn't, readable.
+    public Guid ReadableContentContext { get; } = Guid.NewGuid();
+
+    public Guid UnreadableContentContext { get; } = Guid.NewGuid();
 
     // Set to have the owner change between the service's read and its write.
     public Guid? StoredOwnerAtWrite { get; set; }
@@ -131,6 +150,7 @@ internal sealed class AttachmentServiceFixture
         Title = "Stored title",
         ProjectId = StoredProjectId,
         ContextIds = StoredContexts.ToList(),
+        Resources = StoredResources.Select(Copy).ToList(),
     };
 
     private AIProject StoredProject() => new()
@@ -140,6 +160,34 @@ internal sealed class AttachmentServiceFixture
         Name = "Stored name",
         Instructions = "Stored instructions",
         ContextIds = StoredContexts.ToList(),
+        Resources = StoredResources.Select(Copy).ToList(),
+    };
+
+    public static AIAttachedResource Content(Guid contentId)
+        => Resource("content", $$"""{"contentId":"{{contentId}}"}""");
+
+    public static AIAttachedResource Media(Guid mediaKey)
+        => Resource("media", $$"""{"media":[{"mediaKey":"{{mediaKey}}"}]}""");
+
+    public static AIAttachedResource Resource(string typeId, string settings) => new()
+    {
+        Id = Guid.NewGuid(),
+        ResourceTypeId = typeId,
+        Name = typeId,
+        Settings = JsonDocument.Parse(settings).RootElement.Clone(),
+    };
+
+    // A fresh instance with the same id and settings, as a client sends a saved resource back.
+    public static AIAttachedResource Copy(AIAttachedResource source) => new()
+    {
+        Id = source.Id,
+        ResourceTypeId = source.ResourceTypeId,
+        Name = source.Name,
+        Description = source.Description,
+        SortOrder = source.SortOrder,
+        Settings = source.Settings is null ? null : JsonSerializer.SerializeToElement(source.Settings),
+        InjectionMode = source.InjectionMode,
+        AddedByUserKey = source.AddedByUserKey,
     };
 
     private AIAttachmentAccessGuard Guard()
@@ -147,19 +195,61 @@ internal sealed class AttachmentServiceFixture
         var contexts = new Mock<IAIContextService>();
         contexts.Setup(c => c.GetContextAsync(UsableContext, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AIContext(UsableContext) { Alias = "c", Name = "C" });
+        SetUpContext(contexts, ReadableContentContext, ReadableContent);
+        SetUpContext(contexts, UnreadableContentContext, Guid.NewGuid());
+
+        var authorizer = new Mock<IUmbracoReadAuthorizer>();
+        authorizer.Setup(a => a.CanReadContentAsync(ReadableContent)).ReturnsAsync(true);
+        authorizer.Setup(a => a.CanReadMediaAsync(ReadableMedia)).ReturnsAsync(true);
+
+        var resolver = new Mock<IAIEditableModelResolver>();
+        SetUpResolver<ContentResourceSettings>(resolver);
+        SetUpResolver<MediaResourceSettings>(resolver);
+        SetUpResolver<TextResourceSettings>(resolver);
+
+        var infrastructure = new Mock<IAIContextResourceTypeInfrastructure>();
+        infrastructure.SetupGet(i => i.ModelResolver).Returns(resolver.Object);
+
+        var otherPackage = ResourceType(OtherPackageTypeId, null);
+        otherPackage.Setup(t => t.ResolveDataAsync(It.IsAny<object?>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new object());
+
+        IAIContextResourceType[] types =
+        [
+            new TextResourceType(infrastructure.Object),
+            ResourceType("content", typeof(ContentResourceSettings)).Object,
+            ResourceType("media", typeof(MediaResourceSettings)).Object,
+            otherPackage.Object,
+        ];
 
         return new AIAttachmentAccessGuard(
             contexts.Object,
-            new AIContextResourceTypeCollection(() => [ResourceType()]),
-            Mock.Of<IAIEditableModelResolver>(),
-            Mock.Of<IUmbracoReadAuthorizer>());
+            new AIContextResourceTypeCollection(() => types),
+            resolver.Object,
+            authorizer.Object);
     }
 
-    private static IAIContextResourceType ResourceType()
+    private static void SetUpContext(Mock<IAIContextService> contexts, Guid contextId, Guid contentId)
+        => contexts.Setup(c => c.GetContextAsync(contextId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AIContext(contextId)
+            {
+                Alias = "c",
+                Name = "C",
+                Resources = [new AIContextResource { ResourceTypeId = "content", Name = "Page", Settings = Content(contentId).Settings }],
+            });
+
+    private static void SetUpResolver<TModel>(Mock<IAIEditableModelResolver> resolver)
+        where TModel : class, new()
+        => resolver.Setup(r => r.ResolveModel<TModel>(It.IsAny<object?>(), null))
+            .Returns((object? data, AIEditableModelSchema? _) =>
+                ((JsonElement)data!).Deserialize<TModel>(JsonSerializerOptions.Web));
+
+    private static Mock<IAIContextResourceType> ResourceType(string id, Type? settingsType)
     {
         var type = new Mock<IAIContextResourceType>();
-        type.SetupGet(t => t.Id).Returns(ResourceTypeId);
-        return type.Object;
+        type.SetupGet(t => t.Id).Returns(id);
+        type.SetupGet(t => t.SettingsType).Returns(settingsType);
+        return type;
     }
 
     private IBackOfficeSecurityAccessor Accessor()

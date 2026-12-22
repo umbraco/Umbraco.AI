@@ -240,9 +240,36 @@ public class AIAttachmentReconcilerTests
             () => Reconcile(Set(resources: [stored]), Set(resources: [changed]), Member));
     }
 
+    // What the owner adds or repoints can change under them between the check and the write.
+    [Fact]
+    public void Owner_AddingSomethingUnchecked_IsRefused()
+        => Should.Throw<AIAttachmentForbiddenException>(
+            () => Reconcile(Set(), Set(resources: [Resource()]), Owner, new AIVettedAttachments()));
+
+    [Fact]
+    public void Owner_RetargetingAResourceUnchecked_IsRefused()
+    {
+        AIAttachedResource stored = Resource(addedBy: Owner);
+        AIAttachedResource changed = Copy(stored);
+        changed.Settings = Json("""{"content":"changed"}""");
+
+        Should.Throw<AIAttachmentForbiddenException>(
+            () => Reconcile(Set(resources: [stored]), Set(resources: [changed]), Owner, new AIVettedAttachments()));
+    }
+
     private static AIAttachmentSet Reconcile(
         AIAttachmentSet stored, AIAttachmentSet requested, Guid acting, AIVettedAttachments? vetted = null)
-        => AIAttachmentReconciler.Reconcile(stored, requested, acting, Owner, vetted);
+        => AIAttachmentReconciler.Reconcile(
+            stored, requested, acting, Owner, vetted ?? (acting == Owner ? Everything(requested) : null));
+
+    // The owner's checked items. A test about an unchecked one passes its own.
+    private static AIVettedAttachments Everything(AIAttachmentSet requested)
+    {
+        var vetted = new AIVettedAttachments();
+        vetted.ContextIds.UnionWith(requested.ContextIds);
+        vetted.Resources.UnionWith(requested.Resources);
+        return vetted;
+    }
 
     private static AIAttachmentSet Set(
         Guid[]? ids = null,

@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
 using Umbraco.AI.Agent.Conversations.Core.Access;
+using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.Cms.Core.Mapping;
@@ -34,6 +35,7 @@ public class CreateConversationController : ConversationControllerBase
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(ConversationResponseModel), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Create(
         [FromBody] CreateConversationRequestModel model,
         CancellationToken cancellationToken = default)
@@ -51,6 +53,10 @@ public class CreateConversationController : ConversationControllerBase
         catch (AIProjectUnavailableException)
         {
             return ConversationProjectUnavailable();
+        }
+        catch (AIAttachmentForbiddenException ex)
+        {
+            return AttachmentForbidden(ex);
         }
 
         return CreatedAtAction(

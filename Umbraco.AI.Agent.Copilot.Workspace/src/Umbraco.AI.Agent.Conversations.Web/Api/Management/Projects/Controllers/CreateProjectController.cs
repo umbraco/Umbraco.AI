@@ -1,6 +1,9 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+
+using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Projects.Models;
 using Umbraco.Cms.Core.Mapping;
@@ -30,12 +33,21 @@ public class CreateProjectController : ProjectControllerBase
     [HttpPost]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(ProjectResponseModel), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Create(
         [FromBody] ProjectRequestModel model,
         CancellationToken cancellationToken = default)
     {
         var project = _umbracoMapper.Map<AIProject>(model)!;
-        var created = await _projectService.SaveProjectAsync(project, cancellationToken);
+        AIProject created;
+        try
+        {
+            created = await _projectService.SaveProjectAsync(project, cancellationToken);
+        }
+        catch (AIAttachmentForbiddenException ex)
+        {
+            return AttachmentForbidden(ex);
+        }
 
         return CreatedAtAction(
             nameof(ByIdProjectController.GetById),

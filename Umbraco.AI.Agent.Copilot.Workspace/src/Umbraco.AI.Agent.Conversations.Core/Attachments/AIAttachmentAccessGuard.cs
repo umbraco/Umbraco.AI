@@ -9,9 +9,9 @@ using Umbraco.AI.Core.Tools.Umbraco;
 namespace Umbraco.AI.Agent.Conversations.Core.Attachments;
 
 /// <summary>
-/// Checks that the acting user can use what they are adding to someone else's conversation or project.
-/// Runs there use the sender's identity, so an item the adder can't read would otherwise reach them through
-/// another user's reply.
+/// Checks that the acting user can use what they are adding to a conversation or project, their own
+/// included. What is already attached is left alone, so it keeps saving when access changes or the item
+/// is deleted.
 /// </summary>
 internal sealed class AIAttachmentAccessGuard
 {
@@ -78,6 +78,16 @@ internal sealed class AIAttachmentAccessGuard
         }
 
         return vetted;
+    }
+
+    private static bool HasBlankContentId(object settings)
+    {
+        JsonElement element = JsonSerializer.SerializeToElement(settings, JsonSerializerOptions.Web);
+        return element.ValueKind == JsonValueKind.Object
+            && element.EnumerateObject().Any(p =>
+                string.Equals(p.Name, nameof(ContentResourceSettings.ContentId), StringComparison.OrdinalIgnoreCase)
+                && p.Value.ValueKind == JsonValueKind.String
+                && string.IsNullOrWhiteSpace(p.Value.GetString()));
     }
 
     private static void EnsureReadable(object? settings)
@@ -152,6 +162,12 @@ internal sealed class AIAttachmentAccessGuard
         // the user can read is still allowed.
         if (resourceType.SettingsType == typeof(ContentResourceSettings))
         {
+            // The document picker leaves an empty string once its pick is removed.
+            if (HasBlankContentId(settings))
+            {
+                return true;
+            }
+
             var contentId = _modelResolver.ResolveModel<ContentResourceSettings>(settings)?.ContentId;
             return contentId is null || await _readAuthorizer.CanReadContentAsync(contentId.Value);
         }

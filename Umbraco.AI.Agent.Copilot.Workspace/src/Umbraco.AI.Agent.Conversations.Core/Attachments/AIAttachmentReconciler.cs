@@ -19,7 +19,8 @@ internal static class AIAttachmentReconciler
     /// <param name="actingUserKey">The user making the change.</param>
     /// <param name="ownerKey">The owner of the conversation or project.</param>
     /// <param name="vetted">
-    /// What a non-owner was checked as allowed to use. A non-owner can add or retarget nothing outside it.
+    /// What the acting user was checked as allowed to use. Nobody, the owner included, can add or retarget
+    /// anything outside it. Null means nothing was checked.
     /// </param>
     /// <exception cref="AIAttachmentForbiddenException">The acting user may not make this change.</exception>
     public static AIAttachmentSet Reconcile(
@@ -48,7 +49,7 @@ internal static class AIAttachmentReconciler
                 continue;
             }
 
-            if (!isOwner && vetted?.ContextIds.Contains(contextId) != true)
+            if (vetted?.ContextIds.Contains(contextId) != true)
             {
                 throw AIAttachmentForbiddenException.NotUsable();
             }
@@ -75,13 +76,13 @@ internal static class AIAttachmentReconciler
 
             if (!storedResources.TryGetValue(resource.Id, out AIAttachedResource? existing))
             {
+                if (vetted?.Resources.Contains(resource) != true)
+                {
+                    throw AIAttachmentForbiddenException.NotUsable();
+                }
+
                 if (!isOwner)
                 {
-                    if (vetted?.Resources.Contains(resource) != true)
-                    {
-                        throw AIAttachmentForbiddenException.NotUsable();
-                    }
-
                     // A member doesn't choose the id: one matching a context's resource would replace it in a run.
                     resource.Id = Guid.NewGuid();
                 }
@@ -103,7 +104,7 @@ internal static class AIAttachmentReconciler
                 continue;
             }
 
-            if (!isOwner && !HasSameSource(existing, resource) && vetted?.Resources.Contains(resource) != true)
+            if (!HasSameSource(existing, resource) && vetted?.Resources.Contains(resource) != true)
             {
                 throw AIAttachmentForbiddenException.NotUsable();
             }

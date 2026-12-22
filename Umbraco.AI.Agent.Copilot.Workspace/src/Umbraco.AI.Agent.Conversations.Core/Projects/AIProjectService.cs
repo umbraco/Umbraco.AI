@@ -63,9 +63,10 @@ internal sealed class AIProjectService : IAIProjectService
         var userKey = GetRequiredActingUserKey();
 
         var isUpdate = false;
+        AIProject? existing = null;
         if (project.Id != Guid.Empty)
         {
-            var existing = await _repository.GetByIdAsync(project.Id, cancellationToken);
+            existing = await _repository.GetByIdAsync(project.Id, cancellationToken);
             isUpdate = existing is not null;
             if (existing is not null && existing.UserKey != userKey)
             {
@@ -86,6 +87,10 @@ internal sealed class AIProjectService : IAIProjectService
             throw new InvalidOperationException($"Project save cancelled: {errorMessages}");
         }
 
+        // Outside the write: the check reads content, media and contexts.
+        var vetted = await _attachmentGuard.VetAsync(
+            existing is null ? AIAttachmentSet.Empty : AttachmentsOf(existing), AttachmentsOf(project), cancellationToken);
+
         var saved = await _repository.SaveAsync(
             project,
             stored =>
@@ -98,7 +103,7 @@ internal sealed class AIProjectService : IAIProjectService
                 }
 
                 Apply(project, AIAttachmentReconciler.Reconcile(
-                    stored is null ? null : AttachmentsOf(stored), AttachmentsOf(project), userKey, userKey));
+                    stored is null ? null : AttachmentsOf(stored), AttachmentsOf(project), userKey, userKey, vetted));
             },
             cancellationToken);
 
@@ -139,9 +144,7 @@ internal sealed class AIProjectService : IAIProjectService
         }
 
         var requested = AttachmentsOf(project);
-        var vetted = userKey == project.UserKey
-            ? null
-            : await _attachmentGuard.VetAsync(before, requested, cancellationToken);
+        var vetted = await _attachmentGuard.VetAsync(before, requested, cancellationToken);
 
         var updated = await _repository.UpdateAttachmentsAsync(
                 id,

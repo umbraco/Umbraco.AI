@@ -64,13 +64,11 @@ public class ConversationAttachmentServiceTests
     }
 
     [Fact]
-    public async Task Owner_AddingAContext_IsNotCheckedAgainstContextAccess()
+    public async Task Owner_AddingAContextThatDoesNotExist_IsRefused()
     {
         _fixture.Acting = _fixture.Owner;
 
-        AIConversation result = await Attach(Guid.NewGuid());
-
-        result.ContextIds.Count.ShouldBe(1);
+        await Should.ThrowAsync<AIAttachmentForbiddenException>(() => Attach(Guid.NewGuid()));
     }
 
     [Fact]

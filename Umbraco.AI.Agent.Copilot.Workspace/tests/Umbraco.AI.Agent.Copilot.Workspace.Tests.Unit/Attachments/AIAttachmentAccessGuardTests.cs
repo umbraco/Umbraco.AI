@@ -19,7 +19,7 @@ using Xunit;
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Attachments;
 
 /// <summary>
-/// Feature: a member can add to someone else's chat or project only what they can use themselves.
+/// Feature: a user can attach to a chat or project only what they can use themselves.
 /// </summary>
 public class AIAttachmentAccessGuardTests
 {

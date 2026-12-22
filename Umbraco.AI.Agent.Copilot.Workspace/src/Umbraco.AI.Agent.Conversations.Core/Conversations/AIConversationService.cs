@@ -117,8 +117,10 @@ internal sealed class AIConversationService : IAIConversationService
 
         // Checked after the notification, which may have changed the entity.
         await EnsureProjectUsableAsync(conversation.ProjectId, conversation.UserKey, cancellationToken);
+        var requested = AttachmentsOf(conversation);
+        var vetted = await _attachmentGuard.VetAsync(AIAttachmentSet.Empty, requested, cancellationToken);
         Apply(conversation, AIAttachmentReconciler.Reconcile(
-            null, AttachmentsOf(conversation), conversation.UserKey, conversation.UserKey));
+            null, requested, conversation.UserKey, conversation.UserKey, vetted));
 
         var created = await _repository.CreateAsync(conversation, cancellationToken);
 
@@ -148,6 +150,10 @@ internal sealed class AIConversationService : IAIConversationService
             await EnsureProjectUsableAsync(conversation.ProjectId, existing.UserKey, cancellationToken);
         }
 
+        // Outside the write: the check reads content, media and contexts.
+        var vettedAttachments = await _attachmentGuard.VetAsync(
+            AttachmentsOf(existing), AttachmentsOf(conversation), cancellationToken);
+
         await _repository.UpdateAsync(
             conversation,
             stored =>
@@ -159,7 +165,7 @@ internal sealed class AIConversationService : IAIConversationService
                 }
 
                 Apply(conversation, AIAttachmentReconciler.Reconcile(
-                    AttachmentsOf(stored), AttachmentsOf(conversation), existing.UserKey, stored.UserKey));
+                    AttachmentsOf(stored), AttachmentsOf(conversation), existing.UserKey, stored.UserKey, vettedAttachments));
             },
             cancellationToken);
 
@@ -190,9 +196,7 @@ internal sealed class AIConversationService : IAIConversationService
         }
 
         var requested = AttachmentsOf(conversation);
-        var vetted = userKey == conversation.UserKey
-            ? null
-            : await _attachmentGuard.VetAsync(before, requested, cancellationToken);
+        var vetted = await _attachmentGuard.VetAsync(before, requested, cancellationToken);
 
         var updated = await _repository.UpdateAttachmentsAsync(
                 id,

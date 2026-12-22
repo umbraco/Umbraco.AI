@@ -67,7 +67,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   they can and can't use, on create and update; controller tests for 403.
   depends-on: T5
 
-- [ ] **T6** - story: S2 (3, 4). Sender stamping. `ConversationChatHistoryProvider` stamps
+- [x] **T6** - story: S2 (3, 4). Sender stamping. `ConversationChatHistoryProvider` stamps
   `SenderUserKey` from the acting user on user messages it persists. AG-UI snapshots carry the
   sender's `name`, set on the snapshot only so it never reaches the model.
   Acceptance: unit tests that a member's run stores their key and a snapshot carries the name.

@@ -169,3 +169,7 @@
 - **22-12-2026** Make owner stays instant, with no accept step: the new owner is already a collaborator (user)
 - **22-12-2026** Sharing a project warns that existing chats become visible (R22) (user)
 - **22-12-2026** Open, for later: whether a shared project can hold private chats. Not in this build; every chat in a shared project is visible to its members until decided (user)
+- **22-12-2026** The sender's name is never set on ChatMessage.AuthorName, so it can't reach the model or provider; it is set only on the AG-UI snapshot, and client-sent names are cleared there (feature-build, task 6, agent)
+- **22-12-2026** A resent message keeps a stored sender only when its id, text and attachments all match; any difference counts as the caller's message (feature-build, task 6, agent)
+- **22-12-2026** An exact replay of someone else's earlier message is stored again under the original sender, because the repeated-turn repair needs the repeated row (feature-build, task 6, agent)
+- **22-12-2026** Saving a user message with no sender throws rather than guessing; a resent old message with no sender counts as the chat owner's (feature-build, task 6, agent)

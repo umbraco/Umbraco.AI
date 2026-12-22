@@ -52,7 +52,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: unit tests for each path, including the transfer backfill.
   depends-on: T3
 
-- [ ] **T5** - story: S7 (1, 2, 4), S8 (2). Project shares: `IAIProjectShareRepository` (EF),
+- [x] **T5** - story: S7 (1, 2, 4), S8 (2). Project shares: `IAIProjectShareRepository` (EF),
   `IAIProjectShareService` (share Live or Collaborative, list, revoke, leave, stop, transfer),
   `AIProjectShareCreatedNotification`. Access service reads project shares.
   Acceptance: unit tests mirroring T4 for projects; Snapshot rejected.

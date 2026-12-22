@@ -173,3 +173,4 @@
 - **22-12-2026** A resent message keeps a stored sender only when its id, text and attachments all match; any difference counts as the caller's message (feature-build, task 6, agent)
 - **22-12-2026** An exact replay of someone else's earlier message is stored again under the original sender, because the repeated-turn repair needs the repeated row (feature-build, task 6, agent)
 - **22-12-2026** Saving a user message with no sender throws rather than guessing; a resent old message with no sender counts as the chat owner's (feature-build, task 6, agent)
+- **22-12-2026** The messages endpoint returns the AG-UI message id as its own field, beside the server id, and tabs match on it; corrects the architecture, which took them to be the same (feature-build, agent)

@@ -60,9 +60,10 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   what they hold, so the hub's copy rebuilds itself. Rejected: a queue table and endpoints (more
   to store, migrate and expire, for messages that aren't messages yet), and the server running a
   queued message itself (frontend tools and approvals live in the sender's browser).
-- **The database is the one copy of the message list; tabs reconcile to it.** Messages keep
-  the AG-UI message id the sender's tab gave them (`AIMessage.Id`), so a streamed copy and a
-  fetched copy match by id. Every hub `aguiEvent` carries its `runId` and a per-run `seq`. A tab
+- **The database is the one copy of the message list; tabs reconcile to it.** Each
+  saved message keeps the AG-UI message id the sender's tab gave it, in `ContentJson` (`AIMessage.Id`
+  is a separate server id). The messages endpoint returns it, so a streamed copy and a fetched copy
+  match by it. Every hub `aguiEvent` carries its `runId` and a per-run `seq`. A tab
   that misses a `seq`, reconnects, or gets `runFinished` refetches the messages and replaces its
   streamed copy, by id. `Watch` returns the active run and the queue, so a tab that opens a chat
   starts from the same state as everyone else. A tab that opens a chat mid-reply shows

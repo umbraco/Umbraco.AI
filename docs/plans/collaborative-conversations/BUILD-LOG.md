@@ -49,6 +49,8 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   `catch (AIAttachmentForbiddenException)` with `AttachmentForbidden(ex)`, before the catch that
   answers 404. `IAIConversationService` and `IAIProjectService` docs don't mention the new refusal,
   and `AIVettedAttachments` still says "a non-owner".
+- **From T25, for T8:** a context holding a deleted page or file may be refused for someone with
+  limited start nodes. Test it, and make the check ignore items that no longer exist for anyone.
 - **From T25, for T20:** the refusal message doesn't name the refused item. The client's `#write`
   (`conversation-workspace.context.ts`) updates the screen first and doesn't roll back, so after a
   403 every later save resends the item and fails too: roll back as well as showing the message.
@@ -65,9 +67,8 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   rewritten, so members can't learn sender names from it in general.
 - **From T6, for T8:** reuse `AIUserNames.ResolveAsync` (one batched lookup, "Unknown user") and
   fold the two older copies of that text into it. A user row with no sender means the owner.
-- **From T6, for T8 and T16:** `AIMessage.Id` is a server Guid, not the AG-UI message id that
-  ARCHITECTURE says it is; the AG-UI id lives only in `ContentJson`. Settle this before live
-  messages are matched with fetched ones.
+- **From T6, for T8 and T16 (decided):** `AIMessage.Id` is a server Guid, not the AG-UI message id. The
+  messages response adds the AG-UI id from `ContentJson` as its own field, and tabs match on that.
 - **From T6, for T7 and T10:** `AIResentTurnMerger` anchors only on the last user message, so if
   another member posts between someone's frontend tool call and its result, the model can get the
   call twice. The resume path still doesn't drop client-resent messages before the model.

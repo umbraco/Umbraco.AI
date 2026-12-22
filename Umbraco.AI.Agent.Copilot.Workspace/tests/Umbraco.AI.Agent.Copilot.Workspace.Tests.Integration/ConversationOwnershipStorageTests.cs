@@ -389,7 +389,7 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
         await _shares.LeaveAsync(_chat, _member);
         var applied = false;
 
-        (await _conversations.UpdateAttachmentsAsync(_chat, _member, _ => applied = true)).ShouldBeNull();
+        (await _conversations.UpdateAttachmentsAsync(_chat, _member, (_, _) => applied = true)).ShouldBeNull();
 
         applied.ShouldBeFalse();
     }
@@ -401,7 +401,7 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
         await AddProjectShareAsync(project, _owner, Mode.Collaborative);
         _chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner, ProjectId = project.Id })).Id;
 
-        (await _conversations.UpdateAttachmentsAsync(_chat, _member, _ => { })).ShouldNotBeNull();
+        (await _conversations.UpdateAttachmentsAsync(_chat, _member, (_, _) => { })).ShouldNotBeNull();
     }
 
     [Test]

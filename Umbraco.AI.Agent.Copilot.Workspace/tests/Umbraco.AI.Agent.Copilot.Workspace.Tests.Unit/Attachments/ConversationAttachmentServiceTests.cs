@@ -139,22 +139,25 @@ public class ConversationAttachmentServiceTests
             () => _fixture.ConversationService.UpdateConversationAsync(Update(Guid.NewGuid())));
     }
 
-    [Fact]
-    public async Task Update_KeepingAProjectTheOwnerLostAccessTo_IsSaved()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task Update_ByAStarterNoLongerInTheChatsProject_IsRefused(bool keepProject)
     {
         _fixture.Acting = _fixture.Owner;
         _fixture.StoredProjectId = Guid.NewGuid();
 
-        await _fixture.ConversationService.UpdateConversationAsync(Update(_fixture.StoredProjectId));
+        await Should.ThrowAsync<InvalidOperationException>(() => _fixture.ConversationService.UpdateConversationAsync(
+            Update(keepProject ? _fixture.StoredProjectId : null)));
 
-        _fixture.Saved!.ProjectId.ShouldBe(_fixture.StoredProjectId);
+        _fixture.Saved.ShouldBeNull();
     }
 
     [Fact]
     public async Task Update_ClearingTheProject_IsSaved()
     {
         _fixture.Acting = _fixture.Owner;
-        _fixture.StoredProjectId = Guid.NewGuid();
+        _fixture.StoredProjectId = _fixture.ProjectId;
 
         await _fixture.ConversationService.UpdateConversationAsync(Update(projectId: null));
 
@@ -170,18 +173,6 @@ public class ConversationAttachmentServiceTests
             _fixture.ConversationId, [_fixture.OwnersContext], [resource]);
 
         result.Resources.Single().AddedByUserKey.ShouldBe(_fixture.Member);
-    }
-
-    [Fact]
-    public async Task Owner_UpdateOvertakenByAChangeOfOwner_IsRefused()
-    {
-        _fixture.Acting = _fixture.Owner;
-        _fixture.StoredOwnerAtWrite = _fixture.Member;
-
-        await Should.ThrowAsync<InvalidOperationException>(
-            () => _fixture.ConversationService.UpdateConversationAsync(Update(projectId: null)));
-
-        _fixture.Saved.ShouldBeNull();
     }
 
     private AIConversation Update(Guid? projectId) => new()

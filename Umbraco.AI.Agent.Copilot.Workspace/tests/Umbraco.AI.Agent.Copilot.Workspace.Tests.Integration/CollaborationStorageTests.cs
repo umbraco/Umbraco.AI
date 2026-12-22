@@ -145,7 +145,7 @@ internal sealed class CollaborationStorageTests : UmbracoIntegrationTest
             UserKey = owner,
             ContextIds = [contextId],
             Resources = [new AIAttachedResource { Id = resource.Id, ResourceTypeId = "text" }],
-        }, _ => { });
+        }, owner, _ => { });
 
         AIConversation read = (await _conversations.GetByIdAsync(created.Id))!;
         read.ContextAddedBy.ShouldContainKeyAndValue(contextId, member);
@@ -199,7 +199,7 @@ internal sealed class CollaborationStorageTests : UmbracoIntegrationTest
         }
 
         created.Title = "Renamed";
-        await _conversations.UpdateAsync(created, _ => { });
+        await _conversations.UpdateAsync(created, created.UserKey, _ => { });
 
         await using var read = CreateDbContext();
         AIConversationEntity after = await read.Conversations.AsNoTracking().SingleAsync(c => c.Id == created.Id);

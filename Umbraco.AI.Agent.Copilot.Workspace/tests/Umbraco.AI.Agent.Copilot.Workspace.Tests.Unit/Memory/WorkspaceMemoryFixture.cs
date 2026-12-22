@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 
 using Moq;
 
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Core;
@@ -24,6 +25,7 @@ internal sealed class WorkspaceMemoryFixture
     public Mock<IAIConversationService> Conversations { get; } = new();
     public Mock<IAIConversationShareService> Shares { get; } = new();
     public Mock<IUserService> Users { get; } = new();
+    public Mock<IAIConversationAccessService> Access { get; } = new();
 
     /// <summary>
     /// Registers the mocks with the lifetimes the real services have: the conversation services scoped,
@@ -35,6 +37,7 @@ internal sealed class WorkspaceMemoryFixture
         services.AddScoped(_ => Projects.Object);
         services.AddScoped(_ => Conversations.Object);
         services.AddScoped(_ => Shares.Object);
+        services.AddScoped(_ => Access.Object);
         services.AddSingleton(Users.Object);
     }
 
@@ -70,8 +73,17 @@ internal sealed class WorkspaceMemoryFixture
     {
         Conversations.Setup(s => s.GetConversationAsync(conversationId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(ownerKey == actingUserKey ? new AIConversation { Id = conversationId, UserKey = ownerKey } : null);
+        WithOwnerControls(conversationId, ownerKey);
         Shares.Setup(s => s.ConversationHasEverBeenSharedAsync(conversationId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(everShared);
+        return this;
+    }
+
+    /// <summary>The user has the owner's controls on the chat, whether or not they started it.</summary>
+    public WorkspaceMemoryFixture WithOwnerControls(Guid conversationId, Guid userKey)
+    {
+        Access.Setup(a => a.GetConversationAccessAsync(conversationId, userKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIConversationAccessLevel.Owner);
         return this;
     }
 

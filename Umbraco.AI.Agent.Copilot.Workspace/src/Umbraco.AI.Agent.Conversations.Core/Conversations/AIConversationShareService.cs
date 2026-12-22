@@ -77,9 +77,9 @@ internal sealed class AIConversationShareService : IAIConversationShareService
 
     public async Task StopSharingConversationAsync(Guid conversationId, CancellationToken cancellationToken = default)
     {
-        var conversation = await GetOwnedConversationOrThrowAsync(conversationId, cancellationToken);
+        await GetOwnedConversationOrThrowAsync(conversationId, cancellationToken);
 
-        var removed = await _shareRepository.RevokeAllAsync(conversationId, conversation.UserKey, cancellationToken)
+        var removed = await _shareRepository.RevokeAllAsync(conversationId, GetRequiredActingUserKey(), cancellationToken)
             ?? throw NotFound(conversationId);
 
         if (removed.Count > 0)
@@ -94,7 +94,10 @@ internal sealed class AIConversationShareService : IAIConversationShareService
         bool leave,
         CancellationToken cancellationToken = default)
     {
-        var oldOwnerKey = (await GetOwnedConversationOrThrowAsync(conversationId, cancellationToken)).UserKey;
+        await GetOwnedConversationOrThrowAsync(conversationId, cancellationToken);
+
+        // The storage refuses anyone but the starter, so a stand-in can't hand the chat over.
+        var oldOwnerKey = GetRequiredActingUserKey();
 
         switch (await _shareRepository.TransferOwnerAsync(
                     conversationId, oldOwnerKey, newOwnerUserKey, leave, cancellationToken))
@@ -124,7 +127,8 @@ internal sealed class AIConversationShareService : IAIConversationShareService
         var conversation = await GetOwnedConversationOrThrowAsync(conversationId, cancellationToken);
         var sharedByUserKey = GetRequiredActingUserKey();
 
-        if (recipientUserKeys.Any(recipientUserKey => recipientUserKey == sharedByUserKey))
+        // The starter is excluded too, for the project's owner sharing on their behalf.
+        if (recipientUserKeys.Any(key => key == sharedByUserKey || key == conversation.UserKey))
         {
             throw new InvalidOperationException("Cannot share a conversation with its own owner.");
         }
@@ -159,7 +163,7 @@ internal sealed class AIConversationShareService : IAIConversationShareService
                 CutoffMessageId = cutoffMessageId,
             };
 
-            // Null when the conversation was handed over since the ownership check above.
+            // Null when the acting user lost the owner's controls since the check above.
             var (saved, wasCreated) = await _shareRepository.SaveAsync(share, cancellationToken)
                 ?? throw NotFound(conversationId);
 

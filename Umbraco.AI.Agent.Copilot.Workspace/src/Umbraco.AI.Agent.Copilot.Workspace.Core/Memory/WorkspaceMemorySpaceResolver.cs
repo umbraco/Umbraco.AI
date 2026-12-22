@@ -1,5 +1,6 @@
 using Microsoft.Extensions.DependencyInjection;
 
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Core.Memory;
@@ -15,10 +16,11 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
 /// </summary>
 /// <remarks>
 /// Access starts with the Copilot Workspace section: a user without it gets nothing. A project's memory
-/// belongs to the project owner alone. A shared chat's memory is read and changed by the chat owner;
+/// belongs to the project owner alone. A shared chat's memory is read and changed by whoever has the chat
+/// owner's controls (see <see cref="IAIConversationAccessService"/>);
 /// a recipient with an active Live share may read it, and a Snapshot or revoked share reads nothing.
-/// The project and conversation services look up the signed-in user, which is the
-/// <c>userKey</c> the memory API passes; the Live-share check is keyed on <c>userKey</c> itself.
+/// The project service looks up the signed-in user, which is the <c>userKey</c> the memory API passes; the
+/// chat owner and Live-share checks are keyed on <c>userKey</c> itself.
 /// The memory resolver collection is a singleton while those services are scoped, so each call
 /// resolves them from a fresh scope instead of holding them.
 /// </remarks>
@@ -107,9 +109,9 @@ internal sealed class WorkspaceMemorySpaceResolver : IAIMemorySpaceResolver
     private async Task<bool> OwnsConversationAsync(Guid conversationId, Guid userKey, CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
-        var conversationService = scope.ServiceProvider.GetRequiredService<IAIConversationService>();
-        return await conversationService.GetConversationAsync(conversationId, cancellationToken) is { } conversation
-               && conversation.UserKey == userKey;
+        var accessService = scope.ServiceProvider.GetRequiredService<IAIConversationAccessService>();
+        return await accessService.GetConversationAccessAsync(conversationId, userKey, cancellationToken)
+               >= AIConversationAccessLevel.Owner;
     }
 
     private async Task<bool> ConversationHasEverBeenSharedAsync(Guid conversationId, CancellationToken cancellationToken)

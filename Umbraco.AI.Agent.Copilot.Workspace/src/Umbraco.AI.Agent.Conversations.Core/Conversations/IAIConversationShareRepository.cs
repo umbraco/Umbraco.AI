@@ -9,7 +9,8 @@ namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 /// </summary>
 /// <remarks>
 /// Every write that changes who can take part in a conversation writes the conversation row first, in the
-/// same transaction, and checks the owner there. So shares, leaving, stopping and handing over run one at a
+/// same transaction, and checks there that the user has the owner's controls (the starter, or the project's
+/// owner standing in for them), so "owns" below means that. So shares, leaving, stopping and handing over run one at a
 /// time per conversation, and can't act on an owner that has since changed.
 /// </remarks>
 internal interface IAIConversationShareRepository
@@ -28,7 +29,7 @@ internal interface IAIConversationShareRepository
     /// caller uses <c>WasCreated</c> to decide whether to send the share-notification email (never
     /// sent on an update).
     /// Returns <c>null</c>, writing nothing, when <see cref="AIConversationShare.SharedByUserKey"/> doesn't
-    /// own the conversation or the recipient does.
+    /// own the conversation, or the recipient is that user or the conversation's starter.
     /// </summary>
     Task<(AIConversationShare Share, bool WasCreated)?> SaveAsync(
         AIConversationShare share,
@@ -76,7 +77,8 @@ internal interface IAIConversationShareRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Hands a conversation to a collaborator, in one transaction: changes its owner, revokes the new owner's
+    /// Hands a conversation from its starter to a collaborator (a collaborator on its project, when it is in
+    /// one), in one transaction: changes its owner, revokes the new owner's
     /// share, gives the old owner a Collaborative share (unless <paramref name="leave"/>, or they collaborate
     /// through the project) or revokes theirs, and records the old owner as the sender of every user message
     /// and the contributor of every attachment that has none.

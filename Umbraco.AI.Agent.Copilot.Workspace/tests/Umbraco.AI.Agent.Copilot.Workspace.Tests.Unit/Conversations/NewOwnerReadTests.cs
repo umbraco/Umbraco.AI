@@ -1,3 +1,5 @@
+using Moq;
+
 using Shouldly;
 
 using Xunit;
@@ -8,6 +10,20 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
 // become its owner, so a new owner is not shown a redacted history.
 public class NewOwnerReadTests
 {
+    [Fact]
+    public async Task ReadingMessagesAsksOnceWhoHasTheOwnersControls()
+    {
+        var fixture = new MemberAccessFixture().InProject();
+        fixture.SignIn(fixture.OwnerKey);
+
+        await fixture.Service.GetMessagesPagedAsync(fixture.ConversationId, 0, 10);
+
+        fixture.Conversations.Verify(
+            r => r.IsProjectConversationOwnerAsync(
+                fixture.ProjectId, fixture.OwnerKey, fixture.OwnerKey, It.IsAny<CancellationToken>()),
+            Times.Once);
+    }
+
     [Fact]
     public async Task ANewOwnerReadsAHeldMemoryFromBeforeTheHandOver()
     {

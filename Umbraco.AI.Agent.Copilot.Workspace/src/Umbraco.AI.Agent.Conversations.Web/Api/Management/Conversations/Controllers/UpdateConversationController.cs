@@ -32,8 +32,8 @@ public class UpdateConversationController : ConversationControllerBase
     /// <param name="model">The update request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
-    /// 204 No Content, 400 if the save was cancelled, 403 if something can't be attached, or 404 if not found
-    /// for the current user.
+    /// 204 No Content, 400 if the save was cancelled, 403 if something can't be attached or the current user
+    /// can't move the conversation out of its project, or 404 if not found for the current user.
     /// </returns>
     [HttpPut("{id:guid}")]
     [MapToApiVersion("1.0")]
@@ -64,6 +64,10 @@ public class UpdateConversationController : ConversationControllerBase
         catch (AIAttachmentForbiddenException ex)
         {
             return AttachmentForbidden(ex);
+        }
+        catch (AIConversationMoveForbiddenException)
+        {
+            return ConversationMoveForbidden();
         }
         catch (InvalidOperationException)
         {

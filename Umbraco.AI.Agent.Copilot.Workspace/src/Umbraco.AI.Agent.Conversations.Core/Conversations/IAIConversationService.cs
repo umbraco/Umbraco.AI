@@ -3,13 +3,15 @@ namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 /// <summary>
 /// Service for conversation and message operations. All operations are scoped to the acting backoffice
 /// user (resolved from the ambient backoffice security context). Writes are rejected for conversations
-/// the caller does not own. Message reads and <see cref="GetConversationForMemberAsync"/> also allow a
+/// the caller does not own. "Own" means having the owner's controls: the starter of a conversation, unless it
+/// is in a project they no longer collaborate on, in which case that project's owner, who can't hand it over
+/// or move it out of the project. Message reads and <see cref="GetConversationForMemberAsync"/> also allow a
 /// collaborator, and the list includes the chats of projects the caller takes part in. This is the
 /// server-side access boundary behind the section-access authorization (F-SEC / B7).
 /// </summary>
 public interface IAIConversationService
 {
-    /// <summary>Gets one of the acting user's conversations by id, or null if missing or not owned.</summary>
+    /// <summary>Gets a conversation the acting user owns by id, or null if missing or not owned.</summary>
     Task<AIConversation?> GetConversationAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
@@ -39,7 +41,8 @@ public interface IAIConversationService
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns true if the acting user has any conversation (archived included) in the given project.
+    /// Returns true if the acting user started any conversation (archived included) in the given project and
+    /// still collaborates on it.
     /// Used to block deletion of a project that still owns conversations.
     /// </summary>
     Task<bool> ConversationsExistInProjectAsync(Guid projectId, CancellationToken cancellationToken = default);
@@ -52,8 +55,8 @@ public interface IAIConversationService
 
     /// <summary>
     /// Updates one of the acting user's conversations (title, pin, archive, project, profile, agent,
-    /// attachments). Moving it to another project needs collaborator access to that project; keeping or
-    /// clearing the project doesn't.
+    /// attachments). Moving it to another project needs collaborator access to that project. Only its starter
+    /// can change its project.
     /// </summary>
     Task UpdateConversationAsync(AIConversation conversation, CancellationToken cancellationToken = default);
 

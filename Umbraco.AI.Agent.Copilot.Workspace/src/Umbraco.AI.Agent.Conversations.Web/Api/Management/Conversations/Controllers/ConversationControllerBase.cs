@@ -39,6 +39,17 @@ public abstract class ConversationControllerBase : ConversationsManagementContro
         });
 
     /// <summary>
+    /// Returns a 403 Forbidden response for a change of project by someone who didn't start the conversation.
+    /// </summary>
+    private protected IActionResult ConversationMoveForbidden() => StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
+    {
+        Type = "Error",
+        Title = "Conversation can't be moved",
+        Detail = "Only the person who started a conversation can move it out of its project.",
+        Status = StatusCodes.Status403Forbidden,
+    });
+
+    /// <summary>
     /// Returns a 400 Bad Request response for a save naming a project the user can't use. The same answer
     /// covers a project that doesn't exist.
     /// </summary>

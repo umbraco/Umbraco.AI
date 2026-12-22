@@ -71,9 +71,13 @@ internal sealed class MemberAccessFixture
         return this;
     }
 
+    // The starter still collaborates on the project, so they keep the owner's controls.
     public MemberAccessFixture InProject()
     {
         Conversation.ProjectId = ProjectId;
+        Conversations.Setup(r => r.IsProjectConversationOwnerAsync(
+                ProjectId, OwnerKey, OwnerKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         return this;
     }
 

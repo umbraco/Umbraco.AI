@@ -9,9 +9,11 @@ public interface IAIConversationAccessService
 {
     /// <summary>
     /// Gets a user's access to a conversation: the highest of ownership, the conversation's own active
-    /// share and, when it is in a project, access through that project. A project's owner is a
-    /// <see cref="AIConversationAccessLevel.Collaborator"/> on the conversations in it that others own.
-    /// A missing conversation gives <see cref="AIConversationAccessLevel.None"/>.
+    /// share and, when it is in a project, access through that project. The starter of a conversation in a
+    /// project is its owner only while they own the project or are a collaborator on it. While they are, the
+    /// project's owner is a <see cref="AIConversationAccessLevel.Collaborator"/> on it; while they aren't, the
+    /// project's owner is its <see cref="AIConversationAccessLevel.Owner"/>. A missing conversation gives
+    /// <see cref="AIConversationAccessLevel.None"/>.
     /// </summary>
     Task<AIConversationAccessLevel> GetConversationAccessAsync(
         Guid conversationId,

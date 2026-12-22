@@ -145,7 +145,8 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
   tabs get `accessRemoved`, and later calls return **404**. Their messages and attachments stay.
 - **R12** The owner can't leave without handing over to an active Collaborative member; they
   then stay as a member or leave too. With no collaborators, the owner can only delete. Stop
-  sharing is a separate owner action: it removes everyone and the owner stays.
+  sharing is a separate owner action: it removes everyone and the owner stays. For a chat in a
+  project, the new owner must be a Collaborator on the project.
 - **R13** A chat started in a Collaborative project appears for every project member as soon as
   its first message is saved (`projectChanged: conversationAdded`, with the chat's summary), with
   no reload. Its owner is whoever started it. Project members can't leave one of its chats, only

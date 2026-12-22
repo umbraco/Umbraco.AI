@@ -1,5 +1,6 @@
 using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Attachments;
+using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
@@ -52,26 +53,14 @@ internal sealed class AIConversationService : IAIConversationService
         }
 
         var conversation = await _repository.GetByIdAsync(id, cancellationToken);
-        return conversation is not null && conversation.UserKey == userKey.Value ? conversation : null;
+        return conversation is not null
+               && await _repository.IsOwnerAsync(conversation, userKey.Value, cancellationToken)
+            ? conversation
+            : null;
     }
 
     public async Task<AIConversation?> GetConversationForMemberAsync(Guid id, CancellationToken cancellationToken = default)
-    {
-        var userKey = GetActingUserKeyOrNull();
-        if (userKey is null)
-        {
-            return null;
-        }
-
-        var conversation = await _repository.GetByIdAsync(id, cancellationToken);
-        if (conversation is null || conversation.UserKey == userKey.Value)
-        {
-            return conversation;
-        }
-
-        var access = await _accessService.GetConversationAccessAsync(id, userKey.Value, cancellationToken);
-        return access >= AIConversationAccessLevel.Collaborator ? conversation : null;
-    }
+        => (await FindForMemberAsync(id, cancellationToken)).Conversation;
 
     public async Task<(IReadOnlyList<AIConversation> Items, int Total)> GetConversationsPagedAsync(
         int skip,
@@ -134,7 +123,9 @@ internal sealed class AIConversationService : IAIConversationService
     {
         var existing = await GetOwnedOrThrowAsync(conversation.Id, cancellationToken);
 
-        // Preserve immutable ownership; the caller cannot reassign a conversation to another user.
+        // Preserve immutable ownership; the caller cannot reassign a conversation to another user. The
+        // acting user may be the project's owner standing in, so changes are recorded as theirs, not the starter's.
+        var userKey = GetRequiredActingUserKey();
         conversation.UserKey = existing.UserKey;
 
         var messages = new EventMessages();
@@ -147,26 +138,19 @@ internal sealed class AIConversationService : IAIConversationService
 
         if (conversation.ProjectId != existing.ProjectId)
         {
-            await EnsureProjectUsableAsync(conversation.ProjectId, existing.UserKey, cancellationToken);
+            await EnsureProjectUsableAsync(conversation.ProjectId, userKey, cancellationToken);
         }
 
         // Outside the write: the check reads content, media and contexts.
         var vettedAttachments = await _attachmentGuard.VetAsync(
             AttachmentsOf(existing), AttachmentsOf(conversation), cancellationToken);
 
+        // The write re-checks the owner's controls, so the acting user is the owner here.
         await _repository.UpdateAsync(
             conversation,
-            stored =>
-            {
-                // Ownership can have moved since the check above; this is the owner at the time of the write.
-                if (stored.UserKey != existing.UserKey)
-                {
-                    throw new InvalidOperationException($"Conversation '{conversation.Id}' was not found for the acting user.");
-                }
-
-                Apply(conversation, AIAttachmentReconciler.Reconcile(
-                    AttachmentsOf(stored), AttachmentsOf(conversation), existing.UserKey, stored.UserKey, vettedAttachments));
-            },
+            userKey,
+            stored => Apply(conversation, AIAttachmentReconciler.Reconcile(
+                AttachmentsOf(stored), AttachmentsOf(conversation), userKey, userKey, vettedAttachments)),
             cancellationToken);
 
         var savedNotification = new AIConversationSavedNotification(conversation, messages).WithStateFrom(savingNotification);
@@ -201,8 +185,9 @@ internal sealed class AIConversationService : IAIConversationService
         var updated = await _repository.UpdateAttachmentsAsync(
                 id,
                 userKey,
-                stored => Apply(stored, AIAttachmentReconciler.Reconcile(
-                    AttachmentsOf(stored), requested, userKey, stored.UserKey, vetted)),
+                // Guid.Empty is nobody, so a collaborator is held to a collaborator's limits.
+                (stored, isOwner) => Apply(stored, AIAttachmentReconciler.Reconcile(
+                    AttachmentsOf(stored), requested, userKey, isOwner ? userKey : Guid.Empty, vetted)),
                 cancellationToken)
             ?? throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
 
@@ -224,8 +209,9 @@ internal sealed class AIConversationService : IAIConversationService
             throw new InvalidOperationException($"Conversation delete cancelled: {DescribeMessages(messages)}");
         }
 
-        // False when the chat was handed over since the check above: its files now belong to the new owner.
-        if (!await _repository.DeleteAsync(id, conversation.UserKey, cancellationToken))
+        // False when the acting user lost the owner's controls since the check above, e.g. the chat was handed
+        // over: its files now belong to the new owner.
+        if (!await _repository.DeleteAsync(id, GetRequiredActingUserKey(), cancellationToken))
         {
             throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
         }
@@ -246,16 +232,22 @@ internal sealed class AIConversationService : IAIConversationService
         int take,
         CancellationToken cancellationToken = default)
     {
-        var conversation = await GetForMemberOrThrowAsync(conversationId, cancellationToken);
+        var (conversation, isOwner) = await FindForMemberAsync(conversationId, cancellationToken);
+        if (conversation is null)
+        {
+            throw NotFound(conversationId);
+        }
+
         var userKey = GetRequiredActingUserKey();
-        var isOwner = conversation.UserKey == userKey;
+        // The project's owner standing in for the starter reads like any member: their own memory rights apply.
+        var isOwnRead = isOwner && conversation.UserKey == userKey;
 
         // A repeat can span pages, so the repair reads the whole chat (it writes nothing when there is no repeat)
         // and the page is cut from those rows, so a display read is one load. Only the owner's read saves it.
-        var history = await _repeatedTurnRepairer.RepairRepeatedTurnsAsync(conversationId, cancellationToken, persist: isOwner);
+        var history = await _repeatedTurnRepairer.RepairRepeatedTurnsAsync(conversationId, cancellationToken, persist: isOwnRead);
 
         // Redacted before paging: a remember call and its result can fall on different pages.
-        var rows = isOwner
+        var rows = isOwnRead
             ? history.Rows
             : await _heldMemoryRedactor.RedactAsync(history.Rows, userKey, cancellationToken);
         return (rows.Skip(skip).Take(take).ToList(), rows.Count);
@@ -285,7 +277,8 @@ internal sealed class AIConversationService : IAIConversationService
             throw new AIConversationSaveCancelledException(DescribeMessages(messages));
         }
 
-        var deleted = await _repository.DeleteMessagesAfterLastUserMessageAsync(conversationId, cancellationToken);
+        var deleted = await _repository.DeleteMessagesAfterLastUserMessageAsync(
+            conversationId, GetRequiredActingUserKey(), cancellationToken);
 
         var savedNotification = new AIConversationSavedNotification(conversation, messages).WithStateFrom(savingNotification);
         await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
@@ -304,8 +297,36 @@ internal sealed class AIConversationService : IAIConversationService
 
     // Reads only: a write goes through GetOwnedOrThrowAsync.
     private async Task<AIConversation> GetForMemberOrThrowAsync(Guid id, CancellationToken cancellationToken)
-        => await GetConversationForMemberAsync(id, cancellationToken)
-            ?? throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
+        => await GetConversationForMemberAsync(id, cancellationToken) ?? throw NotFound(id);
+
+    // The conversation when the acting user owns or takes part in it, and whether they have the owner's controls.
+    private async Task<(AIConversation? Conversation, bool IsOwner)> FindForMemberAsync(
+        Guid id,
+        CancellationToken cancellationToken)
+    {
+        var userKey = GetActingUserKeyOrNull();
+        if (userKey is null)
+        {
+            return default;
+        }
+
+        var conversation = await _repository.GetByIdAsync(id, cancellationToken);
+        if (conversation is null)
+        {
+            return default;
+        }
+
+        if (await _repository.IsOwnerAsync(conversation, userKey.Value, cancellationToken))
+        {
+            return (conversation, true);
+        }
+
+        var access = await _accessService.GetConversationAccessAsync(id, userKey.Value, cancellationToken);
+        return access >= AIConversationAccessLevel.Collaborator ? (conversation, false) : default;
+    }
+
+    private static InvalidOperationException NotFound(Guid id)
+        => new($"Conversation '{id}' was not found for the acting user.");
 
     private async Task EnsureProjectUsableAsync(Guid? projectId, Guid userKey, CancellationToken cancellationToken)
     {

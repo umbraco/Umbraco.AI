@@ -81,14 +81,14 @@ internal sealed class SqlServerAttachmentLockTests
             {
                 case Save.ConversationUpdate:
                     var conversation = new AIConversation { Id = id, UserKey = owner };
-                    await conversations.UpdateAsync(conversation, stored =>
+                    await conversations.UpdateAsync(conversation, owner, stored =>
                     {
                         conversation.ContextIds = [.. stored.ContextIds, contextId];
                         afterRead();
                     });
                     break;
                 case Save.ConversationAttachments:
-                    await conversations.UpdateAttachmentsAsync(id, owner, stored =>
+                    await conversations.UpdateAttachmentsAsync(id, owner, (stored, _) =>
                     {
                         stored.ContextIds = [.. stored.ContextIds, contextId];
                         afterRead();

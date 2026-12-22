@@ -1,5 +1,6 @@
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
+using Umbraco.AI.Agent.Conversations.Extensions;
 
 namespace Umbraco.AI.Agent.Conversations.Core.Access;
 
@@ -37,7 +38,8 @@ internal sealed class AIConversationAccessService : IAIConversationAccessService
             return AIConversationAccessLevel.None;
         }
 
-        if (conversation.UserKey == userKey)
+        // The starter, or the project's owner standing in for them.
+        if (await _conversationRepository.IsOwnerAsync(conversation, userKey, cancellationToken))
         {
             return AIConversationAccessLevel.Owner;
         }
@@ -59,7 +61,7 @@ internal sealed class AIConversationAccessService : IAIConversationAccessService
 
         var projectLevel = await GetProjectAccessAsync(projectId, userKey, cancellationToken);
 
-        // Owning the project doesn't make someone the owner of a chat another member started in it.
+        // Owning the project doesn't make someone the owner of a chat a collaborator started in it.
         if (projectLevel == AIConversationAccessLevel.Owner)
         {
             projectLevel = AIConversationAccessLevel.Collaborator;

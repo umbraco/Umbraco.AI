@@ -224,23 +224,6 @@ internal sealed class ProjectOwnershipStorageTests : UmbracoIntegrationTest
         await Should.ThrowAsync<AIProjectUnavailableException>(() => NewChatAsync(_member));
     }
 
-    [Test]
-    public async Task ARemovedMemberLosesEveryChatButTheOnesTheyStarted()
-    {
-        await ShareAsync(_member, Mode.Collaborative);
-        Guid theirs = await NewChatAsync(_member);
-        Guid ownersChat = await NewChatAsync(_owner);
-        await _conversations.AddMessagesAsync(
-            ownersChat, [new AIMessage { Id = Guid.NewGuid(), Role = "user", ContentJson = "{}", SenderUserKey = _owner }]);
-
-        await _shares.RevokeAsync(_project, _owner, _member);
-
-        (await _access.GetConversationAccessAsync(ownersChat, _member)).ShouldBe(Level.None);
-        (await _access.GetProjectAccessAsync(_project, _member)).ShouldBe(Level.None);
-        (await ListAsync(_member)).ShouldBe([theirs]);
-        (await _access.GetConversationAccessAsync(theirs, _member)).ShouldBe(Level.Owner);
-    }
-
     // --- Writes that must hold at the time of the write ---
 
     [Test]
@@ -272,22 +255,9 @@ internal sealed class ProjectOwnershipStorageTests : UmbracoIntegrationTest
         Guid chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _member })).Id;
 
         await Should.ThrowAsync<AIProjectUnavailableException>(() => _conversations.UpdateAsync(
-            new AIConversation { Id = chat, UserKey = _member, ProjectId = _project }, _ => { }));
+            new AIConversation { Id = chat, UserKey = _member, ProjectId = _project }, _member, _ => { }));
 
         (await _conversations.GetByIdAsync(chat))!.ProjectId.ShouldBeNull();
-    }
-
-    [Test]
-    public async Task ARemovedMemberCanStillRenameAChatAlreadyInTheProject()
-    {
-        await ShareAsync(_member, Mode.Collaborative);
-        Guid chat = await NewChatAsync(_member);
-        await _shares.LeaveAsync(_project, _member);
-
-        await _conversations.UpdateAsync(
-            new AIConversation { Id = chat, UserKey = _member, ProjectId = _project, Title = "Renamed" }, _ => { });
-
-        (await _conversations.GetByIdAsync(chat))!.Title.ShouldBe("Renamed");
     }
 
     // --- Delete ---
@@ -373,7 +343,8 @@ internal sealed class ProjectOwnershipStorageTests : UmbracoIntegrationTest
         read.UserKey.ShouldBe(_owner);
         read.ContextAddedBy.ShouldBeEmpty();
         (await _conversations.GetMessagesAsync(chat.Id)).Single().SenderUserKey.ShouldBeNull();
-        (await _access.GetConversationAccessAsync(chat.Id, _member)).ShouldBe(Level.Collaborator);
+        // The old owner left, so the new project owner stands in for them.
+        (await _access.GetConversationAccessAsync(chat.Id, _member)).ShouldBe(Level.Owner);
     }
 
     [Test]

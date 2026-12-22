@@ -13,8 +13,19 @@ internal interface IAIConversationRepository
     Task<AIConversation?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets a paged list of the conversations a user takes part in, newest activity first: their own, and
-    /// those in projects they own or have an active Collaborative share on. Optionally filters by
+    /// Whether the user has the owner's controls on a conversation in a project: its starter while they own
+    /// the project or are an active collaborator on it, otherwise the project's owner. Ask through
+    /// <c>IsOwnerAsync</c>, which also covers a conversation outside a project.
+    /// </summary>
+    Task<bool> IsProjectConversationOwnerAsync(
+        Guid projectId,
+        Guid starterUserKey,
+        Guid userKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a paged list of the conversations a user takes part in, newest activity first: their own outside
+    /// a project, and every one in projects they own or have an active Collaborative share on. Optionally filters by
     /// project, a search term (matched against title AND message content), and archived state.
     /// </summary>
     Task<(IReadOnlyList<AIConversation> Items, int Total)> GetPagedAsync(
@@ -27,8 +38,8 @@ internal interface IAIConversationRepository
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns true if the user has any conversation (archived included) attached to the given project.
-    /// Used to block deletion of a project that still owns conversations.
+    /// Returns true if the user started any conversation (archived included) in the given project and still
+    /// collaborates on it. Used to block deletion of a project that still owns conversations.
     /// </summary>
     Task<bool> ExistsByProjectAsync(Guid userKey, Guid projectId, CancellationToken cancellationToken = default);
 
@@ -39,33 +50,38 @@ internal interface IAIConversationRepository
     Task<AIConversation> CreateAsync(AIConversation conversation, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Updates a conversation's metadata and attachments. <paramref name="reconcile"/> is given the stored
+    /// Updates a conversation's metadata and attachments for the user with the owner's controls on it, or
+    /// throws <see cref="InvalidOperationException"/> when <paramref name="actingUserKey"/> doesn't have them
+    /// at the time of the write, and <c>AIConversationMoveForbiddenException</c> when someone other than the
+    /// starter changes its project. <paramref name="reconcile"/> is given the stored
     /// conversation inside the write scope and may change <paramref name="conversation"/> or throw, so a
     /// rule about what is stored can't be overtaken by another write. Does nothing if it no longer exists.
     /// A move into a project is re-checked the same way as in <see cref="CreateAsync"/>.
     /// </summary>
     Task UpdateAsync(
         AIConversation conversation,
+        Guid actingUserKey,
         Action<AIConversation> reconcile,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Updates only a conversation's contexts and resources. <paramref name="apply"/> is given the stored
     /// conversation inside the write scope; only the context ids, their contributors and the resources it
-    /// leaves on it are saved. Returns it, or null, writing nothing, if it no longer exists or
-    /// <paramref name="actingUserKey"/> is by then neither its owner nor a collaborator.
+    /// leaves on it are saved, and it is told whether the user has the owner's controls. Returns it, or null,
+    /// writing nothing, if it no longer exists or <paramref name="actingUserKey"/> has by then neither those
+    /// controls nor collaborator access.
     /// </summary>
     Task<AIConversation?> UpdateAttachmentsAsync(
         Guid id,
         Guid actingUserKey,
-        Action<AIConversation> apply,
+        Action<AIConversation, bool> apply,
         CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Deletes a conversation (cascades to its messages). Returns false, deleting nothing, when it no longer
-    /// exists or <paramref name="ownerUserKey"/> doesn't own it.
+    /// exists or <paramref name="actingUserKey"/> doesn't have the owner's controls on it.
     /// </summary>
-    Task<bool> DeleteAsync(Guid id, Guid ownerUserKey, CancellationToken cancellationToken = default);
+    Task<bool> DeleteAsync(Guid id, Guid actingUserKey, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets the conversation's persisted MAF session-state blob (see <c>AIConversationEntity.SessionStateJson</c>),
@@ -129,8 +145,13 @@ internal interface IAIConversationRepository
     /// truncation: the cutoff is derived server-side because the client cannot address stored rows (its
     /// display projection drops tool/system messages, and messages created live in a run carry
     /// client-side ids that were never persisted). A conversation with no user message is left untouched.
+    /// Throws <see cref="InvalidOperationException"/> when the conversation is gone or
+    /// <paramref name="actingUserKey"/> doesn't have the owner's controls on it.
     /// </summary>
-    Task<int> DeleteMessagesAfterLastUserMessageAsync(Guid conversationId, CancellationToken cancellationToken = default);
+    Task<int> DeleteMessagesAfterLastUserMessageAsync(
+        Guid conversationId,
+        Guid actingUserKey,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Rewrites stored messages in one transaction: each message in <paramref name="updates"/> has its

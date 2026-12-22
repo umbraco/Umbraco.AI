@@ -201,8 +201,8 @@ internal sealed class ConversationRunLockTests : UmbracoIntegrationTest
         var conversation = (await _conversations.GetByIdAsync(_chat))!;
         conversation.Title = "Renamed";
 
-        await _conversations.UpdateAsync(conversation, _ => { });
-        await _conversations.UpdateAttachmentsAsync(_chat, _owner, _ => { });
+        await _conversations.UpdateAsync(conversation, _owner, _ => { });
+        await _conversations.UpdateAttachmentsAsync(_chat, _owner, (_, _) => { });
         await _conversations.AddMessagesAsync(_chat, [new AIMessage { Role = "assistant", ContentJson = "[]" }]);
         await _conversations.SetSessionStateJsonAsync(_chat, "{}");
 
@@ -216,7 +216,7 @@ internal sealed class ConversationRunLockTests : UmbracoIntegrationTest
         var readWhileRunning = (await _conversations.GetByIdAsync(_chat))!;
         await _lock.ReleaseAsync(_chat, run);
 
-        await _conversations.UpdateAsync(readWhileRunning, _ => { });
+        await _conversations.UpdateAsync(readWhileRunning, _owner, _ => { });
 
         (await RowAsync()).ShouldBe((null, null, null));
     }

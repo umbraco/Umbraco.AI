@@ -2,12 +2,13 @@ using Microsoft.EntityFrameworkCore;
 
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Persistence;
+using Umbraco.AI.Agent.Conversations.Persistence.Conversations;
 
 namespace Umbraco.AI.Agent.Conversations.Extensions;
 
 /// <summary>
-/// The row locks and the in-transaction membership check behind writes that depend on who owns or takes part
-/// in a conversation.
+/// Who owns or takes part in a conversation, and the row locks that keep the answer true until a write that
+/// depends on it commits.
 /// </summary>
 internal static class DbContextMembershipExtensions
 {
@@ -36,6 +37,70 @@ internal static class DbContextMembershipExtensions
         => db.Projects
             .Where(e => e.Id == projectId)
             .ExecuteUpdateAsync(s => s.SetProperty(e => e.Version, e => e.Version), cancellationToken);
+
+    /// <summary>
+    /// Whether the user has the owner's controls on a conversation. Its starter does, unless it is in a
+    /// project they neither own nor are an active collaborator on; then the project's owner has them. Read
+    /// inside the caller's transaction: lock the conversation first, and this locks its project.
+    /// </summary>
+    internal static async Task<bool> IsConversationOwnerAsync(
+        this UmbracoAIConversationsDbContext db,
+        Guid? projectId,
+        Guid starterUserKey,
+        Guid userKey,
+        CancellationToken cancellationToken)
+    {
+        if (projectId is not { } id)
+        {
+            return userKey == starterUserKey;
+        }
+
+        await db.LockProjectAsync(id, cancellationToken);
+        return await db.IsProjectConversationOwnerAsync(id, starterUserKey, userKey, cancellationToken);
+    }
+
+    /// <summary>
+    /// The rule behind <see cref="IsConversationOwnerAsync"/> for a conversation in a project, without the
+    /// lock: for reads. A write uses <see cref="IsConversationOwnerAsync"/>.
+    /// </summary>
+    internal static async Task<bool> IsProjectConversationOwnerAsync(
+        this UmbracoAIConversationsDbContext db,
+        Guid projectId,
+        Guid starterUserKey,
+        Guid userKey,
+        CancellationToken cancellationToken)
+        => userKey == starterUserKey
+            ? await db.HasProjectCollaboratorAsync(projectId, userKey, cancellationToken)
+            : await db.Projects.AnyAsync(p => p.Id == projectId && p.UserKey == userKey, cancellationToken)
+              && !await db.HasProjectCollaboratorAsync(projectId, starterUserKey, cancellationToken);
+
+    /// <summary>
+    /// The conversations in a user's own list: theirs outside a project, plus every conversation in the
+    /// projects they own or collaborate on. So one they started in a project they've left isn't listed.
+    /// Direct conversation shares and read-only project shares are listed under "shared with me" instead.
+    /// </summary>
+    internal static IQueryable<AIConversationEntity> ListedConversations(
+        this UmbracoAIConversationsDbContext db,
+        Guid userKey)
+    {
+        IQueryable<Guid?> projectIds = db.Projects
+            .Where(p => p.UserKey == userKey)
+            .Select(p => (Guid?)p.Id)
+            .Concat(db.ProjectShares
+                .Where(s => s.SharedWithUserKey == userKey &&
+                            s.DateRevoked == null &&
+                            s.ScopeMode == (int)AIConversationShareScopeMode.Collaborative)
+                .Select(s => (Guid?)s.ProjectId));
+
+        // Two sets of ids joined, not one OR: SQL Server can then seek an index for each instead of
+        // reading every conversation.
+        IQueryable<Guid> ids = db.Conversations
+            .Where(c => c.UserKey == userKey && c.ProjectId == null)
+            .Select(c => c.Id)
+            .Concat(db.Conversations.Where(c => projectIds.Contains(c.ProjectId)).Select(c => c.Id));
+
+        return db.Conversations.Where(c => ids.Contains(c.Id));
+    }
 
     /// <summary>
     /// Whether the user can take part in someone else's conversation: an active Collaborative share on it, or
@@ -72,13 +137,19 @@ internal static class DbContextMembershipExtensions
         CancellationToken cancellationToken)
     {
         await db.LockProjectAsync(projectId, cancellationToken);
-
-        return await db.Projects.AnyAsync(p => p.Id == projectId && p.UserKey == userKey, cancellationToken)
-               || await db.ProjectShares.AnyAsync(
-                   s => s.ProjectId == projectId &&
-                        s.SharedWithUserKey == userKey &&
-                        s.DateRevoked == null &&
-                        s.ScopeMode == (int)AIConversationShareScopeMode.Collaborative,
-                   cancellationToken);
+        return await db.HasProjectCollaboratorAsync(projectId, userKey, cancellationToken);
     }
+
+    private static async Task<bool> HasProjectCollaboratorAsync(
+        this UmbracoAIConversationsDbContext db,
+        Guid projectId,
+        Guid userKey,
+        CancellationToken cancellationToken)
+        => await db.Projects.AnyAsync(p => p.Id == projectId && p.UserKey == userKey, cancellationToken)
+           || await db.ProjectShares.AnyAsync(
+               s => s.ProjectId == projectId &&
+                    s.SharedWithUserKey == userKey &&
+                    s.DateRevoked == null &&
+                    s.ScopeMode == (int)AIConversationShareScopeMode.Collaborative,
+               cancellationToken);
 }

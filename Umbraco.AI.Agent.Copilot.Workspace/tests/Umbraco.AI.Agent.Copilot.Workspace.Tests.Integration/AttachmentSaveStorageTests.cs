@@ -86,7 +86,7 @@ internal sealed class AttachmentSaveStorageTests : UmbracoIntegrationTest
         AIConversation created = await _conversations.CreateAsync(new AIConversation { UserKey = _owner });
         var update = new AIConversation { Id = created.Id, UserKey = _owner };
 
-        await _conversations.UpdateAsync(update, _ =>
+        await _conversations.UpdateAsync(update, _owner, _ =>
         {
             update.ContextIds = [_context];
             update.ContextAddedBy = new Dictionary<Guid, Guid> { [_context] = _member };
@@ -111,7 +111,7 @@ internal sealed class AttachmentSaveStorageTests : UmbracoIntegrationTest
         Guid added = Guid.NewGuid();
         IList<Guid>? seen = null;
 
-        await _conversations.UpdateAttachmentsAsync(created.Id, _owner, stored =>
+        await _conversations.UpdateAttachmentsAsync(created.Id, _owner, (stored, _) =>
         {
             seen = stored.ContextIds.ToList();
             stored.Title = "Changed";
@@ -136,7 +136,7 @@ internal sealed class AttachmentSaveStorageTests : UmbracoIntegrationTest
         AIConversation created = await _conversations.CreateAsync(new AIConversation { UserKey = _owner, ContextIds = [_context] });
 
         await Should.ThrowAsync<InvalidOperationException>(() => _conversations.UpdateAttachmentsAsync(
-            created.Id, _owner, _ => throw new InvalidOperationException("refused")));
+            created.Id, _owner, (_, _) => throw new InvalidOperationException("refused")));
 
         (await _conversations.GetByIdAsync(created.Id))!.ContextIds.ShouldBe([_context]);
     }

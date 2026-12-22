@@ -123,6 +123,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   with `activeRunUserKey`/`activeRunUserName` when held), heartbeats every 30 seconds while
   streaming, and releases when the stream ends, fails or is cancelled.
   Acceptance: unit tests for 404/409 and release on completion and on cancel.
+  Acceptance: one person's stored approvals and session state never apply to another sender's run.
   depends-on: T7, T8
 
 ## Hub

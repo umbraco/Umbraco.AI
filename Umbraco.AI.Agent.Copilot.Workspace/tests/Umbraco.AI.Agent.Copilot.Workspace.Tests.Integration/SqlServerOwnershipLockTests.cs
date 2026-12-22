@@ -190,7 +190,7 @@ internal sealed class SqlServerOwnershipLockTests
 
         var (leave, saved) = await OverlapAsync(
             () => _shares.LeaveAsync(_chat, _member),
-            () => _conversations.UpdateAttachmentsAsync(_chat, _member, stored => stored.ContextIds = [Guid.NewGuid()]));
+            () => _conversations.UpdateAttachmentsAsync(_chat, _member, (stored, _) => stored.ContextIds = [Guid.NewGuid()]));
 
         leave.ShouldBe(AIConversationLeaveResult.Left);
         saved.ShouldBeNull();
@@ -203,7 +203,7 @@ internal sealed class SqlServerOwnershipLockTests
         await ArrangeAsync(readCommittedSnapshot);
         using var hasRead = new ManualResetEventSlim();
         using var mayWrite = new ManualResetEventSlim();
-        Task<AIConversation?> save = Task.Run(() => _conversations.UpdateAttachmentsAsync(_chat, _member, _ =>
+        Task<AIConversation?> save = Task.Run(() => _conversations.UpdateAttachmentsAsync(_chat, _member, (_, _) =>
         {
             hasRead.Set();
             mayWrite.Wait(TimeSpan.FromSeconds(30));
@@ -394,7 +394,7 @@ internal sealed class SqlServerOwnershipLockTests
 
         var (_, delete) = await DeleteDuringAsync(moved
             ? () => _conversations.UpdateAsync(
-                new AIConversation { Id = chat, UserKey = _member, ProjectId = _project }, _ => { })
+                new AIConversation { Id = chat, UserKey = _member, ProjectId = _project }, _member, _ => { })
             : () => _conversations.CreateAsync(new AIConversation { Id = chat, UserKey = _member, ProjectId = _project }));
 
         delete.ShouldBe(AIProjectDeleteResult.InUse);
@@ -411,10 +411,143 @@ internal sealed class SqlServerOwnershipLockTests
         // The delete queues for the project row first, so it gets it while the save still holds the chat row.
         var (delete, saved) = await OverlapOnProjectAsync(
             () => _projects.DeleteAsync(_project, _owner),
-            () => _conversations.UpdateAttachmentsAsync(chat, _member, stored => stored.ContextIds = [Guid.NewGuid()]));
+            () => _conversations.UpdateAttachmentsAsync(chat, _member, (stored, _) => stored.ContextIds = [Guid.NewGuid()]));
 
         delete.ShouldBe(AIProjectDeleteResult.InUse);
         saved.ShouldNotBeNull();
+    }
+
+    // --- A chat whose starter leaves or comes back while the project's owner changes it ---
+    // The member started the chat. Each change is decided by where they are when it gets the project row.
+
+    [Test]
+    public async Task ADeleteByTheProjectOwnerBehindTheStarterLeaving([Values] bool readCommittedSnapshot)
+    {
+        Guid chat = await ArrangeStartersChatAsync(readCommittedSnapshot);
+
+        var (_, deleted) = await OverlapOnProjectAsync(
+            () => _projectShares.LeaveAsync(_project, _member), () => _conversations.DeleteAsync(chat, _owner));
+
+        deleted.ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task ADeleteByTheProjectOwnerAheadOfTheStarterLeaving([Values] bool readCommittedSnapshot)
+    {
+        Guid chat = await ArrangeStartersChatAsync(readCommittedSnapshot);
+
+        var (deleted, leave) = await OverlapOnProjectAsync(
+            () => _conversations.DeleteAsync(chat, _owner), () => _projectShares.LeaveAsync(_project, _member));
+
+        deleted.ShouldBeFalse();
+        leave.ShouldBe(AIConversationLeaveResult.Left);
+        (await _conversations.GetByIdAsync(chat)).ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task ADeleteByTheProjectOwnerBehindTheStarterBeingAddedBack([Values] bool readCommittedSnapshot)
+    {
+        Guid chat = await ArrangeStartersChatAsync(readCommittedSnapshot);
+        await _projectShares.LeaveAsync(_project, _member);
+
+        var (_, deleted) = await OverlapOnProjectAsync(
+            () => _projectShares.SaveAsync(NewProjectShare(_member)), () => _conversations.DeleteAsync(chat, _owner));
+
+        deleted.ShouldBeFalse();
+        (await _conversations.GetByIdAsync(chat)).ShouldNotBeNull();
+    }
+
+    [Test]
+    public async Task ARenameByTheProjectOwnerBehindTheStarterBeingAddedBack([Values] bool readCommittedSnapshot)
+    {
+        Guid chat = await ArrangeStartersChatAsync(readCommittedSnapshot);
+        await _projectShares.LeaveAsync(_project, _member);
+
+        var (_, error) = await OverlapOnProjectAsync(
+            () => _projectShares.SaveAsync(NewProjectShare(_member)),
+            () => Record(() => _conversations.UpdateAsync(
+                new AIConversation { Id = chat, UserKey = _member, ProjectId = _project, Title = "Renamed" },
+                _owner,
+                _ => { })));
+
+        error.ShouldBeOfType<InvalidOperationException>();
+        (await _conversations.GetByIdAsync(chat))!.Title.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task ATruncateByTheStarterBehindBeingRemoved([Values] bool readCommittedSnapshot)
+    {
+        Guid chat = await ArrangeStartersChatAsync(readCommittedSnapshot);
+
+        var (_, error) = await OverlapOnProjectAsync(
+            () => _projectShares.RevokeAsync(_project, _owner, _member),
+            () => Record(() => _conversations.DeleteMessagesAfterLastUserMessageAsync(chat, _member)));
+
+        error.ShouldBeOfType<InvalidOperationException>();
+        (await _conversations.GetMessagesAsync(chat)).Count.ShouldBe(2);
+    }
+
+    [Test]
+    public async Task AChatShareByTheProjectOwnerBehindTheStarterBeingAddedBack([Values] bool readCommittedSnapshot)
+    {
+        Guid chat = await ArrangeStartersChatAsync(readCommittedSnapshot);
+        await _projectShares.LeaveAsync(_project, _member);
+        var share = NewShare(Guid.NewGuid());
+        share.ConversationId = chat;
+
+        var (_, saved) = await OverlapOnProjectAsync(
+            () => _projectShares.SaveAsync(NewProjectShare(_member)), () => _shares.SaveAsync(share));
+
+        saved.ShouldBeNull();
+        (await _shares.GetActiveByConversationAsync(chat)).ShouldBeEmpty();
+    }
+
+    // Both take the chat row, then the project row.
+    [Test]
+    public async Task ADeleteOfTheStartersChatBehindADeleteOfTheProject([Values] bool readCommittedSnapshot)
+    {
+        Guid chat = await ArrangeStartersChatAsync(readCommittedSnapshot);
+        await _projectShares.LeaveAsync(_project, _member);
+
+        var (project, deleted) = await OverlapOnProjectAsync(
+            () => _projects.DeleteAsync(_project, _owner), () => _conversations.DeleteAsync(chat, _owner));
+
+        project.ShouldBe(AIProjectDeleteResult.InUse);
+        deleted.ShouldBeTrue();
+    }
+
+    // A move holds the project it leaves as well as the one it joins, so two moves in opposite directions
+    // take them in the same order.
+    [Test]
+    public async Task TwoChatsSwappingProjectsDoNotDeadlock([Values] bool readCommittedSnapshot)
+    {
+        Guid first = await ArrangeStartersChatAsync(readCommittedSnapshot);
+        Guid other = (await _projects.SaveAsync(new AIProject { Name = "Q", UserKey = _member }, _ => { })).Id;
+        Guid second = (await _conversations.CreateAsync(new AIConversation { UserKey = _member, ProjectId = other })).Id;
+        Func<Task<bool>> Move(Guid chat, Guid to) => async () =>
+        {
+            await _conversations.UpdateAsync(
+                new AIConversation { Id = chat, UserKey = _member, ProjectId = to }, _member, _ => { });
+            return true;
+        };
+
+        await OverlapOnProjectAsync(Move(first, other), Move(second, _project));
+
+        (await _conversations.GetByIdAsync(first))!.ProjectId.ShouldBe(other);
+        (await _conversations.GetByIdAsync(second))!.ProjectId.ShouldBe(_project);
+    }
+
+    private async Task<Guid> ArrangeStartersChatAsync(bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        Guid chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _member, ProjectId = _project })).Id;
+        await _conversations.AddMessagesAsync(
+            chat,
+            [
+                new AIMessage { Role = "user", SenderUserKey = _member, ContentJson = "{}" },
+                new AIMessage { Role = "assistant", ContentJson = "[]" },
+            ]);
+        return chat;
     }
 
     // Holds the write open just before its commit, then deletes the project.

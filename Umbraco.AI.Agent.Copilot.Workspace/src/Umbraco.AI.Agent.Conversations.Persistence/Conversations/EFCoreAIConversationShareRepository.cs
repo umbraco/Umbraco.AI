@@ -25,8 +25,11 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
-            Guid? ownerKey = await LockAndGetOwnerAsync(db, share.ConversationId, cancellationToken);
-            if (ownerKey != share.SharedByUserKey || ownerKey == share.SharedWithUserKey)
+            var conversation = await LockAndCheckOwnerAsync(db, share.ConversationId, share.SharedByUserKey, cancellationToken);
+
+            // Its starter is never a recipient, including while someone stands in for them.
+            if (conversation is not { IsOwner: true } || conversation.Value.StarterUserKey == share.SharedWithUserKey
+                || share.SharedByUserKey == share.SharedWithUserKey)
             {
                 return ((AIConversationShare, bool)?)null;
             }
@@ -102,7 +105,7 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var revoked = await scope.ExecuteWithContextAsync(async db =>
         {
-            if (await LockAndGetOwnerAsync(db, conversationId, cancellationToken) != ownerUserKey)
+            if (await LockAndCheckOwnerAsync(db, conversationId, ownerUserKey, cancellationToken) is not { IsOwner: true })
             {
                 return false;
             }
@@ -130,8 +133,7 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
-            Guid? ownerKey = await LockAndGetOwnerAsync(db, conversationId, cancellationToken);
-            if (ownerKey == userKey)
+            if (await LockAndCheckOwnerAsync(db, conversationId, userKey, cancellationToken) is { IsOwner: true })
             {
                 return AIConversationLeaveResult.IsOwner;
             }
@@ -158,7 +160,7 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
-            if (await LockAndGetOwnerAsync(db, conversationId, cancellationToken) != ownerUserKey)
+            if (await LockAndCheckOwnerAsync(db, conversationId, ownerUserKey, cancellationToken) is not { IsOwner: true })
             {
                 return null;
             }
@@ -186,14 +188,21 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
-            if (await LockAndGetOwnerAsync(db, conversationId, cancellationToken) != currentOwnerUserKey)
+            // Only the starter hands a chat over, not whoever is standing in for them.
+            if (await LockAndCheckOwnerAsync(db, conversationId, currentOwnerUserKey, cancellationToken) is not { IsOwner: true } held
+                || held.StarterUserKey != currentOwnerUserKey)
             {
                 return AIConversationTransferResult.NotOwner;
             }
 
             var conversation = await db.Conversations.FirstAsync(e => e.Id == conversationId, cancellationToken);
+
+            // A chat in a project needs a new owner who takes part in the project: a share on the chat alone
+            // would leave the project's owner standing in at once.
             if (newOwnerUserKey == currentOwnerUserKey
-                || !await db.IsCollaboratorAsync(conversationId, conversation.ProjectId, newOwnerUserKey, cancellationToken))
+                || !(conversation.ProjectId is { } chatProjectId
+                    ? await db.IsProjectCollaboratorAsync(chatProjectId, newOwnerUserKey, cancellationToken)
+                    : await db.IsCollaboratorAsync(conversationId, null, newOwnerUserKey, cancellationToken)))
             {
                 return AIConversationTransferResult.NotCollaborator;
             }
@@ -255,19 +264,25 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         return result;
     }
 
-    // Starts a membership change: holds the conversation row, then reads who owns it now. Null when gone.
-    private static async Task<Guid?> LockAndGetOwnerAsync(
+    // Starts a membership change: holds the conversation row, then reads who started it and whether the user
+    // has the owner's controls on it now. Null when gone.
+    private static async Task<(Guid StarterUserKey, bool IsOwner)?> LockAndCheckOwnerAsync(
         UmbracoAIConversationsDbContext db,
         Guid conversationId,
+        Guid userKey,
         CancellationToken cancellationToken)
     {
         await db.BeginWriteAsync<AIConversationShareEntity>(cancellationToken);
         await db.LockConversationAsync(conversationId, cancellationToken);
 
-        return await db.Conversations.AsNoTracking()
+        var chat = await db.Conversations.AsNoTracking()
             .Where(e => e.Id == conversationId)
-            .Select(e => (Guid?)e.UserKey)
+            .Select(e => new { e.UserKey, e.ProjectId })
             .FirstOrDefaultAsync(cancellationToken);
+
+        return chat is null
+            ? null
+            : (chat.UserKey, await db.IsConversationOwnerAsync(chat.ProjectId, chat.UserKey, userKey, cancellationToken));
     }
 
     private static Task<AIConversationShareEntity?> FindActiveAsync(

@@ -34,7 +34,7 @@ public class AIConversationServiceTruncateTests
             .Setup(r => r.GetByIdAsync(conversationId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AIConversation { Id = conversationId, UserKey = UserKey });
         repository
-            .Setup(r => r.DeleteMessagesAfterLastUserMessageAsync(conversationId, It.IsAny<CancellationToken>()))
+            .Setup(r => r.DeleteMessagesAfterLastUserMessageAsync(conversationId, UserKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(3);
 
         // Act
@@ -42,7 +42,7 @@ public class AIConversationServiceTruncateTests
 
         // Assert
         deleted.ShouldBe(3);
-        repository.Verify(r => r.DeleteMessagesAfterLastUserMessageAsync(conversationId, It.IsAny<CancellationToken>()), Times.Once);
+        repository.Verify(r => r.DeleteMessagesAfterLastUserMessageAsync(conversationId, UserKey, It.IsAny<CancellationToken>()), Times.Once);
         aggregator.Verify(x => x.PublishAsync(It.IsAny<AIConversationSavedNotification>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
@@ -59,7 +59,7 @@ public class AIConversationServiceTruncateTests
         // Act / Assert
         await Should.ThrowAsync<InvalidOperationException>(() => service.TruncateAfterLastUserMessageAsync(conversationId));
         repository.Verify(
-            r => r.DeleteMessagesAfterLastUserMessageAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            r => r.DeleteMessagesAfterLastUserMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -82,7 +82,7 @@ public class AIConversationServiceTruncateTests
             () => service.TruncateAfterLastUserMessageAsync(conversationId));
         ex.Message.ShouldContain("cancelled");
         repository.Verify(
-            r => r.DeleteMessagesAfterLastUserMessageAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            r => r.DeleteMessagesAfterLastUserMessageAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 

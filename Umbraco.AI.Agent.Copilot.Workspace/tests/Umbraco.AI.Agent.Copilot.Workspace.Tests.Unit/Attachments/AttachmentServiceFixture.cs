@@ -66,9 +66,6 @@ internal sealed class AttachmentServiceFixture
 
     public Guid UnreadableContentContext { get; } = Guid.NewGuid();
 
-    // Set to have the owner change between the service's read and its write.
-    public Guid? StoredOwnerAtWrite { get; set; }
-
     public AIConversationAccessLevel MemberProjectAccess { get; set; } = AIConversationAccessLevel.Collaborator;
 
     public Mock<IAIConversationRepository> Conversations { get; } = new();
@@ -87,23 +84,25 @@ internal sealed class AttachmentServiceFixture
         Conversations.Setup(r => r.CreateAsync(It.IsAny<AIConversation>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync((AIConversation c, CancellationToken _) => Saved = c);
         Conversations.Setup(r => r.UpdateAsync(
-                It.IsAny<AIConversation>(), It.IsAny<Action<AIConversation>>(), It.IsAny<CancellationToken>()))
-            .Returns((AIConversation c, Action<AIConversation> reconcile, CancellationToken _) =>
+                It.IsAny<AIConversation>(), It.IsAny<Guid>(), It.IsAny<Action<AIConversation>>(), It.IsAny<CancellationToken>()))
+            .Returns((AIConversation c, Guid _, Action<AIConversation> reconcile, CancellationToken _) =>
             {
-                AIConversation stored = StoredConversation();
-                stored.UserKey = StoredOwnerAtWrite ?? stored.UserKey;
-                reconcile(stored);
+                reconcile(StoredConversation());
                 Saved = c;
                 return Task.CompletedTask;
             });
         Conversations.Setup(r => r.UpdateAttachmentsAsync(
-                ConversationId, It.IsAny<Guid>(), It.IsAny<Action<AIConversation>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid _, Guid _, Action<AIConversation> apply, CancellationToken _) =>
+                ConversationId, It.IsAny<Guid>(), It.IsAny<Action<AIConversation, bool>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid _, Guid actor, Action<AIConversation, bool> apply, CancellationToken _) =>
             {
                 AIConversation stored = StoredConversation();
-                apply(stored);
+                apply(stored, actor == Owner);
                 return Saved = stored;
             });
+
+        Conversations.Setup(r => r.IsProjectConversationOwnerAsync(
+                ProjectId, Owner, Owner, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
 
         Projects.Setup(r => r.GetByIdAsync(ProjectId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => StoredProject());

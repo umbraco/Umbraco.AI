@@ -9,7 +9,8 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T1, for T8:** fix the code comments that still say "Snapshot or Live" only.
 - **From T1, for the PR:** undoing the migration on SQL Server cuts context lists longer than 4000 characters.
 - **From T2, for T8:** `GET /conversations/{id}` is still 404 for other users' chats that the list returns, and rows have no `access` yet; make `AIConversationShareReadService.ApplyCutoff` fail closed on an unknown `ScopeMode` with no cutoff.
-- **From T2, for T10:** the stream loads project context through the owner-only `GetProjectAsync`, so a member's run would get none; and the member check costs more than the one extra query SPEC allows.
+- **From T2, for T10:** the stream loads project context through the owner-only `GetProjectAsync`, so a member's run would get none; and the member check costs more than the one extra query SPEC allows (a member's read of a
+  project chat also asks once whether they have the owner's controls).
 - **From T2, for T23:** `Viewer` does not tell Live from Snapshot (memory read needs Live); until T23 a Collaborator sees held memory text as hidden.
 - **From T3 and T4:** code that needs both rows locks the conversation, then the project
   (T5 did the project side). The run lock (T7) only touches the conversation row.
@@ -20,9 +21,8 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   `SqlServerOwnershipLockTests` or `SqlServerRunLockTests` (opt-in, projects included). Set `UMBRACO_AI_TEST_SQLSERVER` and run them by hand when
   these repositories change.
 - **From T4, for T8:** map `AIConversationOwnerCannotLeaveException` and
-  `AIConversationNewOwnerInvalidException` to 400, before the catch that answers 404. Truncate
-  checks the owner only before its transaction, so re-check inside it. Transfer doesn't check the
-  new owner is still a usable user.
+  `AIConversationNewOwnerInvalidException` to 400, before the catch that answers 404. Transfer
+  doesn't check the new owner is still a usable user.
 - **From T4, for T10 (check):** run session state is per conversation, so remembered tool
   approvals might carry over to other members and to a new owner.
 - **From T4, for T13 and T14:** changing a Collaborator to Viewer publishes no notification, so
@@ -38,7 +38,23 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T5, for T8 and T9 (decided, see SPEC R20):** a project Viewer reads the project and all its chats.
 - **From T5, for T10 and T23 (security):** when a run or memory read loads project instructions,
   contexts, resources or memory, check the sender's access to the project, not to the chat. A
-  removed member still owns the chats they started there.
+  chat-only share gives chat access and no project access.
+- **From T26, for T8:** responses need `access` so the screen can tell the project's owner standing
+  in (no hand over, no move) from the starter. A starter made a project Viewer must get the chat in
+  the list and `shared-view` through the project share, like any Viewer.
+- **From T26, for T10 (check):** the project's owner can now run a chat whose starter is away, and
+  gets its stored run session state, remembered tool approvals included.
+- **From T26, for T23:** the chat memory space now goes to whoever has the chat owner's controls,
+  asked through the access service by user key; collaborators and Viewers are still to do.
+- **From T26, for T13 and T14:** leaving or being removed from a project also moves the owner's
+  controls on that person's chats to the project's owner, and being added back moves them back.
+  Nothing is published for it beyond the project's members-changed notification.
+- **From T26, for T8 or T10 (security):** `Umbraco.AI.Agent`'s `GetFileController` has no
+  per-chat access check. `AIFileStore` only lets the uploader read a file, so a removed starter or
+  member who kept a URL can still download the files they uploaded to the chat (against SPEC R11),
+  and other members can't open each other's files through this route.
+- **From T26, for the PR:** T8 must ship before the PR does. A starter made a project Viewer has no
+  read path until then.
 - **From T5, for T14:** project shares are gone by `AIProjectDeletedNotification`, so collect
   members before the delete. Changing Collaborator to Viewer publishes nothing. The project and
   conversation saved and deleted notifications are published with the request's token, so a

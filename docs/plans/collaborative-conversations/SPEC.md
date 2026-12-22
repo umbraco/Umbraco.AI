@@ -112,6 +112,14 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
   as today. This holds whoever attached them, the owner's runs included.
 - **R20** A project Viewer reads every chat in the project, new messages included, and the project
   itself, and changes nothing.
+- **R21** A chat in a project stays with the project. When the person who started it is no longer
+  a Collaborator there (left, removed, or the owner stopped sharing), they lose that chat like the
+  rest of the project, unless they are a project Viewer, who reads it (R20). It keeps their name,
+  and members carry on using it. Added back as a Collaborator, they are its owner again, with
+  nothing to accept. While they are away the project's owner can do what a chat's owner can
+  (rename, archive, delete, pick the agent, remove attachments), except hand it over or move it
+  out of the project.
+- **R22** Sharing a project warns that everyone added sees every chat in it, old ones included.
 - **R19** Nobody can attach something they can't use themselves, the owner included, in a private
   or shared chat or project: **403**. Only new or repointed items are checked, so a chat with older
   attachments still saves. A member may attach content the owner can't open; it reaches the AI only
@@ -248,6 +256,9 @@ column. On narrow screens the box drops below Details.
 - Members see the box without Choose, Stop sharing or row buttons.
 - Members open the same editor read-only, except Contexts and Resources (R2, R14). The Save
   button saves attachments only.
+- The member's leave dialog for a project says: "Chats you started stay in the project. You'll get
+  them back if you're added again."
+- Adding people shows: "They'll see every chat in this project, including existing ones" (R22).
 - A member's "…" menu on the project has Leave project. The owner's has Leave project, which
   opens the owner leave dialog.
 - Shared projects show in the Projects group with the shared sign, not in "Shared with me".

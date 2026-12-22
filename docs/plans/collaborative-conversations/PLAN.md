@@ -1,6 +1,6 @@
 # Plan: Collaborative conversations
 
-Tasks run top to bottom, in the order listed (T23, T24 and T25 were added later, so the numbers jump).
+Tasks run top to bottom, in the order listed (T23, T24, T25 and T26 were added later, so the numbers jump).
 A repository scope that reads before it writes starts with `BeginWriteAsync`
 (`DbContextWriteFirstExtensions`), or SQLite can lock. Paths are under `Umbraco.AI.Agent.Copilot.Workspace/src/` unless they
 start with another product. Every server task runs `dotnet build` and `dotnet test` on the
@@ -79,6 +79,17 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: integration tests on SQLite: second take fails, stale lock can be taken, release
   frees it.
   depends-on: T1
+
+- [ ] **T26** - story: S7 (2, 4). Chats whose starter left the project (SPEC R21). The access
+  service gives a chat's starter Owner only while they own its project or are an active
+  Collaborator there, and gives the project's owner Owner-level access while the starter isn't.
+  Hand over and moving the chat out stay with the starter. Owner checks that compare `UserKey`
+  directly, reads and lists included, follow the same rule. Replaces T5's behaviour, where people
+  who left kept their chats.
+  Acceptance: unit and integration tests for leave, remove, stop sharing, demotion to Viewer,
+  project hand-over and re-adding, for the starter, the project's owner and another member; the
+  project's owner can delete such a chat, then the project.
+  depends-on: T5, T6
 
 ## Management API
 
@@ -185,6 +196,8 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
 - [ ] **T21** - **wire: project sharing into the editor and sidebar.** story: S7 (2, 3, 5).
   "Shared with" box in a right-hand column of the project editor (core user group layout); members get a read-only editor except contexts
   and resources; sidebar applies `projectChanged` and `accessRemoved` live.
+  Adding people warns that they see every chat; the project leave dialog says chats stay (SPEC R21,
+  R22).
   Acceptance: vitest for the sidebar handler; build passes.
   depends-on: T17, T18, T20
 

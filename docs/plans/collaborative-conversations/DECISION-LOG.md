@@ -165,3 +165,6 @@
 - **22-12-2026** A project Viewer can read every chat in the project (R20). The spec offered the role but gave it no way to open a chat, which left it with nothing to view. Built into T8 and T9 (feature-build, agent)
 - **22-12-2026** The T3 context rule now applies to owners too: a context is refused if any one of its resources is unreadable by the person attaching it, although a run would only leave that resource out; needs human sign-off (feature-build, task 25, agent)
 - **22-12-2026** A content resource with a blank contentId is allowed, because the document picker leaves one once cleared (feature-build, task 25, agent)
+- **22-12-2026** Chats stay in the project when their starter leaves or is removed; the starter loses them until added back, and the project's owner has the owner's controls meanwhile, but not hand over or move out (R21, T26). Replaces the task 5 decision that they keep their chats. Killed: moving the chats out, handing them to the project's owner, and a transfer step when leaving (user)
+- **22-12-2026** Make owner stays instant, with no accept step: the new owner is already a collaborator (user)
+- **22-12-2026** Sharing a project warns that existing chats become visible (R22) (user)

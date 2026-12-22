@@ -431,12 +431,14 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         return json;
     }
 
-    public async Task SetSessionStateJsonAsync(Guid id, string? sessionStateJson, CancellationToken cancellationToken = default)
+    public async Task UpdateSessionStateJsonAsync(Guid id, Func<string?, Guid, string?> update, CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+            // Each sender replaces their own part of the one blob, so two saves must not read the same one.
+            await db.LockConversationAsync(id, cancellationToken);
 
             var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
             if (entity is null)
@@ -444,7 +446,7 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                 return 0;
             }
 
-            entity.SessionStateJson = sessionStateJson;
+            entity.SessionStateJson = update(entity.SessionStateJson, entity.UserKey);
             return await db.SaveChangesAsync(cancellationToken);
         });
         scope.Complete();

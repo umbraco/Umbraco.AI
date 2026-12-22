@@ -7,7 +7,7 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 ## Carried forward from reviews
 
 - **From T1, for the PR:** undoing the migration on SQL Server cuts context lists longer than 4000 characters.
-- **From T2, for T29 and T10:** the stream loads project context through the owner-only `GetProjectAsync`, so a member's run would get none (T9 added `GetProjectForReaderAsync`, which also admits Viewers, so check the sender's level); and the member check costs more than the one extra query SPEC allows (a member's read of a
+- **From T2, for T10:** the member check costs more than the one extra query SPEC allows (a member's read of a
   project chat also asks once whether they have the owner's controls).
 - **From T3 and T4:** code that needs both rows locks the conversation, then the project
   (T5 did the project side). The run lock (T7) only touches the conversation row.
@@ -16,24 +16,13 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T3 and T7:** CI never runs `SqlServerAttachmentLockTests` or
   `SqlServerOwnershipLockTests` or `SqlServerRunLockTests` (opt-in, projects included). Set `UMBRACO_AI_TEST_SQLSERVER` and run them by hand when
   these repositories change.
-- **From T4, for T29:** run session state is per conversation, so remembered tool
-  approvals might carry over to other members and to a new owner.
 - **From T4, for T13 and T14:** changing a Collaborator to Viewer publishes no notification, so
   decide how their queued messages and hub features are dropped.
 - **From T4, for T22:** Collaborative shares send today's email, which says the recipient can't
   send messages.
-- **From T5, for T10 (security):** when a run loads project instructions,
-  contexts, resources or memory, check the sender's access to the project, not to the chat. A
-  chat-only share gives chat access and no project access.
-- **From T26, for T29:** the project's owner can now run a chat whose starter is away, and
-  gets its stored run session state, remembered tool approvals included.
 - **From T26, for T13 and T14:** leaving or being removed from a project also moves the owner's
   controls on that person's chats to the project's owner, and being added back moves them back.
   Nothing is published for it beyond the project's members-changed notification.
-- **From T26, for T29 (security):** `Umbraco.AI.Agent`'s `GetFileController` has no
-  per-chat access check. `AIFileStore` only lets the uploader read a file, so a removed starter or
-  member who kept a URL can still download the files they uploaded to the chat (against SPEC R11),
-  and other members can't open each other's files through this route.
 - **From T5, for T14:** project shares are gone by `AIProjectDeletedNotification`, so collect
   members before the delete. Changing Collaborator to Viewer publishes nothing. The project and
   conversation saved and deleted notifications are published with the request's token, so a
@@ -80,17 +69,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T8, for T22:** the invite email wasn't verified live: the demo site's mail pickup folder `umbraco/Data/TEMP/Emails` doesn't exist, so sends fail with `DirectoryNotFoundException`.
 - **From T9, small:** `PUT /projects/{id}` still answers 404 when a handler cancels the save;
   `AIProjectSaveCancelledException` can now answer 400.
-- **From T23, for T29 (security):** `GetMessages` skips the held-memory
-  redactor when the reader is the chat's current owner, so a new owner can read the old owner's held
-  "about you" text, and an owner would see a Collaborator's. Redacting the owner's read too fixes
-  both (it already shows held text to anyone who can write that space) but changes T4's decision and
-  its test. Found by reading the code, not reproduced. Saved "about you" `remember` results also
-  stay visible to other members in the history.
-- **From T23, for T29 and T12:** stored history reaches the model, and possibly snapshots,
-  unredacted, so a chat-only Collaborator's run could surface held project memory text.
-- **From T23, for T29 (decided, SPEC R24):** a chat-only member's run in a project chat still claims the
-  project's memory space, so it reads and saves nothing. The per-chat frozen memory list also
-  shrinks and adds "removed" notes when senders alternate (nothing of another sender's is injected).
 - **From T23, for T24:** `conversation-context-panel.element.ts` shows memory actions only for a
   chat that isn't shared to you, and fetches project memory for the owner only.
 - **From T23 (not scheduled):** `UserHasActiveLiveShareAsync` has no production caller now; it is
@@ -103,6 +81,36 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   Server), and doesn't fold non-English letters on SQLite.
 - **From T27, for the PR:** on SQLite, name order folds A to Z only, so "Ærø" sorts after "Z".
   `ProjectChatsListTests` also has opt-in SQL Server runs CI never does.
+- **From T29, for T12 (required):** live AG-UI events are not redacted. Before another person watches a
+  run, blank `remember` and `forget` call arguments and results in the relayed events with the watcher's
+  rights, not the sender's.
+- **From T29, for T12, T13 and T14:** a saved memory call or result shows by whose run it was, stamped as the run is
+  stored (`AIRunSender`). Any new code that stores tool calls or results must stamp them too: once a second
+  person has written in a chat, an unstamped memory call or failed result shows to nobody.
+- **From T29, for T16:** a hidden memory result is flagged `private: true` (empty text, empty id). The memory
+  notes don't read the flag yet, so show it as "something was remembered" with no actions.
+- **From T29, for T10:** `ProjectRuntimeContextBuilder` marks the project's instructions and resources as the
+  sender's own content (`OwnContentResourceIds`) even when the sender doesn't own the project, so
+  memory's outside-content guard trusts them. A resume that names another sender's pending approval is
+  skipped, leaving that request unanswered for that run; decide whether to refuse it instead.
+- **From T29, for the PR:** the arguments of someone else's `remember` call are always blanked, even for a shared
+  memory; its text still shows from the result, which is what the chat note reads. A save denied because another
+  person wrote in the chat shows its original sender the "held for the owner" note.
+- **From T29 (not scheduled):** reply and reasoning text can repeat "about you" text the model was given, and
+  is not redacted. A shared-space memory later moved to "about you" keeps showing its old saved result.
+- **From T29 (review, not scheduled):** `AIMemoryTextRedactor.IsMemoryResult` checks a result's shape
+  before which tool was called. In a chat that mentions `remember` or `forget`, another tool returning
+  `status` plus `memory.text` with no space or id shows as a held memory, to a private chat's owner too.
+  Fix: skip results whose id belongs only to other tools' calls.
+- **From T29 (review, not scheduled):** with repeated call ids in a shared chat, another tool's unstamped
+  result that quotes someone's whole memory note is hidden from everyone, whoever ran it included.
+- **From T29, for the PR and release:** the Workspace now implements `IAIFileThreadAccessProvider`, new in
+  `Umbraco.AI.Agent`, so release both and raise the Workspace's `Umbraco.AI.Agent` floor.
+- **Found in T29, deserves its own issue (not T29's):** an approval-required tool called with no arguments
+  breaks every later turn of that chat ("no matching ToolApprovalResponseContent"), private chats included.
+  The agent's approval binder repairs calls that have arguments. Predates T29.
+- **From T29, for the PR:** `AIFileStore.StoreAsync` now throws for a thread id with a slash, a trailing dot or
+  space, `:$`, or `~` plus a digit, and for `.` or `..`. It accepted them before; built-in clients use GUIDs.
 
 ## Tasks
 

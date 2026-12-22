@@ -204,7 +204,7 @@ internal sealed class ConversationRunLockTests : UmbracoIntegrationTest
         await _conversations.UpdateAsync(conversation, _owner, _ => { });
         await _conversations.UpdateAttachmentsAsync(_chat, _owner, (_, _) => { });
         await _conversations.AddMessagesAsync(_chat, [new AIMessage { Role = "assistant", ContentJson = "[]" }]);
-        await _conversations.SetSessionStateJsonAsync(_chat, "{}");
+        await _conversations.UpdateSessionStateJsonAsync(_chat, (_, _) => "{}");
 
         (await RowAsync()).ShouldBe(held);
     }

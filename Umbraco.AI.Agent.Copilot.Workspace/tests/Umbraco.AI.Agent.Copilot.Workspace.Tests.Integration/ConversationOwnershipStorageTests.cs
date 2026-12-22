@@ -19,6 +19,7 @@ using Umbraco.AI.Agent.Conversations.Persistence;
 using Umbraco.AI.Agent.Conversations.Persistence.Conversations;
 using Umbraco.AI.Agent.Conversations.Persistence.Projects;
 using Umbraco.AI.Agent.Core.FileStore;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.RuntimeContext;
@@ -206,7 +207,8 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
             NullLogger<ConversationChatHistoryProvider>.Instance,
             new AIRepeatedTurnRepairer(_conversations, NullLogger<AIRepeatedTurnRepairer>.Instance),
             Mock.Of<IBackOfficeSecurityAccessor>(a => a.BackOfficeSecurity == security.Object),
-            Mock.Of<IUserService>());
+            Mock.Of<IUserService>(),
+            new AIMemoryTextRedactor(Mock.Of<IAIMemoryService>(), new AIMemorySpaceResolverCollection(() => [])));
         var session = new TestSession();
         provider.BindConversation(session, _chat);
 
@@ -220,6 +222,19 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
     }
 
     // --- Hand over ---
+
+    [Test]
+    public async Task HandingOverKeepsTheSavedSessionStateUnderTheOldOwner()
+    {
+        await ShareAsync(_member, Mode.Collaborative);
+        await _conversations.UpdateSessionStateJsonAsync(_chat, (_, _) => """{"mark":"old"}""");
+
+        (await TransferAsync()).ShouldBe(Result.Transferred);
+
+        var stored = await _conversations.GetSessionStateJsonAsync(_chat);
+        AIConversationSessionStates.Read(stored, _member, _member).ShouldBeNull();
+        AIConversationSessionStates.Read(stored, _owner, _member).ShouldNotBeNull();
+    }
 
     [Test]
     public async Task HandingOverChangesTheOwnerAndSwapsTheShares()

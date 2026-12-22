@@ -1,10 +1,13 @@
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
@@ -180,7 +183,7 @@ public class ManageConversationSharesTests
         recipientSecurity.Setup(x => x.CurrentUser).Returns(recipientUser.Object);
         var recipientAccessor = new Mock<IBackOfficeSecurityAccessor>();
         recipientAccessor.Setup(x => x.BackOfficeSecurity).Returns(recipientSecurity.Object);
-        var readService = new AIConversationShareReadService(shares.Object, readRepository.Object, recipientAccessor.Object, new AIHeldMemoryRedactor(Mock.Of<Umbraco.AI.Agent.Core.Memory.IAIMemoryService>()), Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>());
+        var readService = new AIConversationShareReadService(shares.Object, readRepository.Object, recipientAccessor.Object, TestRedactor.Create(), Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>());
 
         // Act / Assert — resolves while the share is active, then stops resolving once revoked.
         var beforeRevoke = await readService.GetSharedConversationAsync(conversationId);

@@ -37,6 +37,14 @@ internal static class ProjectRuntimeContextBuilder
     private static readonly Guid InstructionsResourceId = Guid.Parse("d0c0ffee-0000-4000-8000-000000000002");
 
     /// <summary>
+    /// What a sender with no access to the chat's project runs with: nothing of the project's. Its id is still
+    /// emitted, so the run claims the project's memory space, where the sender can then read and save nothing,
+    /// rather than falling through to another space.
+    /// </summary>
+    public static IReadOnlyDictionary<string, object?> BuildWithoutAccess(Guid projectId)
+        => new Dictionary<string, object?> { [WorkspaceMemoryContextKeys.ProjectId] = projectId };
+
+    /// <summary>
     /// Builds the runtime-context properties for <paramref name="project"/>, or <c>null</c> when the
     /// project has nothing to inject and no id (the id is always emitted so the memory resolver can claim the run).
     /// </summary>

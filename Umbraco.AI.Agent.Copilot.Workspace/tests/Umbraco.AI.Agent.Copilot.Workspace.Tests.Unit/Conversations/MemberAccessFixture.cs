@@ -109,14 +109,20 @@ internal sealed class MemberAccessFixture
         }
     }
 
-    // Held memories are invisible to everyone here, as to anyone who can't write their space.
+    // Who can change the held memory's space. To anyone else it is invisible, as IAIMemoryService answers.
+    public HashSet<Guid> CanChangeHeldMemory { get; } = [];
+
     public AIConversationService Service
     {
         get
         {
             var memories = new Mock<IAIMemoryService>();
             memories.Setup(s => s.GetMemoryAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
-                .ReturnsAsync(Attempt<AIMemory?, AIMemoryOperationStatus>.Fail(AIMemoryOperationStatus.NotFound));
+                .ReturnsAsync((Guid _, Guid userKey, CancellationToken _) => CanChangeHeldMemory.Contains(userKey)
+                    ? Attempt<AIMemory?, AIMemoryOperationStatus>.Succeed(
+                        AIMemoryOperationStatus.Success,
+                        new AIMemory { Text = HeldText, SpaceType = "conversation", Status = AIMemoryStatus.Held })
+                    : Attempt<AIMemory?, AIMemoryOperationStatus>.Fail(AIMemoryOperationStatus.NotFound));
 
             return new AIConversationService(
                 Conversations.Object,
@@ -125,7 +131,7 @@ internal sealed class MemberAccessFixture
                 Mock.Of<IEventAggregator>(),
                 ResentTurnFixtures.Repairer(Conversations.Object),
                 Access,
-                new AIHeldMemoryRedactor(memories.Object),
+                TestRedactor.Create(memories.Object),
                 TestAttachmentGuard.Unused());
         }
     }

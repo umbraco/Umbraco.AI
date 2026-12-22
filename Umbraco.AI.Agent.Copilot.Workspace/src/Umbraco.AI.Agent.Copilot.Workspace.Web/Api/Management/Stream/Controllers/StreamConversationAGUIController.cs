@@ -332,10 +332,14 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         CancellationToken cancellationToken)
     {
         IReadOnlyDictionary<string, object?>? projectContext = null;
-        if (conversation.ProjectId is not null)
+        if (conversation.ProjectId is { } projectId)
         {
-            var project = await _projectService.GetProjectAsync(conversation.ProjectId.Value, cancellationToken);
-            projectContext = project is null ? null : ProjectRuntimeContextBuilder.Build(project);
+            // The sender's access to the project decides, not their access to the chat: a share on the chat
+            // alone gives none, and returns null here.
+            var project = await _projectService.GetProjectForReaderAsync(projectId, cancellationToken);
+            projectContext = project is null
+                ? ProjectRuntimeContextBuilder.BuildWithoutAccess(projectId)
+                : ProjectRuntimeContextBuilder.Build(project);
         }
 
         var conversationContext = ConversationRuntimeContextBuilder.Build(conversation);

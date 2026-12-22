@@ -274,7 +274,7 @@ public class OldChatRepeatedTurnRepairTests
             accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
             var service = new AIConversationService(
-                _repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), Repairer(_repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()), TestAttachmentGuard.Unused());
+                _repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), Repairer(_repository.Object), Mock.Of<IAIConversationAccessService>(), TestRedactor.Create(), TestAttachmentGuard.Unused());
 
             return (await service.GetMessagesPagedAsync(ConversationId, 0, 100)).Items;
         }
@@ -288,7 +288,7 @@ public class OldChatRepeatedTurnRepairTests
                 NullLogger<ConversationChatHistoryProvider>.Instance,
                 Repairer(_repository.Object),
                 Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
-                Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
+                Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
 
             var session = new TestSession();
             provider.BindConversation(session, ConversationId);

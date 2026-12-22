@@ -184,7 +184,7 @@ public class ConversationSaveCancelledApiTests
             var accessor = new Mock<IBackOfficeSecurityAccessor>();
             accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-            Service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, aggregator.Object, Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestAttachmentGuard.Unused());
+            Service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, aggregator.Object, Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRedactor.Create(), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestAttachmentGuard.Unused());
 
             Mapper = new UmbracoMapper(
                 new MapDefinitionCollection(() => new IMapDefinition[]

@@ -1,8 +1,11 @@
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
@@ -82,7 +85,7 @@ public class FindSharedConversationsTests
         var shares = new Mock<IAIConversationShareRepository>();
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns((IBackOfficeSecurity?)null);
-        var service = new AIConversationShareReadService(shares.Object, new Mock<IAIConversationRepository>().Object, accessor.Object, new AIHeldMemoryRedactor(Mock.Of<Umbraco.AI.Agent.Core.Memory.IAIMemoryService>()), Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>());
+        var service = new AIConversationShareReadService(shares.Object, new Mock<IAIConversationRepository>().Object, accessor.Object, TestRedactor.Create(), Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>());
 
         var (items, total) = await service.GetSharedConversationsPagedAsync(0, 10);
 
@@ -107,7 +110,7 @@ public class FindSharedConversationsTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationShareReadService(shares.Object, conversations.Object, accessor.Object, new AIHeldMemoryRedactor(Mock.Of<Umbraco.AI.Agent.Core.Memory.IAIMemoryService>()), Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>());
+        var service = new AIConversationShareReadService(shares.Object, conversations.Object, accessor.Object, TestRedactor.Create(), Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>());
         return (service, shares);
     }
 }

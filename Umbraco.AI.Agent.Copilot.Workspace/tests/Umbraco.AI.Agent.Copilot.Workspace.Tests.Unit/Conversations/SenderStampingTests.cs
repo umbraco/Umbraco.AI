@@ -72,7 +72,7 @@ public class SenderStampingTests
             NullLogger<ConversationChatHistoryProvider>.Instance,
             Repairer(_repository.Object),
             Mock.Of<IBackOfficeSecurityAccessor>(a => a.BackOfficeSecurity == security.Object),
-            _users.Object,
+            _users.Object, TestRedactor.Create(),
             fileUrls.Object);
     }
 
@@ -392,6 +392,17 @@ public class SenderStampingTests
         var reply = new AGUIMessage { Id = "a1", Role = AGUIMessageRole.Assistant, Content = "Hi", Name = "Sam" };
 
         (await NameAsync(reply)).Single().Name.ShouldBeNull();
+    }
+
+    [Fact]
+    public async Task AMembersRun_StampsTheApprovalRequestAndMemoryCallItStores()
+    {
+        var request = new ToolApprovalRequestContent("req-1", new FunctionCallContent("call-1", "delete_umbraco_content"));
+        var remember = new FunctionCallContent("call-2", "remember", new Dictionary<string, object?> { ["text"] = "x" });
+
+        await RunAsync([User("u1", "Go")], new ChatMessage(ChatRole.Assistant, [request, remember]));
+
+        _added[^1].ContentJson.Split(Member.ToString()).Length.ShouldBe(3);
     }
 
     [Fact]

@@ -48,7 +48,7 @@ public class ConversationMessageAgentAttributionTests
             NullLogger<ConversationChatHistoryProvider>.Instance,
             ResentTurnFixtures.Repairer(Mock.Of<IAIConversationRepository>()),
             Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
-            Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
+            Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
     }
 
     public class GivenARunByAgentA
@@ -123,7 +123,7 @@ public class ConversationMessageAgentAttributionTests
                 NullLogger<ConversationChatHistoryProvider>.Instance,
                 ResentTurnFixtures.Repairer(Mock.Of<IAIConversationRepository>()),
                 Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
-                Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
+                Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
 
             ChatMessage[] request = [new(ChatRole.User, "Hello")];
             ChatMessage[] response = [new(ChatRole.Assistant, "Hi")];

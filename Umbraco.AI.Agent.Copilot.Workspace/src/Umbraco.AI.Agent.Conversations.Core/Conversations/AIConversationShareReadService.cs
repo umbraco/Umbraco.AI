@@ -17,20 +17,20 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
     private readonly IAIConversationShareRepository _shareRepository;
     private readonly IAIConversationRepository _conversationRepository;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
-    private readonly AIHeldMemoryRedactor _heldMemoryRedactor;
+    private readonly AIMemoryTextRedactor _memoryTextRedactor;
     private readonly IAIConversationAccessService _accessService;
 
     public AIConversationShareReadService(
         IAIConversationShareRepository shareRepository,
         IAIConversationRepository conversationRepository,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
-        AIHeldMemoryRedactor heldMemoryRedactor,
+        AIMemoryTextRedactor memoryTextRedactor,
         IAIConversationAccessService accessService)
     {
         _shareRepository = shareRepository;
         _conversationRepository = conversationRepository;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
-        _heldMemoryRedactor = heldMemoryRedactor;
+        _memoryTextRedactor = memoryTextRedactor;
         _accessService = accessService;
     }
 
@@ -84,9 +84,9 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
             return null;
         }
 
-        // Live and Snapshot alike: a held memory's text is blanked by its state now, not at share time, so a
-        // snapshot taken while it was held can't leak it either.
-        var visible = await _heldMemoryRedactor.RedactAsync(bounded, viewerUserKey.Value, cancellationToken);
+        // Live and Snapshot alike: memory text is blanked by its state now, not at share time, so a snapshot
+        // taken while a memory was held can't leak it either.
+        var visible = await _memoryTextRedactor.RedactAsync(bounded, viewerUserKey.Value, conversation.UserKey, cancellationToken);
         AIStoredSenders.FillOwner(visible, conversation.UserKey);
         return (conversation, visible, scopeMode);
     }
@@ -135,7 +135,7 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
     /// by, so nothing is shown.
     /// </para>
     /// </summary>
-    private static IReadOnlyList<AIMessage>? ApplyCutoff(
+    internal static IReadOnlyList<AIMessage>? ApplyCutoff(
         IReadOnlyList<AIMessage> messages,
         AIConversationShareScopeMode scopeMode,
         AIConversationShare? share)

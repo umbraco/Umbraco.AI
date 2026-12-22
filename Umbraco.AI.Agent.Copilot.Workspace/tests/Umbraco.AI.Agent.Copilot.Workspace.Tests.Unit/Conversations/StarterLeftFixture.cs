@@ -165,7 +165,7 @@ internal sealed class StarterLeftFixture : IDisposable
             Mock.Of<IEventAggregator>(),
             ResentTurnFixtures.Repairer(Conversations),
             Access,
-            new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()),
+            TestRedactor.Create(),
             TestAttachmentGuard.Unused());
 
     public AIConversationShareService ShareService

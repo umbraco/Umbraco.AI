@@ -138,6 +138,25 @@ internal sealed class SqlServerOwnershipLockTests
         (await _shares.GetActiveShareAsync(_chat, added)).ShouldBeNull();
     }
 
+    // Each save reads the blob, replaces one sender's part and writes it back.
+    [Test]
+    public async Task TwoSendersSavingSessionState([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        async Task<bool> Save(Guid sender)
+        {
+            await _conversations.UpdateSessionStateJsonAsync(_chat, (stored, _) => $"{stored}{sender};");
+            return true;
+        }
+
+        await OverlapAsync(() => Save(_member), () => Save(_third));
+
+        var stored = await _conversations.GetSessionStateJsonAsync(_chat);
+        stored.ShouldNotBeNull().ShouldContain(_member.ToString());
+        stored.ShouldContain(_third.ToString());
+    }
+
     // The list works out each row's access in SQL, which the SQLite tests don't prove for this server.
     [Test]
     public async Task TheListSaysWhatEachUserCanDoWithAProjectChat()

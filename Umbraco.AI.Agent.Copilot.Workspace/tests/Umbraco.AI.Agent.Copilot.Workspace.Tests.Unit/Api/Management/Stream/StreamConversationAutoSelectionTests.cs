@@ -29,6 +29,7 @@ using Umbraco.AI.Core.RuntimeContext;
 
 using Xunit;
 
+using CoreConstants = Umbraco.AI.Core.Constants;
 using UmbracoAIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Api.Management.Stream;
@@ -263,6 +264,49 @@ public class StreamConversationAutoSelectionTests
             => _harness.CapturedRequest!.ThreadId.ShouldBe(_harness.ConversationId.ToString());
     }
 
+    public class GivenASenderWithAccessToTheChatsProject
+    {
+        private static readonly AIProject Project = new() { Id = Guid.NewGuid(), Name = "Launch", Instructions = "Be brief." };
+
+        private readonly IReadOnlyDictionary<string, object?> _context;
+
+        public GivenASenderWithAccessToTheChatsProject()
+        {
+            var harness = new Harness(
+                agentIdOrAlias: "auto",
+                selection: new AIAgentSelectionResult(AgentA, AIAgentSelectorIds.Llm, null),
+                projectId: Project.Id,
+                readableProject: Project);
+            harness.StreamAsync().GetAwaiter().GetResult();
+            _context = harness.CapturedOptions!.AdditionalProperties!;
+        }
+
+        [Fact]
+        public void RunsWithTheProjectsResources() => _context.Keys.ShouldContain(CoreConstants.ContextKeys.AdditionalResources);
+    }
+
+    public class GivenASenderWithOnlyTheChatOfAProject
+    {
+        private static readonly Guid ProjectId = Guid.NewGuid();
+
+        private readonly IReadOnlyDictionary<string, object?> _context;
+
+        public GivenASenderWithOnlyTheChatOfAProject()
+        {
+            var harness = new Harness(
+                agentIdOrAlias: "auto",
+                selection: new AIAgentSelectionResult(AgentA, AIAgentSelectorIds.Llm, null),
+                projectId: ProjectId);
+            harness.StreamAsync().GetAwaiter().GetResult();
+            _context = harness.CapturedOptions!.AdditionalProperties!;
+        }
+
+        // The project's memory space is still claimed (they can read and save nothing there), and nothing else.
+        [Fact]
+        public void RunsWithNothingOfTheProjectsButItsId()
+            => _context.ShouldHaveSingleItem().Value.ShouldBe(ProjectId);
+    }
+
     // GP-11 AC2
     public class GivenANamedAgentTheUserCanNoLongerUse
     {
@@ -370,12 +414,18 @@ public class StreamConversationAutoSelectionTests
             UmbracoAIAgent? explicitAgent = null,
             Guid? lastAssistantAgentId = null,
             string? lastUserMessageText = null,
-            UmbracoAIAgent? limitedAgent = null)
+            UmbracoAIAgent? limitedAgent = null,
+            Guid? projectId = null,
+            AIProject? readableProject = null)
         {
             var conversationService = new Mock<IAIConversationService>();
             conversationService
                 .Setup(x => x.GetConversationAsync(_conversationId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new AIConversation { Id = _conversationId, AgentIdOrAlias = agentIdOrAlias });
+                .ReturnsAsync(new AIConversation { Id = _conversationId, AgentIdOrAlias = agentIdOrAlias, ProjectId = projectId });
+            var projectService = new Mock<IAIProjectService>();
+            projectService
+                .Setup(x => x.GetProjectForReaderAsync(projectId ?? Guid.Empty, It.IsAny<CancellationToken>()))
+                .ReturnsAsync(readableProject);
             conversationService
                 .Setup(x => x.GetLastAssistantAgentIdAsync(_conversationId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(lastAssistantAgentId);
@@ -439,11 +489,11 @@ public class StreamConversationAutoSelectionTests
                 NullLogger<ConversationChatHistoryProvider>.Instance,
                 Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(Mock.Of<IAIConversationRepository>()),
                 Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
-                Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
+                Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRedactor.Create());
 
             _controller = new StreamConversationAGUIController(
                 conversationService.Object,
-                Mock.Of<IAIProjectService>(),
+                projectService.Object,
                 AgentService.Object,
                 SelectionService.Object,
                 messageConverter.Object,

@@ -46,7 +46,7 @@ internal static class ConversationEndpointFixture
             fixture.Shares,
             fixture.Conversations,
             Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(a => a.BackOfficeSecurity == security.Object),
-            new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()),
+            Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRedactor.Create(),
             fixture.Access);
     }
 }

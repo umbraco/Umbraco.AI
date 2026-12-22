@@ -75,7 +75,7 @@ public class MemoryApiForMembersTests
                     new Microsoft.Extensions.AI.FunctionResultContent("call-1",
                         System.Text.Json.JsonSerializer.Serialize(new { status = "held", memory = new { id = _held.Id, text = HeldText } })),
                 ]));
-            var redacted = await new AIHeldMemoryRedactor(Service).RedactAsync([row], Fixture.Members.UserKey);
+            var redacted = await Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRedactor.Create(Service).RedactAsync([row], Fixture.Members.UserKey, Fixture.Members.OwnerKey);
             return redacted[0].ContentJson;
         }
     }

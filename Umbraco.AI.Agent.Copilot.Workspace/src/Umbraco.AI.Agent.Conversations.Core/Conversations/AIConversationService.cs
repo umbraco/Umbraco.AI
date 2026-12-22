@@ -21,7 +21,7 @@ internal sealed class AIConversationService : IAIConversationService
     private readonly IEventAggregator _eventAggregator;
     private readonly AIRepeatedTurnRepairer _repeatedTurnRepairer;
     private readonly IAIConversationAccessService _accessService;
-    private readonly AIHeldMemoryRedactor _heldMemoryRedactor;
+    private readonly AIMemoryTextRedactor _memoryTextRedactor;
     private readonly AIAttachmentAccessGuard _attachmentGuard;
 
     public AIConversationService(
@@ -31,7 +31,7 @@ internal sealed class AIConversationService : IAIConversationService
         IEventAggregator eventAggregator,
         AIRepeatedTurnRepairer repeatedTurnRepairer,
         IAIConversationAccessService accessService,
-        AIHeldMemoryRedactor heldMemoryRedactor,
+        AIMemoryTextRedactor memoryTextRedactor,
         AIAttachmentAccessGuard attachmentGuard)
     {
         _repository = repository;
@@ -40,7 +40,7 @@ internal sealed class AIConversationService : IAIConversationService
         _eventAggregator = eventAggregator;
         _repeatedTurnRepairer = repeatedTurnRepairer;
         _accessService = accessService;
-        _heldMemoryRedactor = heldMemoryRedactor;
+        _memoryTextRedactor = memoryTextRedactor;
         _attachmentGuard = attachmentGuard;
     }
 
@@ -275,10 +275,9 @@ internal sealed class AIConversationService : IAIConversationService
         // and the page is cut from those rows, so a display read is one load. Only the owner's read saves it.
         var history = await _repeatedTurnRepairer.RepairRepeatedTurnsAsync(conversationId, cancellationToken, persist: isOwnRead);
 
-        // Redacted before paging: a remember call and its result can fall on different pages.
-        var rows = isOwnRead
-            ? history.Rows
-            : await _heldMemoryRedactor.RedactAsync(history.Rows, userKey, cancellationToken);
+        // Redacted before paging: a remember call and its result can fall on different pages. The owner's read
+        // too: after a hand-over the chat holds other people's memory text.
+        var rows = await _memoryTextRedactor.RedactAsync(history.Rows, userKey, conversation.UserKey, cancellationToken);
         AIStoredSenders.FillOwner(rows, conversation.UserKey);
         return (rows.Skip(skip).Take(take).ToList(), rows.Count);
     }

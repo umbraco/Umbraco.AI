@@ -66,7 +66,7 @@ public class ReadSharedHeldMemoryTests
                 shares.Object,
                 conversations.Object,
                 accessor.Object,
-                new AIHeldMemoryRedactor(_memories.Object),
+                TestRedactor.Create(_memories.Object),
                 Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>(a =>
                     a.GetProjectAccessAsync(It.IsAny<Guid>(), RecipientKey, It.IsAny<CancellationToken>())
                     == Task.FromResult(Umbraco.AI.Agent.Conversations.Core.Access.AIConversationAccessLevel.Viewer)));

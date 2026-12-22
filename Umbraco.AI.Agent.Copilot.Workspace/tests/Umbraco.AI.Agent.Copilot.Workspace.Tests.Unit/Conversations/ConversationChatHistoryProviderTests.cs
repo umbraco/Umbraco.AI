@@ -32,7 +32,7 @@ public class ConversationChatHistoryProviderTests
             NullLogger<ConversationChatHistoryProvider>.Instance,
             ResentTurnFixtures.Repairer(Mock.Of<IAIConversationRepository>()),
             Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
-            Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
+            Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
 
     [Fact]
     public async Task ToStoredMessagesAsync_DropsTheInjectedSystemMessage()
@@ -263,7 +263,7 @@ public class ConversationChatHistoryProviderTests
         }
 
         private static ConversationChatHistoryProvider CreateProvider(Mock<IAIConversationRepository> repository)
-            => new(repository.Object, Mock.Of<IAIFileStore>(), Mock.Of<IAIRuntimeContextAccessor>(), NullLogger<ConversationChatHistoryProvider>.Instance, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(), Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
+            => new(repository.Object, Mock.Of<IAIFileStore>(), Mock.Of<IAIRuntimeContextAccessor>(), NullLogger<ConversationChatHistoryProvider>.Instance, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(), Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
 
         [Fact]
         public async Task GetDanglingApprovalRequestsAsync_RequestWithNoResponse_IsReturned()
@@ -365,7 +365,7 @@ public class ConversationChatHistoryProviderTests
         }
 
         private static ConversationChatHistoryProvider CreateProvider(Mock<IAIConversationRepository> repository)
-            => new(repository.Object, Mock.Of<IAIFileStore>(), Mock.Of<IAIRuntimeContextAccessor>(), NullLogger<ConversationChatHistoryProvider>.Instance, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(), Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
+            => new(repository.Object, Mock.Of<IAIFileStore>(), Mock.Of<IAIRuntimeContextAccessor>(), NullLogger<ConversationChatHistoryProvider>.Instance, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(), Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
 
         [Fact]
         public async Task NewConversation_NoStoredMessages_ReturnsCandidatesUnchanged()
@@ -507,7 +507,7 @@ public class ConversationChatHistoryProviderTests
         }
 
         private static ConversationChatHistoryProvider CreateProvider(Mock<IAIConversationRepository> repository)
-            => new(repository.Object, Mock.Of<IAIFileStore>(), Mock.Of<IAIRuntimeContextAccessor>(), NullLogger<ConversationChatHistoryProvider>.Instance, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(), Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
+            => new(repository.Object, Mock.Of<IAIFileStore>(), Mock.Of<IAIRuntimeContextAccessor>(), NullLogger<ConversationChatHistoryProvider>.Instance, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(), Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
 
         [Fact]
         public async Task NewConversation_NoStoredMessages_ReturnsCandidatesUnchanged()
@@ -651,7 +651,7 @@ public class ConversationChatHistoryProviderTests
         }
 
         private static ConversationChatHistoryProvider CreateProvider(Mock<IAIConversationRepository> repository)
-            => new(repository.Object, Mock.Of<IAIFileStore>(), Mock.Of<IAIRuntimeContextAccessor>(), NullLogger<ConversationChatHistoryProvider>.Instance, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(), Mock.Of<Umbraco.Cms.Core.Services.IUserService>());
+            => new(repository.Object, Mock.Of<IAIFileStore>(), Mock.Of<IAIRuntimeContextAccessor>(), NullLogger<ConversationChatHistoryProvider>.Instance, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(), Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
 
         [Fact]
         public async Task NewConversation_NoStoredMessages_ReturnsNull()

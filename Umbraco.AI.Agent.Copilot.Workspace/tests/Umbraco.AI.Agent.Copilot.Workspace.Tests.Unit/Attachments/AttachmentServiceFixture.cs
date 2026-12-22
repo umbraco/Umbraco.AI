@@ -138,7 +138,7 @@ internal sealed class AttachmentServiceFixture
             Mock.Of<IEventAggregator>(),
             ResentTurnFixtures.Repairer(Conversations.Object),
             Access.Object,
-            new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()),
+            Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRedactor.Create(),
             Guard());
 
     public IEventAggregator ProjectEvents { get; set; } = Mock.Of<IEventAggregator>();

@@ -47,6 +47,7 @@ public static class UmbracoBuilderExtensions
                 sp.GetRequiredService<AIRepeatedTurnRepairer>(),
                 sp.GetRequiredService<IBackOfficeSecurityAccessor>(),
                 sp.GetRequiredService<IUserService>(),
+                sp.GetRequiredService<AIMemoryTextRedactor>(),
                 // Registered by the agent's web layer, so absent in a host without it.
                 sp.GetService<IAIFileUrlProvider>()));
 
@@ -71,8 +72,10 @@ public static class UmbracoBuilderExtensions
         // the same IBackOfficeSecurityAccessor reason as the services above.
         builder.Services.AddScoped<IAIConversationShareReadService, AIConversationShareReadService>();
 
-        // Redacts held memories out of the messages a recipient or a collaborator reads (they can only be kept or discarded by someone who can write the space).
-        builder.Services.AddScoped<AIHeldMemoryRedactor>();
+        // Blanks memory text out of the messages a person reads or their run sends to the model. Stateless, and the
+        // history provider that uses it is a singleton.
+        builder.Services.AddSingleton<AIMemoryTextRedactor>();
+        builder.Services.AddSingleton<ConversationFileAccess>();
 
         // Block deleting a project that still owns conversations (mirrors the connection/profile guard).
         builder.AddNotificationAsyncHandler<AIProjectDeletingNotification, AIProjectDeletingNotificationHandler>();

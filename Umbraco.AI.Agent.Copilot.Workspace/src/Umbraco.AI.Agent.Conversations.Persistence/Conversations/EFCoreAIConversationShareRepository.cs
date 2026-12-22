@@ -216,6 +216,8 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.AddedByUserKey, currentOwnerUserKey), cancellationToken);
             conversation.Contexts = AttachedContextsJson.RecordMissingContributor(conversation.Contexts, currentOwnerUserKey);
 
+            conversation.SessionStateJson = AIConversationSessionStates.KeepUnderOwner(conversation.SessionStateJson, currentOwnerUserKey);
+
             conversation.UserKey = newOwnerUserKey;
             conversation.DateModified = DateTime.UtcNow;
             conversation.Version++;

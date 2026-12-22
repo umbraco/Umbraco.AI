@@ -155,9 +155,10 @@ public class MemberConversationReadTests
         public GivenTheOwner() => _fixture.SignIn(_fixture.OwnerKey);
 
         [Fact]
-        public async Task SeesTheirHeldMemoryText()
+        public async Task SeesHeldMemoryTextTheyCanChange()
         {
             _fixture.StoresAHeldMemory();
+            _fixture.CanChangeHeldMemory.Add(_fixture.OwnerKey);
 
             var (items, _) = await _fixture.Service.GetMessagesPagedAsync(_fixture.ConversationId, 0, 10);
 

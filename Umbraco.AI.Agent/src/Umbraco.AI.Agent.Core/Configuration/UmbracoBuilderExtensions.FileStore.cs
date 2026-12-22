@@ -25,4 +25,13 @@ public static partial class UmbracoBuilderExtensions
     /// </remarks>
     public static AIFileThreadLifecycleProviderCollectionBuilder AIFileThreadLifecycleProviders(this IUmbracoBuilder builder)
         => builder.WithCollectionBuilder<AIFileThreadLifecycleProviderCollectionBuilder>();
+
+    /// <summary>
+    /// Gets the AI file thread access provider collection builder. Register a provider here when a file-store
+    /// thread's files are for someone other than just their uploader.
+    /// </summary>
+    /// <param name="builder">The Umbraco builder.</param>
+    /// <returns>The AI file thread access provider collection builder.</returns>
+    public static AIFileThreadAccessProviderCollectionBuilder AIFileThreadAccessProviders(this IUmbracoBuilder builder)
+        => builder.WithCollectionBuilder<AIFileThreadAccessProviderCollectionBuilder>();
 }

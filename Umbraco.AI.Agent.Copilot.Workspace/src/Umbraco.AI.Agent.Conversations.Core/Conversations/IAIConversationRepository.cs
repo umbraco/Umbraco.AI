@@ -91,11 +91,10 @@ internal interface IAIConversationRepository
     Task<string?> GetSessionStateJsonAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Saves the conversation's MAF session-state blob. A no-op when the conversation no longer exists
-    /// (e.g. deleted mid-run). Does not bump <see cref="AIConversation.Version"/> or <c>DateModified</c> —
-    /// this is an execution detail, not user-visible conversation metadata.
+    /// Replaces the conversation's session-state blob with what <paramref name="update"/> makes of the stored
+    /// one and the chat's owner, in one transaction. Does nothing when the conversation is gone.
     /// </summary>
-    Task SetSessionStateJsonAsync(Guid id, string? sessionStateJson, CancellationToken cancellationToken = default);
+    Task UpdateSessionStateJsonAsync(Guid id, Func<string?, Guid, string?> update, CancellationToken cancellationToken = default);
 
     // --- Messages ---
 

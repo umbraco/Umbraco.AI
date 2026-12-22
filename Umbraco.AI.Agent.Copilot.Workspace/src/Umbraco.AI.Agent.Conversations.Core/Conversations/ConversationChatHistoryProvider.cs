@@ -47,6 +47,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
     private readonly IAIRuntimeContextAccessor _runtimeContextAccessor;
     private readonly ILogger<ConversationChatHistoryProvider> _logger;
     private readonly AIRepeatedTurnRepairer _repeatedTurnRepairer;
+    private readonly AIMemoryTextRedactor _memoryTextRedactor;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly IUserService _userService;
     private readonly IAIFileUrlProvider? _fileUrlProvider;
@@ -60,11 +61,13 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         AIRepeatedTurnRepairer repeatedTurnRepairer,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         IUserService userService,
+        AIMemoryTextRedactor memoryTextRedactor,
         IAIFileUrlProvider? fileUrlProvider = null)
     {
         _fileUrlProvider = fileUrlProvider;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _userService = userService;
+        _memoryTextRedactor = memoryTextRedactor;
         _repository = repository;
         _fileStore = fileStore;
         _runtimeContextAccessor = runtimeContextAccessor;
@@ -108,47 +111,52 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
     private Guid? ActingUserKey => _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Key;
 
     /// <summary>
-    /// Loads the conversation's persisted MAF session-state blob (see
-    /// <c>AIConversationEntity.SessionStateJson</c>), or null when the conversation has never run.
+    /// Loads the signed-in user's own MAF session state for this conversation (see
+    /// <c>AIConversationEntity.SessionStateJson</c>), or null when their runs have left none.
     /// Used by the host's stream endpoint to restore a run's session via
     /// <c>AIAgent.DeserializeSessionAsync</c> instead of always starting a bare one — session-scoped
     /// decorators (e.g. the tool-approval-response binder) record their own state directly on the
     /// session object rather than in chat history, so a fresh session per HTTP request would otherwise
-    /// lose it.
+    /// lose it. Each sender has their own, so nobody's run gets another's approvals or memory list.
     /// </summary>
     public async Task<JsonElement?> GetSessionStateAsync(Guid conversationId, CancellationToken cancellationToken = default)
     {
-        var json = await _repository.GetSessionStateJsonAsync(conversationId, cancellationToken);
-        if (string.IsNullOrWhiteSpace(json))
+        if (ActingUserKey is not { } sender)
         {
             return null;
         }
 
-        try
-        {
-            return JsonSerializer.Deserialize<JsonElement>(json, AIJsonUtilities.DefaultOptions);
-        }
-        catch (JsonException)
-        {
-            // A corrupt/foreign blob shouldn't fail the run — just start the next session bare.
-            return null;
-        }
+        var stored = await _repository.GetSessionStateJsonAsync(conversationId, cancellationToken);
+        var ownerUserKey = AIConversationSessionStates.IsSingleState(stored)
+            ? (await _repository.GetByIdAsync(conversationId, cancellationToken))?.UserKey
+            : null;
+
+        return AIConversationSessionStates.Read(stored, sender, ownerUserKey);
     }
 
     /// <summary>
-    /// Persists the conversation's MAF session-state blob after a run, so the next request's fresh
+    /// Persists the signed-in user's MAF session state after a run, so their next request's fresh
     /// session can be restored via <c>AIAgent.DeserializeSessionAsync</c> (see <see cref="GetSessionStateAsync"/>).
     /// </summary>
     public async Task SaveSessionStateAsync(Guid conversationId, JsonElement state, CancellationToken cancellationToken = default)
     {
-        var json = JsonSerializer.Serialize(state, AIJsonUtilities.DefaultOptions);
-        await _repository.SetSessionStateJsonAsync(conversationId, json, cancellationToken);
+        if (ActingUserKey is not { } sender)
+        {
+            return;
+        }
+
+        await _repository.UpdateSessionStateJsonAsync(
+            conversationId,
+            (stored, ownerUserKey) => AIConversationSessionStates.Write(stored, sender, state, ownerUserKey),
+            cancellationToken);
     }
 
     /// <summary>
     /// Recovers the original approval requests for the given tool-call <paramref name="callIds"/> from the
     /// conversation's persisted history — so a human-approval resume after a reload can correlate against
-    /// the real call rather than a synthesised empty one (B2). Returns only the callIds found.
+    /// the real call rather than a synthesised empty one (B2). Returns only the callIds found, and only
+    /// requests from the signed-in user's own runs that are still unanswered, so nobody approves another
+    /// person's tool call.
     /// </summary>
     /// <remarks>
     /// Returns the full <see cref="ToolApprovalRequestContent"/> — not just its wrapped tool call — because
@@ -166,20 +174,42 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         CancellationToken cancellationToken = default)
     {
         var result = new Dictionary<string, ToolApprovalRequestContent>(StringComparer.Ordinal);
-        if (conversationId == Guid.Empty || callIds.Count == 0)
+        if (conversationId == Guid.Empty || callIds.Count == 0 || ActingUserKey is not { } sender)
         {
             return result;
         }
 
         var wanted = callIds.ToHashSet(StringComparer.Ordinal);
-        var messages = await LoadDeserializedMessagesAsync(conversationId, cancellationToken);
+        var ownerUserKey = (await _repository.GetByIdAsync(conversationId, cancellationToken))?.UserKey;
+        var rows = await _repository.GetMessagesAsync(conversationId, cancellationToken);
+        var answered = new HashSet<string>(StringComparer.Ordinal);
+        Guid? lastUserSender = null;
 
-        foreach (var content in messages.SelectMany(m => m.Contents ?? []))
+        foreach (var (row, message) in AIStoredMessageMapper.DeserializeReadable(rows))
         {
-            if (content is ToolApprovalRequestContent request && wanted.Contains(request.ToolCall.CallId))
+            if (message.Role == ChatRole.User)
             {
-                result[request.ToolCall.CallId] = request;
+                lastUserSender = rows[row].SenderUserKey ?? ownerUserKey;
             }
+
+            foreach (var content in message.Contents)
+            {
+                if (content is ToolApprovalRequestContent request
+                    && wanted.Contains(request.ToolCall.CallId)
+                    && (AIRunSender.Of(request) ?? lastUserSender) == sender)
+                {
+                    result[request.ToolCall.CallId] = request;
+                }
+                else if (content is ToolApprovalResponseContent response)
+                {
+                    answered.Add(response.RequestId);
+                }
+            }
+        }
+
+        foreach (var (callId, request) in result.Where(r => answered.Contains(r.Value.RequestId)).ToList())
+        {
+            result.Remove(callId);
         }
 
         return result;
@@ -208,7 +238,16 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
             return [];
         }
 
-        var messages = await LoadDeserializedMessagesAsync(conversationId, cancellationToken);
+        // Each becomes a denial in the signed-in user's run, whoever asked, so it is redacted for them first.
+        var rows = await _repository.GetMessagesAsync(conversationId, cancellationToken);
+        if (AIMemoryTextRedactor.MayHoldMemoryText(rows))
+        {
+            var ownerUserKey = (await _repository.GetByIdAsync(conversationId, cancellationToken))?.UserKey ?? Guid.Empty;
+            rows = await _memoryTextRedactor.RedactAsync(
+                rows, ActingUserKey ?? Guid.Empty, ownerUserKey, cancellationToken);
+        }
+
+        var messages = DeserializeRows(rows);
 
         var requests = new Dictionary<string, ToolApprovalRequestContent>(StringComparer.Ordinal);
         var respondedRequestIds = new HashSet<string>(StringComparer.Ordinal);
@@ -381,7 +420,8 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         InvokingContext context,
         CancellationToken cancellationToken = default)
     {
-        var conversationId = _sessionState.GetOrInitializeState(context.Session).ConversationId;
+        var state = _sessionState.GetOrInitializeState(context.Session);
+        var conversationId = state.ConversationId;
         if (conversationId == Guid.Empty)
         {
             return [];
@@ -389,7 +429,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
 
         // Repair first so the model never sees an old chat's repeated turn; the repairer hands back the rows it loaded.
         var history = await _repeatedTurnRepairer.RepairRepeatedTurnsAsync(conversationId, cancellationToken);
-        var messages = history.Readable.Select(r => r.Message).ToList();
+        var messages = await ReadableByAsync(conversationId, history, state.SenderUserKey, cancellationToken);
 
         var rehydrated = new List<ChatMessage>(messages.Count);
         foreach (var chatMessage in messages)
@@ -398,6 +438,32 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         }
 
         return rehydrated;
+    }
+
+    // The history the sender's model gets: memory text they may not see is blanked, as when they read the chat.
+    private async Task<List<ChatMessage>> ReadableByAsync(
+        Guid conversationId,
+        AIRepeatedTurnRepairer.RepairedHistory history,
+        Guid? senderUserKey,
+        CancellationToken cancellationToken)
+    {
+        if (!AIMemoryTextRedactor.MayHoldMemoryText(history.Rows))
+        {
+            return history.Readable.Select(r => r.Message).ToList();
+        }
+
+        var ownerUserKey = (await _repository.GetByIdAsync(conversationId, cancellationToken))?.UserKey ?? Guid.Empty;
+
+        // With no sender known, nothing personal or held is theirs to see.
+        var rows = await _memoryTextRedactor.RedactAsync(
+            history.Rows, senderUserKey ?? Guid.Empty, ownerUserKey, cancellationToken);
+
+        // Only what could be read before redaction: an emptied unreadable row stays out.
+        return history.Readable
+            .Select(r => ReferenceEquals(rows[r.Row], history.Rows[r.Row])
+                ? r.Message
+                : AIStoredMessageMapper.TryDeserialize(rows[r.Row].ContentJson)!)
+            .ToList();
     }
 
     /// <summary>
@@ -621,7 +687,11 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
     {
         var toStore = requestMessages
             .Where(m => m.Role != ChatRole.System)
-            .Concat(responseMessages ?? []);
+            .Concat(responseMessages ?? [])
+            .ToList();
+
+        // Before anything is split up: which results could be a memory tool's shows only from the whole run.
+        AIRunSender.Stamp(toStore, senderUserKey ?? Guid.Empty);
 
         var result = new List<AIMessage>();
         foreach (var message in toStore)

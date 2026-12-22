@@ -58,7 +58,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: unit tests mirroring T4 for projects; Snapshot rejected.
   depends-on: T4
 
-- [ ] **T25** - story: S5 (1, 2). Attach checks for owners. The access check T3 made for a
+- [x] **T25** - story: S5 (1, 2). Attach checks for owners. The access check T3 made for a
   non-owner's new or repointed contexts and resources applies to every caller, on chat and project
   create, update and attachment saves (SPEC R19). Unchanged items are not re-checked.
   `AIAttachmentForbiddenException` answers 403 on the existing create and update endpoints. A run

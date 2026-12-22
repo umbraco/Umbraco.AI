@@ -48,6 +48,20 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   client disconnect can skip handlers (older code); publish them as the share notifications are.
 - **From T5, for T8 or T9:** hand-over doesn't check the new project owner is still a usable user,
   same as chats.
+- **From T25, for T8 and T9:** the new attachment routes need
+  `catch (AIAttachmentForbiddenException)` with `AttachmentForbidden(ex)`, before the catch that
+  answers 404. `IAIConversationService` and `IAIProjectService` docs don't mention the new refusal,
+  and `AIVettedAttachments` still says "a non-owner".
+- **From T25, for T20:** the refusal message doesn't name the refused item. The client's `#write`
+  (`conversation-workspace.context.ts`) updates the screen first and doesn't roll back, so after a
+  403 every later save resends the item and fails too: roll back as well as showing the message.
+- **From T25, hardening (not scheduled):** allow a blank `contentId` only when every key of that
+  name is blank (today a mixed-case duplicate is stopped by the parser throwing); cover the
+  "saved back untouched" round trip through the real repository; another package's resource type
+  can now make an owner's save answer 500 or 403 if it fails to resolve.
+- **From T25, for the PR:** existing single-user behaviour changes. A context holding any page or
+  media the person can't read can no longer be attached by them (before, the run left that part
+  out), and someone without the Content section can't attach a context that holds a page.
 
 ## Tasks
 
@@ -57,3 +71,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T3** `0665ce920` Workspace solution build 0 errors; unit 415 passed, 3 skipped; integration 36 passed, 8 skipped (the opt-in SQL Server lock tests, which passed 8/8 on a throwaway SQL Server 2022 container, run by builder and reviewer); format clean; pre-review checks: one test-skip finding kept and accepted by the reviewer; review PASS in 2 rounds (round 1: SQL Server race, unreadable settings); demo site smoke PASS through the Management API on SQLite (attribution stored and not forgeable, old rows re-save, projectId rule on create and update, non-owner PUT 404). Not exercised live: the member attachment methods and the access guard (no route until T8/T9), a Collaborator on a shared project, the UI.
 - **T4** `3e5955939` Workspace solution build 0 errors; unit 444 passed, 3 skipped; integration 61 passed, 22 skipped (opt-in SQL Server lock tests, which passed 22/22 on a throwaway SQL Server 2022 container, run by builder and reviewer; no persistence change after that run); format: only pre-existing using-block blank lines in untouched lines; pre-review checks: one test-skip finding kept and accepted by the reviewer; review PASS in 2 rounds (round 1: post-commit notification lost on client disconnect); demo site smoke PASS through the Management API on SQLite (Collaborative share, member reads, role change in place, unknown user 400, non-owner 404, revoke, re-share, owner PUT and delete). Not exercised live: leave, stop sharing and hand over (no endpoint until T8), message content and a successful Snapshot share (chat had no messages), SQL Server, UI.
 - **T5** `2d7243179` Workspace solution build 0 errors; unit 482 passed, 3 skipped; integration 91 passed, 50 skipped (opt-in SQL Server lock tests); reviewer ran all 141 with none skipped on a throwaway SQL Server 2022 container, read-committed snapshot on and off; format: only pre-existing using-block blank lines in untouched lines; pre-review checks clean; review PASS in 1 round; demo site smoke PASS through the Management API on SQLite (project create, read, list, update, attachments, delete; chats inside a project; delete refused with own chat; non-member 400/404). Not exercised live: the project share service, a shared project and the other-members'-chats delete refusal (no route until T9), SQL Server, UI.
+- **T25** `fec9d02b3` Workspace solution build 0 errors; unit 542 passed, 3 skipped; integration 91 passed, 50 skipped (opt-in SQL Server lock tests, not run; no persistence change); format and pre-review checks clean; review PASS in 1 round; demo site smoke PASS through the Management API on SQLite (member owner: 403 on create, update and repoint with unreadable content and contexts, saved with readable; older chat and project re-saved after access was narrowed; admin content and media create; deleted and recycled pages still accepted for a root start node, not tried with a limited one). Not exercised: attachment-save routes (none until T8/T9), UI, SQL Server.

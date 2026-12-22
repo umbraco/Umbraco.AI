@@ -118,3 +118,11 @@
   column, the same layout as core's user group editor and its Users box. Killed: a "Shared
   with" property at the top of the Details box, which made the member list read like another
   attachment.
+
+## MCP sign-ins
+
+- **2026-12-22** — Shared MCP sign-ins work in collaborative chats, for any sender whose user group
+  is allowed the server. Personal sign-ins are always the sender's own. Refines the 2026-12-07 rule
+  that MCP tools run as the sender. Killed: blocking shared sign-ins in collaborative chats.
+- **2026-12-22** — This feature is built before the MCP client, so MCP can rely on knowing who sent
+  each message. MCP needs the server side only (T1 to T10).

@@ -102,7 +102,8 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
 - **R2** A Collaborative member can send messages, add contexts and resources, and remove only
   the ones they added. The owner can remove any.
 - **R3** Every run uses the sender's identity: their agent limits, tool permissions, content and
-  media read rights, and their MCP connections. Nothing runs as the owner on a member's behalf.
+  media read rights, and their MCP access: their own sign-in, or a server's shared sign-in if
+  their user group is allowed. Nothing runs as the owner on a member's behalf.
 - **R4** Content and media resources a sender can't browse are left out of their run, silently,
   as today.
 - **R5** Tool approval prompts and frontend tools go only to the sender's SSE response. Watching

@@ -25,8 +25,9 @@ two read-only ones.
 - Every member sees all context, resources and tools attached to the chat or project. Any member
   can attach more; each shows who added it. A member can remove what they added; the owner can
   remove anything. Project instructions stay owner-only.
-- Every run, tool call, MCP tool call and data lookup uses only the permissions of the person
-  who sent that message, never the owner's or another member's. Tool approval prompts and tools
+- Every run, tool call and data lookup uses only the permissions of the person who sent that
+  message, never the owner's or another member's. MCP tool calls use the sender's own sign-in, or
+  the server's shared sign-in if the sender's user group is allowed to use that server. Tool approval prompts and tools
   that run in the browser go only to the sender.
 - A member can leave a chat or project. They lose access at once; their messages and
   attachments stay, with their name. The owner can add them back later. In a project, you leave
@@ -59,9 +60,12 @@ two read-only ones.
   content the sender can't open, as with read-only sharing. On v19, knowledge sets come with the
   agent, which only the owner picks; a search during a member's run must run as that member.
 - **MCP calls under the sender's identity.** An MCP server only knows the credential we send.
-  A shared key per server would make every member look the same, which breaks the rule.
+  Settled 22-12-2026: a server has either a personal sign-in per user or one shared sign-in.
+  With a shared one, the outside system sees every member as the same account; our own audit log
+  still records who sent the message.
 
 ## Not doing
 - **Running anything with another person's permissions.** Every run uses only the sender's
-  rights, whoever owns the chat or attached the context.
+  rights, whoever owns the chat or attached the context. A shared MCP sign-in is not an
+  exception: an admin sets it up for everyone allowed to use that server.
 - **A separate sharing feature.** Collaborative is a mode of the existing share.

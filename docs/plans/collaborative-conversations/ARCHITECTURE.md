@@ -80,8 +80,9 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
 - **Watchers never run anything.** A watching tab applies the copied AG-UI events read-only. It
   never runs frontend tools or answers approval prompts; those reach only the sender, on their
   SSE response.
-- **Every run is the sender's run, MCP included.** The MCP client work must look up its
-  connection by the acting backoffice user, never by the conversation or project owner. This
+- **Every run is the sender's run, MCP included.** The MCP client work must check server
+  access and look up personal sign-ins by the acting backoffice user, never by the conversation or
+  project owner. Shared sign-ins work for any sender whose user group is allowed the server. This
   feature adds nothing to MCP itself; it's a rule that feature has to meet.
 - **`contextIds` stays exactly as it is in every public shape.** Agents, profiles, tests,
   conversations and projects all take `contextIds: Guid[]`, and request models don't change.

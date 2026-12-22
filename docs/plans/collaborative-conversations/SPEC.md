@@ -6,7 +6,7 @@ Base path: `/umbraco/ai/management/api/v1`. Every route keeps today's section po
 Workspace access). "Member" means an active Collaborative share on the chat, or on its project.
 There's no limit on how many people a chat or project is shared with.
 
-**Changed: `POST /conversations/{id}/shares`** `{ userKeys, scopeMode }`, `scopeMode` now also
+**Changed: `POST /conversations/{id}/shares`** `{ recipientUserKeys, scopeMode }`, `scopeMode` now also
 `"Collaborative"`
 - **200** `ConversationShareResponseModel[]`
 - **400** a user key that isn't a backoffice user

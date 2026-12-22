@@ -93,7 +93,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
 
 ## Management API
 
-- [ ] **T8** - story: S1, S2 (4, 6), S5 (3), S6 (1, 3, 4). Conversation endpoints per SPEC:
+- [x] **T8** - story: S1, S2 (4, 6), S5 (3), S6 (1, 3, 4). Conversation endpoints per SPEC:
   `scopeMode` accepts `Collaborative`; `shared-view` adds `access` and senders; `messages`
   open to members with `senderUserKey`/`senderName`; `PUT {id}/attachments`; `DELETE
   {id}/shares/me`; `DELETE {id}/shares`; `PUT {id}/owner`; responses add `contextAttributions`

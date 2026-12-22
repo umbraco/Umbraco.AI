@@ -32,13 +32,17 @@ internal interface IAIConversationRepository
     /// </summary>
     Task<bool> ExistsByProjectAsync(Guid userKey, Guid projectId, CancellationToken cancellationToken = default);
 
-    /// <summary>Creates a conversation.</summary>
+    /// <summary>
+    /// Creates a conversation. When it is in a project, its owner must still be able to take part in that
+    /// project at the time of the write, or <c>AIProjectUnavailableException</c> is thrown.
+    /// </summary>
     Task<AIConversation> CreateAsync(AIConversation conversation, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Updates a conversation's metadata and attachments. <paramref name="reconcile"/> is given the stored
     /// conversation inside the write scope and may change <paramref name="conversation"/> or throw, so a
     /// rule about what is stored can't be overtaken by another write. Does nothing if it no longer exists.
+    /// A move into a project is re-checked the same way as in <see cref="CreateAsync"/>.
     /// </summary>
     Task UpdateAsync(
         AIConversation conversation,

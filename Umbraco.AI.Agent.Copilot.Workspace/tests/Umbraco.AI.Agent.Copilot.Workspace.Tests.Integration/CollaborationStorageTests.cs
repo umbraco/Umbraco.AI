@@ -228,7 +228,7 @@ internal sealed class CollaborationStorageTests : UmbracoIntegrationTest
         AIProject project = await _projects.SaveAsync(new AIProject { Name = "P", UserKey = Guid.NewGuid() }, _ => { });
         await AddShareAsync(project.Id, Guid.NewGuid(), revoked: false);
 
-        await _projects.DeleteAsync(project.Id);
+        await _projects.DeleteAsync(project.Id, project.UserKey);
 
         await using var db = CreateDbContext();
         (await db.ProjectShares.AnyAsync()).ShouldBeFalse();

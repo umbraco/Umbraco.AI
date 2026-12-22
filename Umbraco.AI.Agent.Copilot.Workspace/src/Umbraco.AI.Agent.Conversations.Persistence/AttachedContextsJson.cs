@@ -39,6 +39,26 @@ internal static class AttachedContextsJson
     }
 
     /// <summary>
+    /// Records <paramref name="userKey"/> on every context in a stored column that has no contributor. An
+    /// empty or unreadable column is returned as it is, not rewritten empty.
+    /// </summary>
+    public static string? RecordMissingContributor(string? storedJson, Guid userKey)
+    {
+        (IList<Guid> contextIds, IDictionary<Guid, Guid> addedBy) = Deserialize(storedJson);
+        if (contextIds.Count == 0)
+        {
+            return storedJson;
+        }
+
+        foreach (Guid contextId in contextIds)
+        {
+            addedBy.TryAdd(contextId, userKey);
+        }
+
+        return Serialize(contextIds, addedBy);
+    }
+
+    /// <summary>
     /// Reads either stored form. Unreadable JSON reads as no contexts.
     /// </summary>
     public static (IList<Guid> ContextIds, IDictionary<Guid, Guid> AddedBy) Deserialize(string? json)

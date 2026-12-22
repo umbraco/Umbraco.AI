@@ -7,9 +7,12 @@ using NUnit.Framework;
 
 using Shouldly;
 
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
+using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Conversations.Persistence;
 using Umbraco.AI.Agent.Conversations.Persistence.Conversations;
+using Umbraco.AI.Agent.Conversations.Persistence.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Tests.Integration.Fixtures;
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.EditableModels;
@@ -19,9 +22,9 @@ using Result = Umbraco.AI.Agent.Conversations.Core.Conversations.AIConversationT
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Integration;
 
 /// <summary>
-/// Membership changes that race each other on SQL Server, where only the conversation row lock keeps one from
-/// acting on what the other is about to change. A third connection holds the row until both are waiting, so
-/// they overlap every time.
+/// Membership changes that race each other on SQL Server, where only the conversation or project row lock
+/// keeps one from acting on what the other is about to change. A third connection holds the row until both are
+/// waiting, so they overlap every time.
 /// </summary>
 /// <remarks>Needs a SQL Server, like <see cref="SqlServerAttachmentLockTests"/>.</remarks>
 [TestFixture]
@@ -38,7 +41,11 @@ internal sealed class SqlServerOwnershipLockTests
     private string _connectionString = null!;
     private EFCoreAIConversationRepository _conversations = null!;
     private EFCoreAIConversationShareRepository _shares = null!;
+    private EFCoreAIProjectRepository _projects = null!;
+    private EFCoreAIProjectShareRepository _projectShares = null!;
+    private TransactionScopeProvider _scopes = null!;
     private Guid _chat;
+    private Guid _project;
 
     [TearDown]
     public async Task DropDatabase()
@@ -163,17 +170,267 @@ internal sealed class SqlServerOwnershipLockTests
         leftDuringTheSave.ShouldBeFalse();
     }
 
+    // --- Projects ---
+
+    [Test]
+    public async Task ProjectHandOverAgainstTheNewOwnerLeaving([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        var (transfer, leave) = await OverlapOnProjectAsync(
+            TransferProject(_member), () => _projectShares.LeaveAsync(_project, _member));
+
+        transfer.ShouldBe(Result.Transferred);
+        leave.ShouldBe(AIConversationLeaveResult.IsOwner);
+        (await ProjectOwnerAsync()).ShouldBe(_member);
+        await NoShareForTheProjectOwnerAsync();
+    }
+
+    [Test]
+    public async Task ProjectLeaveAheadOfAHandOverToTheLeaver([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        var (leave, transfer) = await OverlapOnProjectAsync(
+            () => _projectShares.LeaveAsync(_project, _member), TransferProject(_member));
+
+        leave.ShouldBe(AIConversationLeaveResult.Left);
+        transfer.ShouldBe(Result.NotCollaborator);
+        (await ProjectOwnerAsync()).ShouldBe(_owner);
+    }
+
+    [Test]
+    public async Task ProjectHandOverAgainstRemovingTheNewOwner([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        var (transfer, removed) = await OverlapOnProjectAsync(
+            TransferProject(_member), () => _projectShares.RevokeAsync(_project, _owner, _member));
+
+        transfer.ShouldBe(Result.Transferred);
+        removed.ShouldBeFalse();
+        (await ProjectOwnerAsync()).ShouldBe(_member);
+        await NoShareForTheProjectOwnerAsync();
+    }
+
+    [Test]
+    public async Task ProjectHandOverAgainstStopSharing([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        var (transfer, removed) = await OverlapOnProjectAsync(
+            TransferProject(_member), () => _projectShares.RevokeAllAsync(_project, _owner));
+
+        transfer.ShouldBe(Result.Transferred);
+        removed.ShouldBeNull();
+        (await ProjectOwnerAsync()).ShouldBe(_member);
+        await NoShareForTheProjectOwnerAsync();
+    }
+
+    [Test]
+    public async Task TwoProjectHandOvers([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        var (first, second) = await OverlapOnProjectAsync(TransferProject(_member), TransferProject(_third));
+
+        first.ShouldBe(Result.Transferred);
+        second.ShouldBe(Result.NotOwner);
+        (await ProjectOwnerAsync()).ShouldBe(_member);
+        await NoShareForTheProjectOwnerAsync();
+    }
+
+    [Test]
+    public async Task ProjectHandOverAgainstSharingWithAnotherPerson([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        Guid added = Guid.NewGuid();
+
+        var (transfer, shared) = await OverlapOnProjectAsync(
+            TransferProject(_member), () => _projectShares.SaveAsync(NewProjectShare(added)));
+
+        transfer.ShouldBe(Result.Transferred);
+        shared.ShouldBeNull();
+        (await _projectShares.GetActiveShareAsync(_project, added)).ShouldBeNull();
+    }
+
+    [Test]
+    public async Task ProjectHandOverAgainstADeleteByTheOldOwner([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        var (transfer, delete) = await OverlapOnProjectAsync(
+            TransferProject(_member), () => _projects.DeleteAsync(_project, _owner));
+
+        transfer.ShouldBe(Result.Transferred);
+        delete.ShouldBe(AIProjectDeleteResult.NotOwner);
+        (await ProjectOwnerAsync()).ShouldBe(_member);
+    }
+
+    [Test]
+    public async Task ADeleteAheadOfAProjectHandOver([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        var (delete, transfer) = await OverlapOnProjectAsync(
+            () => _projects.DeleteAsync(_project, _owner), TransferProject(_member));
+
+        delete.ShouldBe(AIProjectDeleteResult.Deleted);
+        transfer.ShouldBe(Result.NotOwner);
+    }
+
+    // The update's ownership check is the one the project service runs inside the write.
+    [Test]
+    public async Task ProjectHandOverAgainstAnInstructionsSaveByTheOldOwner([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        var (transfer, saved) = await OverlapOnProjectAsync(
+            TransferProject(_member),
+            async () =>
+            {
+                var update = new AIProject { Id = _project, Name = "P", UserKey = _owner, Instructions = "Mine" };
+                return await Record(() => _projects.SaveAsync(
+                    update,
+                    stored =>
+                    {
+                        if (stored?.UserKey != _owner)
+                        {
+                            throw new InvalidOperationException("not the owner");
+                        }
+                    }));
+            });
+
+        transfer.ShouldBe(Result.Transferred);
+        saved.ShouldBeOfType<InvalidOperationException>();
+        (await _projects.GetByIdAsync(_project))!.Instructions.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task AProjectAttachmentSaveBehindTheMemberLeaving([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        var (leave, saved) = await OverlapOnProjectAsync(
+            () => _projectShares.LeaveAsync(_project, _member),
+            () => _projects.UpdateAttachmentsAsync(_project, _member, stored => stored.ContextIds = [Guid.NewGuid()]));
+
+        leave.ShouldBe(AIConversationLeaveResult.Left);
+        saved.ShouldBeNull();
+        (await _projects.GetByIdAsync(_project))!.ContextIds.ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task ANewChatBehindTheMemberLeaving([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+
+        var (leave, error) = await OverlapOnProjectAsync(
+            () => _projectShares.LeaveAsync(_project, _member),
+            () => Record(() => _conversations.CreateAsync(new AIConversation { UserKey = _member, ProjectId = _project })));
+
+        leave.ShouldBe(AIConversationLeaveResult.Left);
+        error.ShouldBeOfType<AIProjectUnavailableException>();
+    }
+
+    // The delete must see a chat that is written but not committed yet, not set its project to nothing.
+    [TestCase(true, true)]
+    [TestCase(true, false)]
+    [TestCase(false, true)]
+    [TestCase(false, false)]
+    public async Task ADeleteWaitsForAChatBeingPutIntoTheProject(bool readCommittedSnapshot, bool moved)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        Guid chat = moved ? (await _conversations.CreateAsync(new AIConversation { UserKey = _member })).Id : Guid.NewGuid();
+
+        var (_, delete) = await DeleteDuringAsync(moved
+            ? () => _conversations.UpdateAsync(
+                new AIConversation { Id = chat, UserKey = _member, ProjectId = _project }, _ => { })
+            : () => _conversations.CreateAsync(new AIConversation { Id = chat, UserKey = _member, ProjectId = _project }));
+
+        delete.ShouldBe(AIProjectDeleteResult.InUse);
+        (await _conversations.GetByIdAsync(chat))!.ProjectId.ShouldBe(_project);
+    }
+
+    // The attachment save holds the chat row and then wants the project row; the delete holds the project row.
+    [Test]
+    public async Task ADeleteDuringAMembersChatAttachmentSaveIsRefusedWithoutADeadlock([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        Guid chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner, ProjectId = _project })).Id;
+
+        // The delete queues for the project row first, so it gets it while the save still holds the chat row.
+        var (delete, saved) = await OverlapOnProjectAsync(
+            () => _projects.DeleteAsync(_project, _owner),
+            () => _conversations.UpdateAttachmentsAsync(chat, _member, stored => stored.ContextIds = [Guid.NewGuid()]));
+
+        delete.ShouldBe(AIProjectDeleteResult.InUse);
+        saved.ShouldNotBeNull();
+    }
+
+    // Holds the write open just before its commit, then deletes the project.
+    private async Task<(bool, AIProjectDeleteResult)> DeleteDuringAsync(Func<Task> write)
+    {
+        using var written = new ManualResetEventSlim();
+        using var mayCommit = new ManualResetEventSlim();
+        _scopes.BeforeCommit = () =>
+        {
+            _scopes.BeforeCommit = null;
+            written.Set();
+            mayCommit.Wait(TimeSpan.FromSeconds(30));
+        };
+        Task writing = Task.Run(write);
+        written.Wait(TimeSpan.FromSeconds(30)).ShouldBeTrue();
+
+        Task<AIProjectDeleteResult> delete = Task.Run(() => _projects.DeleteAsync(_project, _owner));
+        SpinWait.SpinUntil(() => delete.IsCompleted || BlockedCount() >= 1, TimeSpan.FromSeconds(30)).ShouldBeTrue();
+        mayCommit.Set();
+        await writing;
+        return (true, await delete);
+    }
+
+    private static async Task<Exception?> Record(Func<Task> action)
+    {
+        try
+        {
+            await action();
+            return null;
+        }
+        catch (Exception exception)
+        {
+            return exception;
+        }
+    }
+
+    private Func<Task<Result>> TransferProject(Guid to)
+        => () => _projectShares.TransferOwnerAsync(_project, _owner, to, leave: false);
+
+    private async Task<Guid> ProjectOwnerAsync() => (await _projects.GetByIdAsync(_project))!.UserKey;
+
+    private async Task NoShareForTheProjectOwnerAsync()
+        => (await _projectShares.GetActiveShareAsync(_project, await ProjectOwnerAsync())).ShouldBeNull();
+
     private Func<Task<Result>> Transfer(Guid to) => () => _shares.TransferOwnerAsync(_chat, _owner, to, leave: false);
 
-    private async Task<(TFirst, TSecond)> OverlapAsync<TFirst, TSecond>(Func<Task<TFirst>> first, Func<Task<TSecond>> second)
+    private Task<(TFirst, TSecond)> OverlapAsync<TFirst, TSecond>(Func<Task<TFirst>> first, Func<Task<TSecond>> second)
+        => OverlapAsync("umbracoAIConversationsConversation", _chat, first, second);
+
+    private Task<(TFirst, TSecond)> OverlapOnProjectAsync<TFirst, TSecond>(Func<Task<TFirst>> first, Func<Task<TSecond>> second)
+        => OverlapAsync("umbracoAIConversationsProject", _project, first, second);
+
+    private async Task<(TFirst, TSecond)> OverlapAsync<TFirst, TSecond>(
+        string table,
+        Guid id,
+        Func<Task<TFirst>> first,
+        Func<Task<TSecond>> second)
     {
         await using var blocker = new SqlConnection(_connectionString);
         await blocker.OpenAsync();
         await using SqlTransaction hold = blocker.BeginTransaction();
         await using (var command = new SqlCommand(
-            "UPDATE umbracoAIConversationsConversation SET Version = Version WHERE Id = @id", blocker, hold))
+            $"UPDATE {table} SET Version = Version WHERE Id = @id", blocker, hold))
         {
-            command.Parameters.AddWithValue("@id", _chat);
+            command.Parameters.AddWithValue("@id", id);
             await command.ExecuteNonQueryAsync();
         }
 
@@ -206,14 +463,28 @@ internal sealed class SqlServerOwnershipLockTests
             await context.Database.MigrateAsync();
         }
 
-        var scopes = new TransactionScopeProvider(CreateContext, connection => connection.BeginTransaction());
-        _conversations = new EFCoreAIConversationRepository(scopes, new AIConversationEntityFactory(
-            Mock.Of<IAIEditableModelSerializer>(), new AIContextResourceTypeCollection(() => [])));
-        _shares = new EFCoreAIConversationShareRepository(scopes);
+        _scopes = new TransactionScopeProvider(CreateContext, connection => connection.BeginTransaction());
+        var serializer = Mock.Of<IAIEditableModelSerializer>();
+        var resourceTypes = new AIContextResourceTypeCollection(() => []);
+        _conversations = new EFCoreAIConversationRepository(_scopes, new AIConversationEntityFactory(serializer, resourceTypes));
+        _shares = new EFCoreAIConversationShareRepository(_scopes);
+        _projects = new EFCoreAIProjectRepository(_scopes, new AIProjectFactory(serializer, resourceTypes));
+        _projectShares = new EFCoreAIProjectShareRepository(_scopes);
         _chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner })).Id;
         await _shares.SaveAsync(NewShare(_member));
         await _shares.SaveAsync(NewShare(_third));
+        _project = (await _projects.SaveAsync(new AIProject { Name = "P", UserKey = _owner }, _ => { })).Id;
+        await _projectShares.SaveAsync(NewProjectShare(_member));
+        await _projectShares.SaveAsync(NewProjectShare(_third));
     }
+
+    private AIProjectShare NewProjectShare(Guid recipient) => new()
+    {
+        ProjectId = _project,
+        SharedWithUserKey = recipient,
+        SharedByUserKey = _owner,
+        ScopeMode = AIConversationShareScopeMode.Collaborative,
+    };
 
     private AIConversationShare NewShare(Guid recipient) => new()
     {

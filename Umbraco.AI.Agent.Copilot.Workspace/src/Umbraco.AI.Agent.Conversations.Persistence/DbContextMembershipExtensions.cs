@@ -25,6 +25,19 @@ internal static class DbContextMembershipExtensions
             .ExecuteUpdateAsync(s => s.SetProperty(e => e.Version, e => e.Version), cancellationToken);
 
     /// <summary>
+    /// The project row's counterpart of <see cref="LockConversationAsync"/>. Every change to a project's
+    /// owner, members or attachments, its deletion, and every conversation put into it takes this lock. Where
+    /// both rows are needed, lock the conversation first.
+    /// </summary>
+    internal static Task LockProjectAsync(
+        this UmbracoAIConversationsDbContext db,
+        Guid projectId,
+        CancellationToken cancellationToken)
+        => db.Projects
+            .Where(e => e.Id == projectId)
+            .ExecuteUpdateAsync(s => s.SetProperty(e => e.Version, e => e.Version), cancellationToken);
+
+    /// <summary>
     /// Whether the user can take part in someone else's conversation: an active Collaborative share on it, or
     /// ownership of or a Collaborative share on its project. The same rule as
     /// <c>AIConversationAccessService</c>, read inside the caller's transaction. Lock the conversation first;
@@ -58,9 +71,7 @@ internal static class DbContextMembershipExtensions
         Guid userKey,
         CancellationToken cancellationToken)
     {
-        await db.Projects
-            .Where(p => p.Id == projectId)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.Version, p => p.Version), cancellationToken);
+        await db.LockProjectAsync(projectId, cancellationToken);
 
         return await db.Projects.AnyAsync(p => p.Id == projectId && p.UserKey == userKey, cancellationToken)
                || await db.ProjectShares.AnyAsync(

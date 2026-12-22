@@ -58,6 +58,7 @@ public static class UmbracoBuilderExtensions
         // Scoped (not singleton) because it uses IBackOfficeSecurityAccessor, which is per-request —
         // same reason the two services above are scoped.
         builder.Services.AddScoped<IAIConversationShareService, AIConversationShareService>();
+        builder.Services.AddScoped<IAIProjectShareService, AIProjectShareService>();
 
         // The recipient-side read path — a separate service from IAIConversationShareService (owner
         // writes) and AIConversationService (owner reads), per ARCHITECTURE.md decision 1. Scoped for

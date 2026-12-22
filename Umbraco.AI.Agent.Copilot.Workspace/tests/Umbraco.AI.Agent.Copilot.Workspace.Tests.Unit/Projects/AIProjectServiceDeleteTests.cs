@@ -41,7 +41,7 @@ public class AIProjectServiceDeleteTests
         // Act / Assert
         var ex = await Should.ThrowAsync<InvalidOperationException>(() => service.DeleteProjectAsync(projectId));
         ex.Message.ShouldContain("in use");
-        repository.Verify(r => r.DeleteAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        repository.Verify(r => r.DeleteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -107,7 +107,59 @@ public class AIProjectServiceDeleteTests
         await service.DeleteProjectAsync(projectId);
 
         // Assert
-        repository.Verify(r => r.DeleteAsync(projectId, It.IsAny<CancellationToken>()), Times.Once);
+        repository.Verify(r => r.DeleteAsync(projectId, UserKey, It.IsAny<CancellationToken>()), Times.Once);
+    }
+
+    [Fact]
+    public async Task DeleteProjectAsync_WhenConversationsAreFoundAtTheDelete_ThrowsInUseAndPublishesNothing()
+    {
+        var projectId = Guid.NewGuid();
+        var repository = BuildRepositoryForOwnedProject(projectId);
+        repository.Setup(r => r.DeleteAsync(projectId, UserKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIProjectDeleteResult.InUse);
+        var aggregator = new Mock<IEventAggregator>();
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
+
+        await Should.ThrowAsync<AIProjectInUseException>(() => service.DeleteProjectAsync(projectId));
+
+        aggregator.Verify(x => x.PublishAsync(It.IsAny<AIProjectDeletedNotification>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    [Fact]
+    public async Task DeleteProjectAsync_WhenHandedOverInTheMeantime_IsNotFoundAndPublishesNothing()
+    {
+        var projectId = Guid.NewGuid();
+        var repository = BuildRepositoryForOwnedProject(projectId);
+        repository.Setup(r => r.DeleteAsync(projectId, UserKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIProjectDeleteResult.NotOwner);
+        var aggregator = new Mock<IEventAggregator>();
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
+
+        var exception = await Should.ThrowAsync<InvalidOperationException>(() => service.DeleteProjectAsync(projectId));
+
+        exception.ShouldNotBeOfType<AIProjectInUseException>();
+        aggregator.Verify(x => x.PublishAsync(It.IsAny<AIProjectDeletedNotification>(), It.IsAny<CancellationToken>()), Times.Never);
+    }
+
+    // The stored project as the repository would see it inside the write scope.
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SaveProjectAsync_WhenHandedOverOrDeletedInTheMeantime_IsNotFound(bool deleted)
+    {
+        var projectId = Guid.NewGuid();
+        var repository = BuildRepositoryForOwnedProject(projectId);
+        repository
+            .Setup(r => r.SaveAsync(It.IsAny<AIProject>(), It.IsAny<Action<AIProject?>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((AIProject project, Action<AIProject?> reconcile, CancellationToken _) =>
+            {
+                reconcile(deleted ? null : new AIProject { Id = projectId, UserKey = Guid.NewGuid() });
+                return project;
+            });
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), Mock.Of<IEventAggregator>(), Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
+
+        await Should.ThrowAsync<InvalidOperationException>(
+            () => service.SaveProjectAsync(new AIProject { Id = projectId, Name = "Docs", Instructions = "Mine" }));
     }
 
     private static Mock<IAIProjectRepository> BuildRepositoryForOwnedProject(Guid projectId)

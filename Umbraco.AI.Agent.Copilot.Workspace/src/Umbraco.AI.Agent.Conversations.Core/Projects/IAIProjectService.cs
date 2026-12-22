@@ -39,8 +39,8 @@ public interface IAIProjectService
 
     /// <summary>
     /// Deletes one of the acting user's projects. Its directly-attached resources cascade-delete. The
-    /// delete is blocked (via <see cref="AIProjectDeletingNotification"/>) if the project still owns any
-    /// conversations — they must be moved to another project or deleted first.
+    /// delete is blocked if the project still holds any conversation, including ones other members started —
+    /// they must be moved to another project or deleted first.
     /// </summary>
     Task DeleteProjectAsync(Guid id, CancellationToken cancellationToken = default);
 }

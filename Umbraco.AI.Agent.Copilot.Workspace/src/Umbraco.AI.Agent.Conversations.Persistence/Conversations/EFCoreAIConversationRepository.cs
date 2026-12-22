@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
@@ -159,6 +160,12 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
+            if (conversation.ProjectId is { } projectId)
+            {
+                await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+                await EnsureProjectMemberAsync(db, projectId, conversation.UserKey, cancellationToken);
+            }
+
             db.Conversations.Add(_factory.BuildEntity(conversation));
             foreach (var resource in conversation.Resources)
             {
@@ -190,6 +197,11 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
             }
 
             reconcile(await BuildStoredAsync(db, entity, cancellationToken));
+
+            if (conversation.ProjectId is { } projectId && projectId != entity.ProjectId)
+            {
+                await EnsureProjectMemberAsync(db, projectId, entity.UserKey, cancellationToken);
+            }
 
             entity.Title = conversation.Title;
             entity.ProjectId = conversation.ProjectId;
@@ -247,6 +259,20 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         });
         scope.Complete();
         return updated;
+    }
+
+    // The service checked this before the transaction; the user can have been removed, or the project
+    // deleted, since. Holding the project row also keeps a delete from missing this conversation.
+    private static async Task EnsureProjectMemberAsync(
+        UmbracoAIConversationsDbContext db,
+        Guid projectId,
+        Guid userKey,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.IsProjectCollaboratorAsync(projectId, userKey, cancellationToken))
+        {
+            throw new AIProjectUnavailableException(projectId);
+        }
     }
 
     private async Task<AIConversation> BuildStoredAsync(

@@ -31,4 +31,17 @@ public abstract class ProjectControllerBase : ConversationsManagementControllerB
                  "Move or delete its conversations first.",
         Status = StatusCodes.Status400BadRequest,
     });
+
+    /// <summary>
+    /// Returns the 400 for a delete refused because conversations are left that the handlers didn't count:
+    /// ones other members started, which the caller can't move or delete.
+    /// </summary>
+    protected IActionResult ProjectHoldsOthersConversations() => BadRequest(new ProblemDetails
+    {
+        Type = "Error",
+        Title = "Project in use",
+        Detail = "The project cannot be deleted because it still contains conversations started by other people. " +
+                 "They need to move or delete them first.",
+        Status = StatusCodes.Status400BadRequest,
+    });
 }

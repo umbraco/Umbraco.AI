@@ -1,6 +1,6 @@
 using Umbraco.AI.Agent.Conversations.Core.Access;
+using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.Cms.Core.Events;
-using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
@@ -167,7 +167,8 @@ internal sealed class AIConversationShareService : IAIConversationShareService
             // one — a separate notification handler decides whether to email the recipient.
             if (wasCreated)
             {
-                await PublishAfterCommitAsync(new AIConversationShareCreatedNotification(saved, conversation, messages));
+                await _eventAggregator.PublishAfterCommitAsync(
+                    _scopeProvider, new AIConversationShareCreatedNotification(saved, conversation, messages));
             }
         }
 
@@ -240,8 +241,7 @@ internal sealed class AIConversationShareService : IAIConversationShareService
         => new($"Conversation '{conversationId}' was not found for the acting user.");
 
     // Names only those with no access left: a revoked share doesn't take away access through the project.
-    // Takes no cancellation token, nor does PublishAfterCommitAsync: the change is already committed, and a
-    // client that disconnects must not stop others being told. A cancelled token also skips async handlers.
+    // Takes no cancellation token: the change is already committed.
     private async Task PublishMembersChangedAsync(Guid conversationId, IReadOnlyList<Guid> revokedUserKeys)
     {
         var removed = new List<Guid>();
@@ -254,29 +254,9 @@ internal sealed class AIConversationShareService : IAIConversationShareService
             }
         }
 
-        await PublishAfterCommitAsync(
+        await _eventAggregator.PublishAfterCommitAsync(
+            _scopeProvider,
             new AIConversationMembersChangedNotification(conversationId, removed, new EventMessages()));
-    }
-
-    // The repository has committed by the time it returns, unless the caller has a scope of its own open.
-    // Then the notification waits for that scope, and is dropped if it rolls back. One limit: when the
-    // caller's outermost scope is an EF Core scope, the CMS runs this just before the transaction commits.
-    private async Task PublishAfterCommitAsync<TNotification>(TNotification notification)
-        where TNotification : INotification
-    {
-        if (_scopeProvider.Context is { } scopeContext)
-        {
-            scopeContext.Enlist(Guid.NewGuid().ToString(), completed =>
-            {
-                if (completed)
-                {
-                    _eventAggregator.Publish(notification);
-                }
-            });
-            return;
-        }
-
-        await _eventAggregator.PublishAsync(notification, CancellationToken.None);
     }
 
     private Guid GetRequiredActingUserKey()

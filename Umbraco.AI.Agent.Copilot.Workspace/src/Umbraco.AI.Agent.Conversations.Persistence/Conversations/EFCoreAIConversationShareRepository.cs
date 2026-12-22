@@ -205,7 +205,7 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
             await db.ConversationResources
                 .Where(r => r.ConversationId == conversationId && r.AddedByUserKey == null)
                 .ExecuteUpdateAsync(s => s.SetProperty(r => r.AddedByUserKey, currentOwnerUserKey), cancellationToken);
-            RecordContextContributor(conversation, currentOwnerUserKey);
+            conversation.Contexts = AttachedContextsJson.RecordMissingContributor(conversation.Contexts, currentOwnerUserKey);
 
             conversation.UserKey = newOwnerUserKey;
             conversation.DateModified = DateTime.UtcNow;
@@ -280,24 +280,6 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
                  e.SharedWithUserKey == userKey &&
                  e.DateRevoked == null,
             cancellationToken);
-
-    private static void RecordContextContributor(AIConversationEntity conversation, Guid userKey)
-    {
-        (IList<Guid> contextIds, IDictionary<Guid, Guid> addedBy) = AttachedContextsJson.Deserialize(conversation.Contexts);
-
-        // Nothing readable: leave the column as it is rather than writing it empty.
-        if (contextIds.Count == 0)
-        {
-            return;
-        }
-
-        foreach (Guid contextId in contextIds)
-        {
-            addedBy.TryAdd(contextId, userKey);
-        }
-
-        conversation.Contexts = AttachedContextsJson.Serialize(contextIds, addedBy);
-    }
 
     public async Task<(IReadOnlyList<AISharedConversationSummary> Items, int Total)> GetSharedWithUserPagedAsync(
         Guid viewerUserKey,

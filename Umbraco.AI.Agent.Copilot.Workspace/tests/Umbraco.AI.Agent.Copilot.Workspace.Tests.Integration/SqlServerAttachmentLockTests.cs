@@ -103,7 +103,7 @@ internal sealed class SqlServerAttachmentLockTests
                     });
                     break;
                 default:
-                    await projects.UpdateAttachmentsAsync(id, stored =>
+                    await projects.UpdateAttachmentsAsync(id, owner, stored =>
                     {
                         stored.ContextIds = [.. stored.ContextIds, contextId];
                         afterRead();

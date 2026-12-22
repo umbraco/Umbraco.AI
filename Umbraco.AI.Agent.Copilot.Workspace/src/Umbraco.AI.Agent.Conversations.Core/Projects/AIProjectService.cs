@@ -62,9 +62,11 @@ internal sealed class AIProjectService : IAIProjectService
     {
         var userKey = GetRequiredActingUserKey();
 
+        var isUpdate = false;
         if (project.Id != Guid.Empty)
         {
             var existing = await _repository.GetByIdAsync(project.Id, cancellationToken);
+            isUpdate = existing is not null;
             if (existing is not null && existing.UserKey != userKey)
             {
                 throw new InvalidOperationException($"Project '{project.Id}' was not found for the acting user.");
@@ -88,7 +90,9 @@ internal sealed class AIProjectService : IAIProjectService
             project,
             stored =>
             {
-                if (stored is not null && stored.UserKey != userKey)
+                // A project deleted since the check above mustn't be written back: it may have been handed
+                // over first, and this would give it to the old owner again.
+                if (stored is null ? isUpdate : stored.UserKey != userKey)
                 {
                     throw new InvalidOperationException($"Project '{project.Id}' was not found for the acting user.");
                 }
@@ -141,6 +145,7 @@ internal sealed class AIProjectService : IAIProjectService
 
         var updated = await _repository.UpdateAttachmentsAsync(
                 id,
+                userKey,
                 stored => Apply(stored, AIAttachmentReconciler.Reconcile(
                     AttachmentsOf(stored), requested, userKey, stored.UserKey, vetted)),
                 cancellationToken)
@@ -174,7 +179,15 @@ internal sealed class AIProjectService : IAIProjectService
             throw new InvalidOperationException($"Project delete cancelled: {errorMessages}");
         }
 
-        await _repository.DeleteAsync(id, cancellationToken);
+        // Ownership and the conversations in it can have changed since the checks above, and the handler
+        // only counts the acting user's conversations.
+        switch (await _repository.DeleteAsync(id, project.UserKey, cancellationToken))
+        {
+            case AIProjectDeleteResult.NotOwner:
+                throw new InvalidOperationException($"Project '{id}' was not found for the acting user.");
+            case AIProjectDeleteResult.InUse:
+                throw new AIProjectInUseException(id);
+        }
 
         var deletedNotification = new AIProjectDeletedNotification(id, messages).WithStateFrom(deletingNotification);
         await _eventAggregator.PublishAsync(deletedNotification, cancellationToken);

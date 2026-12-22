@@ -88,8 +88,8 @@ internal sealed class AttachmentServiceFixture
 
         Projects.Setup(r => r.GetByIdAsync(ProjectId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => StoredProject());
-        Projects.Setup(r => r.UpdateAttachmentsAsync(ProjectId, It.IsAny<Action<AIProject>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid _, Action<AIProject> apply, CancellationToken _) =>
+        Projects.Setup(r => r.UpdateAttachmentsAsync(ProjectId, It.IsAny<Guid>(), It.IsAny<Action<AIProject>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid _, Guid _, Action<AIProject> apply, CancellationToken _) =>
             {
                 AIProject stored = StoredProject();
                 apply(stored);

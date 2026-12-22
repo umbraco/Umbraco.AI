@@ -329,6 +329,7 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
     public async Task AProjectViewerCannotBeMadeOwner()
     {
         AIProject project = await NewProjectAsync(projectOwner: _third, collaborator: _member, mode: Mode.Live);
+        await AddProjectShareAsync(project, _owner, Mode.Collaborative);
         _chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner, ProjectId = project.Id })).Id;
 
         (await TransferAsync()).ShouldBe(Result.NotCollaborator);
@@ -352,6 +353,7 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
     public async Task AnAttachmentSaveByAProjectMemberIsAllowed()
     {
         AIProject project = await NewProjectAsync(projectOwner: _third, collaborator: _member);
+        await AddProjectShareAsync(project, _owner, Mode.Collaborative);
         _chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner, ProjectId = project.Id })).Id;
 
         (await _conversations.UpdateAttachmentsAsync(_chat, _member, _ => { })).ShouldNotBeNull();
@@ -391,18 +393,23 @@ internal sealed class ConversationOwnershipStorageTests : UmbracoIntegrationTest
     private async Task<AIProject> NewProjectAsync(Guid projectOwner, Guid collaborator, Mode mode = Mode.Collaborative)
     {
         AIProject project = await _projects.SaveAsync(new AIProject { Name = "P", UserKey = projectOwner }, _ => { });
+        await AddProjectShareAsync(project, collaborator, mode);
+        return project;
+    }
+
+    private async Task AddProjectShareAsync(AIProject project, Guid recipient, Mode mode)
+    {
         await using var db = CreateDbContext();
         db.ProjectShares.Add(new AIProjectShareEntity
         {
             Id = Guid.NewGuid(),
             ProjectId = project.Id,
-            SharedWithUserKey = collaborator,
-            SharedByUserKey = projectOwner,
+            SharedWithUserKey = recipient,
+            SharedByUserKey = project.UserKey,
             ScopeMode = (int)mode,
             DateShared = DateTime.UtcNow,
         });
         await db.SaveChangesAsync();
-        return project;
     }
 
     private static AIMessage NewMessage(string role, Guid? sender) => new()

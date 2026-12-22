@@ -104,7 +104,7 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
         await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIProjectEntity>(cancellationToken);
-            await LockProjectAsync(db, project.Id, cancellationToken);
+            await db.LockProjectAsync(project.Id, cancellationToken);
 
             var existing = await db.Projects.FirstOrDefaultAsync(e => e.Id == project.Id, cancellationToken);
             reconcile(existing is null ? null : await BuildStoredAsync(db, existing, cancellationToken));
@@ -140,6 +140,7 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
 
     public async Task<AIProject?> UpdateAttachmentsAsync(
         Guid id,
+        Guid actingUserKey,
         Action<AIProject> apply,
         CancellationToken cancellationToken = default)
     {
@@ -147,10 +148,17 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
         var updated = await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIProjectEntity>(cancellationToken);
-            await LockProjectAsync(db, id, cancellationToken);
+            await db.LockProjectAsync(id, cancellationToken);
 
             var entity = await db.Projects.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
             if (entity is null)
+            {
+                return null;
+            }
+
+            // The caller's access was checked before this transaction; they can have been removed since.
+            if (entity.UserKey != actingUserKey
+                && !await db.IsProjectCollaboratorAsync(id, actingUserKey, cancellationToken))
             {
                 return null;
             }
@@ -182,13 +190,6 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
             }
         }
     }
-
-    // Holds the row until the transaction ends, so no other save of this project's attachments can land
-    // between the read and the write. SQL Server needs it: BeginWriteAsync only locks on SQLite.
-    private static Task LockProjectAsync(UmbracoAIConversationsDbContext db, Guid id, CancellationToken cancellationToken)
-        => db.Projects
-            .Where(e => e.Id == id)
-            .ExecuteUpdateAsync(s => s.SetProperty(e => e.Version, e => e.Version), cancellationToken);
 
     private async Task<AIProject> BuildStoredAsync(
         UmbracoAIConversationsDbContext db,
@@ -233,25 +234,36 @@ internal sealed class EFCoreAIProjectRepository : IAIProjectRepository
         }
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<AIProjectDeleteResult> DeleteAsync(
+        Guid id,
+        Guid ownerUserKey,
+        CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
-        await scope.ExecuteWithContextAsync(async db =>
+        var result = await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIProjectEntity>(cancellationToken);
+            await db.LockProjectAsync(id, cancellationToken);
 
             var entity = await db.Projects.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
-            if (entity is not null)
+            if (entity is null || entity.UserKey != ownerUserKey)
             {
-                // Resources cascade-delete. Deletion of a project that still owns conversations is
-                // blocked at the service layer (AIProjectDeletingNotification), so the conversation FK's
-                // SetNull behaviour is only a DB-level backstop and should not fire in normal operation.
-                db.Projects.Remove(entity);
-                return await db.SaveChangesAsync(cancellationToken);
+                return AIProjectDeleteResult.NotOwner;
             }
 
-            return 0;
+            // Anyone's, archived too. Refusing here also means the conversation FK's SetNull never fires, so
+            // this delete never needs a conversation row while it holds the project row.
+            if (await db.Conversations.AnyAsync(c => c.ProjectId == id, cancellationToken))
+            {
+                return AIProjectDeleteResult.InUse;
+            }
+
+            // Resources and shares cascade-delete.
+            db.Projects.Remove(entity);
+            await db.SaveChangesAsync(cancellationToken);
+            return AIProjectDeleteResult.Deleted;
         });
         scope.Complete();
+        return result;
     }
 }

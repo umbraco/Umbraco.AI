@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
+using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Agent.Conversations.Persistence.Projects;
@@ -34,6 +35,227 @@ internal sealed class EFCoreAIProjectShareRepository : IAIProjectShareRepository
         scope.Complete();
         return entity is null ? null : BuildDomain(entity);
     }
+
+    public async Task<(AIProjectShare Share, bool WasCreated)?> SaveAsync(
+        AIProjectShare share,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var result = await scope.ExecuteWithContextAsync(async db =>
+        {
+            Guid? ownerKey = await LockAndGetOwnerAsync(db, share.ProjectId, cancellationToken);
+            if (ownerKey != share.SharedByUserKey || ownerKey == share.SharedWithUserKey)
+            {
+                return ((AIProjectShare, bool)?)null;
+            }
+
+            var existing = await FindActiveAsync(db, share.ProjectId, share.SharedWithUserKey, cancellationToken);
+            if (existing is not null)
+            {
+                existing.ScopeMode = (int)share.ScopeMode;
+                await db.SaveChangesAsync(cancellationToken);
+                return (BuildDomain(existing), false);
+            }
+
+            var entity = NewEntity(
+                share.ProjectId, share.SharedWithUserKey, share.SharedByUserKey, share.ScopeMode, DateTime.UtcNow);
+            db.ProjectShares.Add(entity);
+            await db.SaveChangesAsync(cancellationToken);
+            return (BuildDomain(entity), true);
+        });
+        scope.Complete();
+        return result;
+    }
+
+    public async Task<IReadOnlyList<AIProjectShare>> GetActiveByProjectAsync(
+        Guid projectId,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var entities = await scope.ExecuteWithContextAsync(async db =>
+            await db.ProjectShares.AsNoTracking()
+                .Where(e => e.ProjectId == projectId && e.DateRevoked == null)
+                .OrderByDescending(e => e.DateShared)
+                .ToListAsync(cancellationToken));
+        scope.Complete();
+        return entities.Select(BuildDomain).ToList();
+    }
+
+    public async Task<bool> RevokeAsync(
+        Guid projectId,
+        Guid ownerUserKey,
+        Guid userKey,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var revoked = await scope.ExecuteWithContextAsync(async db =>
+        {
+            if (await LockAndGetOwnerAsync(db, projectId, cancellationToken) != ownerUserKey)
+            {
+                return false;
+            }
+
+            var share = await FindActiveAsync(db, projectId, userKey, cancellationToken);
+            if (share is null)
+            {
+                return false;
+            }
+
+            share.DateRevoked = DateTime.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        });
+        scope.Complete();
+        return revoked;
+    }
+
+    public async Task<AIConversationLeaveResult> LeaveAsync(
+        Guid projectId,
+        Guid userKey,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var result = await scope.ExecuteWithContextAsync(async db =>
+        {
+            if (await LockAndGetOwnerAsync(db, projectId, cancellationToken) == userKey)
+            {
+                return AIConversationLeaveResult.IsOwner;
+            }
+
+            var share = await FindActiveAsync(db, projectId, userKey, cancellationToken);
+            if (share is null)
+            {
+                return AIConversationLeaveResult.NotShared;
+            }
+
+            share.DateRevoked = DateTime.UtcNow;
+            await db.SaveChangesAsync(cancellationToken);
+            return AIConversationLeaveResult.Left;
+        });
+        scope.Complete();
+        return result;
+    }
+
+    public async Task<IReadOnlyList<Guid>?> RevokeAllAsync(
+        Guid projectId,
+        Guid ownerUserKey,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var result = await scope.ExecuteWithContextAsync(async db =>
+        {
+            if (await LockAndGetOwnerAsync(db, projectId, cancellationToken) != ownerUserKey)
+            {
+                return null;
+            }
+
+            var shares = await db.ProjectShares
+                .Where(e => e.ProjectId == projectId && e.DateRevoked == null)
+                .ToListAsync(cancellationToken);
+
+            var now = DateTime.UtcNow;
+            shares.ForEach(share => share.DateRevoked = now);
+            await db.SaveChangesAsync(cancellationToken);
+            return (IReadOnlyList<Guid>?)shares.Select(share => share.SharedWithUserKey).ToList();
+        });
+        scope.Complete();
+        return result;
+    }
+
+    public async Task<AIConversationTransferResult> TransferOwnerAsync(
+        Guid projectId,
+        Guid currentOwnerUserKey,
+        Guid newOwnerUserKey,
+        bool leave,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var result = await scope.ExecuteWithContextAsync(async db =>
+        {
+            if (await LockAndGetOwnerAsync(db, projectId, cancellationToken) != currentOwnerUserKey)
+            {
+                return AIConversationTransferResult.NotOwner;
+            }
+
+            if (newOwnerUserKey == currentOwnerUserKey
+                || !await db.IsProjectCollaboratorAsync(projectId, newOwnerUserKey, cancellationToken))
+            {
+                return AIConversationTransferResult.NotCollaborator;
+            }
+
+            var project = await db.Projects.FirstAsync(e => e.Id == projectId, cancellationToken);
+
+            // "Nothing recorded" means the owner, so record the old one before the owner changes.
+            await db.ProjectResources
+                .Where(r => r.ProjectId == projectId && r.AddedByUserKey == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(r => r.AddedByUserKey, currentOwnerUserKey), cancellationToken);
+            project.Contexts = AttachedContextsJson.RecordMissingContributor(project.Contexts, currentOwnerUserKey);
+
+            project.UserKey = newOwnerUserKey;
+            project.DateModified = DateTime.UtcNow;
+            project.Version++;
+
+            var now = DateTime.UtcNow;
+            var newOwnerShare = await FindActiveAsync(db, projectId, newOwnerUserKey, cancellationToken);
+            if (newOwnerShare is not null)
+            {
+                newOwnerShare.DateRevoked = now;
+            }
+
+            // An owner never has a share of their own project, so there is none to change or revoke.
+            if (!leave)
+            {
+                db.ProjectShares.Add(NewEntity(
+                    projectId, currentOwnerUserKey, newOwnerUserKey, AIConversationShareScopeMode.Collaborative, now));
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return AIConversationTransferResult.Transferred;
+        });
+        scope.Complete();
+        return result;
+    }
+
+    // Starts a membership change: holds the project row, then reads who owns it now. Null when gone.
+    private static async Task<Guid?> LockAndGetOwnerAsync(
+        UmbracoAIConversationsDbContext db,
+        Guid projectId,
+        CancellationToken cancellationToken)
+    {
+        await db.BeginWriteAsync<AIProjectShareEntity>(cancellationToken);
+        await db.LockProjectAsync(projectId, cancellationToken);
+
+        return await db.Projects.AsNoTracking()
+            .Where(e => e.Id == projectId)
+            .Select(e => (Guid?)e.UserKey)
+            .FirstOrDefaultAsync(cancellationToken);
+    }
+
+    private static Task<AIProjectShareEntity?> FindActiveAsync(
+        UmbracoAIConversationsDbContext db,
+        Guid projectId,
+        Guid userKey,
+        CancellationToken cancellationToken)
+        => db.ProjectShares.FirstOrDefaultAsync(
+            e => e.ProjectId == projectId &&
+                 e.SharedWithUserKey == userKey &&
+                 e.DateRevoked == null,
+            cancellationToken);
+
+    private static AIProjectShareEntity NewEntity(
+        Guid projectId,
+        Guid sharedWithUserKey,
+        Guid sharedByUserKey,
+        AIConversationShareScopeMode scopeMode,
+        DateTime dateShared) => new()
+        {
+            Id = Guid.NewGuid(),
+            ProjectId = projectId,
+            SharedWithUserKey = sharedWithUserKey,
+            SharedByUserKey = sharedByUserKey,
+            ScopeMode = (int)scopeMode,
+            DateShared = dateShared,
+        };
 
     private static AIProjectShare BuildDomain(AIProjectShareEntity entity) => new()
     {

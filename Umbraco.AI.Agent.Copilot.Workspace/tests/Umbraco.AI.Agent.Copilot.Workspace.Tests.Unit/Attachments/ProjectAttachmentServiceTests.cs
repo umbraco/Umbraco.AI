@@ -1,3 +1,5 @@
+using Moq;
+
 using Shouldly;
 
 using Umbraco.AI.Agent.Conversations.Core;
@@ -94,6 +96,15 @@ public class ProjectAttachmentServiceTests
             _fixture.ProjectId, [_fixture.OwnersContext], [resource]);
 
         result.Resources.Single().AddedByUserKey.ShouldBe(_fixture.Member);
+    }
+
+    [Fact]
+    public async Task Member_SavingAttachments_HasTheirAccessRecheckedAtTheWrite()
+    {
+        await Attach(_fixture.OwnersContext);
+
+        _fixture.Projects.Verify(r => r.UpdateAttachmentsAsync(
+            _fixture.ProjectId, _fixture.Member, It.IsAny<Action<AIProject>>(), It.IsAny<CancellationToken>()));
     }
 
     private Task<AIProject> Attach(params Guid[] contextIds)

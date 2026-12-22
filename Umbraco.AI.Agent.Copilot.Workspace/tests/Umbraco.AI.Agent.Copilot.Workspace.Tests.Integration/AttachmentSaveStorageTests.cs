@@ -148,7 +148,7 @@ internal sealed class AttachmentSaveStorageTests : UmbracoIntegrationTest
         AIProject created = await _projects.SaveAsync(
             new AIProject { Name = "Kept", Instructions = "Kept too", UserKey = _owner }, _ => { });
 
-        await _projects.UpdateAttachmentsAsync(created.Id, stored =>
+        await _projects.UpdateAttachmentsAsync(created.Id, _owner, stored =>
         {
             stored.Name = "Changed";
             stored.Instructions = "Changed";

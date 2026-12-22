@@ -19,6 +19,9 @@ internal sealed class TransactionScopeProvider : IEFCoreScopeProvider<UmbracoAIC
     private readonly Func<UmbracoAIConversationsDbContext> _contextFactory;
     private readonly Func<DbConnection, DbTransaction> _begin;
 
+    /// <summary>Runs before a completed scope commits, so a test can hold a write open.</summary>
+    public Action? BeforeCommit { get; set; }
+
     public TransactionScopeProvider(
         Func<UmbracoAIConversationsDbContext> contextFactory,
         Func<DbConnection, DbTransaction> begin)
@@ -30,7 +33,7 @@ internal sealed class TransactionScopeProvider : IEFCoreScopeProvider<UmbracoAIC
     public IEFCoreScope<UmbracoAIConversationsDbContext> CreateScope(
         RepositoryCacheMode repositoryCacheMode = RepositoryCacheMode.Unspecified,
         bool? scopeFileSystems = null)
-        => new ExplicitTransactionScope(_contextFactory(), _begin);
+        => new ExplicitTransactionScope(_contextFactory(), _begin, BeforeCommit);
 
     public IEFCoreScope<UmbracoAIConversationsDbContext> CreateDetachedScope(
         RepositoryCacheMode repositoryCacheMode = RepositoryCacheMode.Unspecified,
@@ -55,10 +58,15 @@ internal sealed class ExplicitTransactionScope : IEFCoreScope<UmbracoAIConversat
 {
     private readonly UmbracoAIConversationsDbContext _context;
     private readonly DbTransaction _transaction;
+    private readonly Action? _beforeCommit;
     private bool _completed;
 
-    public ExplicitTransactionScope(UmbracoAIConversationsDbContext context, Func<DbConnection, DbTransaction> begin)
+    public ExplicitTransactionScope(
+        UmbracoAIConversationsDbContext context,
+        Func<DbConnection, DbTransaction> begin,
+        Action? beforeCommit)
     {
+        _beforeCommit = beforeCommit;
         _context = context;
         context.Database.OpenConnection();
         _transaction = begin(context.Database.GetDbConnection());
@@ -81,6 +89,7 @@ internal sealed class ExplicitTransactionScope : IEFCoreScope<UmbracoAIConversat
     {
         if (_completed)
         {
+            _beforeCommit?.Invoke();
             _transaction.Commit();
         }
 

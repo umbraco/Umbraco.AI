@@ -1,6 +1,6 @@
 # Plan: Collaborative conversations
 
-Tasks run top to bottom, in the order listed (T23 to T28 were added later, so the numbers jump).
+Tasks run top to bottom, in the order listed (T23 to T29 were added later, so the numbers jump).
 A repository scope that reads before it writes starts with `BeginWriteAsync`
 (`DbContextWriteFirstExtensions`), or SQLite can lock. Paths are under `Umbraco.AI.Agent.Copilot.Workspace/src/` unless they
 start with another product. Every server task runs `dotnet build` and `dotnet test` on the
@@ -130,13 +130,28 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   each access level, and today's call unchanged.
   depends-on: T8, T9
 
+- [ ] **T29** - story: S2, S5. What a member's run loads, and what others see of it (SPEC R24).
+  Must land before T10 lets members run.
+  Reads: held memory text is hidden by the reader's own memory rights for everyone, the chat's owner
+  included (replaces T4's exception); the text of an "about you" memory in a saved tool call or
+  result shows only to the person it is about.
+  Runs: stored history goes to the model with the same text hidden for the sender; project
+  instructions, contexts, resources and memory load only when the sender has access to the project,
+  so someone with only the chat runs without them; the frozen memory list and stored tool approvals
+  are kept per sender.
+  Files: anyone who can read the chat can open the files uploaded to it, and someone who has lost
+  access can't, their own uploads included.
+  Acceptance: unit tests for each, by role, after a hand-over and after being removed; the
+  Umbraco.AI.Agent solution builds and its tests pass.
+  depends-on: T23, T27
+
 - [ ] **T10** - **wire: run lock and member access into `stream-agui`.** story: S2 (1, 6), S4 (3,
   7). The stream controller resolves the chat through the access service, takes the run lock (409
   with `activeRunUserKey`/`activeRunUserName` when held), heartbeats every 30 seconds while
   streaming, and releases when the stream ends, fails or is cancelled.
   Acceptance: unit tests for 404/409 and release on completion and on cancel.
   Acceptance: one person's stored approvals and session state never apply to another sender's run.
-  depends-on: T7, T8
+  depends-on: T7, T8, T29
 
 ## Hub
 

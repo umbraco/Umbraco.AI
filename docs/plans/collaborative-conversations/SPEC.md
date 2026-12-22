@@ -132,6 +132,11 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
   chats, then "Load more" adds 10 at a time. A chat moved by someone else's message doesn't shift
   the list while the pointer is over it or focus is in it. The chat that is open always shows,
   even when it isn't among those loaded.
+- **R24** "About you" memory is private to the person it is about, in the saved chat too: others see
+  that something was remembered, not what. Held memory text shows only to people who can change that
+  memory, the chat's owner included. Someone added only to a chat in a project runs without the
+  project's instructions, attachments and memory. One person's stored tool approvals never apply to
+  another's run. Files uploaded to a chat open for everyone who can read it, and for nobody else.
 - **R19** Nobody can attach something they can't use themselves, the owner included, in a private
   or shared chat or project: **403**. Only new or repointed items are checked, so a chat with older
   attachments still saves. A member may attach content the owner can't open; it reaches the AI only

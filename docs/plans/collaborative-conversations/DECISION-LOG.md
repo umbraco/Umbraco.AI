@@ -198,3 +198,4 @@
 - **22-12-2026** The project's owner can change the memory of a collaborator's chat in their project, as they count as a Collaborator there (feature-build, task 23, agent)
 - **22-12-2026** A Collaborator can move a shared memory into their own about-you, as an owner can (feature-build, task 23, agent)
 - **22-12-2026** The shipped agent-memory SPEC R11 and R12 were left as written; this feature's SPEC R18 replaces them (feature-build, task 23, agent)
+- **22-12-2026** Everything a member's run loads, and what others see of it, moves out of T10 into T29, which lands first (R24). The chat owner's read no longer skips held-memory hiding; replaces the task 4 decision, which would let a new owner read the old owner's held "about you" text (feature-build, agent)

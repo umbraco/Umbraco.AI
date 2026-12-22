@@ -105,7 +105,12 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
   media read rights, and their MCP access: their own sign-in, or a server's shared sign-in if
   their user group is allowed. Nothing runs as the owner on a member's behalf.
 - **R4** Content and media resources a sender can't browse are left out of their run, silently,
-  as today.
+  as today. This holds whoever attached them, the owner's runs included.
+- **R19** Nobody can attach something they can't use themselves, the owner included, in a private
+  or shared chat or project: **403**. Only new or repointed items are checked, so a chat with older
+  attachments still saves. A member may attach content the owner can't open; it reaches the AI only
+  in runs by people who can. Replies in those runs can quote it to everyone in the chat, which is
+  accepted.
 - **R5** Tool approval prompts and frontend tools go only to the sender's SSE response. Watching
   tabs show tool calls read-only.
 - **R6** One run per chat. Sending while a reply runs, or while the queue isn't empty, puts the

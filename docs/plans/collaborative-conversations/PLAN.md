@@ -1,6 +1,6 @@
 # Plan: Collaborative conversations
 
-Tasks run top to bottom, in the order listed (T23 and T24 were added later, so the numbers jump).
+Tasks run top to bottom, in the order listed (T23, T24 and T25 were added later, so the numbers jump).
 A repository scope that reads before it writes starts with `BeginWriteAsync`
 (`DbContextWriteFirstExtensions`), or SQLite can lock. Paths are under `Umbraco.AI.Agent.Copilot.Workspace/src/` unless they
 start with another product. Every server task runs `dotnet build` and `dotnet test` on the
@@ -57,6 +57,15 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   `AIProjectShareCreatedNotification`. Access service reads project shares.
   Acceptance: unit tests mirroring T4 for projects; Snapshot rejected.
   depends-on: T4
+
+- [ ] **T25** - story: S5 (1, 2). Attach checks for owners. The access check T3 made for a
+  non-owner's new or repointed contexts and resources applies to every caller, on chat and project
+  create, update and attachment saves (SPEC R19). Unchanged items are not re-checked.
+  `AIAttachmentForbiddenException` answers 403 on the existing create and update endpoints. A run
+  keeps checking the sender only.
+  Acceptance: unit tests for an owner adding, repointing and re-saving content, media and contexts
+  they can and can't use, on create and update; controller tests for 403.
+  depends-on: T5
 
 - [ ] **T6** - story: S2 (3, 4). Sender stamping. `ConversationChatHistoryProvider` stamps
   `SenderUserKey` from the acting user on user messages it persists; the stored message mapper
@@ -165,7 +174,8 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   depends-on: T18
 
 - [ ] **T20** - story: S5 (1, 2, 3). Attachments in the context panel and project editor show
-  "Added by", and the remove button shows only where allowed.
+  "Added by", and the remove button shows only where allowed. A save refused because the user
+  can't use an attachment (403) shows a clear message, for owners too (SPEC R19).
   Acceptance: vitest for the permission helper; build passes.
   depends-on: T15
 

@@ -18,7 +18,7 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   the project; `EFCoreAIProjectRepository.DeleteAsync` would go the other way if its set-null rule
   ever fired.
 - **From T3, for T8 and T9:** map `AIAttachmentForbiddenException` to 403; it derives from `InvalidOperationException`, so catch it before the catch that answers 404.
-- **From T3, for T10 (needs a decision):** attachments are access-checked only when a non-owner adds them. An owner (a member too, on their own chat in a shared project) can attach content they can't browse, and it resolves in a collaborator's run with the collaborator's rights. The same holds for a member who loses access after attaching.
+- **From T3, for T10 (decided, see SPEC R19):** a run checks the sender only; T25 checks everyone when they attach.
 - **From T3, for T16 and T19:** a member's save must send other people's resources back unchanged (position aside), and a new resource a member adds comes back with a new id, so reload from the response.
 - **From T3, for T5 and T7:** CI never runs `SqlServerAttachmentLockTests` or
   `SqlServerOwnershipLockTests` (opt-in). Set `UMBRACO_AI_TEST_SQLSERVER` and run them by hand when

@@ -204,3 +204,5 @@
 - **22-12-2026** Without orderDirection, name sorts A to Z and the dates newest first (feature-build, task 27, agent)
 - **22-12-2026** The old controller GetAll is kept as NonAction and Obsolete (removed in v21); the new IAIConversationService overload falls back to the old one for a default query (feature-build, task 27, agent)
 - **22-12-2026** A projectId filter reads that project's chats directly after the same access check, instead of the joined id sets, for speed (feature-build, task 27, agent)
+- **22-12-2026** Pins are per user (R25) (user)
+- **22-12-2026** Archiving a shared chat asks "just me" or "everyone" (R26, T30, T31) (user). Only the owner is asked; everyone else archives for themselves, because one member shouldn't clear a chat from their colleagues' lists (feature-build, agent)

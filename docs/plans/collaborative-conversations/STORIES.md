@@ -137,3 +137,15 @@ As someone in a shared project, I want to find a chat without scrolling past eve
    **then** nothing shifts until I leave the list.
 4. **Given** the Chats tab, **when** I look at a row, **then** I see who started the chat and when
    it was last active.
+
+## S10. Tidy my own list
+
+As someone in a shared chat, I want to pin and archive without changing anyone else's list.
+
+1. **Given** a chat shared with me, **when** I pin it, **then** it's pinned for me only.
+2. **Given** I own a shared chat, **when** I archive it, **then** I'm asked whether it's for just me
+   or for everyone, with "Just me" preselected.
+3. **Given** I don't own the chat, **when** I archive it, **then** it leaves my list only, with no
+   question.
+4. **Given** the owner archived a chat for everyone, **when** I look in Archived, **then** I can read
+   it there, and only the owner can restore it for all.

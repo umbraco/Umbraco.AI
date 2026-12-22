@@ -137,6 +137,14 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
   memory, the chat's owner included. Someone added only to a chat in a project runs without the
   project's instructions, attachments and memory. One person's stored tool approvals never apply to
   another's run. Files uploaded to a chat open for everyone who can read it, and for nobody else.
+- **R25** Pins are personal: pinning a chat changes nothing for anyone else, whatever their role.
+- **R26** Archiving a chat asks who it's for. Its owner, while others can see the chat, chooses "Just
+  me" (preselected) or "Everyone". Anyone else archives it for themselves only, with no question,
+  and the owner of a chat nobody else can see archives it with no question, as today. Archived just for you: it leaves your lists and
+  sits in your Archived, others are unaffected, and new messages don't bring it back. Archived for
+  everyone: it sits in everyone's Archived, and only its owner can restore it for all. The project's
+  owner standing in (R21) has the owner's choice. Chats archived before this feature count as
+  archived for everyone.
 - **R19** Nobody can attach something they can't use themselves, the owner included, in a private
   or shared chat or project: **403**. Only new or repointed items are checked, so a chat with older
   attachments still saves. A member may attach content the owner can't open; it reaches the AI only

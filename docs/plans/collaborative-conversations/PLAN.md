@@ -1,6 +1,6 @@
 # Plan: Collaborative conversations
 
-Tasks run top to bottom, in the order listed (T23 to T29 were added later, so the numbers jump).
+Tasks run top to bottom, in the order listed (T23 to T31 were added later, so the numbers jump).
 A repository scope that reads before it writes starts with `BeginWriteAsync`
 (`DbContextWriteFirstExtensions`), or SQLite can lock. Paths are under `Umbraco.AI.Agent.Copilot.Workspace/src/` unless they
 start with another product. Every server task runs `dotnet build` and `dotnet test` on the
@@ -153,6 +153,16 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: one person's stored approvals and session state never apply to another sender's run.
   depends-on: T7, T8, T29
 
+- [ ] **T30** - story: S10. Personal pins and archiving (SPEC R25, R26). A per-user row for a chat
+  holds its pin and its "archived for me"; the chat's own archived flag means for everyone, and only
+  its owner sets it. The Collaboration migrations add the table and copy each existing pin to its
+  chat's owner. Lists, filters and responses use the caller's own pin and either kind of archive;
+  responses say which kind it is. Anyone who can read the chat can pin it or archive it for
+  themselves. Rows go when the chat is deleted, and are ignored while a person has no access.
+  Acceptance: unit and integration tests by role for both kinds, hand-over, leaving and coming back,
+  and the migration keeping existing pins and archived chats; the list keeps its speed.
+  depends-on: T10, T27
+
 ## Hub
 
 - [ ] **T11** - story: S3 (1, 2). `CopilotWorkspaceHub` (`Watch`, `Unwatch`, `Typing`), its
@@ -236,6 +246,13 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: vitest for paging, de-duplication, the open chat staying visible and the steady order;
   build passes.
   depends-on: T21, T27
+
+- [ ] **T31** - story: S10. Pin and archive in the backoffice (SPEC R25, R26). Members and Viewers get
+  Pin and Archive. The owner of a shared chat gets a dialog, "Archive this chat for just you, or for
+  everyone?", with "Just me" preselected. Archived shows which chats were archived for everyone, with
+  Restore only where allowed.
+  Acceptance: vitest for when the dialog shows and what each choice sends; build passes.
+  depends-on: T28, T30
 
 - [ ] **T24** - story: S2, S7. Memory for members in the backoffice. Collaborators get the owner's
   memory actions in the chat's Memory section and the project's Memory tab; Viewers see the same

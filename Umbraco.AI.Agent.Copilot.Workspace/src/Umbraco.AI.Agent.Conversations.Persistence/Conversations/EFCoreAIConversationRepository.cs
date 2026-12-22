@@ -180,7 +180,7 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
             entity.ProjectId = conversation.ProjectId;
             entity.ProfileId = conversation.ProfileId;
             entity.AgentIdOrAlias = conversation.AgentIdOrAlias;
-            entity.ContextIds = _factory.BuildEntity(conversation).ContextIds;
+            entity.Contexts = AttachedContextsJson.Serialize(conversation.ContextIds, conversation.ContextAddedBy, entity.Contexts);
             entity.IsPinned = conversation.IsPinned;
             entity.IsArchived = conversation.IsArchived;
             entity.DateModified = DateTime.UtcNow;

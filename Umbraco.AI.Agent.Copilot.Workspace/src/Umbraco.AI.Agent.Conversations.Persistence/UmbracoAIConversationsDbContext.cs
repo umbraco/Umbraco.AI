@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+
 using Umbraco.AI.Agent.Conversations.Persistence.Conversations;
 using Umbraco.AI.Agent.Conversations.Persistence.Projects;
 using Umbraco.AI.Core.Configuration;
@@ -28,6 +29,9 @@ public class UmbracoAIConversationsDbContext : DbContext
 
     /// <summary>Conversation share grants table.</summary>
     internal DbSet<AIConversationShareEntity> ConversationShares { get; set; } = null!;
+
+    /// <summary>Project share grants table.</summary>
+    internal DbSet<AIProjectShareEntity> ProjectShares { get; set; } = null!;
 
     /// <summary>
     /// Creates a new instance of the DbContext.
@@ -94,7 +98,8 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.Property(e => e.Description).HasMaxLength(1000);
             entity.Property(e => e.Instructions);
             entity.Property(e => e.UserKey).IsRequired();
-            entity.Property(e => e.ContextIds).HasMaxLength(4000);
+            // No max length: a length limit here would cap how many contexts can be attached.
+            entity.Property(e => e.Contexts);
             entity.Property(e => e.DateCreated).IsRequired();
             entity.Property(e => e.DateModified).IsRequired();
             entity.Property(e => e.Version).IsRequired().HasDefaultValue(1);
@@ -114,6 +119,7 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
             entity.Property(e => e.Settings);
             entity.Property(e => e.InjectionMode).IsRequired().HasDefaultValue(0);
+            entity.Property(e => e.AddedByUserKey).IsRequired(false);
 
             entity.HasIndex(e => e.ProjectId);
 
@@ -134,7 +140,8 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.Property(e => e.UserKey).IsRequired();
             entity.Property(e => e.AgentIdOrAlias).HasMaxLength(255);
             entity.Property(e => e.ProfileId).IsRequired(false);
-            entity.Property(e => e.ContextIds).HasMaxLength(4000);
+            // No max length: a length limit here would cap how many contexts can be attached.
+            entity.Property(e => e.Contexts);
             entity.Property(e => e.IsPinned).IsRequired().HasDefaultValue(false);
             entity.Property(e => e.IsArchived).IsRequired().HasDefaultValue(false);
             entity.Property(e => e.DateCreated).IsRequired();
@@ -142,6 +149,8 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.Property(e => e.LastMessageAt).IsRequired(false);
             entity.Property(e => e.Version).IsRequired().HasDefaultValue(1);
             entity.Property(e => e.SessionStateJson);
+            entity.Property(e => e.ActiveRunUserKey).IsRequired(false);
+            entity.Property(e => e.ActiveRunHeartbeatAt).IsRequired(false);
 
             entity.HasIndex(e => e.UserKey);
             entity.HasIndex(e => e.ProjectId);
@@ -168,6 +177,7 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.Property(e => e.SortOrder).IsRequired().HasDefaultValue(0);
             entity.Property(e => e.Settings);
             entity.Property(e => e.InjectionMode).IsRequired().HasDefaultValue(0);
+            entity.Property(e => e.AddedByUserKey).IsRequired(false);
 
             entity.HasIndex(e => e.ConversationId);
 
@@ -193,6 +203,7 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.Property(e => e.OutputTokens).IsRequired(false);
             entity.Property(e => e.DateCreated).IsRequired();
             entity.Property(e => e.AgentId).IsRequired(false);
+            entity.Property(e => e.SenderUserKey).IsRequired(false);
 
             // Ordering anchor + concurrency guard for server-assigned sequence (interrogation B1).
             entity.HasIndex(e => new { e.ConversationId, e.Sequence }).IsUnique();
@@ -233,6 +244,34 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.HasOne<AIConversationEntity>()
                 .WithMany()
                 .HasForeignKey(e => e.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AIProjectShareEntity>(entity =>
+        {
+            entity.ToTable("umbracoAIConversationsProjectShare");
+            entity.HasKey(e => e.Id);
+
+            entity.Property(e => e.ProjectId).IsRequired();
+            entity.Property(e => e.SharedWithUserKey).IsRequired();
+            entity.Property(e => e.SharedByUserKey).IsRequired();
+            entity.Property(e => e.ScopeMode).IsRequired();
+            entity.Property(e => e.DateShared).IsRequired();
+            entity.Property(e => e.DateRevoked).IsRequired(false);
+
+            // Same rules as the conversation share table: one active row per project and recipient,
+            // revoked rows kept as history.
+            entity.HasIndex(e => new { e.ProjectId, e.SharedWithUserKey })
+                .IsUnique()
+                .HasFilter("DateRevoked IS NULL");
+
+            // Backs the recipient's "projects shared with me" query.
+            entity.HasIndex(e => e.SharedWithUserKey);
+
+            // Project delete cascades to its shares.
+            entity.HasOne<AIProjectEntity>()
+                .WithMany()
+                .HasForeignKey(e => e.ProjectId)
                 .OnDelete(DeleteBehavior.Cascade);
         });
     }

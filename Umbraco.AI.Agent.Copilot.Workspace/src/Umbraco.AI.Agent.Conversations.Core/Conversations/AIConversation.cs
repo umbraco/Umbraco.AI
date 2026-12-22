@@ -36,6 +36,13 @@ public sealed class AIConversation
     public IList<Guid> ContextIds { get; set; } = [];
 
     /// <summary>
+    /// Who attached each of <see cref="ContextIds"/>, keyed by context id. Maintained from the acting
+    /// user, never taken from a caller's request. A context id with no entry counts as the owner's; an
+    /// entry for an id not in <see cref="ContextIds"/> is ignored.
+    /// </summary>
+    public IDictionary<Guid, Guid> ContextAddedBy { get; set; } = new Dictionary<Guid, Guid>();
+
+    /// <summary>
     /// Resources attached to <em>this conversation only</em> (the "attach a direct resource"
     /// mechanism at conversation scope). These stack on top of the owning project's resources at run
     /// time — they do not replace them.

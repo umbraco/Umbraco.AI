@@ -30,6 +30,12 @@ public sealed class AIMessage
     /// </summary>
     public Guid? AgentId { get; set; }
 
+    /// <summary>
+    /// The backoffice user who sent this message. Only set on <c>user</c> messages. Null on a user
+    /// message saved before collaborative sharing existed, which counts as the owner's.
+    /// </summary>
+    public Guid? SenderUserKey { get; set; }
+
     /// <summary>Serialized M.E.AI <c>ChatMessage</c> JSON — the durable content record.</summary>
     public string ContentJson { get; set; } = string.Empty;
 

@@ -76,7 +76,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T8 (check):** `isArchived` is the owner's setting but is shown to members, and it hides
   the chat from their lists too.
 - **From T8, for T10:** `GetConversationForMemberAsync` also checks project access for internal callers that don't use the result (last user message text, last assistant agent id, the first read in attachment saves). SPEC allows the stream one extra query, so move the check to the callers that return the chat if the stream uses this path.
-- **From T8, for T10 or T18 (check):** `GET /conversations/{id}` answers `hasActiveShares: false` even to the owner of a shared chat, while the list says true (older behaviour: the by-id read never fills it).
 - **From T8, to decide:** a pin stays on the chat through hand-over, so the new owner sees the old owner's pin. SPEC says nothing about it.
 - **From T8, for T22:** the invite email wasn't verified live: the demo site's mail pickup folder `umbraco/Data/TEMP/Emails` doesn't exist, so sends fail with `DirectoryNotFoundException`.
 - **From T9, small:** `PUT /projects/{id}` still answers 404 when a handler cancels the save;
@@ -96,6 +95,14 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   chat that isn't shared to you, and fetches project memory for the owner only.
 - **From T23 (not scheduled):** `UserHasActiveLiveShareAsync` has no production caller now; it is
   public and has shipped, so it stays unless someone obsoletes it.
+- **From T27, for T28:** regenerate the client (T15). `orderBy` values appear as `LastActivity`,
+  `Name`, `Created`; the operation is still `getAll`. A chat's owner name is `startedByName` and
+  its `hasActiveShares` counts shares of the chat only, not of its project.
+- **From T27 (not scheduled):** the older `search` branch in `EFCoreAIConversationRepository` uses
+  `ToLower()`, which follows the request culture (a Turkish user's capital I can miss on SQL
+  Server), and doesn't fold non-English letters on SQLite.
+- **From T27, for the PR:** on SQLite, name order folds A to Z only, so "Ærø" sorts after "Z".
+  `ProjectChatsListTests` also has opt-in SQL Server runs CI never does.
 
 ## Tasks
 
@@ -112,3 +119,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T8** `2a2e3cffd` Workspace solution build 0 errors; unit 687 passed, 3 skipped; integration 202 passed with none skipped on a throwaway SQL Server container (after that only using order and one unit test changed); pre-review checks clean; review PASS in 2 rounds (round 1: snapshot with no cutoff, reply ids, owner-only fields); demo site smoke PASS through the Management API on SQLite with two users (share, member read, attach, refused remove, leave, hand over, stop sharing, Viewer live and snapshot; member user put back and disabled). Not exercised live: anything through a project share (no endpoint until T9), sending as a member (T10), member resource attachments, truncate as a Collaborator, the invite email, SQL Server, UI.
 - **T9** `8b258391a` Workspace solution build 0 errors; unit 734 passed, 3 skipped; integration 203 passed with none skipped on a throwaway SQL Server 2022 container (removed after), and 125 passed, 78 skipped after the fix round (no repository change); format and pre-review checks clean; review PASS in 2 rounds (round 1: members could not read a project's shares); demo site smoke PASS through the Management API on SQLite with two users (share, member reads and starts a chat, attachments, leave, stand-in, re-add, delete refused, Viewer, hand over, stop sharing; member user put back and disabled, its demo password changed). Not exercised live: sending as a member (T10), owner removing one share, hand over with leave, content and media resources, invite email, SQL Server, UI.
 - **T23** `c513f4dc8` Workspace build 0 errors; unit 772 passed, 3 skipped; integration 125 passed, 78 skipped without SQL Server (no repository changed, opt-in tests not run); review PASS in 1 round; live two-user Management API smoke on SQLite PASS for Collaborator, Live Viewer, Snapshot Viewer, removed user and chat-only member on a chat and a project, plus held text hidden from the Live Viewer. A member's own chat turn is not exercised until T10.
+- **T27** `b9d81a8b7` Workspace build 0 errors; unit 808 passed, 3 skipped; integration 278 passed, none skipped, on a throwaway SQL Server container (removed after); review PASS in 2 rounds (round 1: name filter followed the request culture); pre-review check: one kept finding (opt-in SQL Server Assert.Ignore); two-user Management API smoke on the SQLite demo site PASS (715 checks: filters, orders, paging, stranger empty page, Collaborator share list, owner-only hasActiveShares, today's call). Not exercised: UI, live SQL Server site.

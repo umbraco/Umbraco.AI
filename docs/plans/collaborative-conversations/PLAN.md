@@ -118,7 +118,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   no-section users, for a chat and a project; a chat-only member can't read its project's memory.
   depends-on: T5, T8
 
-- [ ] **T27** - story: S9. Search and page a project's chats. `GET /conversations` takes the
+- [x] **T27** - story: S9. Search and page a project's chats. `GET /conversations` takes the
   optional parameters in SPEC "Project chats" and returns who started each chat, with names looked
   up in one batch. Sorting and paging run in the database, with a stable tie-break. Parameters it
   already has keep their names.

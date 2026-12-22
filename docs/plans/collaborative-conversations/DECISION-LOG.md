@@ -199,3 +199,8 @@
 - **22-12-2026** A Collaborator can move a shared memory into their own about-you, as an owner can (feature-build, task 23, agent)
 - **22-12-2026** The shipped agent-memory SPEC R11 and R12 were left as written; this feature's SPEC R18 replaces them (feature-build, task 23, agent)
 - **22-12-2026** Everything a member's run loads, and what others see of it, moves out of T10 into T29, which lands first (R24). The chat owner's read no longer skips held-memory hiding; replaces the task 4 decision, which would let a new owner read the old owner's held "about you" text (feature-build, agent)
+- **22-12-2026** A chat's owner name is startedByName, with no second ownerName field; its hasActiveShares counts chat shares only, and it is also filled on the project list and attachment responses (feature-build, task 27, agent)
+- **22-12-2026** filter matches titles only, separately from search; over 255 characters matches nothing; SQLite uses GLOB so non-English letters ignore case, but name order there folds A to Z only (feature-build, task 27, agent)
+- **22-12-2026** Without orderDirection, name sorts A to Z and the dates newest first (feature-build, task 27, agent)
+- **22-12-2026** The old controller GetAll is kept as NonAction and Obsolete (removed in v21); the new IAIConversationService overload falls back to the old one for a default query (feature-build, task 27, agent)
+- **22-12-2026** A projectId filter reads that project's chats directly after the same access check, instead of the joined id sets, for speed (feature-build, task 27, agent)

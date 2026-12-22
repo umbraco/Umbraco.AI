@@ -31,17 +31,30 @@ internal sealed class AIConversationAccessService : IAIConversationAccessService
         Guid conversationId,
         Guid userKey,
         CancellationToken cancellationToken = default)
+        => (await ResolveConversationAccessAsync(conversationId, userKey, cancellationToken)).Level;
+
+    public async Task<bool> CanFollowConversationAsync(
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken = default)
+        => (await ResolveConversationAccessAsync(conversationId, userKey, cancellationToken)).Follows;
+
+    // Follows is false only for no access, or a Snapshot share with nothing from the project.
+    private async Task<(AIConversationAccessLevel Level, bool Follows)> ResolveConversationAccessAsync(
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken)
     {
         if (userKey == Guid.Empty
             || await _conversationRepository.GetByIdAsync(conversationId, cancellationToken) is not { } conversation)
         {
-            return AIConversationAccessLevel.None;
+            return (AIConversationAccessLevel.None, false);
         }
 
         // The starter, or the project's owner standing in for them.
         if (await _conversationRepository.IsOwnerAsync(conversation, userKey, cancellationToken))
         {
-            return AIConversationAccessLevel.Owner;
+            return (AIConversationAccessLevel.Owner, true);
         }
 
         var share = await _conversationShareRepository.GetActiveShareAsync(conversationId, userKey, cancellationToken);
@@ -54,9 +67,12 @@ internal sealed class AIConversationAccessService : IAIConversationAccessService
             }
             : AIConversationAccessLevel.None;
 
+        var follows = level == AIConversationAccessLevel.Collaborator
+            || share is { DateRevoked: null, ScopeMode: AIConversationShareScopeMode.Live };
+
         if (level == AIConversationAccessLevel.Collaborator || conversation.ProjectId is not { } projectId)
         {
-            return level;
+            return (level, follows);
         }
 
         var projectLevel = await GetProjectAccessAsync(projectId, userKey, cancellationToken);
@@ -67,7 +83,8 @@ internal sealed class AIConversationAccessService : IAIConversationAccessService
             projectLevel = AIConversationAccessLevel.Collaborator;
         }
 
-        return projectLevel > level ? projectLevel : level;
+        // A project share is never a Snapshot, so any access through the project follows the chat.
+        return (projectLevel > level ? projectLevel : level, follows || projectLevel > AIConversationAccessLevel.None);
     }
 
     public async Task<AIConversationAccessLevel> GetProjectAccessAsync(

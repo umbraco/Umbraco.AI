@@ -21,6 +21,17 @@ public interface IAIConversationAccessService
         CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Whether a user sees a conversation as it is now: its owner or a collaborator, an active Live share on
+    /// it, or any access to its project. A Snapshot share alone isn't enough, which the
+    /// <see cref="AIConversationAccessLevel.Viewer"/> level can't tell apart. A missing conversation gives
+    /// <c>false</c>.
+    /// </summary>
+    Task<bool> CanFollowConversationAsync(
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Gets a user's access to a project: ownership or the project's own active share. A missing project
     /// gives <see cref="AIConversationAccessLevel.None"/>.
     /// </summary>

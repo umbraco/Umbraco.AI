@@ -11,7 +11,7 @@ using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Memory;
 
-// Driven through WorkspaceMemorySpaceResolver with the project, conversation, share and user services
+// Driven through WorkspaceMemorySpaceResolver with the access, share and user services
 // mocked at their interfaces. AC1, AC2 also cover IAIConversationShareService.ConversationHasEverBeenSharedAsync (T21).
 public class SharedChatMemoryTests
 {
@@ -48,8 +48,6 @@ public class SharedChatMemoryTests
             _fixture.WithUser(_projectOwner)
                 .WithConversation(_conversationId, _starter, _projectOwner)
                 .WithOwnerControls(_conversationId, _projectOwner);
-            _fixture.Conversations.Setup(s => s.GetConversationAsync(_conversationId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new AIConversation { Id = _conversationId, UserKey = _starter });
 
             (await _fixture.Resolver.CanReadSpaceAsync(ConversationSpace(_conversationId), _projectOwner)).ShouldBeTrue();
             (await _fixture.Resolver.CanWriteSpaceAsync(ConversationSpace(_conversationId), _projectOwner)).ShouldBeTrue();

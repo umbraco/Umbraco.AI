@@ -4,7 +4,6 @@ using Moq;
 
 using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
-using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Core;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
 using Umbraco.AI.Agent.Core.Memory;
@@ -21,8 +20,6 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Memory;
 /// </summary>
 internal sealed class WorkspaceMemoryFixture
 {
-    public Mock<IAIProjectService> Projects { get; } = new();
-    public Mock<IAIConversationService> Conversations { get; } = new();
     public Mock<IAIConversationShareService> Shares { get; } = new();
     public Mock<IUserService> Users { get; } = new();
     public Mock<IAIConversationAccessService> Access { get; } = new();
@@ -34,8 +31,6 @@ internal sealed class WorkspaceMemoryFixture
     /// </summary>
     public void RegisterServices(IServiceCollection services)
     {
-        services.AddScoped(_ => Projects.Object);
-        services.AddScoped(_ => Conversations.Object);
         services.AddScoped(_ => Shares.Object);
         services.AddScoped(_ => Access.Object);
         services.AddSingleton(Users.Object);
@@ -61,18 +56,16 @@ internal sealed class WorkspaceMemoryFixture
         return this;
     }
 
-    /// <summary>The project exists for the acting user only when they own it (the real service's rule).</summary>
+    /// <summary>The acting user has access to the project only when they own it.</summary>
     public WorkspaceMemoryFixture WithProject(Guid projectId, Guid ownerKey, Guid actingUserKey)
     {
-        Projects.Setup(s => s.GetProjectAsync(projectId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ownerKey == actingUserKey ? new AIProject { Id = projectId, UserKey = ownerKey } : null);
+        Access.Setup(a => a.GetProjectAccessAsync(projectId, actingUserKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(ownerKey == actingUserKey ? AIConversationAccessLevel.Owner : AIConversationAccessLevel.None);
         return this;
     }
 
     public WorkspaceMemoryFixture WithConversation(Guid conversationId, Guid ownerKey, Guid actingUserKey, bool everShared = true)
     {
-        Conversations.Setup(s => s.GetConversationAsync(conversationId, It.IsAny<CancellationToken>()))
-            .ReturnsAsync(ownerKey == actingUserKey ? new AIConversation { Id = conversationId, UserKey = ownerKey } : null);
         WithOwnerControls(conversationId, ownerKey);
         Shares.Setup(s => s.ConversationHasEverBeenSharedAsync(conversationId, It.IsAny<CancellationToken>()))
             .ReturnsAsync(everShared);
@@ -84,13 +77,17 @@ internal sealed class WorkspaceMemoryFixture
     {
         Access.Setup(a => a.GetConversationAccessAsync(conversationId, userKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(AIConversationAccessLevel.Owner);
+        Access.Setup(a => a.CanFollowConversationAsync(conversationId, userKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
         return this;
     }
 
-    /// <summary>The user's share on the chat: only an active Live share counts (Snapshot, revoked or none is false).</summary>
+    /// <summary>The user's active share on the chat (<c>null</c> when revoked or none).</summary>
     public WorkspaceMemoryFixture WithShare(Guid conversationId, Guid userKey, AIConversationShareScopeMode? activeScopeMode)
     {
-        Shares.Setup(s => s.UserHasActiveLiveShareAsync(conversationId, userKey, It.IsAny<CancellationToken>()))
+        Access.Setup(a => a.GetConversationAccessAsync(conversationId, userKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(activeScopeMode is null ? AIConversationAccessLevel.None : AIConversationAccessLevel.Viewer);
+        Access.Setup(a => a.CanFollowConversationAsync(conversationId, userKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(activeScopeMode == AIConversationShareScopeMode.Live);
         return this;
     }

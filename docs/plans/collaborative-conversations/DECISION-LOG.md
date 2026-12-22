@@ -168,3 +168,4 @@
 - **22-12-2026** Chats stay in the project when their starter leaves or is removed; the starter loses them until added back, and the project's owner has the owner's controls meanwhile, but not hand over or move out (R21, T26). Replaces the task 5 decision that they keep their chats. Killed: moving the chats out, handing them to the project's owner, and a transfer step when leaving (user)
 - **22-12-2026** Make owner stays instant, with no accept step: the new owner is already a collaborator (user)
 - **22-12-2026** Sharing a project warns that existing chats become visible (R22) (user)
+- **22-12-2026** Open, for later: whether a shared project can hold private chats. Not in this build; every chat in a shared project is visible to its members until decided (user)

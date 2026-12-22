@@ -181,7 +181,7 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
-            await LockConversationAsync(db, conversation.Id, cancellationToken);
+            await db.LockConversationAsync(conversation.Id, cancellationToken);
 
             var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == conversation.Id, cancellationToken);
             if (entity is null)
@@ -210,6 +210,7 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
 
     public async Task<AIConversation?> UpdateAttachmentsAsync(
         Guid id,
+        Guid actingUserKey,
         Action<AIConversation> apply,
         CancellationToken cancellationToken = default)
     {
@@ -217,10 +218,17 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         var updated = await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
-            await LockConversationAsync(db, id, cancellationToken);
+            await db.LockConversationAsync(id, cancellationToken);
 
             var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
             if (entity is null)
+            {
+                return null;
+            }
+
+            // The caller's access was checked before this transaction; they can have been removed since.
+            if (entity.UserKey != actingUserKey
+                && !await db.IsCollaboratorAsync(id, entity.ProjectId, actingUserKey, cancellationToken))
             {
                 return null;
             }
@@ -240,13 +248,6 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         scope.Complete();
         return updated;
     }
-
-    // Holds the row until the transaction ends, so no other save of this conversation's attachments can
-    // land between the read and the write. SQL Server needs it: BeginWriteAsync only locks on SQLite.
-    private static Task LockConversationAsync(UmbracoAIConversationsDbContext db, Guid id, CancellationToken cancellationToken)
-        => db.Conversations
-            .Where(e => e.Id == id)
-            .ExecuteUpdateAsync(s => s.SetProperty(e => e.Version, e => e.Version), cancellationToken);
 
     private async Task<AIConversation> BuildStoredAsync(
         UmbracoAIConversationsDbContext db,
@@ -301,23 +302,26 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         }
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<bool> DeleteAsync(Guid id, Guid ownerUserKey, CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
-        await scope.ExecuteWithContextAsync(async db =>
+        var deleted = await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+            await db.LockConversationAsync(id, cancellationToken);
 
             var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
-            if (entity is not null)
+            if (entity is not null && entity.UserKey == ownerUserKey)
             {
                 db.Conversations.Remove(entity); // messages cascade-delete
-                return await db.SaveChangesAsync(cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+                return true;
             }
 
-            return 0;
+            return false;
         });
         scope.Complete();
+        return deleted;
     }
 
     public async Task<string?> GetSessionStateJsonAsync(Guid id, CancellationToken cancellationToken = default)

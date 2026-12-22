@@ -27,6 +27,8 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Integration;
 [UmbracoTest(Database = UmbracoTestOptions.Database.NewEmptyPerTest)]
 internal sealed class ShareRepositoryEverSharedTests : UmbracoIntegrationTest
 {
+    private readonly Guid _owner = Guid.NewGuid();
+
     private EFCoreAIConversationShareRepository _repository = null!;
 
     protected override void SetUpTestConfiguration(IConfigurationBuilder configBuilder)
@@ -79,7 +81,7 @@ internal sealed class ShareRepositoryEverSharedTests : UmbracoIntegrationTest
         Guid conversationId = await CreateConversationAsync();
         Guid recipient = Guid.NewGuid();
         await _repository.SaveAsync(NewShare(conversationId, recipient));
-        (await _repository.RevokeAsync(conversationId, recipient)).ShouldBeTrue();
+        (await _repository.RevokeAsync(conversationId, _owner, recipient)).ShouldBeTrue();
         (await _repository.GetActiveByConversationAsync(conversationId)).ShouldBeEmpty();
 
         (await _repository.AnyByConversationAsync(conversationId)).ShouldBeTrue();
@@ -94,11 +96,11 @@ internal sealed class ShareRepositoryEverSharedTests : UmbracoIntegrationTest
         (await _repository.AnyByConversationAsync(conversationId)).ShouldBeFalse();
     }
 
-    private static AIConversationShare NewShare(Guid conversationId, Guid recipient) => new()
+    private AIConversationShare NewShare(Guid conversationId, Guid recipient) => new()
     {
         ConversationId = conversationId,
         SharedWithUserKey = recipient,
-        SharedByUserKey = Guid.NewGuid(),
+        SharedByUserKey = _owner,
         ScopeMode = AIConversationShareScopeMode.Live,
     };
 
@@ -109,7 +111,7 @@ internal sealed class ShareRepositoryEverSharedTests : UmbracoIntegrationTest
         db.Conversations.Add(new AIConversationEntity
         {
             Id = id,
-            UserKey = Guid.NewGuid(),
+            UserKey = _owner,
             DateCreated = DateTime.UtcNow,
             DateModified = DateTime.UtcNow,
         });

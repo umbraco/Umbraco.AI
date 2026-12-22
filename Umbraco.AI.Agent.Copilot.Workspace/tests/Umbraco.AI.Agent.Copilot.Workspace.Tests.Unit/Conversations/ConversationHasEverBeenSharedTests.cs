@@ -92,7 +92,7 @@ public class ConversationHasEverBeenSharedTests
     private static (AIConversationShareService Service, Mock<IAIConversationShareRepository> Shares) BuildService()
     {
         var shares = new Mock<IAIConversationShareRepository>();
-        var service = new AIConversationShareService(
+        var service = ShareServiceFactory.Create(
             shares.Object,
             Mock.Of<IAIConversationService>(),
             Mock.Of<IBackOfficeSecurityAccessor>(),

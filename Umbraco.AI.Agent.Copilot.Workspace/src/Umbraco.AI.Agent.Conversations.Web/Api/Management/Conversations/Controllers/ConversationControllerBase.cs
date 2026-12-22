@@ -67,6 +67,20 @@ public abstract class ConversationControllerBase : ConversationsManagementContro
             Status = StatusCodes.Status400BadRequest,
         });
 
+    /// <summary>
+    /// Returns a 400 Bad Request response for a share naming a user key that isn't a backoffice user. Catch it
+    /// ahead of <see cref="InvalidOperationException"/>, which it derives from.
+    /// </summary>
+    /// <param name="exception">The rejection raised by the share service.</param>
+    private protected IActionResult ConversationShareRecipientUnknown(AIConversationShareRecipientUnknownException exception)
+        => BadRequest(new ProblemDetails
+        {
+            Type = "Error",
+            Title = "Conversation share recipient unknown",
+            Detail = exception.Message,
+            Status = StatusCodes.Status400BadRequest,
+        });
+
     /// <summary>Returns a 400 Bad Request response for a share request naming an unrecognized scope mode.</summary>
     /// <param name="scopeMode">The unrecognized value the caller sent.</param>
     private protected IActionResult ConversationShareScopeModeInvalid(string scopeMode)
@@ -74,7 +88,7 @@ public abstract class ConversationControllerBase : ConversationsManagementContro
         {
             Type = "Error",
             Title = "Invalid scope mode",
-            Detail = $"'{scopeMode}' is not a recognized conversation share scope mode. Use 'Snapshot' or 'Live'.",
+            Detail = $"'{scopeMode}' is not a recognized conversation share scope mode. Use 'Snapshot', 'Live' or 'Collaborative'.",
             Status = StatusCodes.Status400BadRequest,
         });
 }

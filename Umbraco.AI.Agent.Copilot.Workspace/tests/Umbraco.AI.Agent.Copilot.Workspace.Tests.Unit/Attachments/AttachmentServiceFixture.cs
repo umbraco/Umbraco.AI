@@ -78,8 +78,8 @@ internal sealed class AttachmentServiceFixture
                 return Task.CompletedTask;
             });
         Conversations.Setup(r => r.UpdateAttachmentsAsync(
-                ConversationId, It.IsAny<Action<AIConversation>>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync((Guid _, Action<AIConversation> apply, CancellationToken _) =>
+                ConversationId, It.IsAny<Guid>(), It.IsAny<Action<AIConversation>>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((Guid _, Guid _, Action<AIConversation> apply, CancellationToken _) =>
             {
                 AIConversation stored = StoredConversation();
                 apply(stored);

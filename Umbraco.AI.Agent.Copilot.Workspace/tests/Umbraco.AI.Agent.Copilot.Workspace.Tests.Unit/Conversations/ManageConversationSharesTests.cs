@@ -66,12 +66,12 @@ public class ManageConversationSharesTests
         var (service, conversations, shares, _) = BuildService();
         SetupOwnedConversation(conversations, conversationId);
         shares
-            .Setup(r => r.RevokeAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()))
+            .Setup(r => r.RevokeAsync(conversationId, OwnerKey, RecipientKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         // Act / Assert
         await Should.NotThrowAsync(() => service.RevokeConversationShareAsync(conversationId, RecipientKey));
-        shares.Verify(r => r.RevokeAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()), Times.Once);
+        shares.Verify(r => r.RevokeAsync(conversationId, OwnerKey, RecipientKey, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     #endregion
@@ -109,7 +109,7 @@ public class ManageConversationSharesTests
         await Should.ThrowAsync<InvalidOperationException>(
             () => service.RevokeConversationShareAsync(conversationId, RecipientKey));
         shares.Verify(
-            r => r.RevokeAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            r => r.RevokeAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -122,7 +122,7 @@ public class ManageConversationSharesTests
         var (service, conversations, shares, _) = BuildService();
         SetupOwnedConversation(conversations, conversationId);
         shares
-            .Setup(r => r.RevokeAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()))
+            .Setup(r => r.RevokeAsync(conversationId, OwnerKey, RecipientKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
         // Act / Assert
@@ -162,7 +162,7 @@ public class ManageConversationSharesTests
             .Setup(r => r.GetActiveShareAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => active);
         shares
-            .Setup(r => r.RevokeAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()))
+            .Setup(r => r.RevokeAsync(conversationId, OwnerKey, RecipientKey, It.IsAny<CancellationToken>()))
             .Callback(() => active = null)
             .ReturnsAsync(true);
 
@@ -190,7 +190,7 @@ public class ManageConversationSharesTests
         var afterRevoke = await readService.GetSharedConversationAsync(conversationId);
         afterRevoke.ShouldBeNull();
 
-        shares.Verify(r => r.RevokeAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()), Times.Once);
+        shares.Verify(r => r.RevokeAsync(conversationId, OwnerKey, RecipientKey, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private static void SetupOwnedConversation(Mock<IAIConversationService> conversations, Guid conversationId)
@@ -217,7 +217,7 @@ public class ManageConversationSharesTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationShareService(shares.Object, conversations.Object, accessor.Object, aggregator.Object);
+        var service = ShareServiceFactory.Create(shares.Object, conversations.Object, accessor.Object, aggregator.Object);
         return (service, conversations, shares, aggregator);
     }
 }

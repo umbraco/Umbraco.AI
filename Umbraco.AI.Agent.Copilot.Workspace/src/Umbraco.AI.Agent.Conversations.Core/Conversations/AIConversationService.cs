@@ -196,6 +196,7 @@ internal sealed class AIConversationService : IAIConversationService
 
         var updated = await _repository.UpdateAttachmentsAsync(
                 id,
+                userKey,
                 stored => Apply(stored, AIAttachmentReconciler.Reconcile(
                     AttachmentsOf(stored), requested, userKey, stored.UserKey, vetted)),
                 cancellationToken)
@@ -209,7 +210,7 @@ internal sealed class AIConversationService : IAIConversationService
 
     public async Task DeleteConversationAsync(Guid id, CancellationToken cancellationToken = default)
     {
-        await GetOwnedOrThrowAsync(id, cancellationToken);
+        var conversation = await GetOwnedOrThrowAsync(id, cancellationToken);
 
         var messages = new EventMessages();
         var deletingNotification = new AIConversationDeletingNotification(id, messages);
@@ -219,7 +220,11 @@ internal sealed class AIConversationService : IAIConversationService
             throw new InvalidOperationException($"Conversation delete cancelled: {DescribeMessages(messages)}");
         }
 
-        await _repository.DeleteAsync(id, cancellationToken);
+        // False when the chat was handed over since the check above: its files now belong to the new owner.
+        if (!await _repository.DeleteAsync(id, conversation.UserKey, cancellationToken))
+        {
+            throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
+        }
 
         // Files are scoped under the conversation id (threadId := conversationId); purge them too.
         await _fileStore.CleanupThreadAsync(id.ToString(), cancellationToken);

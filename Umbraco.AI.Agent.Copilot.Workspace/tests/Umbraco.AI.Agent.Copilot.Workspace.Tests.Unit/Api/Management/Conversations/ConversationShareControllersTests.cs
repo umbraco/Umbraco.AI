@@ -73,6 +73,24 @@ public class ConversationShareControllersTests
         result.ShouldBeOfType<NotFoundObjectResult>();
     }
 
+    [Fact]
+    public async Task Share_WithARecipientWhoIsNotAUser_Returns400()
+    {
+        var shareService = new Mock<IAIConversationShareService>();
+        shareService
+            .Setup(s => s.ShareConversationAsync(
+                ConversationId, It.IsAny<IReadOnlyList<Guid>>(), AIConversationShareScopeMode.Collaborative, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AIConversationShareRecipientUnknownException(RecipientUserKey));
+        var controller = new ShareConversationController(shareService.Object, Mock.Of<IUserService>(), BuildMapper());
+
+        var result = await controller.Share(
+            ConversationId,
+            new ShareConversationRequestModel { RecipientUserKeys = [RecipientUserKey], ScopeMode = "Collaborative" });
+
+        var problem = result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBeOfType<ProblemDetails>();
+        problem.Title.ShouldBe("Conversation share recipient unknown");
+    }
+
     [Theory]
     [InlineData("nonsense")]
     [InlineData("7")] // Numeric strings parse via Enum.TryParse even with no matching named member.

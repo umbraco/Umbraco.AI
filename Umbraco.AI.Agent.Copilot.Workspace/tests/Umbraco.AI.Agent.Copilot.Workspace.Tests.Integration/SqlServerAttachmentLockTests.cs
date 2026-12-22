@@ -88,7 +88,7 @@ internal sealed class SqlServerAttachmentLockTests
                     });
                     break;
                 case Save.ConversationAttachments:
-                    await conversations.UpdateAttachmentsAsync(id, stored =>
+                    await conversations.UpdateAttachmentsAsync(id, owner, stored =>
                     {
                         stored.ContextIds = [.. stored.ContextIds, contextId];
                         afterRead();

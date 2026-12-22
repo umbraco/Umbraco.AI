@@ -48,15 +48,20 @@ internal interface IAIConversationRepository
     /// <summary>
     /// Updates only a conversation's contexts and resources. <paramref name="apply"/> is given the stored
     /// conversation inside the write scope; only the context ids, their contributors and the resources it
-    /// leaves on it are saved. Returns it, or null if it no longer exists.
+    /// leaves on it are saved. Returns it, or null, writing nothing, if it no longer exists or
+    /// <paramref name="actingUserKey"/> is by then neither its owner nor a collaborator.
     /// </summary>
     Task<AIConversation?> UpdateAttachmentsAsync(
         Guid id,
+        Guid actingUserKey,
         Action<AIConversation> apply,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Deletes a conversation (cascades to its messages).</summary>
-    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Deletes a conversation (cascades to its messages). Returns false, deleting nothing, when it no longer
+    /// exists or <paramref name="ownerUserKey"/> doesn't own it.
+    /// </summary>
+    Task<bool> DeleteAsync(Guid id, Guid ownerUserKey, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets the conversation's persisted MAF session-state blob (see <c>AIConversationEntity.SessionStateJson</c>),

@@ -127,7 +127,7 @@ internal sealed class MemberAccessFixture
     }
 
     public AIConversationShareService ShareService =>
-        new(Shares.Object, Service, Accessor, Mock.Of<IEventAggregator>());
+        ShareServiceFactory.Create(Shares.Object, Service, Accessor, Mock.Of<IEventAggregator>());
 
     public void Stores(params ChatMessage[] messages)
     {

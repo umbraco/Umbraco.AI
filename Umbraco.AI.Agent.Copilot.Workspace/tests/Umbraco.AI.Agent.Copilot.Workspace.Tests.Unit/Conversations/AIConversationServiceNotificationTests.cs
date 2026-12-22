@@ -74,7 +74,8 @@ public class AIConversationServiceNotificationTests
         // Act / Assert
         var ex = await Should.ThrowAsync<InvalidOperationException>(() => service.DeleteConversationAsync(conversationId));
         ex.Message.ShouldContain("cancelled");
-        repository.Verify(r => r.DeleteAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        repository.Verify(
+            r => r.DeleteAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
         fileStore.Verify(f => f.CleanupThreadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 

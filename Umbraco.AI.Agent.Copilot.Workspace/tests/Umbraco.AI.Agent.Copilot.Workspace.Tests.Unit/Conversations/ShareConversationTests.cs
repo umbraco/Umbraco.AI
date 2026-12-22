@@ -270,7 +270,7 @@ public class ShareConversationTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationShareService(shares.Object, conversations.Object, accessor.Object, aggregator.Object);
+        var service = ShareServiceFactory.Create(shares.Object, conversations.Object, accessor.Object, aggregator.Object);
         return (service, conversations, shares, aggregator);
     }
 }

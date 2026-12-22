@@ -7,12 +7,11 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 ## Carried forward from reviews
 
 - **From T1, for the PR:** undoing the migration on SQL Server cuts context lists longer than 4000 characters.
-- **From T2, for T10:** the stream loads project context through the owner-only `GetProjectAsync`, so a member's run would get none; and the member check costs more than the one extra query SPEC allows (a member's read of a
+- **From T2, for T10:** the stream loads project context through the owner-only `GetProjectAsync`, so a member's run would get none (T9 added `GetProjectForReaderAsync`, which also admits Viewers, so check the sender's level); and the member check costs more than the one extra query SPEC allows (a member's read of a
   project chat also asks once whether they have the owner's controls).
 - **From T2, for T23:** `Viewer` does not tell Live from Snapshot (memory read needs Live); until T23 a Collaborator sees held memory text as hidden.
 - **From T3 and T4:** code that needs both rows locks the conversation, then the project
   (T5 did the project side). The run lock (T7) only touches the conversation row.
-- **From T3, for T9:** map `AIAttachmentForbiddenException` to 403; it derives from `InvalidOperationException`, so catch it before the catch that answers 404.
 - **From T3, for T10 (decided, see SPEC R19):** a run checks the sender only; T25 checks everyone when they attach.
 - **From T3, for T16 and T19:** a member's save must send other people's resources back unchanged (position aside), and a new resource a member adds comes back with a new id, so reload from the response.
 - **From T3 and T7:** CI never runs `SqlServerAttachmentLockTests` or
@@ -24,13 +23,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   decide how their queued messages and hub features are dropped.
 - **From T4, for T22:** Collaborative shares send today's email, which says the recipient can't
   send messages.
-- **From T5, for T9:** map `AIProjectOwnerCannotLeaveException`,
-  `AIProjectNewOwnerInvalidException`, `AIProjectShareScopeInvalidException` and
-  `AIConversationShareRecipientUnknownException` to 400, before the catch that answers 404. T9 also builds the `shared-with-me`
-  query and the member read of a project (`GetProjectAsync` stays owner-only). `UpdateProjectAttachmentsAsync` returns the whole project,
-  instructions included, to a Collaborator, so decide what the response shows. The owner's delete
-  can answer "other people's chats" for their own chat started mid-request.
-- **From T5, for T9 (decided, see SPEC R20):** a project Viewer reads the project and all its chats.
 - **From T5, for T10 and T23 (security):** when a run or memory read loads project instructions,
   contexts, resources or memory, check the sender's access to the project, not to the chat. A
   chat-only share gives chat access and no project access.
@@ -49,9 +41,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   members before the delete. Changing Collaborator to Viewer publishes nothing. The project and
   conversation saved and deleted notifications are published with the request's token, so a
   client disconnect can skip handlers (older code); publish them as the share notifications are.
-- **From T25, for T9:** the new project attachment route needs
-  `catch (AIAttachmentForbiddenException)` with `AttachmentForbidden(ex)`, before the catch that
-  answers 404.
 - **From T25, for T20:** the refusal message doesn't name the refused item. The client's `#write`
   (`conversation-workspace.context.ts`) updates the screen first and doesn't roll back, so after a
   403 every later save resends the item and fails too: roll back as well as showing the message.
@@ -88,14 +77,22 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T8, needed before T18:** list rows have no owner name for "Shared by <owner>".
 - **From T8, for T15 and T18:** the current client lists a Viewer's chats but can't open them;
   they open through `shared-view`.
-- **From T8, for T9:** reuse `ContextAttributionResponseModel`, `AttributedResourceResponseModel`
-  and the usable-user check for project responses and hand-over.
 - **From T8 (check):** `isArchived` is the owner's setting but is shown to members, and it hides
   the chat from their lists too.
 - **From T8, for T10:** `GetConversationForMemberAsync` also checks project access for internal callers that don't use the result (last user message text, last assistant agent id, the first read in attachment saves). SPEC allows the stream one extra query, so move the check to the callers that return the chat if the stream uses this path.
 - **From T8, for T10 or T18 (check):** `GET /conversations/{id}` answers `hasActiveShares: false` even to the owner of a shared chat, while the list says true (older behaviour: the by-id read never fills it).
 - **From T8, to decide:** a pin stays on the chat through hand-over, so the new owner sees the old owner's pin. SPEC says nothing about it.
 - **From T8, for T22:** the invite email wasn't verified live: the demo site's mail pickup folder `umbraco/Data/TEMP/Emails` doesn't exist, so sends fail with `DirectoryNotFoundException`.
+- **From T9, before T18 (no task names it):** `GET /conversations/{id}/shares` is still owner-only,
+  but the member mockup lists who a chat is shared with. Open it to Collaborators, as T9 did for
+  projects.
+- **From T9, to decide before T15:** project responses have no owner name and no `hasActiveShares`,
+  so there is nothing for "Shared by <owner>" or the owner's "Shared" sign. If added, fill
+  `hasActiveShares` for the owner only, in one batched query.
+- **From T9, docs (no task names it):** the Workspace `CLAUDE.md` still says projects are private per
+  user, and its endpoint table lacks the project share routes.
+- **From T9, small:** `PUT /projects/{id}` still answers 404 when a handler cancels the save;
+  `AIProjectSaveCancelledException` can now answer 400.
 
 ## Tasks
 
@@ -110,3 +107,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T7** `9984c06af` Workspace solution build 0 errors; unit 573 passed, 3 skipped; integration 107 passed, 60 skipped (opt-in SQL Server); all 167 passed with none skipped on a throwaway SQL Server 2022 container (builder, including concurrent takes); no pending model changes on either provider; format clean; one pre-review finding kept (opt-in Assert.Ignore, judged fine); review PASS in 1 round; demo site smoke PASS on SQLite (new chat, one Anthropic turn, rename, re-read). The lock has no caller until T10, so it was not exercised live; the amended migration was not applied to a fresh demo database (the column was added by hand to the existing one).
 - **T26** `d50584903` Workspace solution build 0 errors; unit 619 passed, 3 skipped; integration 201 passed with none skipped, on a throwaway SQL Server 2022 container (removed after); format and pre-review checks clean; review PASS in 2 rounds (round 1: the chat list query scanned every chat on SQL Server); demo site smoke PASS through the Management API on SQLite (chats with no project and in the caller's own project: create, list, search, open, rename, pin, archive, one Anthropic turn, truncate, move in and out, delete; project delete refused while a chat was in it). Not exercised live: a departed starter or the project's owner standing in (no project sharing endpoint until T9), a second user, chat sharing, attachments, SQL Server, UI.
 - **T8** `2a2e3cffd` Workspace solution build 0 errors; unit 687 passed, 3 skipped; integration 202 passed with none skipped on a throwaway SQL Server container (after that only using order and one unit test changed); pre-review checks clean; review PASS in 2 rounds (round 1: snapshot with no cutoff, reply ids, owner-only fields); demo site smoke PASS through the Management API on SQLite with two users (share, member read, attach, refused remove, leave, hand over, stop sharing, Viewer live and snapshot; member user put back and disabled). Not exercised live: anything through a project share (no endpoint until T9), sending as a member (T10), member resource attachments, truncate as a Collaborator, the invite email, SQL Server, UI.
+- **T9** `8b258391a` Workspace solution build 0 errors; unit 734 passed, 3 skipped; integration 203 passed with none skipped on a throwaway SQL Server 2022 container (removed after), and 125 passed, 78 skipped after the fix round (no repository change); format and pre-review checks clean; review PASS in 2 rounds (round 1: members could not read a project's shares); demo site smoke PASS through the Management API on SQLite with two users (share, member reads and starts a chat, attachments, leave, stand-in, re-add, delete refused, Viewer, hand over, stop sharing; member user put back and disabled, its demo password changed). Not exercised live: sending as a member (T10), owner removing one share, hand over with leave, content and media resources, invite email, SQL Server, UI.

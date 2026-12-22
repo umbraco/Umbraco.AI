@@ -182,3 +182,4 @@
 - **22-12-2026** The project's owner standing in can't share the chat with its starter, and a change of project by them answers 403 (feature-build, task 26, agent)
 - **22-12-2026** The project's owner standing in reads held memory text by their own memory rights, like any member, and their read saves no repair (feature-build, task 26, agent)
 - **22-12-2026** A starter who is now a project Viewer drops out of the chat list and member reads, like any other Viewer, until T8 adds the Viewer's list and shared view (feature-build, task 26, agent)
+- **22-12-2026** Busy projects get "Load more" in the sidebar and a searchable Chats tab (T27, T28), copying how the CMS handles large trees and list views. Projects still expand, unlike a CMS list view node. Folders are left for later: they only help when kept tidy, and shared ones need rules on who can move and rename (user)

@@ -120,6 +120,11 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
   (rename, archive, delete, pick the agent, remove attachments), except hand it over or move it
   out of the project.
 - **R22** Sharing a project warns that everyone added sees every chat in it, old ones included.
+- **R23** Chats are listed by last activity: the newest message first, or the created date for a
+  chat with no messages. Renaming doesn't move a chat. The sidebar shows a project's first 10
+  chats, then "Load more" adds 10 at a time. A chat moved by someone else's message doesn't shift
+  the list while the pointer is over it or focus is in it. The chat that is open always shows,
+  even when it isn't among those loaded.
 - **R19** Nobody can attach something they can't use themselves, the owner included, in a private
   or shared chat or project: **403**. Only new or repointed items are checked, so a chat with older
   attachments still saves. A member may attach content the owner can't open; it reaches the AI only
@@ -264,6 +269,25 @@ column. On narrow screens the box drops below Details.
   opens the owner leave dialog.
 - Shared projects show in the Projects group with the shared sign, not in "Shared with me".
 - A new chat another member starts appears in the project's list at once (R13).
+
+## Project chats
+
+A Chats tab in the project editor, on Umbraco's standard collection, for everyone the project is
+shared with and for the owner of an unshared project.
+
+- Columns: name, started by, last activity, created. Sorted by last activity (R23); name and
+  created can be sorted too.
+- Search by name, and a filter: "Everyone's" or "Started by me". Pages like other collections.
+- A row opens the chat. Row actions are the chat's own entity actions, by the caller's access.
+- Empty: "No chats in this project yet", with New chat for those who can start one. No match: the
+  collection's own "no results".
+- The sidebar keeps projects expandable, unlike the CMS's list view nodes, because people move
+  between chats often. There are no folders.
+
+**Endpoint:** `GET /conversations` takes `projectId`, `filter`, `startedByMe`, `orderBy`
+(`lastActivity`, `name`, `created`), `orderDirection`, `skip` and `take`. Every one is optional and
+today's calls behave as before. Rows add `startedByUserKey` and `startedByName`. A project the
+caller has no access to gives an empty page.
 
 ## Invite email
 

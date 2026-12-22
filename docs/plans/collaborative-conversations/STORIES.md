@@ -124,3 +124,16 @@ As a project owner, I want collaborators to work in every chat in the project.
    collaborate" and links to the chat.
 2. **Given** a first-time share on a project, **then** the email names the project and links to
    it.
+
+## S9. Find a chat in a busy project
+
+As someone in a shared project, I want to find a chat without scrolling past everyone else's.
+
+1. **Given** a project with more than 10 chats, **when** I expand it in the sidebar, **then** I see
+   the 10 most recently active and "Load more".
+2. **Given** the project's Chats tab, **when** I search by name or choose "Started by me", **then**
+   only matching chats show, across every page.
+3. **Given** a colleague posts while I'm pointing at the list, **when** their chat moves up,
+   **then** nothing shifts until I leave the list.
+4. **Given** the Chats tab, **when** I look at a row, **then** I see who started the chat and when
+   it was last active.

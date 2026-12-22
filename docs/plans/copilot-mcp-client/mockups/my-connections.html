@@ -1,0 +1,88 @@
+<!doctype html>
+<!--
+  Sidebar modal starter: the panel that slides in from the right for choosing from a list
+  (pickers). Width: add class "small" (500px) or "large" (1200px); default is medium (800px).
+  The page behind is only context, keep it minimal. For a create or "edit in place" form
+  instead, use modal-form.html — its property rows sit inside a uui-box group, not loose here.
+-->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Mockup: My connections</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@umbraco-ui/uui@2/dist/themes/light.css">
+	<link rel="stylesheet" href="_mockup.css">
+	<script type="module" src="_mockup.js"></script>
+</head>
+<body class="uui-font uui-text">
+	<header class="app-header">
+		<span class="logo">Umbraco</span>
+		<uui-tab-group class="sections">
+			<uui-tab label="Content" active>Content</uui-tab>
+			<uui-tab label="Media">Media</uui-tab>
+			<uui-tab label="Settings">Settings</uui-tab>
+		</uui-tab-group>
+		<div class="apps">
+			<uui-button look="primary" compact label="User"><uui-avatar name="Jonas Holm"></uui-avatar></uui-button>
+		</div>
+	</header>
+	<div class="section">
+		<nav class="section-sidebar"><h3>Content</h3></nav>
+		<main class="section-main"></main>
+	</div>
+
+	<div class="modal-backdrop"></div>
+	<aside class="modal-sidebar">
+		<div class="body-layout">
+			<div class="header">
+				<h3 class="headline">Jonas Holm</h3>
+			</div>
+
+			<div class="main">
+				<!-- Replace from here: the modal's content. -->
+				<uui-box headline="My connections" class="table-box">
+					<uui-table>
+						<uui-table-head>
+							<uui-table-head-cell>Service</uui-table-head-cell>
+							<uui-table-head-cell>Status</uui-table-head-cell>
+							<uui-table-head-cell>Use in chats</uui-table-head-cell>
+							<uui-table-head-cell></uui-table-head-cell>
+						</uui-table-head>
+						<uui-table-row>
+							<uui-table-cell>HubSpot CRM</uui-table-cell>
+							<uui-table-cell><uui-tag look="secondary" color="positive">Connected</uui-tag><div class="description">jonas@nordhem.dk</div></uui-table-cell>
+							<uui-table-cell><uui-toggle aria-label="Use HubSpot CRM in chats" checked></uui-toggle></uui-table-cell>
+							<uui-table-cell><uui-button look="outline" color="danger" compact label="Disconnect HubSpot CRM">Disconnect</uui-button></uui-table-cell>
+						</uui-table-row>
+						<uui-table-row>
+							<uui-table-cell>Notion knowledge base</uui-table-cell>
+							<uui-table-cell><uui-tag look="secondary" color="positive">Connected</uui-tag><div class="description">jonas@nordhem.dk</div></uui-table-cell>
+							<uui-table-cell><uui-toggle aria-label="Use Notion knowledge base in chats"></uui-toggle></uui-table-cell>
+							<uui-table-cell><uui-button look="outline" color="danger" compact label="Disconnect Notion knowledge base">Disconnect</uui-button></uui-table-cell>
+						</uui-table-row>
+						<uui-table-row>
+							<uui-table-cell>Zendesk support</uui-table-cell>
+							<uui-table-cell><uui-tag look="secondary" color="danger">Needs reconnecting</uui-tag></uui-table-cell>
+							<uui-table-cell></uui-table-cell>
+							<uui-table-cell><uui-button look="primary" compact label="Reconnect Zendesk support">Reconnect</uui-button></uui-table-cell>
+						</uui-table-row>
+						<uui-table-row>
+							<uui-table-cell>Jira</uui-table-cell>
+							<uui-table-cell><uui-tag look="secondary">Not connected</uui-tag></uui-table-cell>
+							<uui-table-cell></uui-table-cell>
+							<uui-table-cell><uui-button look="primary" compact label="Connect Jira">Connect</uui-button></uui-table-cell>
+						</uui-table-row>
+					</uui-table>
+				</uui-box>
+				<!-- Replace to here. -->
+			</div>
+
+			<div class="footer">
+				<div class="actions">
+					<uui-button label="Close">Close</uui-button>
+					
+				</div>
+			</div>
+		</div>
+	</aside>
+</body>
+</html>

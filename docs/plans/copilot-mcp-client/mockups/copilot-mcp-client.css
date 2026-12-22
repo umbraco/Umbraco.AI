@@ -1,0 +1,155 @@
+/* Shared styles for this feature's mockups. */
+/* mockup-ok: docs/mockups/starters/copilot-sidebar.html (copied from copilot-sidebar.element.ts) */
+/* ---- Copilot sidebar's own chrome, not in the general starter CSS ---- */
+		.copilot-sidebar { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			position: fixed;
+			top: 60px; /* below the app header, matching the real panel sitting over the page content */
+			right: 0;
+			bottom: 0;
+			width: 450px;
+			max-width: 90vw;
+			background: var(--uui-color-surface);
+			border-left: 1px solid var(--uui-color-border);
+			display: flex;
+			flex-direction: column;
+			z-index: 5;
+		}
+		.copilot-header { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			display: flex;
+			align-items: center;
+			justify-content: space-between;
+			padding: 0 var(--uui-size-space-4) 0 var(--uui-size-space-5);
+			border-bottom: 1px solid var(--uui-color-border);
+			background: var(--uui-color-surface-alt);
+			height: 60px;
+			box-sizing: border-box;
+			flex: none;
+		}
+		.copilot-header-title { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			font-weight: 600;
+			margin: 0;
+		}
+		.copilot-header-actions { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			display: flex;
+			gap: var(--uui-size-space-1);
+		}
+		.copilot-length-meter { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			height: 2px;
+			background: var(--uui-color-surface-alt);
+			flex: none;
+		}
+		.copilot-length-meter-fill { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			height: 100%;
+			width: 35%;
+			background: var(--uui-color-default);
+			opacity: 0.35;
+		}
+		.copilot-content { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			flex: 1;
+			overflow: auto;
+			display: flex;
+			flex-direction: column;
+			gap: var(--uui-size-space-5);
+			padding: var(--uui-size-layout-1);
+		}
+		.copilot-msg { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			display: flex;
+			flex-direction: column;
+		}
+		.copilot-msg.user { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			align-items: flex-end;
+		}
+		.copilot-bubble { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			max-width: 85%;
+			padding: var(--uui-size-space-4) var(--uui-size-space-5);
+			border-radius: var(--uui-border-radius-3, 12px);
+			line-height: 1.5;
+		}
+		.copilot-msg.user .copilot-bubble { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			background: var(--uui-color-current);
+			color: var(--uui-color-current-contrast);
+		}
+		.copilot-msg.assistant .copilot-bubble { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			background: var(--uui-color-surface-alt);
+		}
+		.copilot-composer { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			flex: none;
+			display: flex;
+			gap: var(--uui-size-space-3);
+			align-items: flex-end;
+			padding: var(--uui-size-space-5);
+			border-top: 1px solid var(--uui-color-border);
+		}
+		.copilot-composer uui-textarea { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			flex: 1;
+		}
+		/* Trimmed-down content editor behind the panel, for context only. */
+		.page-behind .property { /* mockup-ok: docs/mockups/starters/copilot-sidebar.html */
+			max-width: 860px;
+		}
+
+.tool-status { /* mockup-ok: Umbraco.AI.Agent.UI chat/components/tool-status.element.ts */ /* mockup-ok: Agent.UI chat/components/tool-status.element.ts */
+	display: inline-flex;
+	align-items: center;
+	gap: var(--uui-size-space-2);
+	padding: var(--uui-size-space-2) var(--uui-size-space-3);
+	background: var(--uai-chat-surface-alt, var(--uui-color-surface-alt));
+	border-radius: var(--uui-border-radius);
+	font-size: var(--uui-type-small-size);
+	color: var(--uui-color-text);
+}
+.tool-status.complete { /* mockup-ok: tool-status.element.ts */ color: var(--uui-color-positive); } /* mockup-ok: Agent.UI chat/components/tool-status.element.ts */
+.tool-status.error { /* mockup-ok: tool-status.element.ts */ color: var(--uui-color-danger); } /* mockup-ok: Agent.UI chat/components/tool-status.element.ts */
+
+.disclosure-banner { /* mockup-ok: Copilot.Workspace conversation/modal/share-picker-modal.element.ts */ /* mockup-ok: Copilot.Workspace share-picker-modal.element.ts */
+	display: flex;
+	align-items: flex-start;
+	gap: var(--uui-size-space-3);
+	margin-top: var(--uui-size-space-4);
+	padding: var(--uui-size-space-4);
+	background: var(--uui-color-warning);
+	color: var(--uui-color-warning-contrast);
+	border-radius: var(--uui-border-radius);
+}
+.disclosure-banner uui-icon { /* mockup-ok: share-picker-modal.element.ts */ flex-shrink: 0; } /* mockup-ok: Copilot.Workspace share-picker-modal.element.ts */
+
+.copilot-msg.assistant { /* mockup-ok: tool-status.element.ts (:host is inline-block, so chips keep their own width) */ align-items: flex-start; } /* mockup-ok: Agent.UI chat/components/tool-status.element.ts */
+
+.status-selector { /* mockup-ok: Umbraco.AI core/components/status-selector/status-selector.element.ts (uai-status-selector, the Active/Inactive switch in agent and prompt editor headers) */
+	display: inline-flex;
+	box-sizing: border-box;
+	border-radius: var(--uui-border-radius);
+	border: 1px solid var(--uui-color-border);
+	background: var(--uui-color-surface-alt);
+	padding: 2px;
+	gap: 2px;
+}
+
+.status-selector button { /* mockup-ok: status-selector.element.ts button */
+	display: flex;
+	align-items: center;
+	gap: var(--uui-size-space-2);
+	padding: var(--uui-size-space-2) var(--uui-size-space-4);
+	border: none;
+	border-radius: calc(var(--uui-border-radius) - 2px);
+	background: transparent;
+	color: var(--uui-color-disabled-contrast);
+	font-family: inherit;
+	font-size: var(--uui-type-small-size);
+	font-weight: 500;
+	white-space: nowrap;
+}
+
+.status-selector button.selected { /* mockup-ok: status-selector.element.ts button.selected */
+	background: var(--uui-color-surface);
+	color: var(--uui-color-text);
+	box-shadow: var(--uui-shadow-depth-1);
+}
+
+.status-selector button.selected:first-child uui-icon { /* mockup-ok: status-selector.element.ts button.selected:first-child uui-icon */
+	color: var(--uui-color-positive);
+}
+
+.workspace-header .status-selector { /* mockup-ok: agent-workspace-editor.element.ts #header gap between name input and status selector */
+	margin-left: var(--uui-size-space-4);
+}

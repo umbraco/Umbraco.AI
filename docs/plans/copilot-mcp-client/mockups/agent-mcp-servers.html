@@ -1,0 +1,116 @@
+<!doctype html>
+<!-- Editor: agent Governance view with the new MCP servers box -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Mockup: Agent MCP servers</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@umbraco-ui/uui@2/dist/themes/light.css">
+	<link rel="stylesheet" href="_mockup.css">
+	<script type="module" src="_mockup.js"></script>
+</head>
+<body class="uui-font uui-text">
+	<header class="app-header">
+		<span class="logo">Umbraco</span>
+		<uui-tab-group class="sections">
+			<uui-tab label="Content">Content</uui-tab>
+			<uui-tab label="Media">Media</uui-tab>
+			<uui-tab label="Settings">Settings</uui-tab>
+			<uui-tab label="AI" active>AI</uui-tab>
+			<uui-tab label="Users">Users</uui-tab>
+		</uui-tab-group>
+		<div class="apps">
+			<uui-button look="primary" compact label="Search"><uui-icon name="icon-search"></uui-icon></uui-button>
+			<uui-button look="primary" compact label="Help"><uui-icon name="icon-help-alt"></uui-icon></uui-button>
+			<uui-button look="primary" compact label="User"><uui-avatar name="Jonas Holm"></uui-avatar></uui-button>
+		</div>
+	</header>
+
+	<div class="section">
+		<nav class="section-sidebar">
+			<h3>Configuration</h3><!-- mockup-ok: AI section Configuration menu heading (UAI_CONFIGURATION_MENU_ALIAS) -->
+			<uui-menu-item label="Connections"><uui-icon slot="icon" name="icon-plugin"></uui-icon></uui-menu-item>
+			<uui-menu-item label="Profiles"><uui-icon slot="icon" name="icon-wand"></uui-icon></uui-menu-item>
+			<uui-menu-item label="Contexts"><uui-icon slot="icon" name="icon-book-alt"></uui-icon></uui-menu-item>
+			<h3>Add-ons</h3><!-- mockup-ok: AI section Add-ons menu heading (UAI_ADDONS_MENU_ALIAS) -->
+			<uui-menu-item label="Agents" has-children show-children>
+				<uui-icon slot="icon" name="icon-chat"></uui-icon>
+				<uui-menu-item label="Campaign helper" active><uui-icon slot="icon" name="icon-chat"></uui-icon></uui-menu-item>
+			</uui-menu-item>
+			<uui-menu-item label="MCP servers" has-children>
+				<uui-icon slot="icon" name="icon-server"></uui-icon>
+				
+			</uui-menu-item>
+			<uui-menu-item label="Prompts"><uui-icon slot="icon" name="icon-script"></uui-icon></uui-menu-item>
+		</nav>
+
+		<main class="section-main">
+			<div class="body-layout">
+				<div class="header">
+					<div class="header-content workspace-header">
+						<uui-button compact class="back" label="Back"><uui-icon name="icon-arrow-left"></uui-icon></uui-button>
+						<uui-icon class="entity-icon" name="icon-chat"></uui-icon>
+						<uui-input class="name" label="Name" value="Campaign helper"></uui-input>
+					</div>
+					<div class="action-menu">
+						<uui-button compact label="Actions"><uui-symbol-more></uui-symbol-more></uui-button>
+					</div>
+					<div class="navigation">
+						<uui-tab-group class="view-tabs">
+							<uui-tab label="Details"><uui-icon slot="icon" name="icon-edit"></uui-icon>Details</uui-tab>
+							<uui-tab label="Governance" active><uui-icon slot="icon" name="icon-shield"></uui-icon>Governance</uui-tab>
+							<uui-tab label="Availability"><uui-icon slot="icon" name="icon-globe"></uui-icon>Availability</uui-tab>
+							<uui-tab label="Info"><uui-icon slot="icon" name="icon-info"></uui-icon>Info</uui-tab>
+						</uui-tab-group>
+					</div>
+				</div>
+				<div class="main">
+					<uui-box class="group" headline="Tool Permissions">
+						<div class="property">
+							<div><uui-label>Allowed Tool Scopes</uui-label><div class="description">Tool scopes this agent can use.</div></div>
+							<div>Content (read), Search</div>
+						</div>
+					</uui-box>
+					<!-- Replace from here -->
+					<uui-box class="group" headline="MCP servers">
+						<div class="property">
+							<div>
+								<uui-label>MCP servers</uui-label>
+								<div class="description">Servers this agent can use. Shared servers work for everyone the server allows; for per-user servers, each person signs in once and their chats use it from then on.</div>
+							</div>
+							<div class="picker">
+								<uui-ref-list>
+									<uui-ref-node name="HubSpot CRM" detail="Each user signs in · 6 read tools">
+										<uui-icon slot="icon" name="icon-server"></uui-icon>
+										<uui-action-bar slot="actions"><uui-button label="Remove">Remove</uui-button></uui-action-bar>
+									</uui-ref-node>
+									<uui-ref-node name="Google Analytics" detail="Shared account · 3 read tools">
+										<uui-icon slot="icon" name="icon-server"></uui-icon>
+										<uui-action-bar slot="actions"><uui-button label="Remove">Remove</uui-button></uui-action-bar>
+									</uui-ref-node>
+									<uui-ref-node name="crm-legacy" detail="Not found on this site">
+										<uui-icon slot="icon" name="icon-alert"></uui-icon>
+										<uui-tag size="s" slot="tag" look="secondary" color="warning">Missing</uui-tag>
+										<uui-action-bar slot="actions"><uui-button label="Remove">Remove</uui-button></uui-action-bar>
+									</uui-ref-node>
+								</uui-ref-list>
+								<uui-button class="choose" look="placeholder" label="Choose">Choose</uui-button>
+							</div>
+						</div>
+					</uui-box>
+					<!-- Replace to here -->
+				</div>
+				<div class="footer">
+					<uui-breadcrumbs>
+						<uui-breadcrumb-item href="#">Agents</uui-breadcrumb-item>
+						<uui-breadcrumb-item last-item>Campaign helper</uui-breadcrumb-item>
+					</uui-breadcrumbs>
+					<div class="actions">
+						<uui-button look="primary" color="positive" label="Save">Save</uui-button>
+					</div>
+				</div>
+			</div>
+		</main>
+	</div>
+
+</body>
+</html>

@@ -1,0 +1,114 @@
+<!doctype html>
+<!-- Collection: MCP servers list, with the empty state below it -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Mockup: MCP servers</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@umbraco-ui/uui@2/dist/themes/light.css">
+	<link rel="stylesheet" href="_mockup.css">
+	<script type="module" src="_mockup.js"></script>
+</head>
+<body class="uui-font uui-text">
+	<header class="app-header">
+		<span class="logo">Umbraco</span>
+		<uui-tab-group class="sections">
+			<uui-tab label="Content">Content</uui-tab>
+			<uui-tab label="Media">Media</uui-tab>
+			<uui-tab label="Settings">Settings</uui-tab>
+			<uui-tab label="AI" active>AI</uui-tab>
+			<uui-tab label="Users">Users</uui-tab>
+		</uui-tab-group>
+		<div class="apps">
+			<uui-button look="primary" compact label="Search"><uui-icon name="icon-search"></uui-icon></uui-button>
+			<uui-button look="primary" compact label="Help"><uui-icon name="icon-help-alt"></uui-icon></uui-button>
+			<uui-button look="primary" compact label="User"><uui-avatar name="Jonas Holm"></uui-avatar></uui-button>
+		</div>
+	</header>
+
+	<div class="section">
+		<nav class="section-sidebar">
+			<h3>Configuration</h3><!-- mockup-ok: AI section Configuration menu heading (UAI_CONFIGURATION_MENU_ALIAS) -->
+			<uui-menu-item label="Connections"><uui-icon slot="icon" name="icon-plugin"></uui-icon></uui-menu-item>
+			<uui-menu-item label="Profiles"><uui-icon slot="icon" name="icon-wand"></uui-icon></uui-menu-item>
+			<uui-menu-item label="Contexts"><uui-icon slot="icon" name="icon-book-alt"></uui-icon></uui-menu-item>
+			<h3>Add-ons</h3><!-- mockup-ok: AI section Add-ons menu heading (UAI_ADDONS_MENU_ALIAS) -->
+			<uui-menu-item label="Agents" has-children>
+				<uui-icon slot="icon" name="icon-chat"></uui-icon>
+				
+			</uui-menu-item>
+			<uui-menu-item label="MCP servers" active has-children show-children>
+				<uui-icon slot="icon" name="icon-server"></uui-icon>
+				
+				<uui-menu-item label="HubSpot CRM"><uui-icon slot="icon" name="icon-server"></uui-icon></uui-menu-item>
+				<uui-menu-item label="Google Analytics"><uui-icon slot="icon" name="icon-server"></uui-icon></uui-menu-item>
+				<uui-menu-item label="Notion knowledge base"><uui-icon slot="icon" name="icon-server"></uui-icon></uui-menu-item>
+				<uui-menu-item label="Stock levels (internal)"><uui-icon slot="icon" name="icon-server"></uui-icon></uui-menu-item>
+			</uui-menu-item>
+			<uui-menu-item label="Prompts"><uui-icon slot="icon" name="icon-script"></uui-icon></uui-menu-item>
+		</nav>
+
+		<main class="section-main">
+			<div class="body-layout">
+				<div class="header">
+					<div class="header-content workspace-header">
+						<uui-icon class="entity-icon" name="icon-server"></uui-icon>
+						<h3 class="title">MCP servers</h3>
+					</div>
+				</div>
+				<div class="main">
+					<!-- Replace from here -->
+					<div class="collection">
+						<div class="collection-toolbar">
+							<uui-button look="outline" label="Create">Create</uui-button>
+							<uui-input placeholder="Filter" label="Filter"></uui-input>
+						</div>
+						<uui-table class="collection-table">
+							<uui-table-head>
+								<uui-table-head-cell>Name</uui-table-head-cell>
+								<uui-table-head-cell>Address</uui-table-head-cell>
+								<uui-table-head-cell>Sign-in</uui-table-head-cell>
+								<uui-table-head-cell>Allowed tools</uui-table-head-cell>
+								<uui-table-head-cell>Status</uui-table-head-cell>
+							</uui-table-head>
+							<uui-table-row>
+								<uui-table-cell><a href="#">HubSpot CRM</a></uui-table-cell>
+								<uui-table-cell>https://mcp.hubspot.com/</uui-table-cell>
+								<uui-table-cell>Each user signs in</uui-table-cell>
+								<uui-table-cell>6</uui-table-cell>
+								<uui-table-cell><uui-tag look="secondary" color="positive">12 people connected</uui-tag></uui-table-cell>
+							</uui-table-row>
+							<uui-table-row>
+								<uui-table-cell><a href="#">Google Analytics</a></uui-table-cell>
+								<uui-table-cell>https://analytics-mcp.example-agency.dk/mcp</uui-table-cell>
+								<uui-table-cell>Shared account</uui-table-cell>
+								<uui-table-cell>3</uui-table-cell>
+								<uui-table-cell><uui-tag look="secondary" color="warning">Tool list changed</uui-tag></uui-table-cell>
+							</uui-table-row>
+							<uui-table-row>
+								<uui-table-cell><a href="#">Notion knowledge base</a></uui-table-cell>
+								<uui-table-cell>https://mcp.notion.com/mcp</uui-table-cell>
+								<uui-table-cell>Shared account</uui-table-cell>
+								<uui-table-cell>2</uui-table-cell>
+								<uui-table-cell><uui-tag look="secondary" color="danger">Needs reconnecting</uui-tag></uui-table-cell>
+							</uui-table-row>
+							<uui-table-row>
+								<uui-table-cell><a href="#">Stock levels (internal)</a></uui-table-cell>
+								<uui-table-cell>https://stock.nordhem.dk/mcp</uui-table-cell>
+								<uui-table-cell>Static token</uui-table-cell>
+								<uui-table-cell>1</uui-table-cell>
+								<uui-table-cell><uui-tag look="secondary" color="default">Inactive</uui-tag></uui-table-cell>
+							</uui-table-row>
+						</uui-table>
+					</div>
+					<div class="empty-state">
+						<h4><!-- mockup-ok: collection.html empty state alternative -->Add an MCP server to give agents data from outside Umbraco</h4>
+						<uui-button look="primary" label="Create">Create</uui-button>
+					</div>
+					<!-- Replace to here -->
+				</div>
+			</div>
+		</main>
+	</div>
+
+</body>
+</html>

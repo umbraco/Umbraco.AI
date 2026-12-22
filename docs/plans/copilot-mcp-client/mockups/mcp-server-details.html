@@ -1,0 +1,167 @@
+<!doctype html>
+<!-- Editor: MCP server, Details view -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Mockup: MCP server details</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@umbraco-ui/uui@2/dist/themes/light.css">
+	<link rel="stylesheet" href="_mockup.css">
+	<link rel="stylesheet" href="copilot-mcp-client.css">
+	<script type="module" src="_mockup.js"></script>
+</head>
+<body class="uui-font uui-text">
+	<header class="app-header">
+		<span class="logo">Umbraco</span>
+		<uui-tab-group class="sections">
+			<uui-tab label="Content">Content</uui-tab>
+			<uui-tab label="Media">Media</uui-tab>
+			<uui-tab label="Settings">Settings</uui-tab>
+			<uui-tab label="AI" active>AI</uui-tab>
+			<uui-tab label="Users">Users</uui-tab>
+		</uui-tab-group>
+		<div class="apps">
+			<uui-button look="primary" compact label="Search"><uui-icon name="icon-search"></uui-icon></uui-button>
+			<uui-button look="primary" compact label="Help"><uui-icon name="icon-help-alt"></uui-icon></uui-button>
+			<uui-button look="primary" compact label="User"><uui-avatar name="Jonas Holm"></uui-avatar></uui-button>
+		</div>
+	</header>
+
+	<div class="section">
+		<nav class="section-sidebar">
+			<h3>Configuration</h3><!-- mockup-ok: AI section Configuration menu heading (UAI_CONFIGURATION_MENU_ALIAS) -->
+			<uui-menu-item label="Connections"><uui-icon slot="icon" name="icon-plugin"></uui-icon></uui-menu-item>
+			<uui-menu-item label="Profiles"><uui-icon slot="icon" name="icon-wand"></uui-icon></uui-menu-item>
+			<uui-menu-item label="Contexts"><uui-icon slot="icon" name="icon-book-alt"></uui-icon></uui-menu-item>
+			<h3>Add-ons</h3><!-- mockup-ok: AI section Add-ons menu heading (UAI_ADDONS_MENU_ALIAS) -->
+			<uui-menu-item label="Agents" has-children>
+				<uui-icon slot="icon" name="icon-chat"></uui-icon>
+				
+			</uui-menu-item>
+			<uui-menu-item label="MCP servers" has-children show-children>
+				<uui-icon slot="icon" name="icon-server"></uui-icon>
+				
+				<uui-menu-item label="HubSpot CRM"><uui-icon slot="icon" name="icon-server"></uui-icon></uui-menu-item>
+				<uui-menu-item label="Google Analytics" active><uui-icon slot="icon" name="icon-server"></uui-icon></uui-menu-item>
+				<uui-menu-item label="Notion knowledge base"><uui-icon slot="icon" name="icon-server"></uui-icon></uui-menu-item>
+				<uui-menu-item label="Stock levels (internal)"><uui-icon slot="icon" name="icon-server"></uui-icon></uui-menu-item>
+			</uui-menu-item>
+			<uui-menu-item label="Prompts"><uui-icon slot="icon" name="icon-script"></uui-icon></uui-menu-item>
+		</nav>
+
+		<main class="section-main">
+			<div class="body-layout">
+				<div class="header">
+					<div class="header-content workspace-header">
+						<uui-button compact class="back" label="Back"><uui-icon name="icon-arrow-left"></uui-icon></uui-button>
+						<uui-icon class="entity-icon" name="icon-server"></uui-icon>
+						<uui-input class="name" label="Name" value="Google Analytics"><uui-input-lock slot="append" label="Alias" value="analytics" locked readonly auto-width></uui-input-lock></uui-input>
+						<div class="status-selector"><button class="selected" aria-pressed="true"><uui-icon name="icon-check"></uui-icon>Active</button><button aria-pressed="false"><uui-icon name="icon-block"></uui-icon>Inactive</button></div>
+					</div>
+					<div class="action-menu popover-anchor">
+						<uui-button compact label="Actions"><uui-symbol-more></uui-symbol-more></uui-button>
+						<div class="popover-menu below-end">
+							<uui-menu-item label="Delete…"><uui-icon slot="icon" name="icon-delete"></uui-icon></uui-menu-item>
+						</div>
+					</div>
+					<div class="navigation">
+						<uui-tab-group class="view-tabs">
+							<uui-tab label="Details" active><uui-icon slot="icon" name="icon-edit"></uui-icon>Details</uui-tab>
+							<uui-tab label="Tools"><div slot="icon"><uui-icon name="icon-wand"></uui-icon><uui-badge color="warning" attention>1</uui-badge></div>Tools</uui-tab>
+							<uui-tab label="Connections"><uui-icon slot="icon" name="icon-users"></uui-icon>Connections</uui-tab>
+							<uui-tab label="Activity"><uui-icon slot="icon" name="icon-time"></uui-icon>Activity</uui-tab>
+						</uui-tab-group>
+					</div>
+				</div>
+				<div class="main">
+					<!-- Replace from here -->
+					<uui-box class="group" headline="Server">
+						<div class="property">
+							<div>
+								<uui-label required>Address<span class="invalid-badge"><uui-badge color="danger" attention>!</uui-badge></span></uui-label>
+								<div class="description">The server's Streamable HTTP address. Must start with https://.</div>
+							</div>
+							<div>
+								<uui-input label="Address" value="http://10.0.4.12/mcp"></uui-input>
+								<div class="validation-message">Internal addresses aren't allowed. Use the server's public https:// address.</div>
+							</div>
+						</div>
+					</uui-box>
+					<uui-box class="group" headline="Sign-in">
+						<div class="property">
+							<div>
+								<uui-label>Sign-in type</uui-label>
+								<div class="description">How Umbraco proves who it is to the server.</div>
+							</div>
+							<div>
+								<uui-radio-group name="auth" value="oauth">
+									<uui-radio value="oauth" label="Sign in with the service (OAuth)"></uui-radio>
+									<uui-radio value="token" label="Static token"></uui-radio>
+									<uui-radio value="none" label="None"></uui-radio>
+								</uui-radio-group>
+							</div>
+						</div>
+						<div class="property">
+							<div>
+								<uui-label>Whose account</uui-label>
+								<div class="description">Shared: an admin signs in once and everyone sees what that account sees. Use a service account, not a person's login.</div>
+							</div>
+							<div>
+								<uui-radio-group name="mode" value="shared">
+									<uui-radio value="shared" label="Shared account"></uui-radio>
+									<uui-radio value="peruser" label="Each user signs in"></uui-radio>
+								</uui-radio-group>
+							</div>
+						</div>
+						<div class="property">
+							<div>
+								<uui-label>Client ID</uui-label>
+								<div class="description">Leave empty if the service registers Umbraco by itself.</div>
+							</div>
+							<div>
+								<uui-input label="Client ID" placeholder="Registered automatically"></uui-input>
+							</div>
+						</div>
+						<div class="property">
+							<div>
+								<uui-label>Client secret</uui-label>
+								<div class="description">Stored encrypted. It is never shown again.</div>
+							</div>
+							<div>
+								<uui-input type="password" label="Client secret" placeholder="Not set"></uui-input>
+							</div>
+						</div>
+					</uui-box>
+					<uui-box class="group" headline="Access">
+						<div class="property">
+							<div>
+								<uui-label>User groups</uui-label>
+								<div class="description">Only members of these groups can use this. Leave empty to let every backoffice user use it.</div>
+							</div>
+							<div>
+								<div class="picker">
+									<uui-ref-list>
+										<uui-ref-node name="Marketing" detail="12 users"><uui-icon slot="icon" name="icon-users"></uui-icon><uui-action-bar slot="actions"><uui-button label="Remove">Remove</uui-button></uui-action-bar></uui-ref-node>
+										<uui-ref-node name="Editors" detail="31 users"><uui-icon slot="icon" name="icon-users"></uui-icon><uui-action-bar slot="actions"><uui-button label="Remove">Remove</uui-button></uui-action-bar></uui-ref-node>
+									</uui-ref-list>
+									<uui-button class="choose" look="placeholder" label="Choose">Choose</uui-button>
+								</div>
+							</div>
+						</div>
+					</uui-box>
+					<!-- Replace to here -->
+				</div>
+				<div class="footer">
+					<uui-breadcrumbs>
+						<uui-breadcrumb-item href="#">MCP servers</uui-breadcrumb-item>
+						<uui-breadcrumb-item last-item>Google Analytics</uui-breadcrumb-item>
+					</uui-breadcrumbs>
+					<div class="actions">
+						<uui-button look="primary" color="positive" label="Save">Save</uui-button>
+					</div>
+				</div>
+			</div>
+		</main>
+	</div>
+
+</body>
+</html>

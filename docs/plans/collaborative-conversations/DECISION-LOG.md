@@ -162,3 +162,4 @@
 - **22-12-2026** Creating a chat in a project, or moving one into it, re-checks membership inside the write and holds the project row, so a removed member can't slip a chat in and a delete can't miss one (feature-build, task 5, agent)
 - **22-12-2026** A project save that found the project but no longer does at the write fails, rather than creating it again for the old owner (feature-build, task 5, agent)
 - **22-12-2026** Nobody, the owner included, can attach something they can't use themselves (R19, T25). A member may attach content the owner can't open; it only reaches the AI in runs by people who can open it, and what those replies reveal to the others is accepted. Killed: also checking the person who attached it at run time (user)
+- **22-12-2026** A project Viewer can read every chat in the project (R20). The spec offered the role but gave it no way to open a chat, which left it with nothing to view. Built into T8 and T9 (feature-build, agent)

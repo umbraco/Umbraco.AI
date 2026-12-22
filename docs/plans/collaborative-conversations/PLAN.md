@@ -86,13 +86,16 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   `scopeMode` accepts `Collaborative`; `shared-view` adds `access` and senders; `messages`
   open to members with `senderUserKey`/`senderName`; `PUT {id}/attachments`; `DELETE
   {id}/shares/me`; `DELETE {id}/shares`; `PUT {id}/owner`; responses add `contextAttributions`
-  and resource `addedByUserKey`/`addedByName`; list adds `access`.
+  and resource `addedByUserKey`/`addedByName`; list adds `access`, and
+  includes chats from projects shared with the caller as Viewer; `shared-view` also accepts a
+  project share (SPEC R20).
   Acceptance: controller unit tests for each status code in SPEC.
   depends-on: T4, T6
 
 - [ ] **T9** - story: S7, S8 (2). Project share endpoints under `/projects/{id}`: `POST/GET
   shares`, `DELETE shares/{userKey}`, `DELETE shares`, `DELETE shares/me`, `PUT owner`, `PUT
-  attachments`, and `GET /projects/shared-with-me`; project responses add `access` and
+  attachments`, and `GET /projects/shared-with-me` with its service query; `GET /projects/{id}`
+  opens to members and Viewers (SPEC R20); project responses add `access` and
   attribution.
   Acceptance: controller unit tests for each status code.
   depends-on: T5, T8

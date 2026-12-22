@@ -64,8 +64,12 @@ today's shapes; the server records who added each new item
 **New: `GET /projects/shared-with-me`** `?skip&take`
 - **200** `PagedViewModel<SharedProjectResponseModel>` (`id`, `name`, `ownerName`, `scopeMode`)
 
-**Changed: `GET /conversations`** also returns chats in projects shared with the caller as
-Collaborative, with `access: "Collaborator"`.
+**Changed: `GET /conversations`** also returns chats in projects shared with the caller, with
+`access: "Collaborator"` or `"Viewer"`. A project Viewer opens those chats read-only through
+`shared-view`, which accepts a project share as well as a share on the chat.
+
+**Changed: `GET /projects/{id}`** now also for people the project is shared with, instructions
+included, with `access`.
 
 ### Hub
 
@@ -106,6 +110,8 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
   their user group is allowed. Nothing runs as the owner on a member's behalf.
 - **R4** Content and media resources a sender can't browse are left out of their run, silently,
   as today. This holds whoever attached them, the owner's runs included.
+- **R20** A project Viewer reads every chat in the project, new messages included, and the project
+  itself, and changes nothing.
 - **R19** Nobody can attach something they can't use themselves, the owner included, in a private
   or shared chat or project: **403**. Only new or repointed items are checked, so a chat with older
   attachments still saves. A member may attach content the owner can't open; it reaches the AI only

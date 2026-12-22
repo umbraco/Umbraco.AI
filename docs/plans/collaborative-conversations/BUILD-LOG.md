@@ -34,13 +34,11 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   send messages.
 - **From T5, for T9:** map `AIProjectOwnerCannotLeaveException`,
   `AIProjectNewOwnerInvalidException`, `AIProjectShareScopeInvalidException` and
-  `AIConversationShareRecipientUnknownException` to 400, before the catch that answers 404. No task
-  yet builds the `shared-with-me` projects query or a member's read of a project
-  (`GetProjectAsync` is owner-only). `UpdateProjectAttachmentsAsync` returns the whole project,
+  `AIConversationShareRecipientUnknownException` to 400, before the catch that answers 404. T9 also builds the `shared-with-me`
+  query and the member read of a project (`GetProjectAsync` stays owner-only). `UpdateProjectAttachmentsAsync` returns the whole project,
   instructions included, to a Collaborator, so decide what the response shows. The owner's delete
   can answer "other people's chats" for their own chat started mid-request.
-- **From T5, plan gap (needs a decision before T9):** a project Live viewer can't open any chat:
-  messages need Collaborator and `shared-view` needs a share on the chat.
+- **From T5, for T8 and T9 (decided, see SPEC R20):** a project Viewer reads the project and all its chats.
 - **From T5, for T10 and T23 (security):** when a run or memory read loads project instructions,
   contexts, resources or memory, check the sender's access to the project, not to the chat. A
   removed member still owns the chats they started there.

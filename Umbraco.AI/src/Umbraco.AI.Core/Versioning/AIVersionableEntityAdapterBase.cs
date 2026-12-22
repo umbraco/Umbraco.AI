@@ -117,8 +117,9 @@ public abstract class AIVersionableEntityAdapterBase<TEntity> : IAIVersionableEn
     /// <returns>The entity if found; otherwise, null.</returns>
     /// <remarks>
     /// Returning <c>null</c> for an entity the current user may not see also hides its version history, snapshots
-    /// and comparisons, the same as <see cref="IAIVersionableEntityAdapter.GetEntityAsync"/>. Rollback is not
-    /// decided here: it is governed by <c>RollbackPermission</c> and the service's save rules.
+    /// and comparisons, the same as <see cref="IAIVersionableEntityAdapter.GetEntityAsync"/>. It also makes
+    /// rollback answer 404 "entity not found" before <c>RollbackAsync</c> is called. Whether a rollback is
+    /// allowed is governed by <c>RollbackPermission</c> and the service's save rules.
     /// </remarks>
     protected abstract Task<TEntity?> GetEntityAsync(Guid entityId, CancellationToken cancellationToken);
 }

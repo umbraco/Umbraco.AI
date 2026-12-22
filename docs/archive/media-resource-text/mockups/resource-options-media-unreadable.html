@@ -1,0 +1,110 @@
+<!doctype html>
+<!-- Mockup: the shared resource options modal (uai-resource-options-modal), adding a Media
+     resource. Built from the modal-form.html starter. Copies the real modal's layout from
+     Umbraco.AI.Web.StaticAssets/Client/src/context/components/resource-list/resource-options-modal.element.ts:
+     a "General" box (Name, Description, Injection Mode) then the resource type's settings box.
+     New: the Size row, On-Demand default, the Always warning and the required description. -->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Mockup: Add Media resource (no text found)</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@umbraco-ui/uui@2/dist/themes/light.css">
+	<link rel="stylesheet" href="_mockup.css">
+	<script type="module" src="_mockup.js"></script>
+</head>
+<body class="uui-font uui-text">
+	<header class="app-header">
+		<span class="logo">Umbraco</span>
+		<uui-tab-group class="sections">
+			<uui-tab label="Content">Content</uui-tab>
+			<uui-tab label="Media">Media</uui-tab>
+			<uui-tab label="Settings">Settings</uui-tab>
+			<uui-tab label="AI" active>AI</uui-tab>
+		</uui-tab-group>
+		<div class="apps">
+			<uui-button look="primary" compact label="User"><uui-avatar name="Anna Lindqvist"></uui-avatar></uui-button>
+		</div>
+	</header>
+	<div class="section">
+		<nav class="section-sidebar"><h3>AI</h3></nav> <!-- mockup-ok: modal-form.html starter sidebar heading, section renamed -->
+		<main class="section-main"></main>
+	</div>
+
+	<div class="modal-backdrop"></div>
+	<aside class="modal-sidebar">
+		<div class="body-layout">
+			<div class="header">
+				<h3 class="headline">Add Media</h3>
+			</div>
+
+			<div class="main">
+				<!-- Replace from here -->
+				<uui-box class="group" headline="General">
+					<div class="property">
+						<div>
+							<uui-label required>Name</uui-label>
+							<div class="description">The name of the resource as referenced by AI models.</div>
+						</div>
+						<div><uui-input label="Name" value="Marketing playbook 2026"></uui-input></div>
+					</div>
+					<div class="property">
+						<div>
+							<uui-label required>Description<span class="invalid-badge"><uui-badge color="danger" attention>!</uui-badge></span></uui-label>
+							<div class="description">Required for On-Demand resources. It is all the AI sees when deciding whether to read this.</div>
+						</div>
+						<div><uui-input label="Description" value=""></uui-input><div class="validation-message">Add a description so the AI knows when to read this.</div></div>
+					</div>
+					<div class="property">
+						<div>
+							<uui-label>Injection Mode</uui-label>
+							<div class="description">How this resource should be injected into AI requests</div>
+						</div>
+						<div>
+							<uui-select label="Injection Mode" id="mode"></uui-select>
+							
+						</div>
+					</div>
+					<div class="property">
+						<div>
+							<uui-label>Size</uui-label>
+							<div class="description">How much text the AI gets from this resource.</div>
+						</div>
+						<div><strong>No text found</strong><div class="description">Store-opening-floorplan-scan.pdf looks like a scanned document with no text in it. The AI gets only the file name and details.</div></div>
+					</div>
+				</uui-box>
+
+				<uui-box class="group" headline="Settings">
+					<div class="property">
+						<div>
+							<uui-label>Media</uui-label>
+						</div>
+						<div class="picker">
+							<uui-ref-list>
+								<uui-ref-node name="Store-opening-floorplan-scan.pdf" detail="/media/aq9m0d/store-opening-floorplan-scan.pdf · 8.1 MB">
+									<uui-icon slot="icon" name="icon-document"></uui-icon>
+									<uui-action-bar slot="actions"><uui-button label="Remove">Remove</uui-button></uui-action-bar>
+								</uui-ref-node>
+							</uui-ref-list>
+						</div>
+					</div>
+				</uui-box>
+				<!-- Replace to here -->
+			</div>
+
+			<div class="footer">
+				<div class="actions">
+					<uui-button label="Cancel">Cancel</uui-button>
+					<uui-button look="primary" color="positive" label="Add" disabled>Add</uui-button>
+				</div>
+			</div>
+		</div>
+	</aside>
+	<script type="module">
+		const select = document.getElementById('mode');
+		select.options = [
+			{ value: 'Always', name: 'Always - Include in every request', selected: false },
+			{ value: 'OnDemand', name: 'On-Demand - Available via tool for LLM to retrieve', selected: true },
+		];
+	</script>
+</body>
+</html>

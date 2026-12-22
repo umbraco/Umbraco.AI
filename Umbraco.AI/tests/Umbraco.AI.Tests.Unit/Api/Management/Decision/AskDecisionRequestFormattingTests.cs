@@ -3,8 +3,7 @@
 // AskDecisionControllerTests exercises the controller directly (bypassing HTTP entirely), so it can't
 // see how ASP.NET Core actually deserializes the request body. These tests instead go through the real
 // MVC input-formatter pipeline — the same one production traffic uses — to pin that a missing or
-// unknown `$type` discriminator on `question` becomes a 400 ProblemDetails, never an unhandled 500. See
-// SPEC.md's guarantees for POST decision/ask.
+// unknown `$type` discriminator on `question` becomes a 400 ProblemDetails, never an unhandled 500.
 //
 // This deliberately doesn't boot a full Umbraco host (IUmbracoBuilder needs a heavier composition
 // context than a formatting test warrants). Instead it calls the exact same underlying

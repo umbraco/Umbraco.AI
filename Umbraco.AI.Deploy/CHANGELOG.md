@@ -5,6 +5,22 @@ All notable changes to Umbraco.AI.Deploy will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.6.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Deploy@18.5.1...Umbraco.AI.Deploy@18.6.0) (2026-12-21)
+
+### feat
+
+* **deploy:** Transfer the personal context and agent memory settings with AI settings (#811) ([a3ce984](https://github.com/umbraco/Umbraco.AI/commit/a3ce98410754552c889423c7b15ce270e7bf60ec)), closes [#811](https://github.com/umbraco/Umbraco.AI/issues/811)
+
+### fix
+
+* **deploy:** Keep every context from a multiple AI Context Picker on transfer (#893) ([f1ca97c](https://github.com/umbraco/Umbraco.AI/commit/f1ca97cf532268f2e3b96e47fccea5d7fc961373)), closes [#893](https://github.com/umbraco/Umbraco.AI/issues/893) [#891](https://github.com/umbraco/Umbraco.AI/issues/891)
+
+## [18.5.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Deploy@18.5.0...Umbraco.AI.Deploy@18.5.1) (2026-12-14)
+
+### Internal
+
+* Bump to align with Umbraco.AI 18.10.0
+
 ## [18.5.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Deploy@18.4.0...Umbraco.AI.Deploy@18.5.0) (2026-12-02)
 
 ### feat

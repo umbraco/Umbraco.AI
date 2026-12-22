@@ -1,5 +1,6 @@
 using Microsoft.EntityFrameworkCore;
 using Umbraco.AI.Core.Tests;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Persistence.Tests;
@@ -115,6 +116,8 @@ internal class EFCoreAITestRepository : IAITestRepository
 
         var savedTest = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AITestEntity>(cancellationToken);
+
             AITestEntity? existing = await db.Tests.FindAsync([test.Id], cancellationToken);
 
             if (existing is null)
@@ -153,6 +156,8 @@ internal class EFCoreAITestRepository : IAITestRepository
 
         bool deleted = await scope.ExecuteWithContextAsync(async db =>
         {
+            await db.BeginWriteAsync<AITestEntity>(cancellationToken);
+
             AITestEntity? entity = await db.Tests.FindAsync([id], cancellationToken);
             if (entity is null)
             {

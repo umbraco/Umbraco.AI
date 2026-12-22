@@ -1,4 +1,7 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json.Serialization;
+
+using Umbraco.AI.Web.Api.Common.Json;
 
 namespace Umbraco.AI.Web.Api.Management.Settings.Models;
 
@@ -47,4 +50,17 @@ public class SettingsResponseModel
     /// </summary>
     [Required]
     public string DisclosureNoticeMode { get; set; } = "Always";
+
+    /// <summary>
+    /// Whether the signed-in user's personal context is added to AI runs.
+    /// </summary>
+    [Required]
+    public bool PersonalContextEnabled { get; set; } = true;
+
+    /// <summary>
+    /// Values of add-on settings, keyed by their registered setting key.
+    /// </summary>
+    [Required]
+    [JsonConverter(typeof(ExactKeyMutableDictionaryJsonConverter<object?>))]
+    public IDictionary<string, object?> Additional { get; set; } = new Dictionary<string, object?>();
 }

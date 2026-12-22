@@ -98,8 +98,8 @@ export type BinaryChatContentPartModel = {
 
 export type BinaryDecisionQuestionModel = {
     $type: 'binary';
-    trueCriteria?: null | string;
-    falseCriteria?: null | string;
+    trueDescription?: null | string;
+    falseDescription?: null | string;
     instructions: string;
 };
 
@@ -143,13 +143,13 @@ export type ChatResponseModel = {
 
 export type ChoiceDecisionQuestionModel = {
     $type: 'choice';
-    options: Array<DecisionOptionModel>;
+    candidates: Array<DecisionCandidateModel>;
     instructions: string;
 };
 
 export type ChoiceDecisionResponseModel = {
     $type: 'choice';
-    choice: string;
+    selectedCandidateId: string;
     confidence?: null | number;
     probabilities: {
         [key: string]: number;
@@ -206,6 +206,16 @@ export type ContextItemResponseModel = {
     dateModified: string;
 };
 
+export type ContextResourceMeasurementResponseModel = {
+    characters?: null | number;
+    words?: null | number;
+    status: ContextResourceMeasurementStatusModel;
+    detail?: null | string;
+    alwaysLimitCharacters: number;
+};
+
+export type ContextResourceMeasurementStatusModel = 'ok' | 'empty' | 'unsupported' | 'unavailable' | 'tooLarge' | 'failed';
+
 export type ContextResourceModel = {
     id: string;
     resourceTypeId: string;
@@ -221,6 +231,7 @@ export type ContextResourceTypeResponseModel = {
     name: string;
     description?: null | string;
     icon?: null | string;
+    defaultInjectionMode: string;
     settingsSchema?: null | EditableModelSchemaModel;
 };
 
@@ -308,8 +319,8 @@ export type DateTimeExtractionFieldModel = {
     instructions: string;
 };
 
-export type DecisionOptionModel = {
-    key: string;
+export type DecisionCandidateModel = {
+    id: string;
     description?: null | string;
 };
 
@@ -331,9 +342,12 @@ export type DecisionResponseModel = ({
     $type?: 'choice';
 } & ChoiceDecisionResponseModel) | ({
     $type?: 'score';
-} & ScoreDecisionResponseModel);
+} & ScoreDecisionResponseModel) | ({
+    $type?: 'unanswered';
+} & UnansweredDecisionResponseModel);
 
 export type DecisionScoreLevelModel = {
+    id?: null | string;
     description: string;
 };
 
@@ -610,6 +624,10 @@ export type ListExtractionFieldModel = {
     instructions: string;
 };
 
+export type MeasureContextResourceRequestModel = {
+    settings?: unknown;
+};
+
 export type ModelDescriptorResponseModel = {
     model: null | ModelRefModel;
     name: string;
@@ -673,6 +691,12 @@ export type PagedProfileItemResponseModel = {
 export type PagedTestItemResponseModel = {
     total: number;
     items: Array<TestItemResponseModel>;
+};
+
+export type PersonalContextResponseModel = {
+    contextIds: Array<string>;
+    resources: Array<ContextResourceModel>;
+    personalContextEnabled: boolean;
 };
 
 export type ProblemDetails = {
@@ -800,6 +824,10 @@ export type SettingsResponseModel = {
     defaultDecisionProfileId?: null | string;
     defaultExtractionProfileId?: null | string;
     disclosureNoticeMode: string;
+    personalContextEnabled: boolean;
+    additional: {
+        [key: string]: unknown;
+    };
 };
 
 export type SpeechToTextProfileSettingsModel = {
@@ -1147,6 +1175,14 @@ export type ToolScopeItemResponseModel = {
 
 export type Type = string;
 
+export type UnansweredDecisionResponseModel = {
+    $type: 'unanswered';
+    kind: string;
+    reason: string;
+    modelId?: null | string;
+    usage?: null | UsageModel;
+};
+
 export type UpdateConnectionRequestModel = {
     alias: string;
     name: string;
@@ -1164,6 +1200,11 @@ export type UpdateGuardrailRequestModel = {
     alias: string;
     name: string;
     rules: Array<GuardrailRuleModel>;
+};
+
+export type UpdatePersonalContextRequestModel = {
+    contextIds: Array<string>;
+    resources: Array<ContextResourceModel>;
 };
 
 export type UpdateProfileRequestModel = {
@@ -1185,6 +1226,10 @@ export type UpdateSettingsRequestModel = {
     defaultDecisionProfileId?: null | string;
     defaultExtractionProfileId?: null | string;
     disclosureNoticeMode?: null | string;
+    personalContextEnabled?: null | boolean;
+    additional?: null | {
+        [key: string]: unknown;
+    };
 };
 
 export type UpdateTestRequestModel = {
@@ -1967,6 +2012,41 @@ export type GetContextResourceTypeByIdResponses = {
 
 export type GetContextResourceTypeByIdResponse = GetContextResourceTypeByIdResponses[keyof GetContextResourceTypeByIdResponses];
 
+export type MeasureContextResourceData = {
+    body: MeasureContextResourceRequestModel;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/context-resource-types/{id}/measure';
+};
+
+export type MeasureContextResourceErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type MeasureContextResourceError = MeasureContextResourceErrors[keyof MeasureContextResourceErrors];
+
+export type MeasureContextResourceResponses = {
+    /**
+     * OK
+     */
+    200: ContextResourceMeasurementResponseModel;
+};
+
+export type MeasureContextResourceResponse = MeasureContextResourceResponses[keyof MeasureContextResourceResponses];
+
 export type GetAllContextsData = {
     body?: never;
     path?: never;
@@ -2555,6 +2635,58 @@ export type GetKnowledgeSetItemContentResponses = {
 };
 
 export type GetKnowledgeSetItemContentResponse = GetKnowledgeSetItemContentResponses[keyof GetKnowledgeSetItemContentResponses];
+
+export type GetPersonalContextData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/personal-context';
+};
+
+export type GetPersonalContextErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+};
+
+export type GetPersonalContextResponses = {
+    /**
+     * OK
+     */
+    200: PersonalContextResponseModel;
+};
+
+export type GetPersonalContextResponse = GetPersonalContextResponses[keyof GetPersonalContextResponses];
+
+export type UpdatePersonalContextData = {
+    body: UpdatePersonalContextRequestModel;
+    path?: never;
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/personal-context';
+};
+
+export type UpdatePersonalContextErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+};
+
+export type UpdatePersonalContextError = UpdatePersonalContextErrors[keyof UpdatePersonalContextErrors];
+
+export type UpdatePersonalContextResponses = {
+    /**
+     * OK
+     */
+    200: PersonalContextResponseModel;
+};
+
+export type UpdatePersonalContextResponse = UpdatePersonalContextResponses[keyof UpdatePersonalContextResponses];
 
 export type GetAllProfilesData = {
     body?: never;
@@ -3650,6 +3782,39 @@ export type GetAllToolScopesResponses = {
 };
 
 export type GetAllToolScopesResponse = GetAllToolScopesResponses[keyof GetAllToolScopesResponses];
+
+export type EraseUserAiDataData = {
+    body?: never;
+    path: {
+        userKey: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/users/{userKey}/ai-data';
+};
+
+export type EraseUserAiDataErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * The authenticated user does not have access to this resource
+     */
+    403: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type EraseUserAiDataError = EraseUserAiDataErrors[keyof EraseUserAiDataErrors];
+
+export type EraseUserAiDataResponses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
 
 export type GetVersionHistoryData = {
     body?: never;

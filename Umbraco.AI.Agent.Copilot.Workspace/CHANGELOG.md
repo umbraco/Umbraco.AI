@@ -5,6 +5,22 @@ All notable changes to Umbraco.AI.Agent.Copilot.Workspace will be documented in 
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.5.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot.Workspace@18.4.1...Umbraco.AI.Agent.Copilot.Workspace@18.5.0) (2026-12-21)
+
+### feat
+
+* **workspace:** Agent memory for Workspace chats, including project and shared chat memory (#811) ([a3ce984](https://github.com/umbraco/Umbraco.AI/commit/a3ce98410754552c889423c7b15ce270e7bf60ec)), closes [#811](https://github.com/umbraco/Umbraco.AI/issues/811)
+
+### fix
+
+* **core,search,agent,prompt,conversations:** Start SQLite write scopes with a write (#901) ([721cc78](https://github.com/umbraco/Umbraco.AI/commit/721cc78a96c4143a33f5e72a665c9ef121933a3b)), closes [#901](https://github.com/umbraco/Umbraco.AI/issues/901) [#892](https://github.com/umbraco/Umbraco.AI/issues/892)
+
+## [18.4.1](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot.Workspace@18.4.0...Umbraco.AI.Agent.Copilot.Workspace@18.4.1) (2026-12-14)
+
+### Internal
+
+* Bump to align with Umbraco.AI 18.10.0
+
 ## [18.4.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot.Workspace@18.3.3...Umbraco.AI.Agent.Copilot.Workspace@18.4.0) (2026-12-02)
 
 ### feat

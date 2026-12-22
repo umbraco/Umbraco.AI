@@ -294,6 +294,17 @@ public class EntityVersionHistoryController : VersioningControllerBase
             return Forbidden($"You do not have permission to roll back a {handler.EntityTypeName}.");
         }
 
+        if (!await EntityIsVisibleAsync(handler, entityId, cancellationToken))
+        {
+            return EntityNotFound(entityType, entityId);
+        }
+
+        var versionRecord = await _versionService.GetVersionAsync(entityId, handler.EntityTypeName, entityVersion, cancellationToken);
+        if (versionRecord is null)
+        {
+            return VersionNotFound(entityVersion);
+        }
+
         try
         {
             await handler.RollbackAsync(entityId, entityVersion, cancellationToken);
@@ -305,7 +316,8 @@ public class EntityVersionHistoryController : VersioningControllerBase
         }
         catch (InvalidOperationException ex)
         {
-            return NotFound(CreateProblemDetails("Rollback failed", ex.Message));
+            // A missing entity or version is answered with 404 above, so this is the service refusing the rollback.
+            return BadRequest(CreateProblemDetails("Rollback refused", ex.Message));
         }
     }
 

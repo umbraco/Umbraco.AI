@@ -25,8 +25,8 @@ using MsAIAgent = Microsoft.Agents.AI.AIAgent;
 namespace Umbraco.AI.Agent.Tests.Unit.Agents;
 
 /// <summary>
-/// User group denies win over every grant for front-end (Copilot) tools too, including tools the agent
-/// grants through its default scopes.
+/// User group allows grant front-end (Copilot) tools by name or scope, the same as backend tools, and user
+/// group denies win over every grant, including tools the agent grants through its default scopes.
 /// </summary>
 public class AIAgentServiceFrontendToolPermissionTests
 {
@@ -37,7 +37,7 @@ public class AIAgentServiceFrontendToolPermissionTests
     [Fact]
     public async Task ScopeGrantedTool_DeniedByScopeForTheUsersGroup_IsNotOffered()
     {
-        var agent = Agent(allowedScopes: ["entity-publish", "entity-save"], deny: new() { DeniedToolScopeIds = ["entity-publish"] });
+        var agent = Agent(allowedScopes: ["entity-publish", "entity-save"], group: new() { DeniedToolScopeIds = ["entity-publish"] });
 
         var offered = await OfferedFrontendToolsAsync(agent, [RestrictedGroup], Tool("save_and_publish", "entity-publish"), Tool("save", "entity-save"));
 
@@ -47,7 +47,7 @@ public class AIAgentServiceFrontendToolPermissionTests
     [Fact]
     public async Task ScopeGrantedTool_DeniedByNameForTheUsersGroup_IsNotOffered()
     {
-        var agent = Agent(allowedScopes: ["entity-publish", "entity-save"], deny: new() { DeniedToolIds = ["save_and_publish"] });
+        var agent = Agent(allowedScopes: ["entity-publish", "entity-save"], group: new() { DeniedToolIds = ["save_and_publish"] });
 
         var offered = await OfferedFrontendToolsAsync(agent, [RestrictedGroup], Tool("save_and_publish", "entity-publish"), Tool("save", "entity-save"));
 
@@ -57,7 +57,7 @@ public class AIAgentServiceFrontendToolPermissionTests
     [Fact]
     public async Task NameGrantedTool_DeniedByScopeForTheUsersGroup_IsNotOffered()
     {
-        var agent = Agent(allowedToolIds: ["set_value"], deny: new() { DeniedToolScopeIds = ["entity-write"] });
+        var agent = Agent(allowedToolIds: ["set_value"], group: new() { DeniedToolScopeIds = ["entity-write"] });
 
         var offered = await OfferedFrontendToolsAsync(agent, [RestrictedGroup], Tool("set_value", "entity-write"));
 
@@ -67,7 +67,7 @@ public class AIAgentServiceFrontendToolPermissionTests
     [Fact]
     public async Task DenyForAnotherGroup_DoesNotAffectTheUser()
     {
-        var agent = Agent(allowedScopes: ["entity-publish"], deny: new() { DeniedToolScopeIds = ["entity-publish"] });
+        var agent = Agent(allowedScopes: ["entity-publish"], group: new() { DeniedToolScopeIds = ["entity-publish"] });
 
         var offered = await OfferedFrontendToolsAsync(agent, [OtherGroup], Tool("save_and_publish", "entity-publish"));
 
@@ -77,21 +77,91 @@ public class AIAgentServiceFrontendToolPermissionTests
     [Fact]
     public async Task SignedInUsersGroups_AreUsed_WhenNoneArePassed()
     {
-        var agent = Agent(allowedScopes: ["entity-publish"], deny: new() { DeniedToolScopeIds = ["entity-publish"] });
+        var agent = Agent(allowedScopes: ["entity-publish"], group: new() { DeniedToolScopeIds = ["entity-publish"] });
 
         var offered = await OfferedFrontendToolsAsync(agent, userGroupIds: null, Tool("save_and_publish", "entity-publish"));
 
         offered.ShouldBeEmpty();
     }
 
+    [Fact]
+    public async Task ToolInScopeAllowedForTheUsersGroup_IsOffered()
+    {
+        var agent = Agent(group: new() { AllowedToolScopeIds = ["entity-write"] });
+
+        var offered = await OfferedFrontendToolsAsync(agent, [RestrictedGroup], Tool("set_value", "entity-write"), Tool("save", "entity-save"));
+
+        offered.ShouldBe(["set_value"]);
+    }
+
+    [Fact]
+    public async Task ToolAllowedByNameForTheUsersGroup_IsOffered()
+    {
+        var agent = Agent(group: new() { AllowedToolIds = ["set_value"] });
+
+        var offered = await OfferedFrontendToolsAsync(agent, [RestrictedGroup], Tool("set_value", "entity-write"), Tool("save", "entity-save"));
+
+        offered.ShouldBe(["set_value"]);
+    }
+
+    [Fact]
+    public async Task ToolInScopeAllowedForTheUsersGroup_IsOffered_WhenNoGroupsArePassed()
+    {
+        var agent = Agent(group: new() { AllowedToolScopeIds = ["entity-write"] });
+
+        var offered = await OfferedFrontendToolsAsync(agent, userGroupIds: null, Tool("set_value", "entity-write"));
+
+        offered.ShouldBe(["set_value"]);
+    }
+
+    [Fact]
+    public async Task ScopeAllowForAnotherGroup_DoesNotGrantTheTool()
+    {
+        var agent = Agent(group: new() { AllowedToolScopeIds = ["entity-write"] });
+
+        var offered = await OfferedFrontendToolsAsync(agent, [OtherGroup], Tool("set_value", "entity-write"));
+
+        offered.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ScopeAllowedAndDeniedForTheUsersGroups_DenyWins()
+    {
+        var agent = Agent(
+            group: new() { AllowedToolScopeIds = ["entity-write", "entity-save"] },
+            otherGroup: new() { DeniedToolScopeIds = ["entity-write"] });
+
+        var offered = await OfferedFrontendToolsAsync(agent, [RestrictedGroup, OtherGroup], Tool("set_value", "entity-write"), Tool("save", "entity-save"));
+
+        offered.ShouldBe(["save"]);
+    }
+
+    [Fact]
+    public async Task ScopeAllowedForTheUsersGroup_ToolDeniedByName_DenyWins()
+    {
+        var agent = Agent(group: new() { AllowedToolScopeIds = ["entity-write"], DeniedToolIds = ["set_value"] });
+
+        var offered = await OfferedFrontendToolsAsync(agent, [RestrictedGroup], Tool("set_value", "entity-write"), Tool("set_name", "entity-write"));
+
+        offered.ShouldBe(["set_name"]);
+    }
+
     private static AIFrontendTool Tool(string name, string scope)
         => new(new AGUITool { Name = name, Description = name }, scope, IsDestructive: false);
 
     private static AIAgent Agent(
-        AIAgentUserGroupPermissions deny,
+        AIAgentUserGroupPermissions group,
         IReadOnlyList<string>? allowedScopes = null,
-        IReadOnlyList<string>? allowedToolIds = null)
-        => new()
+        IReadOnlyList<string>? allowedToolIds = null,
+        AIAgentUserGroupPermissions? otherGroup = null)
+    {
+        var permissions = new Dictionary<Guid, AIAgentUserGroupPermissions> { [RestrictedGroup] = group };
+        if (otherGroup is not null)
+        {
+            permissions[OtherGroup] = otherGroup;
+        }
+
+        return new()
         {
             Id = AgentId,
             Alias = "copilot",
@@ -101,10 +171,11 @@ public class AIAgentServiceFrontendToolPermissionTests
             {
                 AllowedToolIds = allowedToolIds ?? [],
                 AllowedToolScopeIds = allowedScopes ?? [],
-                UserGroupPermissions = new Dictionary<Guid, AIAgentUserGroupPermissions> { [RestrictedGroup] = deny },
+                UserGroupPermissions = permissions,
             },
             IsActive = true,
         };
+    }
 
     /// <summary>
     /// Runs the agent over AG-UI with the given front-end tools and returns the names of the front-end

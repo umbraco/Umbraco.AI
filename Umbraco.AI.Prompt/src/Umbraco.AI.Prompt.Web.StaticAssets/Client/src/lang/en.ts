@@ -13,6 +13,10 @@ export default {
         copiedToClipboard: "Value copied to clipboard",
         copyFailed: "Failed to copy to clipboard",
         selectionRequired: "Select some text first",
+        // Personal context
+        includePersonalContext: "Include Personal Context",
+        includePersonalContextDescription:
+            "Adds the user's own AI Contexts and resources from their profile. Leave off for prompts with a fixed output format.",
     },
     tiptapGroup: {
         ai: "AI",

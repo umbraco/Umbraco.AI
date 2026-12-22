@@ -48,6 +48,8 @@ export class UaiAgentDetailServerDataSource implements UmbDetailDataSource<UaiAg
                           allowedToolIds: [],
                           allowedToolScopeIds: [],
                           outputSchema: null,
+                          memoryMode: "off",
+                          includePersonalContext: true,
                           userGroupPermissions: {},
                       },
             guardrailIds: [],

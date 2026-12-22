@@ -5,6 +5,19 @@ All notable changes to Umbraco.AI.OpenAI will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.4.0](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.OpenAI@18.3.5...Umbraco.AI.OpenAI@18.4.0) (2026-12-21)
+
+### feat
+
+* **core,agent,automate,openai,typesafe:** Move Decision onto M.E.AI's IDecisionClient (#889) ([81a4c3d](https://github.com/umbraco/Umbraco.AI/commit/81a4c3d732bbf2dd0f7b8153fc116e49d90cf9c4)), closes [#889](https://github.com/umbraco/Umbraco.AI/issues/889) [#884](https://github.com/umbraco/Umbraco.AI/issues/884)
+
+## [18.3.5](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.OpenAI@18.3.4...Umbraco.AI.OpenAI@18.3.5) (2026-12-14)
+
+### fix
+
+* **openai,anthropic,openrouter,microsoft-foundry,deepseek,togetherai:** Replace retired defaults ([1eef038](https://github.com/umbraco/Umbraco.AI/commit/1eef038d63c7561642fdcffb864c689a1c6370e9)), closes [#846](https://github.com/umbraco/Umbraco.AI/issues/846)
+* **openai:** Remove settings the default model doesn't support when a caller names no model ([aff9ba2](https://github.com/umbraco/Umbraco.AI/commit/aff9ba21028369492cd4b9703f00ba911a3a8644))
+
 ## [18.3.4](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.OpenAI@18.3.3...Umbraco.AI.OpenAI@18.3.4) (2026-12-02)
 
 ### fix

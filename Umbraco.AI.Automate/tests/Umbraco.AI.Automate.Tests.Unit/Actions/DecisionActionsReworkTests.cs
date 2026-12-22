@@ -1,25 +1,30 @@
 // DR-9 — Branch automations on a decision (AC1, AC1b, AC3b, AC8): the reworked single-question actions.
 //
-// The actions call IAIDecisionService.AskAsync<TAnswer>(Action<AIDecisionBuilder>,
-// AIDecisionQuestion<TAnswer>, string? state, CancellationToken) and get AIDecisionResponse<TAnswer>.
+// The actions call IAIDecisionService.GetDecisionAsync(Action<AIDecisionBuilder>, DecisionRequest,
+// CancellationToken) with M.E.AI's decision types.
 // AskYesNoDecisionSettings gains Threshold (double, default 0.5); AskYesNoDecisionOutput loses Confidence.
-// The staged assumptions matched the real signatures exactly, so no spec-side fixes were needed.
 // Supersedes the yes/no output scenario in DecisionActionsTests that asserts Confidence.
 //
 // Also covers (added in review follow-up): Context sent as state for Ask pick-one/Ask score,
 // Threshold = NaN, Choice/Score Confidence staying null when the provider reports none, and the
 // Ask score nearest-level rounding (including the away-from-zero midpoint case) with three levels.
+using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
 using Moq;
 using Shouldly;
 using Umbraco.AI.Automate.Actions;
 using Umbraco.AI.Core.Decision;
+using Umbraco.AI.Core.Media;
 using Umbraco.AI.Core.Settings;
+using static Umbraco.AI.Automate.Tests.Unit.Actions.DecisionServiceSetup;
 using Umbraco.Automate.Core.Actions;
+using Umbraco.Cms.Core.Services;
+using Umbraco.Automate.Core.Security;
 using Umbraco.Automate.Core.Settings;
 using Xunit;
 
 #pragma warning disable UMBRACOAI_DECISION
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Automate.Tests.Unit.Actions;
 
@@ -82,26 +87,20 @@ public class DecisionActionsReworkTests
     [Fact]
     public async Task AskYesNo_SendsContextAsState()
     {
-        string? sentState = null;
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIBinaryDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .Callback<Action<AIDecisionBuilder>, AIDecisionQuestion<AIBinaryDecisionAnswer>, string?, CancellationToken>((_, _, state, _) => sentState = state)
-            .ReturnsAsync(Binary(0.9));
+        var sent = new List<(Action<AIDecisionBuilder> Configure, DecisionRequest Request)>();
+        _decisionServiceMock.Records(sent, r => new DecisionResponse([Binary(r.Questions[0].Id, 0.9)]));
 
         await CreateYesNo().ExecuteAsync(
             YesNoContext(new AskYesNoDecisionSettings { Instructions = "Is this spam?", Context = "some text" }), CancellationToken.None);
 
-        sentState.ShouldBe("some text");
+        sent[0].Request.State!.Value.GetString().ShouldBe("some text");
     }
 
     [Fact]
     public async Task AskChoice_SendsContextAsState()
     {
-        string? sentState = null;
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .Callback<Action<AIDecisionBuilder>, AIDecisionQuestion<AIChoiceDecisionAnswer>, string?, CancellationToken>((_, _, state, _) => sentState = state)
-            .ReturnsAsync(Choice("a", null));
+        var sent = new List<(Action<AIDecisionBuilder> Configure, DecisionRequest Request)>();
+        _decisionServiceMock.Records(sent, r => new DecisionResponse([Choice(r.Questions[0].Id, "a")]));
 
         await CreateChoice().ExecuteAsync(
             ChoiceContext(new AskChoiceDecisionSettings
@@ -111,22 +110,19 @@ public class DecisionActionsReworkTests
                 Options = [new AskChoiceDecisionOption { Key = "a" }, new AskChoiceDecisionOption { Key = "b" }],
             }), CancellationToken.None);
 
-        sentState.ShouldBe("some text");
+        sent[0].Request.State!.Value.GetString().ShouldBe("some text");
     }
 
     [Fact]
     public async Task AskScore_SendsContextAsState()
     {
-        string? sentState = null;
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIScoreDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .Callback<Action<AIDecisionBuilder>, AIDecisionQuestion<AIScoreDecisionAnswer>, string?, CancellationToken>((_, _, state, _) => sentState = state)
-            .ReturnsAsync(Score(0.0, null));
+        var sent = new List<(Action<AIDecisionBuilder> Configure, DecisionRequest Request)>();
+        _decisionServiceMock.Records(sent, r => new DecisionResponse([Score(r.Questions[0].Id, 0.0)]));
 
         await CreateScore().ExecuteAsync(
             ScoreContext(new AskScoreDecisionSettings { Instructions = "Rate", Context = "some text", Levels = ["low", "high"] }), CancellationToken.None);
 
-        sentState.ShouldBe("some text");
+        sent[0].Request.State!.Value.GetString().ShouldBe("some text");
     }
 
     #endregion
@@ -152,9 +148,7 @@ public class DecisionActionsReworkTests
         await CreateYesNo().ExecuteAsync(
             YesNoContext(new AskYesNoDecisionSettings { Instructions = "Is this spam?", Threshold = 1.5 }), CancellationToken.None);
 
-        _decisionServiceMock.Verify(
-            s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIBinaryDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
-            Times.Never);
+        _decisionServiceMock.VerifyNeverCalled();
     }
 
     [Fact]
@@ -175,9 +169,7 @@ public class DecisionActionsReworkTests
     [Fact]
     public async Task AskChoice_OutputsNullConfidence_WhenProviderGivesNone()
     {
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIChoiceDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Choice("a", null));
+        _decisionServiceMock.Answers(q => Choice(q.Id, "a"));
 
         var result = await CreateChoice().ExecuteAsync(
             ChoiceContext(new AskChoiceDecisionSettings
@@ -192,9 +184,7 @@ public class DecisionActionsReworkTests
     [Fact]
     public async Task AskScore_OutputsNullConfidence_WhenProviderGivesNone()
     {
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIScoreDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Score(1.0, null));
+        _decisionServiceMock.Answers(q => Score(q.Id, 1.0));
 
         var result = await CreateScore().ExecuteAsync(
             ScoreContext(new AskScoreDecisionSettings { Instructions = "Rate", Levels = ["low", "high"] }), CancellationToken.None);
@@ -204,14 +194,67 @@ public class DecisionActionsReworkTests
 
     #endregion
 
+    #region Scenario: "Ask score" levels get positional ids
+
+    [Fact]
+    public async Task AskScore_SendsPositionalLevelIds()
+    {
+        var sent = new List<(Action<AIDecisionBuilder> Configure, DecisionRequest Request)>();
+        _decisionServiceMock.Records(sent, r => new DecisionResponse([Score(r.Questions[0].Id, 0.0)]));
+
+        await CreateScore().ExecuteAsync(
+            ScoreContext(new AskScoreDecisionSettings { Instructions = "Rate", Levels = ["low", "mid", "high"] }), CancellationToken.None);
+
+        ((ScoreDecisionQuestion)sent[0].Request.Questions[0]).Levels.Select(l => l.Id).ShouldBe(["0", "1", "2"]);
+    }
+
+    [Fact]
+    public async Task AskScore_WithTwoLevelsWorded_TheSame_KeepsThemApart()
+    {
+        var sent = new List<(Action<AIDecisionBuilder> Configure, DecisionRequest Request)>();
+        _decisionServiceMock.Records(sent, r => new DecisionResponse([Score(r.Questions[0].Id, 0.0)]));
+
+        await CreateScore().ExecuteAsync(
+            ScoreContext(new AskScoreDecisionSettings { Instructions = "Rate", Levels = ["same", "same"] }), CancellationToken.None);
+
+        ((ScoreDecisionQuestion)sent[0].Request.Questions[0]).Levels.Select(l => l.Id).Distinct().Count().ShouldBe(2);
+    }
+
+    #endregion
+
+    #region Scenario: "Ask score" when the provider gives only probabilities
+
+    [Fact]
+    public async Task AskScore_WithNoScoreButProbabilities_OutputsTheExpectedScore()
+    {
+        _decisionServiceMock.Answers(q => new ScoreDecisionAnswer(
+            q.Id, null, [new DecisionProbability("0", 0.0), new DecisionProbability("1", 0.0), new DecisionProbability("2", 1.0)]));
+
+        var result = await CreateScore().ExecuteAsync(
+            ScoreContext(new AskScoreDecisionSettings { Instructions = "Rate", Levels = ["low", "mid", "high"] }), CancellationToken.None);
+
+        result.OutputData.ShouldBeOfType<AskScoreDecisionOutput>().Score.ShouldBe(2.0);
+    }
+
+    [Fact]
+    public async Task AskScore_WithNoScoreAndNoProbabilities_FailsWithValidation()
+    {
+        _decisionServiceMock.Answers(q => new ScoreDecisionAnswer(q.Id, null, []));
+
+        var result = await CreateScore().ExecuteAsync(
+            ScoreContext(new AskScoreDecisionSettings { Instructions = "Rate", Levels = ["low", "high"] }), CancellationToken.None);
+
+        result.ErrorCategory.ShouldBe(StepRunErrorCategory.Validation);
+    }
+
+    #endregion
+
     #region Scenario: "Ask score" picks the nearest of three levels, rounding midpoints away from zero
 
     [Fact]
     public async Task AskScore_WithThreeLevels_RoundsDownToNearestLevel()
     {
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIScoreDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Score(1.4, null));
+        _decisionServiceMock.Answers(q => Score(q.Id, 1.4));
 
         var result = await CreateScore().ExecuteAsync(
             ScoreContext(new AskScoreDecisionSettings { Instructions = "Rate", Levels = ["low", "mid", "high"] }), CancellationToken.None);
@@ -222,9 +265,7 @@ public class DecisionActionsReworkTests
     [Fact]
     public async Task AskScore_WithThreeLevels_RoundsUpToNearestLevel()
     {
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIScoreDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Score(1.6, null));
+        _decisionServiceMock.Answers(q => Score(q.Id, 1.6));
 
         var result = await CreateScore().ExecuteAsync(
             ScoreContext(new AskScoreDecisionSettings { Instructions = "Rate", Levels = ["low", "mid", "high"] }), CancellationToken.None);
@@ -235,9 +276,7 @@ public class DecisionActionsReworkTests
     [Fact]
     public async Task AskScore_AtAMidpoint_RoundsAwayFromZero()
     {
-        _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIScoreDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Score(0.5, null));
+        _decisionServiceMock.Answers(q => Score(q.Id, 0.5));
 
         var result = await CreateScore().ExecuteAsync(
             ScoreContext(new AskScoreDecisionSettings { Instructions = "Rate", Levels = ["low", "mid", "high"] }), CancellationToken.None);
@@ -247,59 +286,17 @@ public class DecisionActionsReworkTests
 
     #endregion
 
-    private static AIDecisionResponse<AIBinaryDecisionAnswer> Binary(double trueProbability)
-    {
-        var answer = new AIBinaryDecisionAnswer { TrueProbability = trueProbability };
-        return new AIDecisionResponse<AIBinaryDecisionAnswer>
-        {
-            Answer = answer,
-            Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = answer },
-        };
-    }
-
-    private static AIDecisionResponse<AIChoiceDecisionAnswer> Choice(string choice, double? confidence)
-    {
-        var answer = new AIChoiceDecisionAnswer
-        {
-            Choice = choice,
-            Probabilities = new Dictionary<string, double>(),
-            Confidence = confidence,
-        };
-        return new AIDecisionResponse<AIChoiceDecisionAnswer>
-        {
-            Answer = answer,
-            Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = answer },
-        };
-    }
-
-    private static AIDecisionResponse<AIScoreDecisionAnswer> Score(double score, double? confidence)
-    {
-        var answer = new AIScoreDecisionAnswer
-        {
-            Score = score,
-            Probabilities = new Dictionary<int, double>(),
-            Confidence = confidence,
-        };
-        return new AIDecisionResponse<AIScoreDecisionAnswer>
-        {
-            Answer = answer,
-            Answers = new Dictionary<string, AIDecisionAnswer> { ["q"] = answer },
-        };
-    }
-
     private void SetupBinary(double trueProbability)
-        => _decisionServiceMock
-            .Setup(s => s.AskAsync(It.IsAny<Action<AIDecisionBuilder>>(), It.IsAny<AIBinaryDecisionQuestion>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()))
-            .ReturnsAsync(Binary(trueProbability));
+        => _decisionServiceMock.Answers(q => Binary(q.Id, trueProbability));
 
     private AskYesNoDecisionAction CreateYesNo()
-        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskYesNoDecisionAction>>());
+        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskYesNoDecisionAction>>());
 
     private AskChoiceDecisionAction CreateChoice()
-        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskChoiceDecisionAction>>());
+        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskChoiceDecisionAction>>());
 
     private AskScoreDecisionAction CreateScore()
-        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<ILogger<AskScoreDecisionAction>>());
+        => new(_infrastructure, _decisionServiceMock.Object, _experimentalMock.Object, Mock.Of<IMediaService>(), Mock.Of<IAIUmbracoMediaResolver>(), Mock.Of<IAutomationActionAuthorizer>(), Mock.Of<ILogger<AskScoreDecisionAction>>());
 
     private static ActionContext YesNoContext(AskYesNoDecisionSettings settings)
         => new()

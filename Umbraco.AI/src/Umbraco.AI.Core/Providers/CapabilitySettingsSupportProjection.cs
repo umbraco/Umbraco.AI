@@ -4,7 +4,7 @@ using Umbraco.AI.Extensions;
 namespace Umbraco.AI.Core.Providers;
 
 /// <summary>
-/// Projects a capability's per-model setting declarations into the metadata carried by each
+/// Projects a capability's per-model setting and input declarations into the metadata carried by each
 /// <see cref="AIModelDescriptor"/>, so the model list the backoffice already fetches also says which
 /// settings apply to each model.
 /// </summary>
@@ -29,8 +29,19 @@ internal static class CapabilitySettingsSupportProjection
         for (var i = 0; i < models.Count; i++)
         {
             var model = models[i];
-            var support = capability.GetSettingsSupport(model.Model.ModelId);
-            if (support.IsEmpty)
+            var modelId = model.Model.ModelId;
+            var metadata = new Dictionary<string, string>();
+            foreach (var (key, value) in capability.GetSettingsSupport(modelId).ToMetadata())
+            {
+                metadata[key] = value;
+            }
+
+            foreach (var (key, value) in capability.GetInputSupport(modelId).ToMetadata())
+            {
+                metadata[key] = value;
+            }
+
+            if (metadata.Count == 0)
             {
                 projected?.Add(model);
                 continue;
@@ -43,7 +54,7 @@ internal static class CapabilitySettingsSupportProjection
                 projected.AddRange(models.Take(i));
             }
 
-            projected.Add(model.WithMetadata(support.ToMetadata()));
+            projected.Add(model.WithMetadata(metadata));
         }
 
         return projected ?? models;

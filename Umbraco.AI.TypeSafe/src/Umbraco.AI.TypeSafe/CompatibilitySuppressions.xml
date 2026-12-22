@@ -1,0 +1,24 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Intended break: Umbraco.AI.Core.Decision.IAIDecisionClient was marked
+  [Experimental(AIDecisionDiagnostics.DiagnosticId)] and was replaced by Microsoft.Extensions.AI's
+  IDecisionClient when Decision moved onto M.E.AI (#889). TypeSafeDecisionClient no longer
+  implements it, so its GetResponseAsync(AIDecisionRequest, ...) overload is gone too.
+-->
+<!-- https://learn.microsoft.com/dotnet/fundamentals/package-validation/diagnostic-ids -->
+<Suppressions xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xmlns:xsd="http://www.w3.org/2001/XMLSchema">
+  <Suppression>
+    <DiagnosticId>CP0002</DiagnosticId>
+    <Target>M:Umbraco.AI.TypeSafe.TypeSafeDecisionClient.GetResponseAsync(Umbraco.AI.Core.Decision.AIDecisionRequest,Umbraco.AI.Core.Decision.AIDecisionOptions,System.Threading.CancellationToken)</Target>
+    <Left>lib/net10.0/Umbraco.AI.TypeSafe.dll</Left>
+    <Right>lib/net10.0/Umbraco.AI.TypeSafe.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+  <Suppression>
+    <DiagnosticId>CP0008</DiagnosticId>
+    <Target>T:Umbraco.AI.TypeSafe.TypeSafeDecisionClient</Target>
+    <Left>lib/net10.0/Umbraco.AI.TypeSafe.dll</Left>
+    <Right>lib/net10.0/Umbraco.AI.TypeSafe.dll</Right>
+    <IsBaselineSuppression>true</IsBaselineSuppression>
+  </Suppression>
+</Suppressions>

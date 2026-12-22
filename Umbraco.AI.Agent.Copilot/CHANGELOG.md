@@ -5,6 +5,18 @@ All notable changes to Umbraco.AI.Agent.Copilot will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [18.2.5](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot@18.2.4...Umbraco.AI.Agent.Copilot@18.2.5) (2026-12-21)
+
+### Internal
+
+* Updated to align with Umbraco.AI 18.11.0
+
+## [18.2.4](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot@18.2.3...Umbraco.AI.Agent.Copilot@18.2.4) (2026-12-14)
+
+### Internal
+
+* Bump to align with Umbraco.AI 18.10.0
+
 ## [18.2.3](https://github.com/umbraco/Umbraco.AI/compare/Umbraco.AI.Agent.Copilot@18.2.2...Umbraco.AI.Agent.Copilot@18.2.3) (2026-12-02)
 
 ### fix

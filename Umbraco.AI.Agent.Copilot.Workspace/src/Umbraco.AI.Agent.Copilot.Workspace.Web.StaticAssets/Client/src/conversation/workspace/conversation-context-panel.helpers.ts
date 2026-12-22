@@ -1,3 +1,4 @@
+import type { UaiMemoryModel } from "@umbraco-ai/agent";
 import type { ConversationShareResponseModel, UaiConversationDetailModel } from "../types.js";
 
 /**
@@ -29,4 +30,35 @@ export function uaiRemoveShare(
     userKey: string,
 ): ConversationShareResponseModel[] {
     return shares.filter((s) => s.userKey !== userKey);
+}
+
+/**
+ * Whether the panel shows the Memory section. `memories` is undefined until the fetch succeeded, so a 404
+ * (a Snapshot or revoked recipient) or a failure keeps it hidden. A recipient with a Live share sees it as
+ * soon as the server allows the read. A chat in a project never shows it (project chats use the project's
+ * memory, on the project's own tab). An owner sees it once the chat is shared, or while the chat still
+ * holds memories from an earlier share (memory only ever lands in a chat's own space after a share).
+ */
+export function uaiShowMemorySection(
+    conversation: UaiConversationDetailModel | undefined,
+    shares: ConversationShareResponseModel[],
+    memories: UaiMemoryModel[] | undefined,
+): boolean {
+    if (!conversation?.id || !memories || conversation.projectId) return false;
+    if (conversation.isShared) return true;
+    return shares.length > 0 || memories.length > 0;
+}
+
+/** The "Saved by, date" line under a memory row. `deletedUser` is the already-localized fallback name. */
+export function uaiMemoryRowDetail(
+    memory: UaiMemoryModel,
+    deletedUser: string,
+    formatDate: (iso: string) => string,
+): string {
+    return `${memory.savedBy?.name ?? deletedUser}, ${formatDate(memory.dateCreated)}`;
+}
+
+/** Whether the share picker should warn about memory: this chat has some, or its project does. */
+export function uaiShareHasMemory(chatMemories: UaiMemoryModel[] | undefined, projectHasMemory: boolean): boolean {
+    return (chatMemories?.length ?? 0) > 0 || projectHasMemory;
 }

@@ -43,7 +43,10 @@ public class OpenAIChatCapability(
     {
     }
 
-    private const string DefaultChatModel = "gpt-4o";
+    private const string DefaultChatModel = "gpt-6-luna";
+
+    /// <inheritdoc />
+    protected override string? DefaultModelId => DefaultChatModel;
 
     private new OpenAIProvider Provider => (OpenAIProvider)base.Provider;
 
@@ -117,6 +120,18 @@ public class OpenAIChatCapability(
                 : AIProfileSettingKeys.Sampling,
         };
     }
+
+    /// <inheritdoc />
+    /// <remarks>
+    /// Declares <c>Pdf = true</c> for models that take image input, so core sends a PDF through as a file
+    /// part (the Responses API's <c>input_file</c>) instead of converting it to text. OpenAI's models list
+    /// reports no capabilities, so this is decided by the ID pattern in
+    /// <see cref="OpenAIModelUtilities.SupportsPdfInput"/>; any other model stays undeclared and gets text.
+    /// </remarks>
+    public override AIModelInputSupport GetInputSupport(string modelId)
+        => OpenAIModelUtilities.SupportsPdfInput(modelId)
+            ? new AIModelInputSupport { Pdf = true }
+            : AIModelInputSupport.Default;
 
     /// <inheritdoc />
     [Experimental("OPENAI001")]

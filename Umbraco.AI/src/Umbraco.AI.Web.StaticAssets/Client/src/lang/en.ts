@@ -89,7 +89,30 @@ export default {
         systemSettings: "System Settings",
         noSettingsAvailable: "This capability has no additional settings to configure.",
     },
+    uaiPersonalContext: {
+        yourAiHeadline: "Your AI",
+        contextsLabel: "Contexts",
+        contextsDescription: "AI Contexts your agents and prompts can use.",
+        resourcesLabel: "Resources",
+        resourcesDescription: "Your own notes and files. Always: read every time. On-Demand: looked up when needed.",
+        disabledNote: "Your admin has turned off personal context",
+        loadFailed: "Your AI settings could not be loaded",
+        saveFailed: "Your change could not be saved. The list was put back.",
+    },
+    uaiUserData: {
+        eraseAction: "Erase AI memory and personal context…",
+        eraseHeadline: "Erase AI memory and personal context",
+        eraseConfirm: "Erase AI data for <strong>{0}</strong>? This permanently deletes their {1}.",
+        eraseIrreversible: "This can't be undone.",
+        eraseButton: "Erase",
+        eraseItemPersonalContext: "personal contexts and resources",
+        erased: "AI data erased for {0}",
+        eraseFailed: "AI data could not be erased for {0}. Try again.",
+    },
     uaiSettings: {
+        personalContextLabel: "Personal Context",
+        personalContextDescription:
+            "Let users add their own AI Contexts and resources in their profile, for prompts and agents that include personal context. Turning this off stops every prompt and agent using them. Saved contexts and resources are kept.",
         defaultChatProfileLabel: "Default Chat Profile",
         defaultChatProfileDescription:
             "The default profile to use for chat completions when no profile is specified in API calls.",
@@ -118,6 +141,23 @@ export default {
         noContextsAvailable: "No AI contexts available. Create one in the AI section.",
         deleteConfirm: "Are you sure you want to delete this context?",
         bulkDeleteConfirm: (count: number) => `Are you sure you want to delete ${count} context(s)?`,
+        sizeLabel: "Size",
+        sizeDescription: "How much text the AI gets from this resource.",
+        sizeMeasuring: "Measuring…",
+        sizeWords: (count: number) => `About ${count.toLocaleString()} ${count === 1 ? "word" : "words"}`,
+        sizePickFile: "Pick a file to see its size",
+        sizeUnknown: "Size unknown",
+        sizeUnavailable: "You can't read this file",
+        sizeTooLarge: "Too large to read (over 50 MB)",
+        sizeEmpty: "No text found",
+        sizeUnsupported: "Can't read text from this file",
+        descriptionRequiredHelp:
+            "Required for On-Demand resources. It is all the AI sees when deciding whether to read this.",
+        descriptionRequiredError: "Add a description so the AI knows when to read this.",
+        alwaysTooBigWords: (words: number) =>
+            `Too big to send with every request. The AI gets the first ${words.toLocaleString()} ${words === 1 ? "word" : "words"} and reads the rest when it needs it. Choose On-Demand to send none of it until needed.`,
+        alwaysTooBigCharacters: (characters: number) =>
+            `Too big to send with every request. The AI gets the first ${characters.toLocaleString()} characters and reads the rest when it needs it. Choose On-Demand to send none of it until needed.`,
     },
     uaiKnowledgeSet: {
         label: "Knowledge Sets",

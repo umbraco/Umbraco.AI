@@ -1,10 +1,12 @@
+using Microsoft.Extensions.AI;
 using Umbraco.AI.Core.Connections;
 using Umbraco.AI.Core.EditableModels;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.Providers;
 using Umbraco.AI.Core.RuntimeContext;
 
-#pragma warning disable UMBRACOAI_DECISION // IAIDecisionClient / IAIConfiguredDecisionCapability are experimental
+#pragma warning disable UMBRACOAI_DECISION // The decision capability is experimental
+#pragma warning disable MEAI001 // M.E.AI's decision types are experimental
 
 namespace Umbraco.AI.Core.Decision;
 
@@ -33,7 +35,7 @@ internal sealed class AIDecisionClientFactory : IAIDecisionClientFactory
         _modelResolver = modelResolver;
     }
 
-    public async Task<IAIDecisionClient> CreateClientAsync(
+    public async Task<IDecisionClient> CreateClientAsync(
         AIProfile profile,
         CancellationToken cancellationToken = default)
     {
@@ -71,7 +73,7 @@ internal sealed class AIDecisionClientFactory : IAIDecisionClientFactory
             _scopeProvider,
             _contributors);
 
-        // Outermost: a caller error (an invalid AIDecisionQuestion — see ValidatingDecisionClient) must
+        // Outermost: a caller error (an invalid DecisionRequest — see ValidatingDecisionClient) must
         // be rejected as an ArgumentException before scope management, tracking, or error classification
         // run, and before the provider is ever touched. Do NOT move this inward to mirror
         // AISpeechToTextClientFactory's literal layering — see PLAN.md T7's explicit acceptance criteria;
@@ -80,7 +82,7 @@ internal sealed class AIDecisionClientFactory : IAIDecisionClientFactory
         return new ValidatingDecisionClient(client);
     }
 
-    private IAIDecisionClient ApplyMiddleware(IAIDecisionClient client)
+    private IDecisionClient ApplyMiddleware(IDecisionClient client)
     {
         // Apply middleware in collection order (controlled by AIDecisionMiddlewareCollectionBuilder)
         foreach (var middleware in _middleware)

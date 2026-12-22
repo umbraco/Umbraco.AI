@@ -1,7 +1,7 @@
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import { UaiContextResourceTypeDetailServerDataSource } from "./context-resource-type-detail.server.data-source.js";
-import type { UaiContextResourceTypeDetailModel } from "../../types.js";
+import type { UaiContextResourceMeasurementModel, UaiContextResourceTypeDetailModel } from "../../types.js";
 
 /**
  * Repository for fetching contextResourceType details.
@@ -20,5 +20,15 @@ export class UaiContextResourceTypeDetailRepository extends UmbControllerBase {
      */
     async requestById(id: string): Promise<{ data?: UaiContextResourceTypeDetailModel; error?: unknown }> {
         return this.#dataSource.get(id);
+    }
+
+    /**
+     * Measures how much text a resource of this type gives the AI with the given settings.
+     */
+    async measure(
+        id: string,
+        settings: Record<string, unknown>,
+    ): Promise<{ data?: UaiContextResourceMeasurementModel; error?: unknown }> {
+        return this.#dataSource.measure(id, settings);
     }
 }

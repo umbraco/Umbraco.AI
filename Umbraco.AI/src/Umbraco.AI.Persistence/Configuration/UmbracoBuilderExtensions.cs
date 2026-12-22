@@ -7,6 +7,8 @@ using Umbraco.AI.Core.Configuration;
 using Umbraco.AI.Core.Connections;
 using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Core.Guardrails;
+using Umbraco.AI.Core.Media;
+using Umbraco.AI.Core.PersonalContext;
 using Umbraco.AI.Core.AuditLog;
 using Umbraco.AI.Core.Profiles;
 using Umbraco.AI.Core.Settings;
@@ -19,7 +21,9 @@ using Umbraco.AI.Persistence.Connections;
 using Umbraco.AI.Persistence.Context;
 using Umbraco.AI.Persistence.Guardrails;
 using Umbraco.AI.Persistence.AuditLog;
+using Umbraco.AI.Persistence.MediaText;
 using Umbraco.AI.Persistence.Notifications;
+using Umbraco.AI.Persistence.PersonalContext;
 using Umbraco.AI.Persistence.Profiles;
 using Umbraco.AI.Persistence.Settings;
 using Umbraco.AI.Persistence.Tests;
@@ -62,16 +66,19 @@ public static class UmbracoBuilderExtensions
         // Context and guardrail factories for entity/domain mapping with encryption support
         builder.Services.AddSingleton<IAIContextFactory, AIContextFactory>();
         builder.Services.AddSingleton<IAIGuardrailFactory, AIGuardrailFactory>();
+        builder.Services.AddSingleton<AIPersonalContextFactory>();
 
         // Replace in-memory repository with EF Core implementations (Singleton - IEFCoreScopeProvider manages scopes internally)
         builder.Services.AddSingleton<IAIConnectionRepository, EFCoreAIConnectionRepository>();
         builder.Services.AddSingleton<IAIProfileRepository, EFCoreAIProfileRepository>();
         builder.Services.AddSingleton<IAIContextRepository, EFCoreAIContextRepository>();
         builder.Services.AddSingleton<IAIGuardrailRepository, EFCoreAIGuardrailRepository>();
+        builder.Services.AddSingleton<IAIPersonalContextRepository, EFCoreAIPersonalContextRepository>();
         builder.Services.AddSingleton<IAIAuditLogRepository, EFCoreAIAuditLogRepository>();
         builder.Services.AddSingleton<IAIUsageRecordRepository, EFCoreAIUsageRecordRepository>();
         builder.Services.AddSingleton<IAIUsageStatisticsRepository, EFCoreAIUsageStatisticsRepository>();
         builder.Services.AddSingleton<IAISettingsRepository, EFCoreAISettingsRepository>();
+        builder.Services.AddSingleton<IAIMediaTextRepository, EFCoreAIMediaTextRepository>();
 
         // Unified versioning repository
         builder.Services.AddSingleton<IAIEntityVersionRepository, EFCoreAIEntityVersionRepository>();

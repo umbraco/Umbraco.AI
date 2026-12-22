@@ -194,3 +194,7 @@
 - **22-12-2026** A cancelled project attachment save answers 400; a project Viewer gets 404 on the attachment route (feature-build, task 9, agent)
 - **22-12-2026** The shared-with-me list is ordered newest share first, then project id, with no search (feature-build, task 9, agent)
 - **22-12-2026** The refused project delete no longer says the remaining chats are all other people's, since one can be your own, created mid-delete (feature-build, task 9, agent)
+- **22-12-2026** Added CanFollowConversationAsync to the access service instead of a new access level, so Viewer keeps its meaning and Snapshot alone does not read memory (feature-build, task 23, agent)
+- **22-12-2026** The project's owner can change the memory of a collaborator's chat in their project, as they count as a Collaborator there (feature-build, task 23, agent)
+- **22-12-2026** A Collaborator can move a shared memory into their own about-you, as an owner can (feature-build, task 23, agent)
+- **22-12-2026** The shipped agent-memory SPEC R11 and R12 were left as written; this feature's SPEC R18 replaces them (feature-build, task 23, agent)

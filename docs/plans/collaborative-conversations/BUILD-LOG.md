@@ -9,7 +9,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T1, for the PR:** undoing the migration on SQL Server cuts context lists longer than 4000 characters.
 - **From T2, for T10:** the stream loads project context through the owner-only `GetProjectAsync`, so a member's run would get none (T9 added `GetProjectForReaderAsync`, which also admits Viewers, so check the sender's level); and the member check costs more than the one extra query SPEC allows (a member's read of a
   project chat also asks once whether they have the owner's controls).
-- **From T2, for T23:** `Viewer` does not tell Live from Snapshot (memory read needs Live); until T23 a Collaborator sees held memory text as hidden.
 - **From T3 and T4:** code that needs both rows locks the conversation, then the project
   (T5 did the project side). The run lock (T7) only touches the conversation row.
 - **From T3, for T10 (decided, see SPEC R19):** a run checks the sender only; T25 checks everyone when they attach.
@@ -23,13 +22,11 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   decide how their queued messages and hub features are dropped.
 - **From T4, for T22:** Collaborative shares send today's email, which says the recipient can't
   send messages.
-- **From T5, for T10 and T23 (security):** when a run or memory read loads project instructions,
+- **From T5, for T10 (security):** when a run loads project instructions,
   contexts, resources or memory, check the sender's access to the project, not to the chat. A
   chat-only share gives chat access and no project access.
 - **From T26, for T10 (check):** the project's owner can now run a chat whose starter is away, and
   gets its stored run session state, remembered tool approvals included.
-- **From T26, for T23:** the chat memory space now goes to whoever has the chat owner's controls,
-  asked through the access service by user key; collaborators and Viewers are still to do.
 - **From T26, for T13 and T14:** leaving or being removed from a project also moves the owner's
   controls on that person's chats to the project's owner, and being added back moves them back.
   Nothing is published for it beyond the project's members-changed notification.
@@ -84,6 +81,21 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T8, for T22:** the invite email wasn't verified live: the demo site's mail pickup folder `umbraco/Data/TEMP/Emails` doesn't exist, so sends fail with `DirectoryNotFoundException`.
 - **From T9, small:** `PUT /projects/{id}` still answers 404 when a handler cancels the save;
   `AIProjectSaveCancelledException` can now answer 400.
+- **From T23, for T10 (security, before members can run):** `GetMessages` skips the held-memory
+  redactor when the reader is the chat's current owner, so a new owner can read the old owner's held
+  "about you" text, and an owner would see a Collaborator's. Redacting the owner's read too fixes
+  both (it already shows held text to anyone who can write that space) but changes T4's decision and
+  its test. Found by reading the code, not reproduced. Saved "about you" `remember` results also
+  stay visible to other members in the history.
+- **From T23, for T10 and T12:** stored history reaches the model, and possibly snapshots,
+  unredacted, so a chat-only Collaborator's run could surface held project memory text.
+- **From T23, for T10 (decide):** a chat-only member's run in a project chat still claims the
+  project's memory space, so it reads and saves nothing. The per-chat frozen memory list also
+  shrinks and adds "removed" notes when senders alternate (nothing of another sender's is injected).
+- **From T23, for T24:** `conversation-context-panel.element.ts` shows memory actions only for a
+  chat that isn't shared to you, and fetches project memory for the owner only.
+- **From T23 (not scheduled):** `UserHasActiveLiveShareAsync` has no production caller now; it is
+  public and has shipped, so it stays unless someone obsoletes it.
 
 ## Tasks
 
@@ -99,3 +111,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T26** `d50584903` Workspace solution build 0 errors; unit 619 passed, 3 skipped; integration 201 passed with none skipped, on a throwaway SQL Server 2022 container (removed after); format and pre-review checks clean; review PASS in 2 rounds (round 1: the chat list query scanned every chat on SQL Server); demo site smoke PASS through the Management API on SQLite (chats with no project and in the caller's own project: create, list, search, open, rename, pin, archive, one Anthropic turn, truncate, move in and out, delete; project delete refused while a chat was in it). Not exercised live: a departed starter or the project's owner standing in (no project sharing endpoint until T9), a second user, chat sharing, attachments, SQL Server, UI.
 - **T8** `2a2e3cffd` Workspace solution build 0 errors; unit 687 passed, 3 skipped; integration 202 passed with none skipped on a throwaway SQL Server container (after that only using order and one unit test changed); pre-review checks clean; review PASS in 2 rounds (round 1: snapshot with no cutoff, reply ids, owner-only fields); demo site smoke PASS through the Management API on SQLite with two users (share, member read, attach, refused remove, leave, hand over, stop sharing, Viewer live and snapshot; member user put back and disabled). Not exercised live: anything through a project share (no endpoint until T9), sending as a member (T10), member resource attachments, truncate as a Collaborator, the invite email, SQL Server, UI.
 - **T9** `8b258391a` Workspace solution build 0 errors; unit 734 passed, 3 skipped; integration 203 passed with none skipped on a throwaway SQL Server 2022 container (removed after), and 125 passed, 78 skipped after the fix round (no repository change); format and pre-review checks clean; review PASS in 2 rounds (round 1: members could not read a project's shares); demo site smoke PASS through the Management API on SQLite with two users (share, member reads and starts a chat, attachments, leave, stand-in, re-add, delete refused, Viewer, hand over, stop sharing; member user put back and disabled, its demo password changed). Not exercised live: sending as a member (T10), owner removing one share, hand over with leave, content and media resources, invite email, SQL Server, UI.
+- **T23** `c513f4dc8` Workspace build 0 errors; unit 772 passed, 3 skipped; integration 125 passed, 78 skipped without SQL Server (no repository changed, opt-in tests not run); review PASS in 1 round; live two-user Management API smoke on SQLite PASS for Collaborator, Live Viewer, Snapshot Viewer, removed user and chat-only member on a chat and a project, plus held text hidden from the Live Viewer. A member's own chat turn is not exercised until T10.

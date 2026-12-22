@@ -111,7 +111,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: controller unit tests for each status code.
   depends-on: T5, T8
 
-- [ ] **T23** - story: S2, S7. Memory access. `WorkspaceMemorySpaceResolver` resolves chat and
+- [x] **T23** - story: S2, S7. Memory access. `WorkspaceMemorySpaceResolver` resolves chat and
   project memory through the access service, per SPEC R18; the section check stays. Reads on the
   member paths keep hiding held memory text from people who can't change it.
   Acceptance: unit tests for owner, Collaborator, Live Viewer, Snapshot Viewer, revoked and

@@ -164,6 +164,27 @@ internal sealed class SqlServerOwnershipLockTests
                 AIConversationAccessLevel.Viewer));
     }
 
+    [Test]
+    public async Task TheSharedProjectsListPagesWhatOthersShareWithTheUser()
+    {
+        await ArrangeAsync(readCommittedSnapshot: true);
+        Guid other = (await _projects.SaveAsync(new AIProject { Name = "Q", UserKey = _third }, _ => { })).Id;
+        await _projectShares.SaveAsync(new AIProjectShare
+        {
+            ProjectId = other,
+            SharedWithUserKey = _member,
+            SharedByUserKey = _third,
+            ScopeMode = AIConversationShareScopeMode.Live,
+        });
+
+        var (first, total) = await _projectShares.GetSharedWithUserPagedAsync(_member, 0, 1);
+        var (second, _) = await _projectShares.GetSharedWithUserPagedAsync(_member, 1, 1);
+
+        total.ShouldBe(2);
+        first.Concat(second).Select(p => p.ProjectId).ShouldBe([other, _project]);
+        (await _projectShares.GetSharedWithUserPagedAsync(_owner, 0, 10)).Total.ShouldBe(0);
+    }
+
     // A run stores its messages while the chat is handed over. Both take the chat row first.
     [Test]
     public async Task StoringARunsMessagesAgainstAHandOver([Values] bool readCommittedSnapshot, [Values] bool transferFirst)

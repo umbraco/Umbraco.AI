@@ -102,7 +102,13 @@ internal sealed class AIProjectShareService : IAIProjectShareService
         Guid projectId,
         CancellationToken cancellationToken = default)
     {
-        await GetOwnedProjectOrThrowAsync(projectId, cancellationToken);
+        // Collaborators see who else is on the project; changing that stays the owner's.
+        if (await _accessService.GetProjectAccessAsync(projectId, GetRequiredActingUserKey(), cancellationToken)
+            < AIConversationAccessLevel.Collaborator)
+        {
+            throw NotFound(projectId);
+        }
+
         return await _shareRepository.GetActiveByProjectAsync(projectId, cancellationToken);
     }
 
@@ -176,11 +182,20 @@ internal sealed class AIProjectShareService : IAIProjectShareService
         // committed, so a client that has gone must not stop it being announced.
         var project = await _projectRepository.GetByIdAsync(projectId, CancellationToken.None)
             ?? throw NotFound(projectId);
+        project.Access = await _accessService.GetProjectAccessAsync(projectId, oldOwnerKey, CancellationToken.None);
 
         await PublishMembersChangedAsync(projectId, leave ? [oldOwnerKey] : []);
 
         return project;
     }
+
+    public async Task<(IReadOnlyList<AISharedProjectSummary> Items, int Total)> GetSharedProjectsPagedAsync(
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+        => _backOfficeSecurityAccessor.BackOfficeSecurity?.CurrentUser?.Key is { } userKey
+            ? await _shareRepository.GetSharedWithUserPagedAsync(userKey, skip, take, cancellationToken)
+            : ([], 0);
 
     private async Task<AIProject> GetOwnedProjectOrThrowAsync(Guid id, CancellationToken cancellationToken)
         => await _projectService.GetProjectAsync(id, cancellationToken) ?? throw NotFound(id);

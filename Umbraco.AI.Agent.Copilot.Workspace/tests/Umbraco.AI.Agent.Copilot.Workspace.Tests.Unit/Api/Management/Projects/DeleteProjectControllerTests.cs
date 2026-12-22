@@ -28,5 +28,7 @@ public class DeleteProjectControllerTests
         var problem = result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBeOfType<ProblemDetails>();
         problem.Status.ShouldBe(StatusCodes.Status400BadRequest);
         problem.Detail.ShouldNotBeNull().ShouldContain("other people");
+        // It can also be the caller's own chat, created while the delete ran.
+        problem.Detail.ShouldNotBeNull().ShouldContain("created just now");
     }
 }

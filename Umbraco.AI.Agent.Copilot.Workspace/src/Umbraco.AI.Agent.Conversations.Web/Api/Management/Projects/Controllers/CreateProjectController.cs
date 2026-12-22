@@ -3,10 +3,14 @@ using Asp.Versioning;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 
+using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Projects.Models;
+using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Mapping;
+using Umbraco.Cms.Core.Services;
 
 namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Projects.Controllers;
 
@@ -17,13 +21,26 @@ namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Projects.Controllers
 public class CreateProjectController : ProjectControllerBase
 {
     private readonly IAIProjectService _projectService;
+    private readonly IUserService _userService;
     private readonly IUmbracoMapper _umbracoMapper;
 
     /// <summary>Initializes a new instance of the <see cref="CreateProjectController"/> class.</summary>
-    public CreateProjectController(IAIProjectService projectService, IUmbracoMapper umbracoMapper)
+    [ActivatorUtilitiesConstructor]
+    public CreateProjectController(
+        IAIProjectService projectService,
+        IUserService userService,
+        IUmbracoMapper umbracoMapper)
     {
         _projectService = projectService;
+        _userService = userService;
         _umbracoMapper = umbracoMapper;
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="CreateProjectController"/> class.</summary>
+    [Obsolete("Use the constructor that takes an IUserService. Will be removed in v21.")]
+    public CreateProjectController(IAIProjectService projectService, IUmbracoMapper umbracoMapper)
+        : this(projectService, StaticServiceProvider.Instance.GetRequiredService<IUserService>(), umbracoMapper)
+    {
     }
 
     /// <summary>Creates a project owned by the acting user.</summary>
@@ -53,6 +70,6 @@ public class CreateProjectController : ProjectControllerBase
             nameof(ByIdProjectController.GetById),
             "ByIdProject",
             new { id = created.Id },
-            _umbracoMapper.Map<ProjectResponseModel>(created));
+            await ProjectResponseModelFactory.MapAsync(_umbracoMapper, _userService, created));
     }
 }

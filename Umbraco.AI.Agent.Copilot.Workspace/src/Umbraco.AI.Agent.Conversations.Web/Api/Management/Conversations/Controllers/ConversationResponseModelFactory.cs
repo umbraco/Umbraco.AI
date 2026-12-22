@@ -1,6 +1,6 @@
 using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
-using Umbraco.AI.Agent.Conversations.Web.Api.Management.Common.Models;
+using Umbraco.AI.Agent.Conversations.Web.Api.Management.Common.Controllers;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.AI.Web.Api.Management.Context.Models;
 using Umbraco.Cms.Core.Mapping;
@@ -27,8 +27,7 @@ internal static class ConversationResponseModelFactory
     {
         var names = await AIUserNames.ResolveAsync(
             userService,
-            conversations.SelectMany(c => c.ContextAddedBy.Values
-                .Concat(c.Resources.Select(r => r.AddedByUserKey).OfType<Guid>())));
+            conversations.SelectMany(c => AIAttributionResponses.UserKeys(c.ContextAddedBy, c.Resources)));
 
         return conversations.Select(conversation => Map(umbracoMapper, conversation, names)).ToList();
     }
@@ -68,25 +67,9 @@ internal static class ConversationResponseModelFactory
             model.ProjectId = null;
         }
 
-        model.ContextAttributions = conversation.ContextIds
-            .Where(conversation.ContextAddedBy.ContainsKey)
-            .Select(id => new ContextAttributionResponseModel
-            {
-                ContextId = id,
-                AddedByUserKey = conversation.ContextAddedBy[id],
-                AddedByName = names[conversation.ContextAddedBy[id]],
-            })
-            .ToList();
-
-        model.AttributedResources = conversation.Resources
-            .Select(resource =>
-            {
-                var attributed = AttributedResourceResponseModel.From(umbracoMapper.Map<ContextResourceModel>(resource)!);
-                attributed.AddedByUserKey = resource.AddedByUserKey;
-                attributed.AddedByName = resource.AddedByUserKey is { } key ? names[key] : null;
-                return attributed;
-            })
-            .ToList();
+        model.ContextAttributions = AIAttributionResponses.Contexts(
+            conversation.ContextIds, conversation.ContextAddedBy, names);
+        model.AttributedResources = AIAttributionResponses.Resources(umbracoMapper, conversation.Resources, names);
 
         return model;
     }

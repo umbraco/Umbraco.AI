@@ -67,6 +67,48 @@ internal sealed class EFCoreAIProjectShareRepository : IAIProjectShareRepository
         return result;
     }
 
+    public async Task<(IReadOnlyList<AISharedProjectSummary> Items, int Total)> GetSharedWithUserPagedAsync(
+        Guid userKey,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var result = await scope.ExecuteWithContextAsync(async db =>
+        {
+            var query =
+                from share in db.ProjectShares.AsNoTracking()
+                join project in db.Projects.AsNoTracking() on share.ProjectId equals project.Id
+                where share.SharedWithUserKey == userKey &&
+                      share.DateRevoked == null &&
+                      (share.ScopeMode == (int)AIConversationShareScopeMode.Collaborative ||
+                       share.ScopeMode == (int)AIConversationShareScopeMode.Live) &&
+                      project.UserKey != userKey
+                select new { share, project };
+
+            var total = await query.CountAsync(cancellationToken);
+
+            var items = await query
+                .OrderByDescending(row => row.share.DateShared)
+                .ThenBy(row => row.project.Id)
+                .Skip(skip)
+                .Take(take)
+                .Select(row => new AISharedProjectSummary
+                {
+                    ProjectId = row.project.Id,
+                    Name = row.project.Name,
+                    OwnerUserKey = row.project.UserKey,
+                    ScopeMode = (AIConversationShareScopeMode)row.share.ScopeMode,
+                    DateShared = row.share.DateShared,
+                })
+                .ToListAsync(cancellationToken);
+
+            return ((IReadOnlyList<AISharedProjectSummary>)items, total);
+        });
+        scope.Complete();
+        return result;
+    }
+
     public async Task<IReadOnlyList<AIProjectShare>> GetActiveByProjectAsync(
         Guid projectId,
         CancellationToken cancellationToken = default)

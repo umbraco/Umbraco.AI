@@ -60,7 +60,7 @@ public class AttachmentForbiddenApiTests
 
     [Fact]
     public async Task CreatingAProject_WithContentTheUserCannotRead_Returns403()
-        => ShouldBeForbidden(await new CreateProjectController(_fixture.ProjectService, _mapper)
+        => ShouldBeForbidden(await new CreateProjectController(_fixture.ProjectService, Mock.Of<IUserService>(), _mapper)
             .Create(new ProjectRequestModel { Name = "P", Resources = [UnreadableContent()] }));
 
     [Fact]

@@ -187,7 +187,8 @@ public class ProjectMembershipTests
     [Fact]
     public async Task TheOwnerReadsTheShares()
     {
-        ActingUserOwnsTheProject();
+        _access.Setup(a => a.GetProjectAccessAsync(_id, _acting, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIConversationAccessLevel.Owner);
         IReadOnlyList<AIProjectShare> shares = [new AIProjectShare()];
         _shares.Setup(r => r.GetActiveByProjectAsync(_id, It.IsAny<CancellationToken>())).ReturnsAsync(shares);
 

@@ -116,6 +116,22 @@ internal sealed class StarterLeftFixture : IDisposable
         }
     }
 
+    // A share row for the project's own owner, which no write here makes.
+    public void AddOwnerShareRow()
+    {
+        using UmbracoAIConversationsDbContext db = CreateContext();
+        db.ProjectShares.Add(new AIProjectShareEntity
+        {
+            Id = Guid.NewGuid(),
+            ProjectId = ProjectId,
+            SharedWithUserKey = ProjectOwner,
+            SharedByUserKey = ProjectOwner,
+            ScopeMode = (int)AIConversationShareScopeMode.Collaborative,
+            DateShared = DateTime.UtcNow,
+        });
+        db.SaveChanges();
+    }
+
     // Rows as they were stored before senders were recorded.
     public void ClearSenders()
     {
@@ -157,6 +173,17 @@ internal sealed class StarterLeftFixture : IDisposable
 
     public AIProjectService ProjectService
         => new(Projects, Accessor, Mock.Of<IEventAggregator>(), Access, TestAttachmentGuard.Unused());
+
+    public AIProjectShareService ProjectShareService(IUserService users)
+        => new(
+            ProjectShares,
+            Projects,
+            ProjectService,
+            Access,
+            users,
+            Accessor,
+            Mock.Of<IEventAggregator>(),
+            Mock.Of<ICoreScopeProvider>());
 
     // What the list endpoint returns the user.
     public async Task<IReadOnlyList<Guid>> ListAsync(Guid userKey)

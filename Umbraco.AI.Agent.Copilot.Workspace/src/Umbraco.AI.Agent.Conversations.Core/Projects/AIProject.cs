@@ -1,3 +1,5 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
+
 namespace Umbraco.AI.Agent.Conversations.Core.Projects;
 
 // AIAttachedResource lives in the parent namespace (shared with conversations).
@@ -40,6 +42,12 @@ public sealed class AIProject
 
     /// <summary>Directly-attached resources (the "attach a direct resource" mechanism).</summary>
     public IList<AIAttachedResource> Resources { get; set; } = [];
+
+    /// <summary>
+    /// What the acting user can do with this project. Server-computed by the reads and writes that return a
+    /// project, never stored or taken from a caller; <see cref="AIConversationAccessLevel.None"/> otherwise.
+    /// </summary>
+    public AIConversationAccessLevel Access { get; set; }
 
     /// <summary>Creation timestamp.</summary>
     public DateTime DateCreated { get; set; }

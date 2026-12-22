@@ -31,6 +31,16 @@ internal interface IAIProjectShareRepository
         AIProjectShare share,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Gets a page of the projects someone else owns that an active Collaborative or Live share gives the user,
+    /// newest share first, with a total.
+    /// </summary>
+    Task<(IReadOnlyList<AISharedProjectSummary> Items, int Total)> GetSharedWithUserPagedAsync(
+        Guid userKey,
+        int skip,
+        int take,
+        CancellationToken cancellationToken = default);
+
     /// <summary>Gets every active (non-revoked) share of a project.</summary>
     Task<IReadOnlyList<AIProjectShare>> GetActiveByProjectAsync(
         Guid projectId,

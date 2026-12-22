@@ -141,8 +141,10 @@ internal sealed class AttachmentServiceFixture
             new AIHeldMemoryRedactor(Mock.Of<IAIMemoryService>()),
             Guard());
 
+    public IEventAggregator ProjectEvents { get; set; } = Mock.Of<IEventAggregator>();
+
     public AIProjectService ProjectService
-        => new(Projects.Object, Accessor(), Mock.Of<IEventAggregator>(), Access.Object, Guard());
+        => new(Projects.Object, Accessor(), ProjectEvents, Access.Object, Guard());
 
     private AIConversation StoredConversation() => new()
     {

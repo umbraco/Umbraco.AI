@@ -26,7 +26,10 @@ public interface IAIProjectShareService
         AIConversationShareScopeMode scopeMode,
         CancellationToken cancellationToken = default);
 
-    /// <summary>Gets the active (non-revoked) shares of one of the acting user's own projects.</summary>
+    /// <summary>
+    /// Gets the active (non-revoked) shares of a project the acting user owns or collaborates on. Throws for
+    /// anyone else, a read-only recipient included.
+    /// </summary>
     Task<IReadOnlyList<AIProjectShare>> GetProjectSharesAsync(
         Guid projectId,
         CancellationToken cancellationToken = default);
@@ -62,5 +65,14 @@ public interface IAIProjectShareService
         Guid projectId,
         Guid newOwnerUserKey,
         bool leave,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a paged list of the projects shared with the acting user, to collaborate or to read, newest share
+    /// first. Their own projects are not listed.
+    /// </summary>
+    Task<(IReadOnlyList<AISharedProjectSummary> Items, int Total)> GetSharedProjectsPagedAsync(
+        int skip,
+        int take,
         CancellationToken cancellationToken = default);
 }

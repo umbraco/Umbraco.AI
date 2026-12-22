@@ -40,7 +40,23 @@ internal sealed class AIProjectService : IAIProjectService
         }
 
         var project = await _repository.GetByIdAsync(id, cancellationToken);
-        return project is not null && project.UserKey == userKey.Value ? project : null;
+        return project is not null && project.UserKey == userKey.Value
+            ? WithAccess(project, AIConversationAccessLevel.Owner)
+            : null;
+    }
+
+    public async Task<AIProject?> GetProjectForReaderAsync(Guid id, CancellationToken cancellationToken = default)
+    {
+        var userKey = GetActingUserKeyOrNull();
+        if (userKey is null || await _repository.GetByIdAsync(id, cancellationToken) is not { } project)
+        {
+            return null;
+        }
+
+        var access = project.UserKey == userKey.Value
+            ? AIConversationAccessLevel.Owner
+            : await _accessService.GetProjectAccessAsync(id, userKey.Value, cancellationToken);
+        return access == AIConversationAccessLevel.None ? null : WithAccess(project, access);
     }
 
     public async Task<(IReadOnlyList<AIProject> Items, int Total)> GetProjectsPagedAsync(
@@ -55,7 +71,13 @@ internal sealed class AIProjectService : IAIProjectService
             return ([], 0);
         }
 
-        return await _repository.GetPagedAsync(userKey.Value, skip, take, search, cancellationToken);
+        var (items, total) = await _repository.GetPagedAsync(userKey.Value, skip, take, search, cancellationToken);
+        foreach (var project in items)
+        {
+            WithAccess(project, AIConversationAccessLevel.Owner);
+        }
+
+        return (items, total);
     }
 
     public async Task<AIProject> SaveProjectAsync(AIProject project, CancellationToken cancellationToken = default)
@@ -106,6 +128,7 @@ internal sealed class AIProjectService : IAIProjectService
                     stored is null ? null : AttachmentsOf(stored), AttachmentsOf(project), userKey, userKey, vetted));
             },
             cancellationToken);
+        WithAccess(saved, AIConversationAccessLevel.Owner);
 
         var savedNotification = new AIProjectSavedNotification(saved, messages).WithStateFrom(savingNotification);
         await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
@@ -139,8 +162,7 @@ internal sealed class AIProjectService : IAIProjectService
         await _eventAggregator.PublishAsync(savingNotification, cancellationToken);
         if (savingNotification.Cancel)
         {
-            var errorMessages = string.Join("; ", messages.GetAll().Select(m => m.Message));
-            throw new InvalidOperationException($"Project save cancelled: {errorMessages}");
+            throw new AIProjectSaveCancelledException(string.Join("; ", messages.GetAll().Select(m => m.Message)));
         }
 
         var requested = AttachmentsOf(project);
@@ -153,6 +175,9 @@ internal sealed class AIProjectService : IAIProjectService
                     AttachmentsOf(stored), requested, userKey, stored.UserKey, vetted)),
                 cancellationToken)
             ?? throw new InvalidOperationException($"Project '{id}' was not found for the acting user.");
+        WithAccess(
+            updated,
+            updated.UserKey == userKey ? AIConversationAccessLevel.Owner : AIConversationAccessLevel.Collaborator);
 
         var savedNotification = new AIProjectSavedNotification(updated, messages).WithStateFrom(savingNotification);
         await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
@@ -194,6 +219,12 @@ internal sealed class AIProjectService : IAIProjectService
 
         var deletedNotification = new AIProjectDeletedNotification(id, messages).WithStateFrom(deletingNotification);
         await _eventAggregator.PublishAsync(deletedNotification, cancellationToken);
+    }
+
+    private static AIProject WithAccess(AIProject project, AIConversationAccessLevel access)
+    {
+        project.Access = access;
+        return project;
     }
 
     private static AIAttachmentSet AttachmentsOf(AIProject project)

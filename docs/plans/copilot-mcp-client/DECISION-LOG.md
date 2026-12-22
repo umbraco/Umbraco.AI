@@ -3,6 +3,61 @@
 Newest first. The current model lives in [FEASIBILITY.md](FEASIBILITY.md); this file records
 when and why each call was made.
 
+## 22-12-2026: Phase 1 plan
+
+- **Pending specs are written as task T1, in the build worktree,** not during planning. The
+  plan sits on the docs branch (`v18/topic/copilot-mcp-feasibility`), and `feature-build`
+  stops on uncommitted test files outside the plan folder.
+- **Built on `v18/dev` first,** then ported to v17 and v19 with `change-backport`, reusing
+  the migration ID from T4.
+- **The tool source (T12) waits for the wrapper (T11)** so the run never sees an unwrapped
+  `McpClientTool` (no prefix, no timeout, no cap).
+- **Sign-in (T8) waits for the address guard (T7):** discovery and registration requests go
+  out through the guarded client from the first line of code.
+- **Backend through T19 before any screen,** so the OpenAPI client is generated once (T18).
+
+## 22-12-2026: Phase 1 design
+
+- **Ships on v17, v18 and v19 together,** like collaborative conversations, which it builds on.
+  Rejected: v18 and v19 only; v19 only.
+- **The spec lives in this plan folder,** not on the POC branch, which never merges. POC.md was
+  copied in.
+- **Three Agent tables for servers and sign-ins:** servers (allowed tools as JSON, registered
+  client), sign-ins (one row per server per user, no user = shared, refresh lease columns) and
+  pending sign-ins. Rejected: a separate tools table (one more table to keep in sync); storing
+  servers as a Core Connection type (needs a Core change, and Connections send decrypted
+  values to the browser).
+- **Refresh lock is a conditional update on the sign-in row,** the same pattern as the
+  collaborative run lock. Rejected: CMS lock rows; in-process locks (the POC's, which fails on
+  two web servers).
+- **Two POC gaps become rules:** refresh and retry once on a 401 (SPEC R16); re-register on
+  `invalid_client` (SPEC R21).
+- **Tool source runs inside `AIAgentFactory`,** so every route gets MCP tools. Rejected:
+  filling `additionalTools` from the chat controllers.
+- **Phase 1 adds read tools only,** so approval wrapping and the sidebar lock don't change yet.
+- **Automate and other runs with no acting user get shared servers only.** Its service
+  principal can't sign in, so someone would have to sign in for it in the backoffice.
+- **MCP servers stay under Add-ons,** next to Agents, for now. Rejected: Configuration.
+- **The connect card shows only when the model calls a stand-in `connect_<alias>` tool,**
+  Once connected, the user reruns with the message's existing retry, not a new button.
+  Rejected: a card before every run; blocking the run; a Retry button on the card.
+- **MCP permissions match agents and prompts:** own `Uai.McpServer.Manage` right, a server
+  user group list where empty means everyone, and no per-group server denies on the agent.
+  Rejected: reusing Manage agents, requiring a group, a third deny layer on the agent.
+- **The agent's box is "MCP servers": the full set of servers the agent can use.** Nothing
+  outside it reaches the agent in phase 1.
+- **Users can pause a per-user server for themselves in phase 1,** from My connections, kept
+  as `IsPaused` on their sign-in row. Paused servers get no connect card.
+- **Later, "Allow personal MCP connections" (agent setting, default off)** lets people add
+  servers beyond the agent's list, picked only from servers admins added to the site that
+  their groups allow. Rejected: any address a user types (skips admin review, read-only
+  tools and the address guard). Replaces the study's "Let users add their own connections".
+- **Servers use the Active/Inactive header switch and the alias lock in the header,** as
+  agents and prompts do (`uai-status-selector`, `isActive`). Rejected: an Enabled toggle in
+  the form, an Alias property row, and a separate "Disable now" action and endpoint (saving
+  as Inactive already stops calls at once, since rows are read per call).
+- Open guesses are listed at the top of ARCHITECTURE.md and SPEC.md.
+
 ## 22-12-2026: Collaboration first, both sign-in types in phase 1
 
 - **Collaborative conversations is built before MCP** (PR #854). MCP needs its server side (T1 to

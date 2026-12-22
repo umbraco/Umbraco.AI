@@ -1,0 +1,76 @@
+<!doctype html>
+<!--
+  Sidebar modal starter for a create/edit form: the panel that slides in from the right for
+  "add new" and "edit in place" flows. Shows: property rows inside a uui-box group, exactly
+  like editor.html's groups — a form's properties always sit inside a box, never loose on the
+  modal background. Width: add class "small" (500px) or "large" (1200px); default is medium
+  (800px). The page behind is only context, keep it minimal. For a modal that chooses from a
+  list instead of creating or editing, use modal-sidebar.html.
+-->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Mockup: Share warning</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@umbraco-ui/uui@2/dist/themes/light.css">
+	<link rel="stylesheet" href="_mockup.css">
+	<link rel="stylesheet" href="copilot-mcp-client.css">
+	<script type="module" src="_mockup.js"></script>
+</head>
+<body class="uui-font uui-text">
+	<header class="app-header">
+		<span class="logo">Umbraco</span>
+		<uui-tab-group class="sections">
+			<uui-tab label="Content" active>Content</uui-tab>
+			<uui-tab label="Media">Media</uui-tab>
+			<uui-tab label="Settings">Settings</uui-tab>
+		</uui-tab-group>
+		<div class="apps">
+			<uui-button look="primary" compact label="User"><uui-avatar name="Jonas Holm"></uui-avatar></uui-button>
+		</div>
+	</header>
+	<div class="section">
+		<nav class="section-sidebar"><h3>Content</h3></nav>
+		<main class="section-main"></main>
+	</div>
+
+	<div class="modal-backdrop"></div>
+	<aside class="modal-sidebar">
+		<div class="body-layout">
+			<div class="header">
+				<h3 class="headline">Share "Spring campaign results"</h3>
+			</div>
+
+			<div class="main">
+				<!-- Replace from here: the modal's content. -->
+				<uui-box headline="People">
+					<div class="property">
+						<div><uui-label>Share with</uui-label><div class="description">They can see the whole conversation.</div></div>
+						<div class="picker">
+							<uui-ref-list>
+								<uui-ref-node name="Lars Nielsen" detail="Collaborator"><uui-icon slot="icon" name="icon-user"></uui-icon><uui-action-bar slot="actions"><uui-button label="Remove">Remove</uui-button></uui-action-bar></uui-ref-node>
+							</uui-ref-list>
+							<uui-button class="choose" look="placeholder" label="Add people">Add people</uui-button>
+						</div>
+					</div>
+					<div class="disclosure-banner">
+						<uui-icon name="icon-alert"></uui-icon>
+						<span>This conversation includes files you attached.</span>
+					</div>
+					<div class="disclosure-banner">
+						<uui-icon name="icon-alert"></uui-icon>
+						<span>It also includes data from outside Umbraco: HubSpot CRM, fetched by Anna Jensen; Google Analytics, fetched by Anna Jensen and Jonas Holm. Everyone you share with will see it.</span>
+					</div>
+				</uui-box>
+				<!-- Replace to here. -->
+			</div>
+
+			<div class="footer">
+				<div class="actions">
+					<uui-button label="Close">Close</uui-button>
+					<uui-button look="primary" color="positive" label="Share">Share</uui-button>
+				</div>
+			</div>
+		</div>
+	</aside>
+</body>
+</html>

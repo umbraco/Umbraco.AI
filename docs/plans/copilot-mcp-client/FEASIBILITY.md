@@ -136,20 +136,23 @@ flowchart TD
 
 **Agent settings** (on the agent's Tools tab):
 
-- **Always use these servers.** On for every chat with this agent. The agent's existing
-  per-group overrides apply ("Writers don't get HubSpot on this agent").
-- **Let users add their own connections.** Yes or no, **default No**, so a new agent never
-  quietly accepts outside data.
+- **MCP servers.** The full set of servers the agent can use (phase 1). Who gets each one is
+  set by the agent's and the server's user group lists. A person can pause a per-user server
+  for themselves (phase 1).
+- **Allow personal MCP connections.** Yes or no, **default No**, so a new agent never quietly
+  accepts outside data (later phase). When Yes, people can add servers beyond the agent's
+  list, but only servers admins already added to the site and their groups allow.
 
 **Example agents:**
 
-- **Campaign helper:** HubSpot and Analytics fixed, users can't add.
-- **General Copilot:** nothing fixed, users can add.
-- **Content publisher:** nothing fixed, users can't add. It edits content, so it stays sealed
+- **Campaign helper:** HubSpot and Analytics listed, personal connections off.
+- **General Copilot:** nothing listed, personal connections on.
+- **Content publisher:** nothing listed, personal connections off. It edits content, so it stays sealed
   off from outside text.
 
-**User choice** (phase 2): editors turn servers on per conversation, or per project in Workspace.
-Only servers their groups allow are offered. A project doesn't narrow the agent; it says "this
+**User choice** (later phase, needs "Allow personal MCP connections"): editors turn servers on
+per conversation, or per project in Workspace. Only servers admins added and their groups
+allow are offered; a user never enters an address. A project doesn't narrow the agent; it says "this
 project uses HubSpot" for that user's chats.
 
 **Auto agent pick.** Copilot often picks the agent itself, so a user could turn on HubSpot and
@@ -248,7 +251,7 @@ projects before personal sign-in moved into it on 22-12-2026, so it is now bigge
 - Today: agents pick tools by tool ID and tool scope, with per-group overrides. Tool scopes are a
   fixed list built at startup in Umbraco.AI Core.
 - Build: a server picker in the Agent package, with server IDs resolved there (as frontend tools
-  already are), plus the "Let users add" switch. Making servers real tool scopes would need a
+  already are), plus the "Allow personal MCP connections" switch (later phase). Making servers real tool scopes would need a
   Core change and a raised Core minimum, so avoid it.
 
 **User-added servers per chat or project** · S–M
@@ -403,7 +406,7 @@ who sent each message.
     - Must-fix: block internal addresses, don't offer sampling, simplify tool schemas.
     - Proves the value with one CRM and one analytics server.
 2. **User choice and writes.**
-    - User-added servers per chat or project, the "Let users add" switch (default No), candidate
+    - User-added servers per chat or project, the "Allow personal MCP connections" switch (default No; admin-added servers only), candidate
       filtering, the "not available to this agent" note.
     - Write tools for personal sign-in only, with approval; blocked in the sidebar with a pointer to
       Workspace.

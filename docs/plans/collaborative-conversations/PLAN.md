@@ -34,7 +34,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   shares.
   depends-on: T1
 
-- [ ] **T3** - story: S5 (1, 2, 5). Attribution on save. The conversation and project services
+- [x] **T3** - story: S5 (1, 2, 5). Attribution on save. The conversation and project services
   diff old and new `ContextIds` and resources: new items get the caller as `AddedBy`; removing
   someone else's item as a non-owner throws a forbidden error. New
   `UpdateConversationAttachmentsAsync` and `UpdateProjectAttachmentsAsync` for members (contexts

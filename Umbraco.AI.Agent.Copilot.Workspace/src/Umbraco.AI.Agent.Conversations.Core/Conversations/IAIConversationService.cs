@@ -82,7 +82,7 @@ public interface IAIConversationService
     }
 
     /// <summary>
-    /// Drops everything after the conversation's last user message (ownership-checked), so the next run
+    /// Drops everything after the last message a person sent (ownership-checked), so the next run
     /// answers that turn afresh instead of appending a second reply. This is the server-side half of the
     /// chat's regenerate action: the client truncates its own thread to match and then runs normally, so
     /// the AG-UI stream stays untouched. Returns the number of messages removed.

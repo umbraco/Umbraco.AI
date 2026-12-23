@@ -475,11 +475,7 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         {
             await db.BeginWriteAsync<AIMessageEntity>(cancellationToken);
 
-            // Role is persisted as the M.E.AI ChatRole value, so the user turn is the literal "user".
-            var lastUserSequence = await db.Messages
-                .Where(m => m.ConversationId == conversationId && m.Role == UserRole)
-                .Select(m => (int?)m.Sequence)
-                .MaxAsync(cancellationToken);
+            var lastUserSequence = await GetLastUserMessageSequenceAsync(db, conversationId, cancellationToken);
 
             if (lastUserSequence is null)
             {
@@ -514,5 +510,35 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         });
         scope.Complete();
         return deleted;
+    }
+
+    /// <summary>
+    /// Where the last turn starts: the last message a person sent. An approval answer is stored in the user role
+    /// too, and keeping one would let the next run invoke its tool again without asking, so the content tells them
+    /// apart. Rows are read newest first, only as far as needed. One that can't be read counts as a person's
+    /// message, so a redo never deletes past it.
+    /// </summary>
+    private static async Task<int?> GetLastUserMessageSequenceAsync(
+        UmbracoAIConversationsDbContext db,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        // Role is persisted as the M.E.AI ChatRole value, so the user turn is the literal "user".
+        var userRows = db.Messages.AsNoTracking()
+            .Where(m => m.ConversationId == conversationId && m.Role == UserRole)
+            .OrderByDescending(m => m.Sequence)
+            .Select(m => new { m.Sequence, m.ContentJson })
+            .AsAsyncEnumerable();
+
+        await foreach (var row in userRows.WithCancellation(cancellationToken))
+        {
+            if (AIStoredMessageMapper.TryDeserialize(row.ContentJson) is not { } message
+                || AIStoredMessageMapper.IsFromUser(message))
+            {
+                return row.Sequence;
+            }
+        }
+
+        return null;
     }
 }

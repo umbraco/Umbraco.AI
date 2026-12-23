@@ -1,13 +1,17 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Copilot.Workspace.Core;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Authorization;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Authorization;
+using Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.NotificationHandlers;
 using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using Umbraco.Extensions;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Configuration;
@@ -51,9 +55,31 @@ public static class UmbracoBuilderExtensions
         // in the host-agnostic Conversations layer, because only the host knows its surface.
         builder.AddNotificationAsyncHandler<AIConversationSavingNotification, CopilotWorkspaceConversationAgentSavingNotificationHandler>();
 
+        builder.AddCopilotWorkspaceHub();
+
         // Stream + file controllers are auto-discovered (their DI dependencies — conversation/project
         // services, the ConversationChatHistoryProvider, and the IAIFileStore — are registered by the
         // Conversations core and Agent layers).
         return builder;
+    }
+
+    private static void AddCopilotWorkspaceHub(this IUmbracoBuilder builder)
+    {
+        // The CMS adds SignalR itself; this is for a site that doesn't. Calling it twice is harmless.
+        builder.Services.AddSignalR();
+
+        builder.Services.AddSingleton<CopilotWorkspaceHubConnections>();
+        builder.Services.AddSingleton<ICopilotWorkspaceHubAccess, CopilotWorkspaceHubAccess>();
+        builder.Services.AddSingleton(sp => new CopilotWorkspaceTypingThrottle(
+            sp.GetService<TimeProvider>() ?? TimeProvider.System));
+        builder.AddNotificationAsyncHandler<UserLogoutSuccessNotification, CopilotWorkspaceHubSignOutHandler>();
+
+        builder.Services.AddSingleton<CopilotWorkspaceHubRoutes>();
+        builder.Services.Configure<UmbracoPipelineOptions>(options => options.AddFilter(
+            new UmbracoPipelineFilter(nameof(CopilotWorkspaceHubRoutes))
+            {
+                PostMapEndpoints = endpoints =>
+                    endpoints.ServiceProvider.GetRequiredService<CopilotWorkspaceHubRoutes>().CreateRoutes(endpoints),
+            }));
     }
 }

@@ -954,26 +954,20 @@ export class UaiRunController extends UmbControllerBase {
     }
 
     /**
-     * Merge a server messages snapshot with existing client messages.
-     * Preserves client-only properties (agentName, contentParts, timestamp)
-     * for messages that already exist, while adopting updates from the snapshot
-     * (e.g., file ID references replacing base64 data).
+     * Merge a server messages snapshot into the existing client messages, updating matching messages in
+     * place (e.g. base64 data swapped for file references) while keeping client-only properties
+     * (agentName, contentParts, timestamp).
+     *
+     * The snapshot only covers what was sent, which a server-persisted surface limits to the new turn and
+     * every surface limits to what isn't local-only, so a message missing from it is kept as it is.
      */
     #mergeMessagesSnapshot(snapshot: UaiChatMessage[]): void {
         const existing = this.#messages.value;
+        const snapshotById = new Map(snapshot.map((msg) => [msg.id, msg]));
 
-        // Build lookup of existing messages by ID for O(1) matching
-        const existingById = new Map<string, UaiChatMessage>();
-        for (const msg of existing) {
-            existingById.set(msg.id, msg);
-        }
-
-        // Merge: use snapshot order/content, but preserve client-enriched properties
-        const merged = snapshot.map((snapshotMsg) => {
-            const clientMsg = existingById.get(snapshotMsg.id);
-            if (!clientMsg) {
-                return snapshotMsg;
-            }
+        const merged = existing.map((clientMsg): UaiChatMessage => {
+            const snapshotMsg = snapshotById.get(clientMsg.id);
+            if (!snapshotMsg) return clientMsg;
 
             return {
                 ...snapshotMsg,
@@ -986,14 +980,7 @@ export class UaiRunController extends UmbControllerBase {
             };
         });
 
-        // The snapshot is built from what was sent, which leaves out local-only messages. Keep each one
-        // after the message it followed, so a blocked turn doesn't vanish from the chat.
-        existing.forEach((msg, i) => {
-            if (!this.#localOnlyMessageIds.has(msg.id) || merged.some((m) => m.id === msg.id)) return;
-            const at = i === 0 ? 0 : merged.findIndex((m) => m.id === existing[i - 1].id) + 1;
-            if (i === 0 || at > 0) merged.splice(at, 0, msg);
-        });
-
-        this.#messages.next(merged);
+        const existingIds = new Set(existing.map((msg) => msg.id));
+        this.#messages.next([...merged, ...snapshot.filter((msg) => !existingIds.has(msg.id))]);
     }
 }

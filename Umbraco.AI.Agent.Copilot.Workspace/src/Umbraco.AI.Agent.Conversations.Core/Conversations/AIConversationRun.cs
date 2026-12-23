@@ -26,7 +26,8 @@ internal sealed class AIConversationRun
     private readonly IAIConversationRunLock _runLock;
     private readonly TimeSpan _heartbeatInterval;
     private readonly ILogger _logger;
-    private int _released;
+    private readonly Lock _releaseGate = new();
+    private Task? _release;
 
     internal AIConversationRun(
         Guid conversationId,
@@ -44,6 +45,12 @@ internal sealed class AIConversationRun
         _logger = logger;
     }
 
+    /// <summary>What the run has produced, for saving it if it is cut short.</summary>
+    internal AIRunRecorder Recorder { get; } = new();
+
+    /// <summary>The longest a cut short run is kept locked while it is saved; well within the stale window.</summary>
+    internal TimeSpan SaveTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
     // The two reads agent selection needs. The run's access was checked when it started.
     public Task<string?> GetLastUserMessageTextAsync(CancellationToken cancellationToken = default)
         => _repository.GetLastUserMessageTextAsync(_conversationId, cancellationToken);
@@ -59,14 +66,20 @@ internal sealed class AIConversationRun
         => new(_conversationId, _lockId, _runLock, _heartbeatInterval, _logger);
 
     /// <summary>
-    /// Frees the lock. Safe to call more than once. A failure is logged: the lock then goes stale by itself.
+    /// Saves what a cut short run produced, then frees the lock. Safe to call more than once: every call
+    /// completes when the lock is free. A failure is logged: the lock then goes stale by itself.
     /// </summary>
-    public async Task ReleaseAsync()
+    public Task ReleaseAsync()
     {
-        if (Interlocked.Exchange(ref _released, 1) != 0)
+        lock (_releaseGate)
         {
-            return;
+            return _release ??= SaveAndReleaseAsync();
         }
+    }
+
+    private async Task SaveAndReleaseAsync()
+    {
+        await SaveCutShortRunAsync();
 
         try
         {
@@ -75,6 +88,41 @@ internal sealed class AIConversationRun
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Conversation {ConversationId}: the run lock could not be released.", _conversationId);
+        }
+    }
+
+    private async Task SaveCutShortRunAsync()
+    {
+        if (!Recorder.NeedsSave || Recorder.Save is not { } save)
+        {
+            return;
+        }
+
+        try
+        {
+            // Never the request's token, which is often what cut the run short.
+            using var timeout = new CancellationTokenSource(SaveTimeout);
+            Task saving;
+
+            // Its own flow, so an abandoned save never shares a database scope with what comes after.
+            using (ExecutionContext.SuppressFlow())
+            {
+                saving = Task.Run(async () =>
+                {
+                    // Also restarts the stale window, so no other run can start while this one is saved. A run
+                    // that lost its lock writes nothing over the newer one.
+                    if (await _runLock.HeartbeatAsync(_conversationId, _lockId, timeout.Token))
+                    {
+                        await save(timeout.Token);
+                    }
+                });
+            }
+
+            await saving.WaitAsync(timeout.Token);
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Conversation {ConversationId}: what a cut short run produced could not be saved.", _conversationId);
         }
     }
 }

@@ -22,3 +22,4 @@ One line per file in this folder, newest relevant first. See `README.md` for the
 - [AI permissions model](ai-permissions-model.md) — area rights are CMS fallback permissions `Uai.<Area>.<Action>`; agent/prompt group limits stored on the item; one internal `AIPermissionService`
 - [File text extraction](file-text-extraction.md) — Core reads PDF/Office text; extractors emit Markdown headings (feeds `sections`); bump ExtractorVersion on output change; PdfPig coexists with ExaminePDF
 - [Model input support](model-input-support.md) — providers declare native PDF input per model via GetInputSupport; undeclared models get extracted text
+- [Tool results arrive per batch](tool-results-arrive-per-batch.md) — wrap FunctionInvoker to keep a finished call's result when a run is stopped

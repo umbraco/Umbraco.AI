@@ -314,6 +314,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             session =>
             {
                 _historyProvider.BindConversation(session, id);
+                _historyProvider.RecordRun(session, run);
                 if (turnToContinue is not null)
                 {
                     _historyProvider.ContinueTurn(session, turnToContinue);

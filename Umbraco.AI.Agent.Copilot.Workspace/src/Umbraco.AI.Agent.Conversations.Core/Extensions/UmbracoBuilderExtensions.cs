@@ -6,8 +6,10 @@ using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Core.FileStore;
+using Umbraco.AI.Core.Guardrails.Middleware;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Tools;
+using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
@@ -32,6 +34,17 @@ public static class UmbracoBuilderExtensions
         if (builder.Services.Any(x => x.ServiceType == typeof(ConversationChatHistoryProvider)))
         {
             return builder;
+        }
+
+        // Records what a run produces, so a stopped or failed one can still be saved. Just outside the guardrails,
+        // where it sees only what they let through.
+        if (builder.AIChatMiddleware().Has<AIGuardrailChatMiddleware>())
+        {
+            builder.AIChatMiddleware().InsertAfter<AIGuardrailChatMiddleware, AIRunRecorderChatMiddleware>();
+        }
+        else
+        {
+            builder.AIChatMiddleware().Append<AIRunRecorderChatMiddleware>();
         }
 
         // A single shared instance (holds no session-specific state) — the repository (registered by

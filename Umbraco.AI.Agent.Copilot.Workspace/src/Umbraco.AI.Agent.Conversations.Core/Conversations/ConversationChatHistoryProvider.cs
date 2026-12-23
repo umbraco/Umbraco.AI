@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Text.Json;
 
 using Microsoft.Agents.AI;
@@ -55,6 +56,9 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
     private readonly AIToolCollection? _tools;
     private readonly ProviderSessionState<ConversationSessionState> _sessionState;
 
+    // Not session state: that is serialized and saved, and a recorder lasts only as long as its run.
+    private readonly ConditionalWeakTable<AgentSession, AIRunRecorder> _recorders = [];
+
     internal ConversationChatHistoryProvider(
         IAIConversationRepository repository,
         IAIFileStore fileStore,
@@ -100,6 +104,36 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         state.SenderUserKey = ActingUserKey;
         state.TurnToContinue = null;
         _sessionState.SaveState(session, state);
+    }
+
+    /// <summary>Has what this run produces recorded, so <paramref name="run"/> can save it if it is cut short.</summary>
+    internal void RecordRun(AgentSession session, AIConversationRun run)
+    {
+        var recorder = run.Recorder;
+        recorder.Save = cancellationToken => SaveCutShortRunAsync(recorder, cancellationToken);
+        _recorders.AddOrUpdate(session, recorder);
+    }
+
+    // What StoreChatHistoryAsync would have stored, for a run MAF never handed to it.
+    private async Task SaveCutShortRunAsync(AIRunRecorder recorder, CancellationToken cancellationToken)
+    {
+        var run = recorder.Run!;
+        var (request, response) = AICutShortRun.ToHistory(
+            run.RequestMessages,
+            recorder.Updates.ToChatResponse().Messages,
+            recorder.FinishedCalls,
+            keepReplyText: !recorder.HasOutputGuardrails);
+
+        var messages = await ToStoredMessagesAsync(
+            run.ConversationId, request, response, run.SenderUserKey, run.AgentId, cancellationToken);
+        await StoreAsync(run.ConversationId, messages, cancellationToken);
+
+        // Where an approval the run asked for is recorded; without it the answer would be dropped.
+        if (run.Session is { } session && run.SenderUserKey is { } sender)
+        {
+            var state = await run.Agent.SerializeSessionAsync(session, cancellationToken: cancellationToken);
+            await SaveSessionStateAsync(run.ConversationId, sender, state, cancellationToken);
+        }
     }
 
     /// <summary>
@@ -205,11 +239,14 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
             return;
         }
 
-        await _repository.UpdateSessionStateJsonAsync(
+        await SaveSessionStateAsync(conversationId, sender, state, cancellationToken);
+    }
+
+    private Task SaveSessionStateAsync(Guid conversationId, Guid sender, JsonElement state, CancellationToken cancellationToken)
+        => _repository.UpdateSessionStateJsonAsync(
             conversationId,
             (stored, ownerUserKey) => AIConversationSessionStates.Write(stored, sender, state, ownerUserKey),
             cancellationToken);
-    }
 
     /// <summary>
     /// Recovers the original approval requests for the given tool-call <paramref name="callIds"/> from the
@@ -506,6 +543,18 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
             return [];
         }
 
+        if (_recorders.TryGetValue(context.Session!, out var recorder))
+        {
+            recorder.Start(new AIRecordedRun(
+                context.Agent,
+                context.Session,
+                conversationId,
+                state.SenderUserKey,
+                RunningAgentId,
+                context.RequestMessages.ToList()));
+            _runtimeContextAccessor.Context?.SetValue(AIRunRecorder.ContextKey, recorder);
+        }
+
         // Repair first so the model never sees an old chat's repeated turn; the repairer hands back the rows it loaded.
         var history = await _repeatedTurnRepairer.RepairRepeatedTurnsAsync(conversationId, cancellationToken);
         var messages = await ReadableByAsync(conversationId, history, state.SenderUserKey, cancellationToken);
@@ -651,7 +700,16 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         }
 
         var newMessages = await ToStoredMessagesAsync(conversationId, context.RequestMessages, context.ResponseMessages, state.SenderUserKey, cancellationToken);
+        await StoreAsync(conversationId, newMessages, cancellationToken);
 
+        if (context.Session is { } session && _recorders.TryGetValue(session, out var recorder))
+        {
+            recorder.Stored();
+        }
+    }
+
+    private async Task StoreAsync(Guid conversationId, IReadOnlyList<AIMessage> newMessages, CancellationToken cancellationToken)
+    {
         if (newMessages.Count == 0)
         {
             return;
@@ -779,12 +837,22 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
     /// contradict, the current one. Nothing is lost by dropping them: every contributor to that block is
     /// re-derived on the next run either way.
     /// </remarks>
-    internal async Task<IReadOnlyList<AIMessage>> ToStoredMessagesAsync(
+    internal Task<IReadOnlyList<AIMessage>> ToStoredMessagesAsync(
         Guid conversationId,
         IEnumerable<ChatMessage> requestMessages,
         IEnumerable<ChatMessage>? responseMessages,
         Guid? senderUserKey = null,
         CancellationToken cancellationToken = default)
+        => ToStoredMessagesAsync(
+            conversationId, requestMessages, responseMessages, senderUserKey, RunningAgentId, cancellationToken);
+
+    private async Task<IReadOnlyList<AIMessage>> ToStoredMessagesAsync(
+        Guid conversationId,
+        IEnumerable<ChatMessage> requestMessages,
+        IEnumerable<ChatMessage>? responseMessages,
+        Guid? senderUserKey,
+        Guid? agentId,
+        CancellationToken cancellationToken)
     {
         var toStore = requestMessages
             .Where(m => m.Role != ChatRole.System)
@@ -797,7 +865,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         var result = new List<AIMessage>();
         foreach (var message in toStore)
         {
-            result.Add(await ToDomainAsync(conversationId, message, senderUserKey, cancellationToken));
+            result.Add(await ToDomainAsync(conversationId, message, senderUserKey, agentId, cancellationToken));
         }
 
         return result;
@@ -807,6 +875,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         Guid conversationId,
         ChatMessage message,
         Guid? senderUserKey,
+        Guid? agentId,
         CancellationToken cancellationToken)
     {
         var storable = await StripAttachmentsAsync(conversationId, message, cancellationToken);
@@ -824,7 +893,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
             ContentJson = AIStoredMessageMapper.Serialize(storable),
             ContentText = storable.Text,
             SchemaVersion = 2,
-            AgentId = storable.Role == ChatRole.Assistant ? RunningAgentId : null,
+            AgentId = storable.Role == ChatRole.Assistant ? agentId : null,
             SenderUserKey = storable.Role == ChatRole.User ? senderUserKey : null,
         };
     }

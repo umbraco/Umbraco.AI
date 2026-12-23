@@ -275,3 +275,4 @@
 - **23-12-2026** Waiting approvals in one reply are answered together, and their buttons are hidden while any reply runs (feature-build, task T16, agent)
 - **23-12-2026** Reloading messages drops local-only notices such as error text and a guardrail-blocked turn; needs sign-off (feature-build, task T16, agent)
 - **23-12-2026** Edit and delete on a queued message are labelled 'Edit queued message' and 'Delete queued message' rather than the general words (feature-build, task T16, agent)
+- **23-12-2026** T35 added before T17: a waiting approval opened again later needs its title, message and confirm phrase from the server (feature-build, orchestrator, agent)

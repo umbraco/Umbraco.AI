@@ -239,12 +239,20 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: vitest for each component and `observeRun`; `npm run build:agent-ui`.
   depends-on: T32. parallel-group: A
 
+- [ ] **T35** - story: S3 (gap T16 found). `toolApprovals` on the messages read also returns the
+  `title`, `message` and `confirmPhrase` of a waiting approval, worked out when read, and only to the
+  person it waits for. Regenerate the Workspace client. Without it an approval opened again later
+  shows raw arguments and skips the typed confirm phrase.
+  Acceptance: unit tests for who gets the fields, a tool that is gone, and one that throws;
+  `npm run build:copilot-workspace`.
+  depends-on: T33, T16
+
 - [ ] **T17** - **wire: hub into the Workspace chat.** story: S3, S4. Hub context (one connection
   per tab), watch controller applying hub events to the open chat, typing signals, refetch on
   `runFinished`, `seq` gap and reconnect; queue controller sending on 409 to `Queue`, running on
   `yourTurn`, edit and delete.
   Acceptance: vitest for both controllers with a fake hub; build passes.
-  depends-on: T13, T15, T16
+  depends-on: T13, T15, T16, T35
 
 - [ ] **T18** - story: S1 (2, 5), S6 (6). Share picker: Role and Updates fields; "Shared with"
   labels; `uai:share` entity type with Make owner and Remove entity actions rendered as row

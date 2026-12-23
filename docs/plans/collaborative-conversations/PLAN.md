@@ -231,7 +231,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: `npm run build:copilot-workspace` passes against the new client.
   depends-on: T9, T10
 
-- [ ] **T16** - story: S2 (5), S3 (2, 4), S4 (1, 5). Chat library (`Umbraco.AI.Agent.UI`):
+- [x] **T16** - story: S2 (5), S3 (2, 4), S4 (1, 5). Chat library (`Umbraco.AI.Agent.UI`):
   optional `sender` on messages with name and the other-person pink; typing indicator; queued
   message element with edit and delete; a way to apply AG-UI events from outside a run
   (`observeRun`). A waiting approval shows who it waits for, with buttons only for that person, and

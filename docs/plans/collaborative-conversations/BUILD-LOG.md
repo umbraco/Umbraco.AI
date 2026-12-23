@@ -6,6 +6,22 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
+- **From T16, for T17 (wiring the library):** supply `queue$` (a list, even empty, keeps the composer open
+  during runs; the context's `sendUserMessage` must then queue), pass the queue id as `messageId` on `yourTurn`,
+  `editQueuedMessage`/`deleteQueuedMessage` (edit returns the draft, or undefined once the turn started),
+  `typingNames$` (expire without flicker), `userTyping` (throttle to once a second), `observedReply$`,
+  `respondToApprovals`, `sender` and `toolApprovals` on messages, and `onRunRefused` (return true on 409 and keep
+  the message; `message` is undefined for approval answers, tool results and redo).
+- **From T16, for T17 (order):** `Watch`, load, then `observeRun` (loading ends an observation; add `gap()` when
+  opened mid-run). On `runFinished` call `end({ failed })` then `reloadMessages()`; reload on `runStarted`, a gap,
+  reconnect, 403 and 409 too. In the Workspace mapper use `aguiMessageId` as a user message's id, map a Waiting
+  call to pending (not error or "Result unavailable"), and keep hidden tool rows. `loadInitial` returns `[]` on a
+  failed request, so make it throw or a reload blanks the chat.
+- **From T16, for T17 (approvals, needs server work):** do not supply `respondToApprovals` until
+  `ToolApprovalResponseModel` returns `title`, `message` and `confirmPhrase` for the asker's own waiting calls,
+  resolved at read time. Without them a restored card shows raw arguments and has no typed-phrase check.
+- **From T16, to confirm:** in the dark theme other people's messages look the same as your own, because that
+  theme gives `--uui-color-current` and `--uui-color-selected` the same blue. Only the name tells them apart.
 - **From T15, for T28:** the chat list now includes other people's chats in shared projects. The sidebar's pin
   still uses the owner-only update, so it answers 404 for them (use the `pin` endpoints), and they count toward the
   200-row list. Shared with me now sends `includeArchived: true`, so it also lists chats the recipient archived
@@ -229,3 +245,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T14** `3c76c881e` Workspace unit 1412 passed, 3 skipped; integration 376 passed with SQL Server (builder run); 2 review rounds, PASS; live smoke with two users over the hub and Management API passed, one Anthropic turn included
 - **T34** `d48e4a018` Workspace unit 1444 passed, 3 skipped; integration 216 passed, 160 skipped (opt-in SQL Server, not run: no repository change); format and pre-review checks clean; security review PASS in 1 round; two-user smoke over the real hub and Management API on the SQLite demo site PASS (9 areas: moves in, out and between projects, direct share surviving, queued message dropped with one Anthropic turn, archive and restore, personal pin and archive silent, rename, attachments, Viewers)
 - **T15** `bf0fc36a9` build:copilot-workspace passed; copilot-workspace vitest 160/160; opus review PASS in 1 round (regenerated client identical to a second generator run); browser smoke on the demo site PASS: list, private chat with reload, rename, archive/restore, project move, pin, resources kept after sidebar actions, snapshot share and stop, delete. Not covered: changes from a second tab or user, Live shares, SQL Server
+- **T16** `24aa11747` build agent-ui, copilot, copilot-workspace; vitest agent-ui 157, copilot 53, copilot-workspace 160; prettier and pre-review checks clean; opus review PASS in 2 rounds (round 1: ignored types file not staged, restored approval card without title or confirm phrase, answered and refused approvals shown wrong); demo site smoke (SQLite): private chats in Copilot and the Workspace pass (send, stop, redo, approve, deny, attachment, tool chips, tables; Copilot's agent runs on OpenAI), attach fix pass, new parts through a throwaway harness in light and dark. Smoke failed one item, left open for the user: other-person pink is the same blue as your own in the dark theme. Not exercised: real hub events, live reply indicator, screen reader, restored card in a browser. Attach fix is its own commit 2ab5858c9. Screenshots: workspace-chat-after.png (Copilot section, New chat, Website Assistant), attach-history-after.png (same, attach a text file), copilot-chat-after.png (Content, Home, Copilot button), collab-chat-light.png, collab-chat-dark.png, collab-approvals-light.png, collab-approvals-dark.png (harness data)

@@ -160,7 +160,7 @@ public class ApprovalMemoryRedactionTests
             a.GetConversationAccessAsync(ConversationId, reader, It.IsAny<CancellationToken>())
                 == Task.FromResult(reader == Owner ? AIConversationAccessLevel.Owner : AIConversationAccessLevel.Collaborator));
         var service = new AIConversationService(
-            _repository.Object, Mock.Of<IAIFileStore>(), Accessor, Mock.Of<IEventAggregator>(), Repairer(_repository.Object), access, TestRedactor.Create(), TestAttachmentGuard.Unused());
+            _repository.Object, Mock.Of<IAIFileStore>(), Accessor, Mock.Of<IEventAggregator>(), Repairer(_repository.Object), access, TestRedactor.Create(), TestAttachmentGuard.Unused(), TestRunLock.Free());
         var (items, _) = await service.GetMessagesPagedAsync(ConversationId, 0, 100);
         items.ShouldNotBeEmpty();
         return string.Join("\n", items.Select(m => m.ContentJson));
@@ -252,6 +252,48 @@ public class ApprovalMemoryRedactionTests
         }
 
         (await MessagesReadByAsync(Member)).ShouldContain(Secret);
+    }
+
+    // Another person's approval, pending or answered, must not stop the chat for the next sender. Through the
+    // real agent, with the dangling requests denied the way the run does it.
+    [Theory]
+    [InlineData(Outcome.Pending)]
+    [InlineData(Outcome.Approved)]
+    [InlineData(Outcome.Denied)]
+    public async Task LaterRunsByAnotherPerson_StillReachTheModel(Outcome outcome)
+    {
+        var model = new ScriptedModel(callTools: true);
+        var agent = new ChatClientAgent(model, new ChatClientAgentOptions { ChatOptions = Tools, ChatHistoryProvider = Provider });
+
+        async Task<string> TurnAsync(Guid sender, string messageId, params ChatMessage[] extra)
+        {
+            _signedIn = sender;
+            var session = await agent.CreateSessionAsync();
+            Provider.BindConversation(session, ConversationId);
+            var dangling = await Provider.GetDanglingApprovalRequestsAsync(ConversationId);
+            var response = await agent.RunStreamingAsync(
+                [
+                    new ChatMessage(ChatRole.User, "go on") { MessageId = messageId },
+                    .. dangling.Select(d => new ChatMessage(ChatRole.User, [d.CreateResponse(false, "auto")])),
+                    .. extra,
+                ],
+                session).ToAgentResponseAsync();
+            return response.Text;
+        }
+
+        await TurnAsync(Member, "u1");
+        if (outcome != Outcome.Pending)
+        {
+            var requests = await Provider.GetApprovalToolCallsAsync(ConversationId, ["call-remember", "call-delete"]);
+            var session = await agent.CreateSessionAsync();
+            Provider.BindConversation(session, ConversationId);
+            await agent.RunStreamingAsync(
+                [new ChatMessage(ChatRole.User, requests.Values.Select(r => (AIContent)r.CreateResponse(outcome == Outcome.Approved)).ToList())],
+                session).ToAgentResponseAsync();
+        }
+
+        (await TurnAsync(Owner, "u2")).ShouldBe("Done.");
+        (await TurnAsync(Member, "u3")).ShouldBe("Done.");
     }
 
     private sealed class TestSession : AgentSession;

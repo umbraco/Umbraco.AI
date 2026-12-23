@@ -23,6 +23,7 @@ internal sealed class AIConversationService : IAIConversationService
     private readonly IAIConversationAccessService _accessService;
     private readonly AIMemoryTextRedactor _memoryTextRedactor;
     private readonly AIAttachmentAccessGuard _attachmentGuard;
+    private readonly IAIConversationRunLock _runLock;
 
     public AIConversationService(
         IAIConversationRepository repository,
@@ -32,8 +33,10 @@ internal sealed class AIConversationService : IAIConversationService
         AIRepeatedTurnRepairer repeatedTurnRepairer,
         IAIConversationAccessService accessService,
         AIMemoryTextRedactor memoryTextRedactor,
-        AIAttachmentAccessGuard attachmentGuard)
+        AIAttachmentAccessGuard attachmentGuard,
+        IAIConversationRunLock runLock)
     {
+        _runLock = runLock;
         _repository = repository;
         _fileStore = fileStore;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
@@ -296,23 +299,49 @@ internal sealed class AIConversationService : IAIConversationService
 
     public async Task<int> TruncateAfterLastUserMessageAsync(Guid conversationId, CancellationToken cancellationToken = default)
     {
-        var conversation = await GetOwnedOrThrowAsync(conversationId, cancellationToken);
-
-        var messages = new EventMessages();
-        var savingNotification = new AIConversationSavingNotification(conversation, messages);
-        await _eventAggregator.PublishAsync(savingNotification, cancellationToken);
-        if (savingNotification.Cancel)
+        var (conversation, isOwner) = await FindForMemberAsync(conversationId, cancellationToken);
+        if (conversation is null)
         {
-            throw new AIConversationSaveCancelledException(DescribeMessages(messages));
+            throw NotFound(conversationId);
         }
 
-        var deleted = await _repository.DeleteMessagesAfterLastUserMessageAsync(
-            conversationId, GetRequiredActingUserKey(), cancellationToken);
+        // Held across the check and the delete, so no run can add a message in between.
+        var userKey = GetRequiredActingUserKey();
+        var run = await _runLock.TryTakeRetryingAsync(conversationId, userKey, CancellationToken.None);
+        if (run.LockId is not { } lockId)
+        {
+            throw run.HolderUserKey is null && await _repository.GetByIdAsync(conversationId, cancellationToken) is null
+                ? NotFound(conversationId)
+                : new AIConversationRunActiveException(conversationId);
+        }
 
-        var savedNotification = new AIConversationSavedNotification(conversation, messages).WithStateFrom(savingNotification);
-        await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+        try
+        {
+            // The repository checks this again in its transaction; here it keeps handlers out of a refusal.
+            if (!isOwner && await _repository.GetLastUserMessageSenderAsync(conversationId, cancellationToken) != userKey)
+            {
+                throw new AIConversationTruncateForbiddenException(conversationId);
+            }
 
-        return deleted;
+            var messages = new EventMessages();
+            var savingNotification = new AIConversationSavingNotification(conversation, messages);
+            await _eventAggregator.PublishAsync(savingNotification, cancellationToken);
+            if (savingNotification.Cancel)
+            {
+                throw new AIConversationSaveCancelledException(DescribeMessages(messages));
+            }
+
+            var deleted = await _repository.DeleteMessagesAfterLastUserMessageAsync(conversationId, userKey, cancellationToken);
+
+            var savedNotification = new AIConversationSavedNotification(conversation, messages).WithStateFrom(savingNotification);
+            await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+
+            return deleted;
+        }
+        finally
+        {
+            await _runLock.ReleaseAsync(conversationId, lockId);
+        }
     }
 
     private async Task<AIConversation> GetOwnedOrThrowAsync(Guid id, CancellationToken cancellationToken)

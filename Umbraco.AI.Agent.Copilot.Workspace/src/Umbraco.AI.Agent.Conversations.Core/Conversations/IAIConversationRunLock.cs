@@ -35,3 +35,21 @@ internal interface IAIConversationRunLock
     /// <param name="lockId">The <see cref="AIConversationRunLockResult.LockId"/> of the run.</param>
     Task ReleaseAsync(Guid conversationId, Guid lockId);
 }
+
+internal static class AIConversationRunLockExtensions
+{
+    /// <summary>
+    /// Takes the lock, trying once more when nobody holds it: the other run finished in between.
+    /// </summary>
+    public static async Task<AIConversationRunLockResult> TryTakeRetryingAsync(
+        this IAIConversationRunLock runLock,
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken = default)
+    {
+        var result = await runLock.TryTakeAsync(conversationId, userKey, cancellationToken);
+        return result is { LockId: null, HolderUserKey: null }
+            ? await runLock.TryTakeAsync(conversationId, userKey, cancellationToken)
+            : result;
+    }
+}

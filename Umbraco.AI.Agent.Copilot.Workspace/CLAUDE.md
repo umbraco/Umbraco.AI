@@ -104,6 +104,11 @@ Root path: `/umbraco/ai/management/api` (shared OpenAPI document convention — 
 
 `GET /conversations/{id}/shares` is for the owner and collaborators; changing shares stays the owner's.
 
+`stream-agui` is for the owner and collaborators, one reply at a time: 409 (with `activeRunUserKey` and
+`activeRunUserName`) while one runs. A run is all the sender's: their agents, tools, memory and approvals, so
+answering someone else's approval is 403. `messages/after-last-user` is for the owner, or the collaborator who
+sent the last user message (403 otherwise, 409 while a reply runs).
+
 **Projects** (`/v1/projects`):
 
 | Method | Endpoint         | Description       |

@@ -132,7 +132,7 @@ internal sealed class MemberAccessFixture
                 ResentTurnFixtures.Repairer(Conversations.Object),
                 Access,
                 TestRedactor.Create(memories.Object),
-                TestAttachmentGuard.Unused());
+                TestAttachmentGuard.Unused(), TestRunLock.Free());
         }
     }
 

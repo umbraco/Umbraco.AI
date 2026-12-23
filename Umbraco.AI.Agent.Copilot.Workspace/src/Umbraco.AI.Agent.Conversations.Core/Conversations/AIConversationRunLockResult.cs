@@ -12,4 +12,7 @@ internal sealed record AIConversationRunLockResult(Guid? LockId, Guid? HolderUse
 {
     /// <summary>How long a lock lasts without a heartbeat.</summary>
     public static readonly TimeSpan StaleAfter = TimeSpan.FromSeconds(90);
+
+    /// <summary>How often a running run keeps its lock.</summary>
+    public static readonly TimeSpan HeartbeatEvery = TimeSpan.FromSeconds(30);
 }

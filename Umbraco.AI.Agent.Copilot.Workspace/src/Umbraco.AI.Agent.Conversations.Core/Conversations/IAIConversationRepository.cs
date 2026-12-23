@@ -1,3 +1,5 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
+
 namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 
 /// <summary>
@@ -142,7 +144,9 @@ internal interface IAIConversationRepository
     /// of the most recent turn — and returns how many messages were removed. This is the regenerate
     /// truncation: the cutoff is derived server-side because the client cannot address stored rows (its
     /// display projection drops tool/system messages, and messages created live in a run carry
-    /// client-side ids that were never persisted). A conversation with no user message is left untouched.
+    /// client-side ids that were never persisted). The last user message is the last one a person sent: an
+    /// approval answer goes with the turn it answers, so the tool runs again only on a new approval. A
+    /// conversation with no user message is left untouched.
     /// Throws <see cref="InvalidOperationException"/> when the conversation is gone or
     /// <paramref name="actingUserKey"/> doesn't have the owner's controls on it.
     /// </summary>
@@ -166,4 +170,16 @@ internal interface IAIConversationRepository
         IReadOnlyList<AIMessage> updates,
         IReadOnlyList<Guid> deleteIds,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads in one query what decides a user's access to someone else's conversation, or a conversation in a
+    /// project. Null when the conversation doesn't exist.
+    /// </summary>
+    Task<AIConversationAccessFacts?> GetAccessFactsAsync(Guid conversationId, Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets who sent the conversation's last user message: its stored sender, else the conversation's owner.
+    /// Null when it has no user message. Approval answers aren't counted as user messages.
+    /// </summary>
+    Task<Guid?> GetLastUserMessageSenderAsync(Guid conversationId, CancellationToken cancellationToken = default);
 }

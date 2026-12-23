@@ -1,6 +1,8 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 
 namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controllers;
@@ -27,12 +29,17 @@ public class TruncateConversationMessagesController : ConversationControllerBase
     /// </summary>
     /// <param name="id">The conversation id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>204 No Content, 400 if the save was cancelled, or 404 if not found for the current user.</returns>
+    /// <returns>
+    /// 204 No Content, 400 if the save was cancelled, 403 for a collaborator who didn't send the last user
+    /// message, 404 if not found for the current user, or 409 while a reply runs.
+    /// </returns>
     [HttpDelete("{id:guid}/messages/after-last-user")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IActionResult> TruncateAfterLastUserMessage(Guid id, CancellationToken cancellationToken = default)
     {
         try
@@ -42,6 +49,26 @@ public class TruncateConversationMessagesController : ConversationControllerBase
         catch (AIConversationSaveCancelledException ex)
         {
             return ConversationSaveCancelled(ex);
+        }
+        catch (AIConversationTruncateForbiddenException)
+        {
+            return StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
+            {
+                Type = "Error",
+                Title = "Not your message",
+                Detail = "Only the owner or the person who sent the last message can do this.",
+                Status = StatusCodes.Status403Forbidden,
+            });
+        }
+        catch (AIConversationRunActiveException)
+        {
+            return Conflict(new ProblemDetails
+            {
+                Type = "Error",
+                Title = "A reply is running",
+                Detail = "Try again when the reply has finished.",
+                Status = StatusCodes.Status409Conflict,
+            });
         }
         catch (InvalidOperationException)
         {

@@ -139,7 +139,7 @@ internal sealed class AttachmentServiceFixture
             ResentTurnFixtures.Repairer(Conversations.Object),
             Access.Object,
             Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRedactor.Create(),
-            Guard());
+            Guard(), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRunLock.Free());
 
     public IEventAggregator ProjectEvents { get; set; } = Mock.Of<IEventAggregator>();
 

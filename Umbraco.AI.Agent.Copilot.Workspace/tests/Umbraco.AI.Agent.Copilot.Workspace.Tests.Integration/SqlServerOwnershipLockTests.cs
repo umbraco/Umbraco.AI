@@ -3,6 +3,7 @@ using System.Data.Common;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
+using Microsoft.Extensions.AI;
 
 using Moq;
 
@@ -538,6 +539,20 @@ internal sealed class SqlServerOwnershipLockTests
 
         error.ShouldBeOfType<InvalidOperationException>();
         (await _conversations.GetByIdAsync(chat))!.Title.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task ATruncateAfterAnApprovalAnswer_CutsAfterTheQuestion()
+    {
+        Guid chat = await ArrangeStartersChatAsync(readCommittedSnapshot: true);
+        var request = new ToolApprovalRequestContent("ficc_c", new FunctionCallContent("c", "delete_content"));
+        var answer = new ChatMessage(ChatRole.User, [request.CreateResponse(true)]);
+        await _conversations.AddMessagesAsync(
+            chat,
+            [new AIMessage { Role = "user", SenderUserKey = _owner, ContentJson = AIStoredMessageMapper.Serialize(answer) }]);
+
+        (await _conversations.GetLastUserMessageSenderAsync(chat)).ShouldBe(_member);
+        (await _conversations.DeleteMessagesAfterLastUserMessageAsync(chat, _member)).ShouldBe(2);
     }
 
     [Test]

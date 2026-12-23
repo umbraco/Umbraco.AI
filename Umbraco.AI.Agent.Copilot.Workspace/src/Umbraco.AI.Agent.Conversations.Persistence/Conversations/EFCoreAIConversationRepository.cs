@@ -139,12 +139,13 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         {
             var conversation = _factory.BuildDomain(e.Conversation, []);
 
-            // The same rule as AIConversationAccessService, over what the query read.
-            var inProject = e.OwnsProject || e.CollaboratesOnProject;
-            var access = conversation.ProjectId is null ||
-                         (conversation.UserKey == userKey ? inProject : e.OwnsProject && !e.StarterInProject)
+            var facts = new AIConversationAccessFacts(
+                e.OwnsProject, e.CollaboratesOnProject, e.StarterInProject, e.CollaboratesOnChat);
+
+            // A listed chat with no project is the user's own.
+            var access = conversation.ProjectId is null || facts.IsOwner(conversation.ProjectId, conversation.UserKey, userKey)
                 ? AIConversationAccessLevel.Owner
-                : inProject || e.CollaboratesOnChat
+                : facts.IsCollaborator
                     ? AIConversationAccessLevel.Collaborator
                     : AIConversationAccessLevel.Viewer;
             conversation.WithAccessFor(userKey, access);
@@ -178,6 +179,76 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
             await db.IsProjectConversationOwnerAsync(projectId, starterUserKey, userKey, cancellationToken));
         scope.Complete();
         return isOwner;
+    }
+
+    public async Task<AIConversationAccessFacts?> GetAccessFactsAsync(
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken = default)
+    {
+        const int collaborative = (int)AIConversationShareScopeMode.Collaborative;
+
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var facts = await scope.ExecuteWithContextAsync(async db => await db.Conversations.AsNoTracking()
+            .Where(c => c.Id == conversationId)
+            .Select(c => new AIConversationAccessFacts(
+                db.Projects.Any(p => p.Id == c.ProjectId && p.UserKey == userKey),
+                db.ProjectShares.Any(s => s.ProjectId == c.ProjectId &&
+                    s.SharedWithUserKey == userKey && s.DateRevoked == null && s.ScopeMode == collaborative),
+                db.Projects.Any(p => p.Id == c.ProjectId && p.UserKey == c.UserKey) ||
+                db.ProjectShares.Any(s => s.ProjectId == c.ProjectId &&
+                    s.SharedWithUserKey == c.UserKey && s.DateRevoked == null && s.ScopeMode == collaborative),
+                db.ConversationShares.Any(s => s.ConversationId == c.Id &&
+                    s.SharedWithUserKey == userKey && s.DateRevoked == null && s.ScopeMode == collaborative)))
+            .FirstOrDefaultAsync(cancellationToken));
+        scope.Complete();
+        return facts;
+    }
+
+    public async Task<Guid?> GetLastUserMessageSenderAsync(Guid conversationId, CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var sender = await scope.ExecuteWithContextAsync(async db =>
+            await LastUserSenderAsync(db, conversationId, cancellationToken));
+        scope.Complete();
+        return sender;
+    }
+
+    // A row with no sender is the owner's.
+    private static async Task<Guid?> LastUserSenderAsync(
+        UmbracoAIConversationsDbContext db,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+        => await LastUserMessageAsync(db, conversationId, cancellationToken) is { } last
+            ? last.SenderUserKey ?? await db.Conversations.AsNoTracking()
+                .Where(c => c.Id == conversationId)
+                .Select(c => (Guid?)c.UserKey)
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+    // Where the last turn starts: the last message a person sent. Approval answers share the user role, so
+    // the content tells them apart. The rows are read newest first, only as far as needed.
+    private static async Task<(int Sequence, Guid? SenderUserKey, string ContentText)?> LastUserMessageAsync(
+        UmbracoAIConversationsDbContext db,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var rows = db.Messages.AsNoTracking()
+            .Where(m => m.ConversationId == conversationId && m.Role == UserRole)
+            .OrderByDescending(m => m.Sequence)
+            .Select(m => new { m.Sequence, m.SenderUserKey, m.ContentText, m.ContentJson })
+            .AsAsyncEnumerable();
+
+        await foreach (var row in rows.WithCancellation(cancellationToken))
+        {
+            if (AIStoredMessageMapper.TryDeserialize(row.ContentJson) is not { } message
+                || AIStoredMessageMapper.IsFromUser(message))
+            {
+                return (row.Sequence, row.SenderUserKey, row.ContentText);
+            }
+        }
+
+        return null;
     }
 
     public async Task<AIConversation> CreateAsync(AIConversation conversation, CancellationToken cancellationToken = default)
@@ -469,11 +540,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
     public async Task<string?> GetLastUserMessageTextAsync(Guid conversationId, CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
-        var text = await scope.ExecuteWithContextAsync(async db => await db.Messages.AsNoTracking()
-            .Where(m => m.ConversationId == conversationId && m.Role == UserRole)
-            .OrderByDescending(m => m.Sequence)
-            .Select(m => m.ContentText)
-            .FirstOrDefaultAsync(cancellationToken));
+        var text = await scope.ExecuteWithContextAsync(async db =>
+            (await LastUserMessageAsync(db, conversationId, cancellationToken))?.ContentText);
         scope.Complete();
         return text;
     }
@@ -659,17 +727,21 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                 .Where(c => c.Id == conversationId)
                 .Select(c => new { c.UserKey, c.ProjectId })
                 .FirstOrDefaultAsync(cancellationToken);
+            var isOwner = chat is not null
+                && await db.IsConversationOwnerAsync(chat.ProjectId, chat.UserKey, actingUserKey, cancellationToken);
             if (chat is null
-                || !await db.IsConversationOwnerAsync(chat.ProjectId, chat.UserKey, actingUserKey, cancellationToken))
+                || (!isOwner && !await db.IsCollaboratorAsync(conversationId, chat.ProjectId, actingUserKey, cancellationToken)))
             {
                 throw new InvalidOperationException($"Conversation '{conversationId}' was not found for the acting user.");
             }
 
-            // Role is persisted as the M.E.AI ChatRole value, so the user turn is the literal "user".
-            var lastUserSequence = await db.Messages
-                .Where(m => m.ConversationId == conversationId && m.Role == UserRole)
-                .Select(m => (int?)m.Sequence)
-                .MaxAsync(cancellationToken);
+            // A collaborator only redoes their own turn.
+            if (!isOwner && await LastUserSenderAsync(db, conversationId, cancellationToken) != actingUserKey)
+            {
+                throw new AIConversationTruncateForbiddenException(conversationId);
+            }
+
+            var lastUserSequence = (await LastUserMessageAsync(db, conversationId, cancellationToken))?.Sequence;
 
             if (lastUserSequence is null)
             {

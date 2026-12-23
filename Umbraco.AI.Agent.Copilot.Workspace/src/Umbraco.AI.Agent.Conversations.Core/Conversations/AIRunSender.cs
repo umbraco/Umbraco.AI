@@ -38,7 +38,8 @@ internal static partial class AIRunSender
 
     /// <summary>
     /// Stamps one run's approval requests and memory calls (the ones inside approvals included), and every other
-    /// call and result with the same id as one of those calls, as ids can repeat. A stamp
+    /// call and result with the same id as one of those calls, as ids can repeat. Every other call is stamped
+    /// too when the sender is known. A stamp
     /// already there is kept, so a call rebuilt by another person's run stays the original sender's.
     /// </summary>
     /// <param name="runMessages">All the messages the run adds to the chat.</param>
@@ -59,6 +60,12 @@ internal static partial class AIRunSender
             if (CallOf(content) is { } call && memoryCallIds.Contains(call.CallId))
             {
                 Set(call, senderUserKey);
+            }
+
+            // Every call says whose run made it, so only they can send its result back.
+            if (content is FunctionCallContent made && senderUserKey != Guid.Empty)
+            {
+                Set(made, senderUserKey);
             }
         }
     }

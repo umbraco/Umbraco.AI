@@ -166,7 +166,7 @@ internal sealed class StarterLeftFixture : IDisposable
             ResentTurnFixtures.Repairer(Conversations),
             Access,
             TestRedactor.Create(),
-            TestAttachmentGuard.Unused());
+            TestAttachmentGuard.Unused(), TestRunLock.Free());
 
     public AIConversationShareService ShareService
         => ShareServiceFactory.Create(Shares, Service, Accessor, Mock.Of<IEventAggregator>(), Conversations, Access);

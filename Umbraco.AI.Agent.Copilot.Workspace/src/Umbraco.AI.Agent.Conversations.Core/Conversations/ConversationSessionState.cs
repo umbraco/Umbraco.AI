@@ -16,4 +16,10 @@ internal sealed class ConversationSessionState
     /// <summary>The backoffice user whose request this run is.</summary>
     [JsonPropertyName("senderUserKey")]
     public Guid? SenderUserKey { get; set; }
+
+    /// <summary>
+    /// The user message of an earlier turn this run continues, when others have posted since; null otherwise.
+    /// </summary>
+    [JsonPropertyName("turnToContinue")]
+    public string? TurnToContinue { get; set; }
 }

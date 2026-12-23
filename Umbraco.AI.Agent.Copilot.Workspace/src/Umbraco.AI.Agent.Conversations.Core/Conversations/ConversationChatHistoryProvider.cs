@@ -8,6 +8,7 @@ using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.Core.RuntimeContext;
+using Umbraco.AI.Core.Tools;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 
@@ -51,6 +52,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
     private readonly IUserService _userService;
     private readonly IAIFileUrlProvider? _fileUrlProvider;
+    private readonly AIToolCollection? _tools;
     private readonly ProviderSessionState<ConversationSessionState> _sessionState;
 
     internal ConversationChatHistoryProvider(
@@ -62,8 +64,10 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         IUserService userService,
         AIMemoryTextRedactor memoryTextRedactor,
-        IAIFileUrlProvider? fileUrlProvider = null)
+        IAIFileUrlProvider? fileUrlProvider = null,
+        AIToolCollection? tools = null)
     {
+        _tools = tools;
         _fileUrlProvider = fileUrlProvider;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _userService = userService;
@@ -94,6 +98,62 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         state.ConversationId = conversationId;
         // Always overwritten: a restored session still holds the previous run's sender.
         state.SenderUserKey = ActingUserKey;
+        state.TurnToContinue = null;
+        _sessionState.SaveState(session, state);
+    }
+
+    /// <summary>
+    /// Narrows <paramref name="request"/> to what a run accepts from the client (see
+    /// <see cref="AIRunRequestFilter"/>), before anything else reads it, and writes the real results of the
+    /// sender's frontend tool calls over the stored stand-ins. Returns whether the run has anything to reply to
+    /// (when it hasn't, nothing was written), and the user message of an earlier turn it replies to, for
+    /// <see cref="ContinueTurn"/>, or null.
+    /// </summary>
+    internal async Task<(bool HasSomethingToAnswer, string? TurnToContinue)> AcceptFromRequestAsync(
+        Guid conversationId,
+        Guid ownerUserKey,
+        bool senderIsOwner,
+        AGUIRunRequest request,
+        CancellationToken cancellationToken = default)
+    {
+        var rows = await _repository.GetMessagesAsync(conversationId, cancellationToken) ?? [];
+        var messages = request.Messages?.ToList() ?? [];
+
+        // With no sender known, no stored call is theirs to answer.
+        var accepted = AIRunRequestFilter.Accept(
+            rows,
+            AIStoredMessageMapper.DeserializeReadable(rows),
+            ownerUserKey,
+            ActingUserKey ?? Guid.Empty,
+            senderIsOwner,
+            // The memory tools run on the server too, but aren't in the collection.
+            name => AIRunSender.IsMemoryTool(name) || _tools?.GetById(name) is not null,
+            messages,
+            request.Resume?.ToList());
+
+        if (accepted.RowsToUpdate.Count > 0)
+        {
+            await _repository.RewriteMessagesAsync(conversationId, accepted.RowsToUpdate, [], cancellationToken);
+        }
+
+        if (accepted.Messages.Count != messages.Count)
+        {
+            _logger.LogInformation(
+                "Conversation {ConversationId}: {Count} message(s) in the run request were not taken from the client.",
+                conversationId,
+                messages.Count - accepted.Messages.Count);
+        }
+
+        request.Messages = accepted.Messages.ToList();
+        request.Resume = accepted.Resume?.ToList();
+        return (accepted.HasSomethingToAnswer, accepted.TurnToContinue);
+    }
+
+    /// <summary>Has this run's model get the turn started by <paramref name="userMessageId"/> last.</summary>
+    internal void ContinueTurn(AgentSession session, string userMessageId)
+    {
+        var state = _sessionState.GetOrInitializeState(session);
+        state.TurnToContinue = userMessageId;
         _sessionState.SaveState(session, state);
     }
 
@@ -187,7 +247,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
 
         foreach (var (row, message) in AIStoredMessageMapper.DeserializeReadable(rows))
         {
-            if (message.Role == ChatRole.User)
+            if (AIStoredMessageMapper.IsFromUser(message))
             {
                 lastUserSender = rows[row].SenderUserKey ?? ownerUserKey;
             }
@@ -213,6 +273,24 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         }
 
         return result;
+    }
+
+    /// <summary>
+    /// Whether any of <paramref name="callIds"/> isn't an open approval request the signed-in user can answer:
+    /// it isn't stored, it is another person's, or it has been answered.
+    /// </summary>
+    internal async Task<bool> IsAnyApprovalClosedToSenderAsync(
+        Guid conversationId,
+        IReadOnlyCollection<string> callIds,
+        CancellationToken cancellationToken = default)
+    {
+        if (callIds.Count == 0)
+        {
+            return false;
+        }
+
+        var open = await GetApprovalToolCallsAsync(conversationId, callIds, cancellationToken);
+        return callIds.Any(id => !open.ContainsKey(id));
     }
 
     /// <summary>
@@ -357,6 +435,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         }
 
         var merge = AIResentTurnMerger.MergeResentTurn(rows, readable, candidates);
+
         if (merge.RowsToUpdate.Count == 0 && merge.Candidates.SequenceEqual(candidates))
         {
             return candidates;
@@ -430,6 +509,10 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         // Repair first so the model never sees an old chat's repeated turn; the repairer hands back the rows it loaded.
         var history = await _repeatedTurnRepairer.RepairRepeatedTurnsAsync(conversationId, cancellationToken);
         var messages = await ReadableByAsync(conversationId, history, state.SenderUserKey, cancellationToken);
+        if (state.TurnToContinue is { } turn)
+        {
+            messages = MoveTurnToEnd(messages, turn);
+        }
 
         var rehydrated = new List<ChatMessage>(messages.Count);
         foreach (var chatMessage in messages)
@@ -438,6 +521,24 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         }
 
         return rehydrated;
+    }
+
+    // Only for the model: the stored order stays, as snapshot shares are cut off by it.
+    private static List<ChatMessage> MoveTurnToEnd(List<ChatMessage> messages, string userMessageId)
+    {
+        var start = messages.FindLastIndex(m => m.Role == ChatRole.User && m.MessageId == userMessageId);
+        if (start < 0)
+        {
+            return messages;
+        }
+
+        var end = messages.FindIndex(start + 1, m => m.Role == ChatRole.User && !string.IsNullOrEmpty(m.MessageId));
+        if (end < 0)
+        {
+            return messages;
+        }
+
+        return [.. messages[..start], .. messages[end..], .. messages[start..end]];
     }
 
     // The history the sender's model gets: memory text they may not see is blanked, as when they read the chat.

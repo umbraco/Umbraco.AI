@@ -7,6 +7,7 @@ using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Core.RuntimeContext;
+using Umbraco.AI.Core.Tools;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
@@ -49,7 +50,17 @@ public static class UmbracoBuilderExtensions
                 sp.GetRequiredService<IUserService>(),
                 sp.GetRequiredService<AIMemoryTextRedactor>(),
                 // Registered by the agent's web layer, so absent in a host without it.
-                sp.GetService<IAIFileUrlProvider>()));
+                sp.GetService<IAIFileUrlProvider>(),
+                sp.GetRequiredService<AIToolCollection>()));
+
+        // What a host's run endpoint asks before a reply: may this user send, and is another reply running.
+        builder.Services.AddScoped(sp =>
+            new AIConversationRunCoordinator(
+                sp.GetRequiredService<IAIConversationRepository>(),
+                sp.GetRequiredService<IAIConversationRunLock>(),
+                sp.GetRequiredService<IBackOfficeSecurityAccessor>(),
+                sp.GetRequiredService<IUserService>(),
+                sp.GetRequiredService<ILogger<AIConversationRunCoordinator>>()));
 
         // Answers who can do what with a chat or a project (owner, its shares, its project's shares).
         builder.Services.AddScoped<IAIConversationAccessService, AIConversationAccessService>();

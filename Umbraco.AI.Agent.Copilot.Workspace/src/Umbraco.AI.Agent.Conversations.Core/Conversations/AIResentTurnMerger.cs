@@ -212,7 +212,7 @@ internal static class AIResentTurnMerger
         return new MergeOutcome(outcomes, updates);
     }
 
-    private static ChatMessage WithResult(ChatMessage stored, FunctionResultContent replacement)
+    internal static ChatMessage WithResult(ChatMessage stored, FunctionResultContent replacement)
     {
         var contents = stored.Contents
             .Select(c => c is FunctionResultContent existing && existing.CallId == replacement.CallId ? replacement : c)
@@ -220,7 +220,7 @@ internal static class AIResentTurnMerger
         return AIStoredMessageMapper.WithContents(stored, contents);
     }
 
-    private static bool IsStandIn(FunctionResultContent result)
+    internal static bool IsStandIn(FunctionResultContent result)
         => result.Result switch
         {
             string text => text == StandInResultText,

@@ -32,6 +32,7 @@ internal sealed class SqlServerRunLockTests
     private string _database = null!;
     private string _connectionString = null!;
     private AIConversationRunLock _lock = null!;
+    private EFCoreAIConversationRepository _conversations = null!;
     private Guid _chat;
 
     [TearDown]
@@ -65,6 +66,21 @@ internal sealed class SqlServerRunLockTests
 
         new[] { a, b }.Count(r => r.LockId is not null).ShouldBe(1);
         (a.LockId is null ? a : b).HolderUserKey.ShouldBe(a.LockId is null ? second : first);
+    }
+
+    // The run's two other questions, to see that SQL Server takes them.
+    [Test]
+    public async Task ARunsAccessAndLastSenderReadsTranslate()
+    {
+        await ArrangeAsync(readCommittedSnapshot: true);
+        var sender = Guid.NewGuid();
+        await _conversations.AddMessagesAsync(
+            _chat, [new AIMessage { Id = Guid.NewGuid(), Role = "user", ContentJson = "{}", SenderUserKey = sender }]);
+
+        (await _conversations.GetLastUserMessageSenderAsync(_chat)).ShouldBe(sender);
+        (await _conversations.GetAccessFactsAsync(_chat, sender))
+            .ShouldNotBeNull().IsCollaborator.ShouldBeFalse();
+        (await _conversations.GetAccessFactsAsync(Guid.NewGuid(), sender)).ShouldBeNull();
     }
 
     private async Task<(TResult, TResult)> OverlapAsync<TResult>(Func<Task<TResult>> first, Func<Task<TResult>> second)
@@ -109,12 +125,12 @@ internal sealed class SqlServerRunLockTests
         }
 
         var scopes = new TransactionScopeProvider(CreateContext, connection => connection.BeginTransaction());
-        var conversations = new EFCoreAIConversationRepository(
+        _conversations = new EFCoreAIConversationRepository(
             scopes,
             new AIConversationEntityFactory(
                 Mock.Of<IAIEditableModelSerializer>(), new AIContextResourceTypeCollection(() => [])));
         _lock = new AIConversationRunLock(scopes, _clock);
-        _chat = (await conversations.CreateAsync(new AIConversation { UserKey = Guid.NewGuid() })).Id;
+        _chat = (await _conversations.CreateAsync(new AIConversation { UserKey = Guid.NewGuid() })).Id;
     }
 
     private int BlockedCount()

@@ -86,8 +86,8 @@ included, with `access`.
 ### Hub
 
 Path `/umbraco/ai/copilot-workspace-hub`, SignalR, backoffice bearer token, same section policy.
-These are hub messages, not AG-UI events; the only AG-UI content on the hub is the unchanged
-event inside `aguiEvent`. The hub's queue is a copy of what members' tabs hold, kept in memory.
+These are hub messages, not AG-UI events; the only AG-UI content on the hub is the event
+inside `aguiEvent`: a copy limited to the safe event types, with private parts removed. The hub's queue is a copy of what members' tabs hold, kept in memory.
 
 ```csharp
 // browser -> server

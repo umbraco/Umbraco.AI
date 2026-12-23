@@ -6,15 +6,20 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
-- **From T11, needs a person to decide before T12:** the hub has no `Origin` check, like the CMS hubs, and
-  relies on the token cookie's `SameSite=Strict`. A page on a sibling subdomain (or any site, if a site sets
-  `SameSite=None`) could open it as the signed-in user. Today that shows only typing names for a chat whose id
-  it knows; from T12 it is reply text.
-- **From T11, for T12:** take `CopilotWorkspaceHubConnections.GetWatchers(conversationId)` (user key to
-  connection ids), gate each user with `ICopilotWorkspaceHubAccess.GetChatMemberAsync` and `Unwatch` those it
-  returns null for. Watching alone proves nothing. Never use `CanFollowConversationAsync`: it includes Live
-  viewers, who get no hub events (R16). Send through `IHubContext<CopilotWorkspaceHub>`, and put typing on the
-  same bounded queue (today a stalled recipient delays the typer's next hub call).
+- **From T12, for T16 and T17:** a watcher gets no sender message, reasoning, state, step or messages
+  snapshot events, so refetch on `runStarted` and `runFinished`. Drop the streamed reply on any `RUN_ERROR`
+  (watchers get a generic error, never the guardrail code). `runFinished.failed` is true for a stopped or
+  disconnected run too. A run paused for approval ends as `success`, after one custom `approval_waiting`
+  event (`toolCallId`, `userKey`, `userName`) per approval; it is live only, so a chat opened later needs the
+  same from the saved messages (T33 and T16). After an approval resume a watcher sees the tool result as
+  private until it refetches. `runId` on the hub is the server's own.
+- **From T12, for T13:** send `queueChanged` and `yourTurn` through `CopilotWorkspaceHubBroadcaster`'s
+  per-connection queue, marked to keep where a drop would matter.
+- **From T12 (review, not scheduled):** a kept message is dropped with no log line when access still can't
+  be decided after the last try (`CopilotWorkspaceHubBroadcaster.cs`).
+- **From T12, for the PR:** the hub refuses an `Origin` that is neither the request's host nor
+  `Umbraco:CMS:Security:BackOfficeHost`; a proxy that rewrites the host needs forwarded headers or that
+  setting. Watchers see ordinary tools' arguments and results, as in the saved chat.
 - **From T11, for T12, T13 and T17:** a connection closes when its access token expires (300 s on the demo
   site), so `seq` gaps and reconnects are routine.
 - **From T11, for T13:** `Watch` returns a plain `Task`; make it return `WatchState`. Gate `Queue` again.
@@ -69,10 +74,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T25, for the PR:** existing single-user behaviour changes. A context holding any page or
   media the person can't read can no longer be attached by them (before, the run left that part
   out), and someone without the Content section can't attach a context that holds a page.
-- **From T6, for T12 (required before snapshots reach other members):** a snapshot part's
-  `filename`, type and MIME type are written by the client and not checked. Take the label from
-  `IAIFileStore` (or drop the client's) before relaying. A snapshot is only sent when files are
-  rewritten, so members can't learn sender names from it in general.
 - **From T8, for T15 and T18:** the current client lists a Viewer's chats but can't open them;
   they open through `shared-view`.
 - **From T8, for T22:** the invite email wasn't verified live: the demo site's mail pickup folder `umbraco/Data/TEMP/Emails` doesn't exist, so sends fail with `DirectoryNotFoundException`.
@@ -90,9 +91,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   Server), and doesn't fold non-English letters on SQLite.
 - **From T27, for the PR:** on SQLite, name order folds A to Z only, so "Ærø" sorts after "Z".
   `ProjectChatsListTests` also has opt-in SQL Server runs CI never does.
-- **From T29, for T12 (required):** live AG-UI events are not redacted. Before another person watches a
-  run, blank `remember` and `forget` call arguments and results in the relayed events with the watcher's
-  rights, not the sender's.
 - **From T29, for T12, T13 and T14:** a saved memory call or result shows by whose run it was, stamped as the run is
   stored (`AIRunSender`). Any new code that stores tool calls or results must stamp them too: once a second
   person has written in a chat, an unstamped memory call or failed result shows to nobody.
@@ -180,3 +178,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T32** `952c764fc` Workspace solution build 0 errors; unit 1023 passed, 3 skipped; integration 174 passed, 119 skipped without SQL Server (293 passed, none skipped, on a throwaway SQL Server 2022 container before the fix round; no persistence change); Umbraco.AI.Agent not touched; format and pre-review checks clean; review PASS in 2 rounds (round 1: a finished call stored as Aborted when another call in the batch was cut short); demo site smoke PASS through the Management API with real Anthropic turns on SQLite (stop mid-text, after a tool result, at tool start and with two calls; failed run; two users; resend and redo; approved tool with arguments). Not exercised live: failure after output had streamed, guardrails, frontend tools, the no-argument approval, a SQL Server site, UI
 - **T30** `8a1924b9d` Workspace solution build 0 errors; unit 1077 passed, 3 skipped; integration 319 passed, none skipped, with SQL Server on a throwaway container (only usings and comments changed after; then 187 passed, 132 skipped without it); fresh install, upgrade from the released schema and Down on both providers; format clean; one pre-review finding kept (opt-in SQL Server Assert.Ignore); review PASS in 2 rounds (round 1: import order); two-user Management API smoke on the SQLite demo site PASS (8 areas: separate pins, both archives, Viewer, removed and re-added, hand-over, project list, old PUT). Demo database: table added and pin copied by hand. Not exercised: UI, the version number and migration live, a SQL Server site, hand-over with leave
 - **T11** `db1dbb0aa` Workspace solution build 0 errors; unit 1142 passed, 3 skipped; integration 187 passed, 132 skipped (opt-in SQL Server; no persistence change); hosting tests use a small TestServer with a fake token; format and pre-review checks clean; review PASS in 1 round; demo site smoke PASS with a real SignalR client and two users on SQLite (anonymous 401; owner and Collaborator typing over two tabs; Live, Snapshot, stranger refused; removed, downgraded, disabled, section removed receive nothing; sign-out and 300 s token expiry close the socket; CMS server event hub still connects). Not exercised: SQL Server, multi-server, the connection cap live, a browser client
+- **T12** `e0c3b0a17` Workspace and Agent solutions build with 0 errors; Workspace unit 1231 passed, 3 skipped; integration 187 passed, 132 skipped (opt-in SQL Server; no repository change), 4 full runs green after one unnamed integration failure in the builder's first run; Agent unit 985, integration 109 passed; format and pre-review checks clean; security review PASS in 2 rounds; demo site smoke PASS with a real SignalR client, two users and real Anthropic turns on SQLite (order over two tabs both ways, about-you memory hidden, approval pause, stop, share revoked mid-reply with nothing after, Live and Snapshot refused, stalled watchers not slowing the sender, foreign Origin refused). Not exercised: SQL Server, multi-server, a browser client, guardrails

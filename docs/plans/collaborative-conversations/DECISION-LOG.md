@@ -239,3 +239,8 @@
 - **23-12-2026** Typing goes only to other users' connections watching the chat, at most once a second per user; one watched chat per connection and at most 30 connections per user, not in SPEC (feature-build, task 11, agent)
 - **23-12-2026** A hub connection closes when its access token expires and all of a user's connections close on sign-out; no Origin check, as in the CMS hubs, to be confirmed by a person before T12 (feature-build, task 11, agent)
 - **23-12-2026** A waiting approval stays open when somebody else posts (R27, T33), proven by a small test first; if that fails, it is cancelled and the chat says why (user). Replaces the T10 auto-deny for other people's messages
+- **23-12-2026** The hub refuses an Origin that is neither the request's host nor Umbraco:CMS:Security:BackOfficeHost, on negotiate and connect; no Origin still needs the token (orchestrator)
+- **23-12-2026** Watchers get only a listed set of AG-UI events; messages snapshots, reasoning, state, steps and unknown custom events are held back, and errors are generic (feature-build, task 12, agent)
+- **23-12-2026** Access is checked when each message is sent, kept for one second and cleared on membership changes, instead of once per run (feature-build, task 12, agent)
+- **23-12-2026** A watcher gets approval_waiting with the tool call id and the sender's key and name, with nothing that can answer it (orchestrator, R27)
+- **23-12-2026** A stopped or disconnected run reports failed: true; a run paused for approval reports failed: false (feature-build, task 12, agent)

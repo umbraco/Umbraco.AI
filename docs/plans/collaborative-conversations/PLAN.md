@@ -181,10 +181,10 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: unit tests for the connection map and access checks; hub registered in DI.
   depends-on: T2
 
-- [ ] **T12** - **wire: fan-out into `stream-agui`.** story: S3 (1, 3, 5, 6). The stream
+- [x] **T12** - **wire: fan-out into `stream-agui`.** story: S3 (1, 3, 5, 6). The stream
   controller wraps the AG-UI event stream: `runStarted`, each event as `aguiEvent` with `runId`
   and `seq`, and `runFinished`, sent to other members' watching connections through a bounded
-  queue that never blocks the sender. Members read once per run.
+  queue that never blocks the sender. Access checked when each message is sent.
   Acceptance: unit tests that events reach watchers in order, the sender's stream is unchanged,
   and a failing send doesn't stop the run.
   depends-on: T10, T11

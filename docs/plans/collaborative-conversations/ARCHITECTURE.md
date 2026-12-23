@@ -31,7 +31,7 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   agent limits all read the acting user from it), the sidebar Copilot shares the same chat
   library, AG-UI is request plus SSE, and chats nobody shares shouldn't depend on SignalR.
 - **Our own hub, `CopilotWorkspaceHub`**, not core's server-events hub: core's `ServerEvent`
-  has no payload. The hub's `aguiEvent` carries the AG-UI event JSON unchanged, so a watching
+  has no payload. The hub's `aguiEvent` carries a filtered copy of the AG-UI event JSON, so a watching
   tab feeds it through the same AG-UI event handling (`AgentClientCallbacks`) as the sender's
   tab. Typing, the queue, members and list changes are hub messages of their own, never AG-UI
   events, so the AG-UI stream stays to the spec.
@@ -131,7 +131,7 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
 - **The email reuses `AIConversationShareCreatedNotification`** and its handler, with wording
   for Collaborative. Projects get an equivalent `AIProjectShareCreatedNotification`.
 - **Every hub method re-checks access** (`Watch`, `Typing`, `Queue`), and the fan-out re-reads
-  the member list per run, so a revoked user's connection never gets later events. The hub
+  a member's access when each message is sent (kept for one second, cleared on membership changes), so a revoked user's connection gets no later events. The hub
   takes the backoffice bearer token the same way core's hubs do. Copied events reach watchers'
   browsers through the same sanitising markdown renderer the sender uses; a tool result in them
   discloses no more than the saved message already does.
@@ -243,7 +243,7 @@ Client/src/
 
 - **Events:** `AIConversationShareCreatedNotification` now fires for Collaborative too; new
   `AIProjectShareCreatedNotification`; `AIConversationSavedNotification` gains a handler.
-- **Cache:** none. Access is read per request; the member list per run. The hub's queue copy
+- **Cache:** none. Access is read per request; a member's verdict for one second. The hub's queue copy
   is in memory and rebuilt by the tabs.
 
 Not touched: Deploy and uSync (conversations are runtime data, not synced), the AI audit trail

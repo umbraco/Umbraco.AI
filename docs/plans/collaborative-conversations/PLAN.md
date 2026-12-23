@@ -189,7 +189,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   and a failing send doesn't stop the run.
   depends-on: T10, T11
 
-- [ ] **T33** - story: S4. Keep a waiting approval open when somebody else posts (SPEC R27). Test
+- [x] **T33** - story: S4. Keep a waiting approval open when somebody else posts (SPEC R27). Test
   first: a throwaway program with the real agent, function invoker and history provider, then real
   Anthropic, showing that a colleague's turn works while a request waits, that approving afterwards
   runs the action once with a history the model accepts, and what happens when the model asks for the

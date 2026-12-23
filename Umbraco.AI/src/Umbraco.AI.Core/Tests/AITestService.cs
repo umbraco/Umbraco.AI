@@ -235,6 +235,13 @@ internal sealed class AITestService : IAITestService
             throw new InvalidOperationException($"Version {targetVersion} not found for test '{testId}'.");
         }
 
+        // The alias may have been taken by another test since the target version was saved
+        var existingByAlias = await _repository.GetByAliasAsync(snapshot.Alias, cancellationToken);
+        if (existingByAlias is not null && existingByAlias.Id != testId)
+        {
+            throw new InvalidOperationException($"A test with alias '{snapshot.Alias}' already exists.");
+        }
+
         // Create a new version by saving the snapshot data
         // We need to preserve the ID and update the dates appropriately
         var rolledBackTest = new AITest

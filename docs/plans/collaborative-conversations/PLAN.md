@@ -207,7 +207,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: unit tests for order, turn hand-off, disconnect and rebuild after `Queue` again.
   depends-on: T12, T33
 
-- [ ] **T14** - story: S3, S6 (1, 2, 3), S7 (3). List changes: `conversationChanged`,
+- [x] **T14** - story: S3, S6 (1, 2, 3), S7 (3). List changes: `conversationChanged`,
   `projectChanged` (with `conversationAdded` on a shared project chat's first save, from
   `AIConversationSavedNotification`), and `accessRemoved` on revoke, leave, stop sharing and
   delete.

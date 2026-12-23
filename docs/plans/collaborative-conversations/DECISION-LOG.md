@@ -257,3 +257,7 @@
 - **23-12-2026** A send refused with 409 for the turn holder is not a miss, up to 8 times between runs, so a lock left by a crash or failed release doesn't lose the message (feature-build, task 13, agent)
 - **23-12-2026** A queued item leaves when its sender's run takes the lock with its id, even if that request is then refused (feature-build, task 13, agent)
 - **23-12-2026** Queue limits: 16,000 characters, 10 per person per chat, 50 per chat, 50 per person across chats; this hub accepts messages up to 128 KB; no rate limit on Queue (feature-build, task 13, agent)
+- **23-12-2026** Lowering a member from Collaborator to Viewer publishes members-changed and sends that person one members change, an exception to R16 that a person should confirm (feature-build, task 14, agent)
+- **23-12-2026** Project Viewers get no conversationAdded and no change events, as R16 says, although R13 says every project member (feature-build, task 14, agent)
+- **23-12-2026** A delete sends members both the deleted change and accessRemoved; Viewers get accessRemoved only (feature-build, task 14, agent)
+- **23-12-2026** Moving a chat into or out of a shared project sends no hub event in this task (feature-build, task 14, agent)

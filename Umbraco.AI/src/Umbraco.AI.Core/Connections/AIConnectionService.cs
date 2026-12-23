@@ -335,6 +335,13 @@ internal sealed class AIConnectionService : IAIConnectionService
             throw new InvalidOperationException($"Version {targetVersion} not found for connection '{connectionId}'.");
         }
 
+        // The alias may have been taken by another connection since the target version was saved
+        var existingByAlias = await _repository.GetByAliasAsync(snapshot.Alias, cancellationToken);
+        if (existingByAlias is not null && existingByAlias.Id != connectionId)
+        {
+            throw new InvalidOperationException($"A connection with alias '{snapshot.Alias}' already exists.");
+        }
+
         var userId = _backOfficeSecurityAccessor?.BackOfficeSecurity?.CurrentUser?.Key;
 
         // Publish rolling back notification (before rollback)

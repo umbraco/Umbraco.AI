@@ -177,6 +177,13 @@ internal sealed class AIGuardrailService : IAIGuardrailService
             throw new InvalidOperationException($"Version {targetVersion} not found for guardrail '{guardrailId}'.");
         }
 
+        // The alias may have been taken by another guardrail since the target version was saved
+        var existingByAlias = await _repository.GetByAliasAsync(snapshot.Alias, cancellationToken);
+        if (existingByAlias is not null && existingByAlias.Id != guardrailId)
+        {
+            throw new InvalidOperationException($"A guardrail with alias '{snapshot.Alias}' already exists.");
+        }
+
         var userId = _backOfficeSecurityAccessor?.BackOfficeSecurity?.CurrentUser?.Key;
 
         // Publish rolling back notification (before rollback)

@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Options;
+
 using Umbraco.AI.Core.Models;
 using Umbraco.AI.Core.Settings;
 using Umbraco.AI.Core.Versioning;
@@ -289,6 +290,13 @@ internal sealed class AIProfileService : IAIProfileService
         if (snapshot is null)
         {
             throw new InvalidOperationException($"Version {targetVersion} not found for profile '{profileId}'.");
+        }
+
+        // The alias may have been taken by another profile since the target version was saved
+        var existingByAlias = await _repository.GetByAliasAsync(snapshot.Alias, cancellationToken);
+        if (existingByAlias is not null && existingByAlias.Id != profileId)
+        {
+            throw new InvalidOperationException($"A profile with alias '{snapshot.Alias}' already exists.");
         }
 
         var userId = _backOfficeSecurityAccessor?.BackOfficeSecurity?.CurrentUser?.Key;

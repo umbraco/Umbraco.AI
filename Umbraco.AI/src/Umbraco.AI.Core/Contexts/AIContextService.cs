@@ -189,6 +189,13 @@ internal sealed class AIContextService : IAIContextService
             throw new InvalidOperationException($"Version {targetVersion} not found for context '{contextId}'.");
         }
 
+        // The alias may have been taken by another context since the target version was saved
+        var existingByAlias = await _repository.GetByAliasAsync(snapshot.Alias, cancellationToken);
+        if (existingByAlias is not null && existingByAlias.Id != contextId)
+        {
+            throw new InvalidOperationException($"A context with alias '{snapshot.Alias}' already exists.");
+        }
+
         var userId = _backOfficeSecurityAccessor?.BackOfficeSecurity?.CurrentUser?.Key;
 
         // Publish rolling back notification (before rollback)

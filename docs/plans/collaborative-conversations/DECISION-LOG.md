@@ -261,3 +261,4 @@
 - **23-12-2026** Project Viewers get no conversationAdded and no change events, as R16 says, although R13 says every project member (feature-build, task 14, agent)
 - **23-12-2026** A delete sends members both the deleted change and accessRemoved; Viewers get accessRemoved only (feature-build, task 14, agent)
 - **23-12-2026** Moving a chat into or out of a shared project sends no hub event in this task (feature-build, task 14, agent)
+- **23-12-2026** T34 added: chat moves, archive for everyone, project renames and project attachments also reach open tabs (feature-build, orchestrator, agent)

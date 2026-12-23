@@ -214,6 +214,16 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: unit tests for each notification handler.
   depends-on: T13, T9
 
+- [ ] **T34** - story: S3, S6, S7 (gaps T14 found). The changes that still tell nobody: moving a
+  chat into, out of or between shared projects (people who gain it get `conversationAdded`, people
+  who lose it get `accessRemoved` and their queued messages go), archive for everyone, a project
+  rename and a project's attachments. SPEC's hub section gets the new `change` values, and R13 and
+  R16 say what T14 built: Viewers get no `conversationAdded`, and someone lowered to Viewer gets one
+  `members` event.
+  Acceptance: unit tests per handler for who gets the event and who must not, including a direct
+  share that survives the move.
+  depends-on: T14
+
 ## Frontend
 
 - [ ] **T15** - story: all. Regenerate the Workspace OpenAPI client for the new endpoints and

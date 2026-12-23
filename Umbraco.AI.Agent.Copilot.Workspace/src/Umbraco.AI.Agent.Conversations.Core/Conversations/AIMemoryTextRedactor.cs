@@ -170,6 +170,32 @@ internal sealed class AIMemoryTextRedactor
         return redacted;
     }
 
+    /// <summary>Whether a tool result's JSON looks like a memory tool's.</summary>
+    internal static bool IsMemoryShaped(string resultJson) => LooksLikeMemoryResult(ToObjectNode(resultJson));
+
+    /// <summary>A result that shows nothing but that it is private.</summary>
+    internal static string HiddenResult() => RedactPrivate(null).ToJsonString();
+
+    /// <summary>
+    /// A memory tool result of another person's run that hasn't been stored yet, as
+    /// <paramref name="viewerUserKey"/> may see it, by the same rules as a stored one.
+    /// </summary>
+    internal async Task<string> RedactResultForOtherAsync(
+        string resultJson,
+        Guid viewerUserKey,
+        CancellationToken cancellationToken = default)
+    {
+        var node = ToObjectNode(resultJson);
+        var verdict = await DecideAsync(node, isOwnRun: false, viewerUserKey, [], cancellationToken);
+
+        return verdict switch
+        {
+            Verdict.Show => resultJson,
+            Verdict.HideHeld => RedactHeld(node).ToJsonString(),
+            _ => RedactPrivate(node).ToJsonString(),
+        };
+    }
+
     // Every tool call (plain or inside an approval) and tool result, each with whose run it was, or null.
     private static (List<(int Row, Guid? Sender, FunctionCallContent Call)> Calls,
         List<(int Row, Guid? Sender, FunctionResultContent Result)> Results) ReadContents(

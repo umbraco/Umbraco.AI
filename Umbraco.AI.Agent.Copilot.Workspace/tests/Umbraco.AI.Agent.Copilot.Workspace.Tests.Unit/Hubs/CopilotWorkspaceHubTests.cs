@@ -2,7 +2,6 @@ using System.Security.Claims;
 
 using Microsoft.AspNetCore.SignalR;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Logging.Abstractions;
 
 using Moq;
 
@@ -18,16 +17,31 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Hubs;
 
 public class CopilotWorkspaceHubTests
 {
-    private readonly HubFixture _fixture = new();
-    private readonly CopilotWorkspaceHubConnections _connections = new(NullLogger<CopilotWorkspaceHubConnections>.Instance);
-    private readonly ManualClock _clock = new();
+    private readonly RelayFixture _relay = new();
+    private readonly HubFixture _fixture;
+    private readonly CopilotWorkspaceHubConnections _connections;
+    private readonly ManualClock _clock;
     private readonly CopilotWorkspaceTypingThrottle _throttle;
-    private readonly List<(IReadOnlyList<string> Connections, CopilotWorkspaceTypingMessage Message)> _sent = [];
-    private readonly HashSet<string> _failingConnections = [];
     private readonly Guid _chat = Guid.NewGuid();
     private bool _aborted;
 
-    public CopilotWorkspaceHubTests() => _throttle = new CopilotWorkspaceTypingThrottle(_clock);
+    public CopilotWorkspaceHubTests()
+    {
+        _fixture = _relay.Hub;
+        _connections = _relay.Connections;
+        _clock = _relay.Clock;
+        _throttle = new CopilotWorkspaceTypingThrottle(_clock);
+    }
+
+    private IReadOnlyList<(string ConnectionId, CopilotWorkspaceTypingMessage Message)> Sent
+        => _relay.Sink.Sent.Select(s => (s.ConnectionId, (CopilotWorkspaceTypingMessage)s.Message)).ToList();
+
+    // Typing only queues, so wait for the queues before looking at what was sent.
+    private async Task TypeAsync(Guid userKey, Guid? chat = null, string connectionId = "caller")
+    {
+        await Hub(userKey, connectionId).Typing(chat ?? _chat);
+        await _relay.IdleAsync();
+    }
 
     private Guid Member(string name = "Priya Shah", Level level = Level.Collaborator)
     {
@@ -44,25 +58,6 @@ public class CopilotWorkspaceHubTests
             new ClaimsPrincipal(new ClaimsIdentity([new Claim("sub", userKey.ToString())], "test")));
         context.Setup(c => c.Abort()).Callback(() => _aborted = true);
 
-        var clients = new Mock<IHubCallerClients>();
-        clients.Setup(c => c.Clients(It.IsAny<IReadOnlyList<string>>()))
-            .Returns((IReadOnlyList<string> ids) =>
-            {
-                var proxy = new Mock<IClientProxy>();
-                proxy.Setup(p => p.SendCoreAsync("typing", It.IsAny<object?[]>(), It.IsAny<CancellationToken>()))
-                    .Returns((string _, object?[] args, CancellationToken _) =>
-                    {
-                        if (ids.Any(_failingConnections.Contains))
-                        {
-                            return Task.FromException(new IOException("send failed"));
-                        }
-
-                        _sent.Add((ids, (CopilotWorkspaceTypingMessage)args[0]!));
-                        return Task.CompletedTask;
-                    });
-                return proxy.Object;
-            });
-
         var access = new CopilotWorkspaceHubAccess(
             _fixture.Users.Object,
             new ServiceCollection()
@@ -70,10 +65,9 @@ public class CopilotWorkspaceHubTests
                 .BuildServiceProvider()
                 .GetRequiredService<IServiceScopeFactory>());
 
-        return new CopilotWorkspaceHub(_connections, access, _throttle, NullLogger<CopilotWorkspaceHub>.Instance)
+        return new CopilotWorkspaceHub(_connections, access, _throttle, _relay.Broadcaster)
         {
             Context = context.Object,
-            Clients = clients.Object,
         };
     }
 
@@ -213,9 +207,9 @@ public class CopilotWorkspaceHubTests
         Watching(other, "other");
         _connections.TryAdd("elsewhere", elsewhere, () => { });
 
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
 
-        _sent.SelectMany(s => s.Connections).ShouldBe(["other"]);
+        Sent.Select(s => s.ConnectionId).ShouldBe(["other"]);
     }
 
     [Fact]
@@ -224,9 +218,9 @@ public class CopilotWorkspaceHubTests
         var sender = Member("Sam Okafor");
         Watching(Member(), "other");
 
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
 
-        _sent.Single().Message.ShouldBe(new CopilotWorkspaceTypingMessage(_chat, sender, "Sam Okafor"));
+        Sent.Single().Message.ShouldBe(new CopilotWorkspaceTypingMessage(_chat, sender, "Sam Okafor"));
     }
 
     [Theory]
@@ -239,9 +233,9 @@ public class CopilotWorkspaceHubTests
         Watching(other, "other");
         _fixture.Grant(_chat, other, level);
 
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
 
-        _sent.ShouldBeEmpty();
+        Sent.ShouldBeEmpty();
     }
 
     [Fact]
@@ -252,7 +246,7 @@ public class CopilotWorkspaceHubTests
         Watching(other, "other");
         _fixture.RemoveUser(other);
 
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
 
         Watchers().ShouldBeEmpty();
     }
@@ -270,12 +264,12 @@ public class CopilotWorkspaceHubTests
     {
         var sender = Member();
         Watching(Member(), "other");
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
         _clock.Advance(TimeSpan.FromMilliseconds(900));
 
-        await Hub(sender, "second-tab").Typing(_chat);
+        await TypeAsync(sender, connectionId: "second-tab");
 
-        _sent.Count.ShouldBe(1);
+        Sent.Count.ShouldBe(1);
     }
 
     [Fact]
@@ -283,19 +277,19 @@ public class CopilotWorkspaceHubTests
     {
         var sender = Member();
         Watching(Member(), "other");
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
         _clock.Advance(TimeSpan.FromSeconds(1));
 
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
 
-        _sent.Count.ShouldBe(2);
+        Sent.Count.ShouldBe(2);
     }
 
     [Fact]
     public async Task AThrottledCallReturnsQuietlyWhateverTheId()
     {
         var sender = Member();
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
 
         (await RefusalAsync(() => Hub(sender).Typing(Guid.NewGuid()))).ShouldBeNull();
     }
@@ -304,10 +298,10 @@ public class CopilotWorkspaceHubTests
     public async Task AThrottledCallDoesNoLookup()
     {
         var sender = Member();
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
         _fixture.Users.Invocations.Clear();
 
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
 
         _fixture.Users.Invocations.ShouldBeEmpty();
     }
@@ -318,11 +312,11 @@ public class CopilotWorkspaceHubTests
         var first = Member();
         var second = Member();
         Watching(Member(), "other");
-        await Hub(first).Typing(_chat);
+        await TypeAsync(first);
 
-        await Hub(second).Typing(_chat);
+        await TypeAsync(second);
 
-        _sent.Count.ShouldBe(2);
+        Sent.Count.ShouldBe(2);
     }
 
     [Fact]
@@ -331,21 +325,25 @@ public class CopilotWorkspaceHubTests
         var sender = Member();
         Watching(Member(), "broken");
         Watching(Member(), "other");
-        _failingConnections.Add("broken");
+        _relay.Sink.Failing.Add("broken");
 
-        await Hub(sender).Typing(_chat);
+        await TypeAsync(sender);
 
-        _sent.SelectMany(s => s.Connections).ShouldBe(["other"]);
+        Sent.Select(s => s.ConnectionId).ShouldBe(["other"]);
     }
 
-    private sealed class ManualClock : TimeProvider
+    [Fact]
+    public async Task AStalledRecipientDoesNotHoldBackTheCallerOrTheOthers()
     {
-        private long _timestamp;
+        var sender = Member();
+        Watching(Member(), "stalled");
+        Watching(Member(), "other");
+        var release = new TaskCompletionSource();
+        _relay.Sink.Stalled["stalled"] = release;
 
-        public override long TimestampFrequency => TimeSpan.TicksPerSecond;
+        await Hub(sender).Typing(_chat).WaitAsync(TimeSpan.FromSeconds(10));
 
-        public override long GetTimestamp() => _timestamp;
-
-        public void Advance(TimeSpan by) => _timestamp += by.Ticks;
+        SpinWait.SpinUntil(() => _relay.Sink.To("other").Count == 1, TimeSpan.FromSeconds(10)).ShouldBeTrue();
+        release.SetResult();
     }
 }

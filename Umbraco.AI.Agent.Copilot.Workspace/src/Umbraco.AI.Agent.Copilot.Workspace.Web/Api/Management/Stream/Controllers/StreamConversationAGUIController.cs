@@ -11,6 +11,7 @@ using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Surfaces;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Agents;
+using Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Agents.Selection;
 using Umbraco.AI.Agent.Core.AGUI;
@@ -46,6 +47,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
     private readonly AIAgentScopeValidator _scopeValidator;
     private readonly AIAgentSurfaceCollection _surfaces;
     private readonly AIConversationRunCoordinator _runs;
+    private readonly CopilotWorkspaceRunRelay _relay;
 
     /// <summary>Initializes a new instance of the <see cref="StreamConversationAGUIController"/> class.</summary>
     [Obsolete("Use the constructor that accepts an IAIAgentSelectionService and IAGUIMessageConverter so that 'auto' conversations run through the pluggable selector chain. Will be removed in v20.")]
@@ -65,7 +67,8 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             historyProvider,
             StaticServiceProvider.Instance.GetRequiredService<AIAgentScopeValidator>(),
             StaticServiceProvider.Instance.GetRequiredService<AIAgentSurfaceCollection>(),
-            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>())
+            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>(),
+            StaticServiceProvider.Instance.GetRequiredService<CopilotWorkspaceRunRelay>())
     {
     }
 
@@ -89,7 +92,8 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             historyProvider,
             StaticServiceProvider.Instance.GetRequiredService<AIAgentScopeValidator>(),
             StaticServiceProvider.Instance.GetRequiredService<AIAgentSurfaceCollection>(),
-            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>())
+            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>(),
+            StaticServiceProvider.Instance.GetRequiredService<CopilotWorkspaceRunRelay>())
     {
     }
 
@@ -115,7 +119,8 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             historyProvider,
             scopeValidator,
             surfaces,
-            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>())
+            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>(),
+            StaticServiceProvider.Instance.GetRequiredService<CopilotWorkspaceRunRelay>())
     {
     }
 
@@ -137,9 +142,11 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         ConversationChatHistoryProvider historyProvider,
         AIAgentScopeValidator scopeValidator,
         AIAgentSurfaceCollection surfaces,
-        AIConversationRunCoordinator runs)
+        AIConversationRunCoordinator runs,
+        CopilotWorkspaceRunRelay relay)
     {
         _runs = runs;
+        _relay = relay;
         _projectService = projectService;
         _agentService = agentService;
         _selectionService = selectionService;
@@ -200,7 +207,9 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             // In case the result is never read: nothing then ends the stream that would release.
             HttpContext?.Response.OnCompleted(run.ReleaseAsync);
             streaming = true;
-            return new AGUIEventStreamResult(ConversationRunStream.HoldAsync(run, events!, cancellationToken));
+            // Outside the lock's wrapper, so other members hear the run has finished once it is saved and free.
+            return new AGUIEventStreamResult(_relay.RelayAsync(
+                id, run.UserKey, ConversationRunStream.HoldAsync(run, events!, cancellationToken)));
         }
         finally
         {

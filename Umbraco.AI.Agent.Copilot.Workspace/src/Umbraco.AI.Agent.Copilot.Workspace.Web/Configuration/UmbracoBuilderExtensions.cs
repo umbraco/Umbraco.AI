@@ -1,8 +1,10 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
+using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Core;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Authorization;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Authorization;
@@ -11,6 +13,7 @@ using Umbraco.AI.Agent.Copilot.Workspace.Web.NotificationHandlers;
 using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Services;
 using Umbraco.Cms.Web.Common.ApplicationBuilder;
 using Umbraco.Extensions;
 
@@ -72,6 +75,26 @@ public static class UmbracoBuilderExtensions
         builder.Services.AddSingleton<ICopilotWorkspaceHubAccess, CopilotWorkspaceHubAccess>();
         builder.Services.AddSingleton(sp => new CopilotWorkspaceTypingThrottle(
             sp.GetService<TimeProvider>() ?? TimeProvider.System));
+
+        // Live replies, to the other members watching a chat.
+        builder.Services.AddSingleton(sp => new CopilotWorkspaceHubMembers(
+            sp.GetRequiredService<ICopilotWorkspaceHubAccess>(),
+            sp.GetService<TimeProvider>() ?? TimeProvider.System));
+        builder.Services.AddSingleton<CopilotWorkspaceHubBroadcaster>();
+        builder.Services.AddSingleton(sp => new CopilotWorkspaceRunRelay(
+            sp.GetRequiredService<CopilotWorkspaceHubBroadcaster>(),
+            sp.GetRequiredService<AIMemoryTextRedactor>(),
+            sp.GetRequiredService<IUserService>(),
+            sp.GetRequiredService<ILogger<CopilotWorkspaceRunRelay>>()));
+        builder.AddNotificationHandler<AIConversationMembersChangedNotification, CopilotWorkspaceHubMembershipHandler>();
+        builder.AddNotificationHandler<AIProjectMembersChangedNotification, CopilotWorkspaceHubMembershipHandler>();
+        builder.AddNotificationHandler<AIConversationDeletedNotification, CopilotWorkspaceHubMembershipHandler>();
+        builder.AddNotificationHandler<AIProjectDeletedNotification, CopilotWorkspaceHubMembershipHandler>();
+
+        builder.Services.AddSingleton<IAuthorizationHandler, CopilotWorkspaceHubOriginHandler>();
+        builder.Services.AddAuthorizationBuilder()
+            .AddPolicy(CopilotWorkspaceHubOriginRequirement.PolicyName, policy =>
+                policy.Requirements.Add(new CopilotWorkspaceHubOriginRequirement()));
         builder.AddNotificationAsyncHandler<UserLogoutSuccessNotification, CopilotWorkspaceHubSignOutHandler>();
 
         builder.Services.AddSingleton<CopilotWorkspaceHubRoutes>();

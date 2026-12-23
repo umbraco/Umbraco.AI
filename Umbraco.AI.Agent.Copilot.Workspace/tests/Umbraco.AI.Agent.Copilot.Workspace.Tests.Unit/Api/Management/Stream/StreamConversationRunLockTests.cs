@@ -16,7 +16,9 @@ using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Surfaces;
 using Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
+using Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Hubs;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Api.Management.Stream.Controllers;
+using Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Agents.Selection;
 using Umbraco.AI.Agent.Core.AGUI;
@@ -372,6 +374,101 @@ public class StreamConversationRunLockTests
         (await harness.StreamAsync(resumes: "new")).ShouldBeOfType<AGUIEventStreamResult>();
     }
 
+    private static readonly (string, bool?)[] StartedAndSucceeded =
+        [("runStarted", null), ("aguiEvent", null), ("aguiEvent", null), ("runFinished", false)];
+
+    [Fact]
+    public async Task AWatcherIsToldOfTheRun_AndThatItFinishedOnceTheLockIsFree()
+    {
+        var harness = new Harness { User = Member };
+        harness.Watched();
+        bool? freeAtFinish = null;
+        harness.Relay.Sink.OnSend = method =>
+        {
+            if (method == "runFinished")
+            {
+                freeAtFinish = harness.Lock.Released == 1;
+            }
+        };
+
+        await ReadAsync(await harness.StreamAsync());
+
+        (await harness.ToldAsync()).ShouldBe(StartedAndSucceeded);
+        freeAtFinish.ShouldBe(true);
+    }
+
+    [Fact]
+    public async Task ARefusedRun_TellsWatchersNothing()
+    {
+        var harness = new Harness { User = Member, AgentRefused = true };
+        harness.Watched();
+
+        await harness.StreamAsync();
+
+        (await harness.ToldAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ARunRefusedBecauseOneIsRunning_TellsWatchersNothing()
+    {
+        var harness = new Harness { User = Member };
+        harness.Watched();
+        harness.Lock.HeldBy = Owner;
+
+        await harness.StreamAsync();
+
+        (await harness.ToldAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AFailedRun_IsFinishedOnce_AsFailed()
+    {
+        var harness = new Harness { User = Member, Events = _ => Failing() };
+        harness.Watched();
+
+        await Record.ExceptionAsync(async () => await ReadAsync(await harness.StreamAsync()));
+
+        (await harness.ToldAsync()).Where(t => t.Method == "runFinished").ShouldBe([("runFinished", true)]);
+    }
+
+    [Fact]
+    public async Task ARunTheSenderDisconnectsFrom_IsFinishedOnce_AsFailed()
+    {
+        using var request = new CancellationTokenSource();
+        var harness = new Harness { User = Member, Events = Endless };
+        harness.Watched();
+        var result = await harness.StreamAsync(request.Token);
+
+        await Record.ExceptionAsync(() => ReadAsync(result, _ => request.Cancel(), request.Token));
+
+        (await harness.ToldAsync()).Where(t => t.Method == "runFinished").ShouldBe([("runFinished", true)]);
+    }
+
+    [Fact]
+    public async Task ARunThatLosesItsLock_IsFinishedOnce_AsFailed()
+    {
+        var harness = new Harness { User = Member, Events = Endless };
+        harness.Lock.HeartbeatAnswer = false;
+        harness.Watched();
+
+        await ReadAsync(await harness.StreamAsync()).WaitAsync(TimeSpan.FromSeconds(10));
+
+        (await harness.ToldAsync()).Where(t => t.Method == "runFinished").ShouldBe([("runFinished", true)]);
+    }
+
+    [Fact]
+    public async Task AStreamThatIsNeverRead_TellsWatchersNothing()
+    {
+        var response = new CompletingResponseFeature();
+        var harness = new Harness { User = Member, Response = response };
+        harness.Watched();
+        await harness.StreamAsync();
+
+        await response.CompleteAsync();
+
+        (await harness.ToldAsync()).ShouldBeEmpty();
+    }
+
     private static int? StatusOf(IResult result) => (result as IStatusCodeHttpResult)?.StatusCode;
 
     private static ProblemDetails ProblemOf(IResult result)
@@ -684,6 +781,22 @@ public class StreamConversationRunLockTests
 
         public FakeRunLock Lock { get; } = new();
 
+        private readonly RelayFixture _relay = new();
+
+        public RelayFixture Relay => _relay;
+
+        /// <summary>Another member watching the chat.</summary>
+        public void Watched() => _relay.Watcher(_conversationId, "watcher");
+
+        /// <summary>What that member was told, with whether the lock was free at the time.</summary>
+        public async Task<List<(string Method, bool? Failed)>> ToldAsync()
+        {
+            await _relay.IdleAsync();
+            return _relay.Sink.Sent
+                .Select(s => (s.Method, (s.Message as CopilotWorkspaceRunFinishedMessage)?.Failed))
+                .ToList();
+        }
+
         public Mock<IAIConversationRepository> Repository { get; } = new();
 
         public void StoresApprovalRequest(string callId, Guid sender, bool answered = false)
@@ -856,7 +969,8 @@ public class StreamConversationRunLockTests
                 history,
                 new AIAgentScopeValidator(),
                 new AIAgentSurfaceCollection(() => [new CopilotWorkspaceAgentSurface()]),
-                runs);
+                runs,
+                _relay.Relay);
 
             if (Response is not null)
             {

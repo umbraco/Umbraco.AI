@@ -451,6 +451,15 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
         + "Increase Max tokens on the agent's profile and try again.";
 
     /// <summary>
+    /// How a provider error that goes on as reply text starts, so it can be told from what the model wrote.
+    /// </summary>
+    /// <remarks>
+    /// Do not change the wording: the Copilot Workspace matches on it to keep a provider's error from other
+    /// members of a shared chat.
+    /// </remarks>
+    internal const string ProviderErrorTextPrefix = "\n\n[Provider error";
+
+    /// <summary>
     /// State the core stream reports back to <see cref="StreamAgentAsync"/>, which an iterator cannot return.
     /// </summary>
     private sealed class StreamState
@@ -497,8 +506,8 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
     {
         var message = string.IsNullOrEmpty(errorContent.Message) ? "(no message)" : errorContent.Message;
         return string.IsNullOrEmpty(errorContent.ErrorCode)
-            ? $"\n\n[Provider error: {message}]\n\n"
-            : $"\n\n[Provider error {errorContent.ErrorCode}: {message}]\n\n";
+            ? $"{ProviderErrorTextPrefix}: {message}]\n\n"
+            : $"{ProviderErrorTextPrefix} {errorContent.ErrorCode}: {message}]\n\n";
     }
 
     /// <summary>

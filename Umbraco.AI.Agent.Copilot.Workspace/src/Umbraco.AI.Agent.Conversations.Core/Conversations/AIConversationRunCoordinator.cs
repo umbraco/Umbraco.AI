@@ -83,7 +83,7 @@ public sealed class AIConversationRunCoordinator
         if (result.LockId is { } lockId)
         {
             return new AIConversationRunStart(
-                new AIConversationRun(id, lockId, _repository, _runLock, HeartbeatInterval, _logger));
+                new AIConversationRun(id, lockId, _repository, _runLock, HeartbeatInterval, _logger) { UserKey = userKey });
         }
 
         if (result.HolderUserKey is not { } holder)

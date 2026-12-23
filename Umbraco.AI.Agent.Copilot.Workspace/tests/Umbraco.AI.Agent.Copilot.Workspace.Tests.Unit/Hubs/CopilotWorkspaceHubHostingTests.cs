@@ -8,6 +8,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -21,10 +22,14 @@ using OpenIddict.Validation.AspNetCore;
 
 using Shouldly;
 
+using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Configuration;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.Cms.Core;
+using Umbraco.Cms.Core.Configuration.Models;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security.Authorization;
 using Umbraco.Cms.Core.Services;
@@ -84,6 +89,15 @@ public sealed class CopilotWorkspaceHubHostingTests : IAsyncLifetime
         var runtime = new Mock<IRuntimeState>();
         runtime.Setup(r => r.Level).Returns(RuntimeLevel.Run);
 
+        services.Configure<SecuritySettings>(o => o.BackOfficeHost = new Uri(BackOfficeHost));
+        services.Configure<ForwardedHeadersOptions>(o =>
+        {
+            o.ForwardedHeaders = ForwardedHeaders.XForwardedHost | ForwardedHeaders.XForwardedProto;
+            o.KnownIPNetworks.Clear();
+            o.KnownProxies.Clear();
+        });
+        services.AddSingleton(Mock.Of<IAIMemoryService>());
+
         services.AddSingleton(helper.Object);
         services.AddSingleton(runtime.Object);
         services.AddSingleton(_fixture.Users.Object);
@@ -91,6 +105,7 @@ public sealed class CopilotWorkspaceHubHostingTests : IAsyncLifetime
         services.AddScoped(_ => _fixture.Access.Object);
 
         _app = builder.Build();
+        _app.UseForwardedHeaders();
         _app.UseRouting();
         _app.UseAuthentication();
         _app.UseAuthorization();
@@ -175,6 +190,59 @@ public sealed class CopilotWorkspaceHubHostingTests : IAsyncLifetime
 
         error.Message.ShouldContain("403");
     }
+
+    private const string BackOfficeHost = "http://localhost:5173";
+
+    private Task<HttpResponseMessage> NegotiateFromAsync(string origin, params (string Name, string Value)[] headers)
+    {
+        var request = new HttpRequestMessage(
+            HttpMethod.Post, $"{Path}/negotiate?negotiateVersion=1&access_token={Member()}");
+        request.Headers.Add("Origin", origin);
+        foreach (var (name, value) in headers)
+        {
+            request.Headers.Add(name, value);
+        }
+
+        return _app.GetTestClient().SendAsync(request, _timeout.Token);
+    }
+
+    private Task<WebSocket> OpenSocketFromAsync(string origin)
+    {
+        var client = _app.GetTestServer().CreateWebSocketClient();
+        client.ConfigureRequest = request => request.Headers.Origin = origin;
+        return client.ConnectAsync(new Uri($"ws://localhost{Path}?access_token={Member()}"), _timeout.Token);
+    }
+
+    [Theory]
+    [InlineData("http://localhost")]
+    [InlineData(BackOfficeHost)]
+    public async Task TheSitesOwnOriginAndTheBackOfficeHostMayConnect(string origin)
+    {
+        (await NegotiateFromAsync(origin)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var socket = await OpenSocketFromAsync(origin);
+        socket.State.ShouldBe(WebSocketState.Open);
+    }
+
+    [Theory]
+    [InlineData("https://evil.example")]
+    [InlineData("null")]
+    public async Task AnotherOriginIsRefusedOnNegotiateAndConnect(string origin)
+    {
+        (await NegotiateFromAsync(origin)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        var error = await Should.ThrowAsync<InvalidOperationException>(() => OpenSocketFromAsync(origin));
+        error.Message.ShouldContain("403");
+    }
+
+    [Fact]
+    public async Task BehindAProxy_TheForwardedHostIsTheSitesOwn()
+        => (await NegotiateFromAsync(
+                "https://public.example", ("X-Forwarded-Host", "public.example"), ("X-Forwarded-Proto", "https")))
+            .StatusCode.ShouldBe(HttpStatusCode.OK);
+
+    [Fact]
+    public void RemovingSomeoneIsPublishedToTheHub()
+        => _app.Services.GetServices<INotificationHandler<AIConversationMembersChangedNotification>>()
+            .ShouldContain(h => h is CopilotWorkspaceHubMembershipHandler);
 
     [Fact]
     public async Task ADisabledUserIsDisconnected()

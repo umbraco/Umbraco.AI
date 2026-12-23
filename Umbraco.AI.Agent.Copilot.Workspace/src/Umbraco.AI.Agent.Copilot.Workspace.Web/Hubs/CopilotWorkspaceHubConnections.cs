@@ -31,15 +31,42 @@ internal sealed class CopilotWorkspaceHubConnections
                 return false;
             }
 
-            return _connections.TryAdd(connectionId, new Connection(userKey, abort));
+            return _connections.TryAdd(connectionId, new Connection(userKey, abort, new CopilotWorkspaceHubOutbox(_logger)));
         }
     }
 
     public void Remove(string connectionId)
     {
+        Connection? removed;
         lock (_lock)
         {
-            _connections.Remove(connectionId);
+            _connections.Remove(connectionId, out removed);
+        }
+
+        removed?.Outbox.Close();
+    }
+
+    /// <summary>
+    /// Queues a send to a connection without waiting for it; see <see cref="CopilotWorkspaceHubOutbox.TryPost"/>.
+    /// Does nothing for a connection that isn't here.
+    /// </summary>
+    public void Post(string connectionId, Func<CancellationToken, Task> send, int bytes, bool keep = false)
+    {
+        Connection? connection;
+        lock (_lock)
+        {
+            _connections.TryGetValue(connectionId, out connection);
+        }
+
+        connection?.Outbox.TryPost(send, bytes, keep);
+    }
+
+    /// <summary>Completes when everything queued so far for the open connections has been sent or dropped.</summary>
+    internal Task WhenIdleAsync()
+    {
+        lock (_lock)
+        {
+            return Task.WhenAll(_connections.Values.Select(c => c.Outbox.Idle).ToList());
         }
     }
 
@@ -91,23 +118,25 @@ internal sealed class CopilotWorkspaceHubConnections
     /// </summary>
     public void AbortUser(Guid userKey)
     {
-        List<Action> aborts = [];
+        List<Connection> removed = [];
 
         lock (_lock)
         {
             foreach (var (connectionId, connection) in _connections.Where(c => c.Value.UserKey == userKey).ToList())
             {
                 _connections.Remove(connectionId);
-                aborts.Add(connection.Abort);
+                removed.Add(connection);
             }
         }
 
         // Outside the lock: aborting can run the disconnect, which removes from this map.
-        foreach (var abort in aborts)
+        foreach (var connection in removed)
         {
+            connection.Outbox.Close();
+
             try
             {
-                abort();
+                connection.Abort();
             }
             catch (Exception ex)
             {
@@ -116,11 +145,13 @@ internal sealed class CopilotWorkspaceHubConnections
         }
     }
 
-    private sealed class Connection(Guid userKey, Action abort)
+    private sealed class Connection(Guid userKey, Action abort, CopilotWorkspaceHubOutbox outbox)
     {
         public Guid UserKey { get; } = userKey;
 
         public Action Abort { get; } = abort;
+
+        public CopilotWorkspaceHubOutbox Outbox { get; } = outbox;
 
         public Guid? Watching { get; set; }
     }

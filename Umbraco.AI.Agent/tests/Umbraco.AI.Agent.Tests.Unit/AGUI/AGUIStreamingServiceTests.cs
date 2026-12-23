@@ -205,6 +205,22 @@ public class AGUIStreamingServiceTests
         events.Last().ShouldBeOfType<RunFinishedEvent>();
     }
 
+    // The Copilot Workspace matches this wording to keep a provider's error from other members of a chat.
+    [Theory]
+    [InlineData(null)]
+    [InlineData("content_filter")]
+    public async Task StreamAgentAsync_WithErrorContent_StartsItsTextWithTheWordingOthersMatchOn(string? code)
+    {
+        var updates = new[]
+        {
+            new ChatResponseUpdate(ChatRole.Assistant, new List<AIContent> { new ErrorContent("boom") { ErrorCode = code } }),
+        };
+
+        var events = await CollectEvents(CreateMockAgent(updates.ToAsyncEnumerable()), CreateRequest());
+
+        events.OfType<TextMessageChunkEvent>().Single().Delta!.ShouldStartWith("\n\n[Provider error", Case.Sensitive);
+    }
+
     [Fact]
     public async Task StreamAgentAsync_EmptyText_DoesNotEmitTextChunk()
     {

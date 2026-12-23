@@ -18,6 +18,7 @@ using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Surfaces;
+using Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Hubs;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Api.Management.Stream.Controllers;
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Agents.Selection;
@@ -548,7 +549,8 @@ public class StreamConversationAutoSelectionTests
                 historyProvider,
                 new AIAgentScopeValidator(),
                 new AIAgentSurfaceCollection(() => [new CopilotWorkspaceAgentSurface()]),
-                runs);
+                runs,
+                new RelayFixture().Relay);
         }
 
         public Mock<IAIAgentService> AgentService { get; } = new();

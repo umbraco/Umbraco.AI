@@ -45,6 +45,9 @@ internal sealed class AIConversationRun
         _logger = logger;
     }
 
+    /// <summary>Who the run belongs to.</summary>
+    internal Guid UserKey { get; init; }
+
     /// <summary>What the run has produced, for saving it if it is cut short.</summary>
     internal AIRunRecorder Recorder { get; } = new();
 

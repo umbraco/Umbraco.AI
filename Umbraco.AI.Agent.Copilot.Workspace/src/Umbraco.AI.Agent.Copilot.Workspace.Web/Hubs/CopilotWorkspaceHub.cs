@@ -1,6 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.SignalR;
-using Microsoft.Extensions.Logging;
 
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Authorization;
 using Umbraco.Cms.Core.Models.Membership;
@@ -19,6 +18,7 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 /// </remarks>
 [Authorize(Policy = AuthorizationPolicies.BackOfficeAccess)]
 [Authorize(Policy = CopilotWorkspaceAuthorizationPolicies.SectionAccessCopilotWorkspace)]
+[Authorize(Policy = CopilotWorkspaceHubOriginRequirement.PolicyName)]
 internal sealed class CopilotWorkspaceHub : Hub
 {
     /// <summary>The one refusal, the same for a chat that doesn't exist and one the caller can't use.</summary>
@@ -27,21 +27,23 @@ internal sealed class CopilotWorkspaceHub : Hub
     /// <summary>The client method that says another member is typing.</summary>
     internal const string TypingEvent = "typing";
 
+    private const int TypingBytes = 256;
+
     private readonly CopilotWorkspaceHubConnections _connections;
     private readonly ICopilotWorkspaceHubAccess _access;
     private readonly CopilotWorkspaceTypingThrottle _typingThrottle;
-    private readonly ILogger<CopilotWorkspaceHub> _logger;
+    private readonly CopilotWorkspaceHubBroadcaster _broadcaster;
 
     public CopilotWorkspaceHub(
         CopilotWorkspaceHubConnections connections,
         ICopilotWorkspaceHubAccess access,
         CopilotWorkspaceTypingThrottle typingThrottle,
-        ILogger<CopilotWorkspaceHub> logger)
+        CopilotWorkspaceHubBroadcaster broadcaster)
     {
         _connections = connections;
         _access = access;
         _typingThrottle = typingThrottle;
-        _logger = logger;
+        _broadcaster = broadcaster;
     }
 
     private Guid? CallerKey => Context.User?.Identity?.GetUserKey();
@@ -109,41 +111,12 @@ internal sealed class CopilotWorkspaceHub : Hub
 
         var message = new CopilotWorkspaceTypingMessage(conversationId, userKey, sender.Name ?? string.Empty);
 
-        foreach (var (recipientKey, connectionIds) in _connections.GetWatchers(conversationId))
-        {
-            if (recipientKey != userKey)
-            {
-                await SendTypingAsync(recipientKey, connectionIds, message);
-            }
-        }
-    }
-
-    private async Task SendTypingAsync(
-        Guid recipientKey,
-        IReadOnlyList<string> connectionIds,
-        CopilotWorkspaceTypingMessage message)
-    {
-        try
-        {
-            // Checked at send time: they may have lost access since they started watching.
-            if (await _access.GetChatMemberAsync(message.ConversationId, recipientKey, CancellationToken.None) is null)
-            {
-                foreach (var connectionId in connectionIds)
-                {
-                    _connections.Unwatch(connectionId, message.ConversationId);
-                }
-
-                return;
-            }
-
-            await Clients.Clients(connectionIds).SendAsync(TypingEvent, message);
-        }
-        catch (Exception ex)
-        {
-            _logger.LogWarning(
-                ex,
-                "Couldn't send a typing signal for conversation {ConversationId}",
-                message.ConversationId);
-        }
+        // Queued, so a stalled recipient holds back neither the others nor the typer's next call.
+        _broadcaster.Send(
+            _broadcaster.GetRecipients(conversationId, userKey),
+            conversationId,
+            TypingEvent,
+            (_, _) => Task.FromResult<object>(message),
+            TypingBytes);
     }
 }

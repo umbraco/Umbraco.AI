@@ -97,10 +97,17 @@ public static class UmbracoBuilderExtensions
             sp.GetRequiredService<IUserService>(),
             sp.GetRequiredService<ILogger<CopilotWorkspaceRunRelay>>(),
             sp.GetRequiredService<CopilotWorkspaceQueues>()));
-        builder.AddNotificationHandler<AIConversationMembersChangedNotification, CopilotWorkspaceHubMembershipHandler>();
-        builder.AddNotificationHandler<AIProjectMembersChangedNotification, CopilotWorkspaceHubMembershipHandler>();
-        builder.AddNotificationHandler<AIConversationDeletedNotification, CopilotWorkspaceHubMembershipHandler>();
-        builder.AddNotificationHandler<AIProjectDeletedNotification, CopilotWorkspaceHubMembershipHandler>();
+
+        // Tells members' tabs when their lists are out of date.
+        builder.AddNotificationHandler<AIConversationSavedNotification, CopilotWorkspaceHubListHandler>();
+        builder.AddNotificationHandler<AIConversationShareCreatedNotification, CopilotWorkspaceHubListHandler>();
+        builder.AddNotificationHandler<AIConversationMembersChangedNotification, CopilotWorkspaceHubListHandler>();
+        builder.AddNotificationHandler<AIConversationDeletedNotification, CopilotWorkspaceHubListHandler>();
+        builder.AddNotificationHandler<AIProjectShareCreatedNotification, CopilotWorkspaceHubListHandler>();
+        builder.AddNotificationHandler<AIProjectMembersChangedNotification, CopilotWorkspaceHubListHandler>();
+        builder.AddNotificationHandler<AIProjectDeletedNotification, CopilotWorkspaceHubListHandler>();
+        builder.AddNotificationAsyncHandler<AIConversationDeletingNotification, CopilotWorkspaceHubDeleteAudienceHandler>();
+        builder.AddNotificationAsyncHandler<AIProjectDeletingNotification, CopilotWorkspaceHubDeleteAudienceHandler>();
 
         builder.Services.AddSingleton<IAuthorizationHandler, CopilotWorkspaceHubOriginHandler>();
         builder.Services.AddAuthorizationBuilder()

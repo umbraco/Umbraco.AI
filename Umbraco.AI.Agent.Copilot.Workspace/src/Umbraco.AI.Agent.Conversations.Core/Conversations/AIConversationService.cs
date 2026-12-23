@@ -4,6 +4,7 @@ using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 
 namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
@@ -24,6 +25,7 @@ internal sealed class AIConversationService : IAIConversationService
     private readonly AIMemoryTextRedactor _memoryTextRedactor;
     private readonly AIAttachmentAccessGuard _attachmentGuard;
     private readonly IAIConversationRunLock _runLock;
+    private readonly ICoreScopeProvider _scopeProvider;
 
     public AIConversationService(
         IAIConversationRepository repository,
@@ -34,8 +36,10 @@ internal sealed class AIConversationService : IAIConversationService
         IAIConversationAccessService accessService,
         AIMemoryTextRedactor memoryTextRedactor,
         AIAttachmentAccessGuard attachmentGuard,
-        IAIConversationRunLock runLock)
+        IAIConversationRunLock runLock,
+        ICoreScopeProvider scopeProvider)
     {
+        _scopeProvider = scopeProvider;
         _runLock = runLock;
         _repository = repository;
         _fileStore = fileStore;
@@ -136,8 +140,7 @@ internal sealed class AIConversationService : IAIConversationService
         var created = await _repository.CreateAsync(conversation, cancellationToken);
         created.WithAccessFor(created.UserKey, AIConversationAccessLevel.Owner);
 
-        var savedNotification = new AIConversationSavedNotification(created, messages).WithStateFrom(savingNotification);
-        await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+        await PublishSavedAsync(created, AIConversationSaveChange.Created, messages, savingNotification);
 
         return created;
     }
@@ -177,8 +180,15 @@ internal sealed class AIConversationService : IAIConversationService
                 AttachmentsOf(stored), AttachmentsOf(conversation), userKey, userKey, vettedAttachments)),
             cancellationToken);
 
-        var savedNotification = new AIConversationSavedNotification(conversation, messages).WithStateFrom(savingNotification);
-        await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+        var change = string.Equals(conversation.Title, existing.Title, StringComparison.Ordinal)
+            ? AIConversationSaveChange.None
+            : AIConversationSaveChange.Title;
+        if (!AIAttachmentReconciler.AreSame(AttachmentsOf(existing), AttachmentsOf(conversation)))
+        {
+            change |= AIConversationSaveChange.Attachments;
+        }
+
+        await PublishSavedAsync(conversation, change, messages, savingNotification);
     }
 
     public async Task<AIConversation> UpdateConversationAttachmentsAsync(
@@ -219,15 +229,21 @@ internal sealed class AIConversationService : IAIConversationService
                 },
                 cancellationToken)
             ?? throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
+        // The write is committed: a client that has gone must not stop it being announced.
         updated.WithAccessFor(userKey, access);
-        await WithUserStateAsync(updated, userKey, cancellationToken);
+        await WithUserStateAsync(updated, userKey, CancellationToken.None);
         if (access != AIConversationAccessLevel.Owner)
         {
-            await HideProjectIfNoAccessAsync(updated, userKey, cancellationToken);
+            await HideProjectIfNoAccessAsync(updated, userKey, CancellationToken.None);
         }
 
-        var savedNotification = new AIConversationSavedNotification(updated, messages).WithStateFrom(savingNotification);
-        await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+        await PublishSavedAsync(
+            updated,
+            AIAttachmentReconciler.AreSame(before, AttachmentsOf(updated))
+                ? AIConversationSaveChange.None
+                : AIConversationSaveChange.Attachments,
+            messages,
+            savingNotification);
 
         return updated;
     }
@@ -251,11 +267,18 @@ internal sealed class AIConversationService : IAIConversationService
             throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
         }
 
-        // Files are scoped under the conversation id (threadId := conversationId); purge them too.
-        await _fileStore.CleanupThreadAsync(id.ToString(), cancellationToken);
-
-        var deletedNotification = new AIConversationDeletedNotification(id, messages).WithStateFrom(deletingNotification);
-        await _eventAggregator.PublishAsync(deletedNotification, cancellationToken);
+        // Files are scoped under the conversation id (threadId := conversationId); purge them too. The delete is
+        // committed, so neither a client that has gone nor a failed purge stops the announcement.
+        try
+        {
+            await _fileStore.CleanupThreadAsync(id.ToString(), CancellationToken.None);
+        }
+        finally
+        {
+            var deletedNotification =
+                new AIConversationDeletedNotification(id, messages).WithStateFrom(deletingNotification);
+            await _eventAggregator.PublishAfterCommitAsync(_scopeProvider, deletedNotification);
+        }
     }
 
     private static string DescribeMessages(EventMessages messages)
@@ -337,8 +360,7 @@ internal sealed class AIConversationService : IAIConversationService
 
             var deleted = await _repository.DeleteMessagesAfterLastUserMessageAsync(conversationId, userKey, cancellationToken);
 
-            var savedNotification = new AIConversationSavedNotification(conversation, messages).WithStateFrom(savingNotification);
-            await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+            await PublishSavedAsync(conversation, AIConversationSaveChange.None, messages, savingNotification);
 
             return deleted;
         }
@@ -394,9 +416,19 @@ internal sealed class AIConversationService : IAIConversationService
 
         await WriteArchiveForEveryoneAsync(id, userKey, isArchived, cancellationToken);
 
-        var savedNotification = new AIConversationSavedNotification(conversation, messages).WithStateFrom(savingNotification);
-        await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+        await PublishSavedAsync(conversation, AIConversationSaveChange.None, messages, savingNotification);
     }
+
+    // The write is committed by now, so this takes no cancellation token.
+    private Task PublishSavedAsync(
+        AIConversation conversation,
+        AIConversationSaveChange change,
+        EventMessages messages,
+        AIConversationSavingNotification savingNotification)
+        => _eventAggregator.PublishAfterCommitAsync(
+            _scopeProvider,
+            new AIConversationSavedNotification(conversation, messages) { Change = change }
+                .WithStateFrom(savingNotification));
 
     // False when the acting user lost the owner's controls since the check above.
     private async Task WriteArchiveForEveryoneAsync(Guid id, Guid userKey, bool isArchived, CancellationToken cancellationToken)

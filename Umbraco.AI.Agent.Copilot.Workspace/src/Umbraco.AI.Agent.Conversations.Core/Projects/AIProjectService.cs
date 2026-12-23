@@ -1,7 +1,9 @@
 using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Attachments;
+using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Notifications;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 
 namespace Umbraco.AI.Agent.Conversations.Core.Projects;
@@ -16,14 +18,17 @@ internal sealed class AIProjectService : IAIProjectService
     private readonly IEventAggregator _eventAggregator;
     private readonly IAIConversationAccessService _accessService;
     private readonly AIAttachmentAccessGuard _attachmentGuard;
+    private readonly ICoreScopeProvider _scopeProvider;
 
     public AIProjectService(
         IAIProjectRepository repository,
         IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
         IEventAggregator eventAggregator,
         IAIConversationAccessService accessService,
-        AIAttachmentAccessGuard attachmentGuard)
+        AIAttachmentAccessGuard attachmentGuard,
+        ICoreScopeProvider scopeProvider)
     {
+        _scopeProvider = scopeProvider;
         _repository = repository;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _eventAggregator = eventAggregator;
@@ -131,7 +136,7 @@ internal sealed class AIProjectService : IAIProjectService
         WithAccess(saved, AIConversationAccessLevel.Owner);
 
         var savedNotification = new AIProjectSavedNotification(saved, messages).WithStateFrom(savingNotification);
-        await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+        await _eventAggregator.PublishAfterCommitAsync(_scopeProvider, savedNotification);
 
         return saved;
     }
@@ -180,7 +185,7 @@ internal sealed class AIProjectService : IAIProjectService
             updated.UserKey == userKey ? AIConversationAccessLevel.Owner : AIConversationAccessLevel.Collaborator);
 
         var savedNotification = new AIProjectSavedNotification(updated, messages).WithStateFrom(savingNotification);
-        await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+        await _eventAggregator.PublishAfterCommitAsync(_scopeProvider, savedNotification);
 
         return updated;
     }
@@ -218,7 +223,7 @@ internal sealed class AIProjectService : IAIProjectService
         }
 
         var deletedNotification = new AIProjectDeletedNotification(id, messages).WithStateFrom(deletingNotification);
-        await _eventAggregator.PublishAsync(deletedNotification, cancellationToken);
+        await _eventAggregator.PublishAfterCommitAsync(_scopeProvider, deletedNotification);
     }
 
     private static AIProject WithAccess(AIProject project, AIConversationAccessLevel access)

@@ -1,3 +1,5 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
+using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.Cms.Core.Models.Membership;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
@@ -19,4 +21,32 @@ internal interface ICopilotWorkspaceHubAccess
     /// Otherwise <c>null</c>, also for a chat that doesn't exist. Viewers, Live ones included, get none.
     /// </summary>
     Task<IUser?> GetChatMemberAsync(Guid conversationId, Guid userKey, CancellationToken cancellationToken);
+
+    /// <summary>A hub user's access to a chat; <see cref="AIConversationAccessLevel.None"/> for anyone else.</summary>
+    Task<AIConversationAccessLevel> GetChatAccessAsync(
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken);
+
+    /// <summary>A hub user's access to a project; <see cref="AIConversationAccessLevel.None"/> for anyone else.</summary>
+    Task<AIConversationAccessLevel> GetProjectAccessAsync(
+        Guid projectId,
+        Guid userKey,
+        CancellationToken cancellationToken);
+
+    /// <summary>
+    /// A chat in a project as the user's own list would give it, or <c>null</c> when their list doesn't have
+    /// it. It doesn't say whether they may be told: ask their access first.
+    /// </summary>
+    Task<ConversationResponseModel?> GetListedChatAsync(
+        Guid conversationId,
+        Guid projectId,
+        Guid userKey,
+        CancellationToken cancellationToken);
+
+    /// <summary>Who the chat could be open to. Ask about each before telling them anything.</summary>
+    Task<IReadOnlyCollection<Guid>> GetChatAudienceAsync(Guid conversationId, CancellationToken cancellationToken);
+
+    /// <summary>Who the project could be open to. Ask about each before telling them anything.</summary>
+    Task<IReadOnlyCollection<Guid>> GetProjectAudienceAsync(Guid projectId, CancellationToken cancellationToken);
 }

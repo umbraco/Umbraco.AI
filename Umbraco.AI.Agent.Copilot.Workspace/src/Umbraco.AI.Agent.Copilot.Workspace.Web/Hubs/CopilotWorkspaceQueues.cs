@@ -50,6 +50,7 @@ internal sealed class CopilotWorkspaceQueues
     private readonly IUserService _userService;
     private readonly TimeProvider _timeProvider;
     private readonly ILogger<CopilotWorkspaceQueues> _logger;
+    private Task _rechecking = Task.CompletedTask;
 
     public CopilotWorkspaceQueues(
         CopilotWorkspaceHubConnections connections,
@@ -156,6 +157,33 @@ internal sealed class CopilotWorkspaceQueues
             Discard(chat, item);
             NotifyChanged(conversationId);
             Advance(conversationId, chat);
+        }
+    }
+
+    /// <summary>
+    /// Drops the messages of senders who may no longer send, without waiting for the check. Call it when access
+    /// changes, so nobody goes on seeing them until the queue next changes.
+    /// </summary>
+    /// <param name="conversationId">The one chat to check, or <c>null</c> for every chat with a queue.</param>
+    public void Recheck(Guid? conversationId = null)
+    {
+        lock (_lock)
+        {
+            var held = _chats
+                .Where(c => conversationId is null || c.Key == conversationId)
+                .SelectMany(c => c.Value.Items.Select(i => (ConversationId: c.Key, i.UserKey)))
+                .Distinct()
+                .ToList();
+            if (held.Count == 0)
+            {
+                return;
+            }
+
+            var previous = _rechecking;
+            using (SuppressFlow())
+            {
+                _rechecking = Task.Run(() => RecheckAsync(previous, held));
+            }
         }
     }
 
@@ -289,12 +317,44 @@ internal sealed class CopilotWorkspaceQueues
             new CopilotWorkspaceActiveRun(run.RunId, run.UserKey, sender?.Name ?? string.Empty), queue);
     }
 
-    /// <summary>Completes when no turn is being worked out.</summary>
-    internal Task WhenIdleAsync()
+    /// <summary>Completes when no access is being checked and no turn is being worked out.</summary>
+    internal async Task WhenIdleAsync()
     {
+        Task rechecking;
         lock (_lock)
         {
-            return Task.WhenAll(_chats.Values.Select(c => c.Advancing).ToList());
+            rechecking = _rechecking;
+        }
+
+        await rechecking;
+
+        Task advancing;
+        lock (_lock)
+        {
+            advancing = Task.WhenAll(_chats.Values.Select(c => c.Advancing).ToList());
+        }
+
+        await advancing;
+    }
+
+    // One recheck at a time, so WhenIdleAsync covers them all.
+    private async Task RecheckAsync(Task previous, IReadOnlyList<(Guid ConversationId, Guid UserKey)> held)
+    {
+        await previous;
+        foreach (var (conversationId, userKey) in held)
+        {
+            try
+            {
+                if (await _access.GetChatMemberAsync(conversationId, userKey, CancellationToken.None) is null)
+                {
+                    Drop(conversationId, userKey);
+                }
+            }
+            catch (Exception ex)
+            {
+                // The next read of the queue checks again.
+                _logger.LogWarning(ex, "Couldn't check a queue in conversation {ConversationId}", conversationId);
+            }
         }
     }
 
@@ -324,7 +384,7 @@ internal sealed class CopilotWorkspaceQueues
                 sender = next.UserKey;
             }
 
-            // A role change publishes nothing, so only a fresh no drops anything.
+            // A disabled user publishes nothing, so only a fresh no drops anything.
             var allowed = await isMember(sender) == true
                           || await _access.GetChatMemberAsync(conversationId, sender, cancellationToken) is not null;
             answers[sender] = allowed;

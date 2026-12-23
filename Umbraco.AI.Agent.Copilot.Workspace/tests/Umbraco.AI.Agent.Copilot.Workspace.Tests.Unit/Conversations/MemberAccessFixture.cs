@@ -12,6 +12,7 @@ using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.Cms.Core;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
@@ -132,7 +133,7 @@ internal sealed class MemberAccessFixture
                 ResentTurnFixtures.Repairer(Conversations.Object),
                 Access,
                 TestRedactor.Create(memories.Object),
-                TestAttachmentGuard.Unused(), TestRunLock.Free());
+                TestAttachmentGuard.Unused(), TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
         }
     }
 

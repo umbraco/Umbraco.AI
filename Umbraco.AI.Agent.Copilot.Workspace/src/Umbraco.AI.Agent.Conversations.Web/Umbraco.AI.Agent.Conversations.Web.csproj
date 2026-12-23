@@ -30,5 +30,7 @@
 
     <ItemGroup>
         <InternalsVisibleTo Include="Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit" />
+        <!-- The hub sends a chat in the shape the list endpoint returns it. -->
+        <InternalsVisibleTo Include="Umbraco.AI.Agent.Copilot.Workspace.Web" />
     </ItemGroup>
 </Project>

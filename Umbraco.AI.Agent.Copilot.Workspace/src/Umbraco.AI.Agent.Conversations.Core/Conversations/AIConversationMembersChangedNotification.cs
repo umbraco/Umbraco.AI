@@ -4,8 +4,8 @@ using Umbraco.Cms.Core.Notifications;
 namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 
 /// <summary>
-/// Published after who has access to an <see cref="AIConversation"/> has changed through a removal: a
-/// share was revoked, a recipient left, sharing was stopped or the owner changed. Not cancelable, and
+/// Published after who has access to an <see cref="AIConversation"/> has changed: a share was revoked or its
+/// access changed, a recipient left, sharing was stopped or the owner changed. Not cancelable, and
 /// published after the change is committed (inside an outer
 /// scope of the caller's, once that scope completes). A new share publishes
 /// <see cref="AIConversationShareCreatedNotification"/> instead.
@@ -36,6 +36,9 @@ public sealed class AIConversationMembersChangedNotification : StatefulNotificat
     /// the owner handed over and stayed. A user who can still open it through its project is not listed.
     /// </summary>
     public IReadOnlyList<Guid> RemovedUserKeys { get; }
+
+    // Whose active share was saved again, possibly with less access. They still have some.
+    internal IReadOnlyList<Guid> ChangedUserKeys { get; init; } = [];
 
     /// <summary>Gets the event messages.</summary>
     public EventMessages Messages { get; }

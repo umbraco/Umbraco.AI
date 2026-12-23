@@ -9,6 +9,7 @@ using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 
 using Xunit;
@@ -105,7 +106,7 @@ public class AIConversationServiceLastAssistantAgentTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), TestRedactor.Create(), TestAttachmentGuard.Unused(), TestRunLock.Free());
+        var service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), TestRedactor.Create(), TestAttachmentGuard.Unused(), TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
         return (service, repository);
     }
 }

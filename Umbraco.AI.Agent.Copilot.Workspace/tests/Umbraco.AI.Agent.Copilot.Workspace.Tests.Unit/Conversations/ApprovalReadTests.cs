@@ -8,6 +8,7 @@ using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controller
 using Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Api.Management.Conversations;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 
 using Xunit;
@@ -40,7 +41,7 @@ public class ApprovalReadTests
                 == Task.FromResult(AIConversationAccessLevel.Collaborator)),
             TestRedactor.Create(),
             TestAttachmentGuard.Unused(),
-            Mock.Of<IAIConversationRunLock>());
+            Mock.Of<IAIConversationRunLock>(), new Mock<ICoreScopeProvider>().Object);
 
         return (await service.GetMessagesPagedAsync(chat.ConversationId, 0, take)).Items;
     }

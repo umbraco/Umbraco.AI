@@ -121,6 +121,15 @@ internal static class AIAttachmentReconciler
         return new AIAttachmentSet(contextIds, contextAddedBy, resources);
     }
 
+    /// <summary>Whether two sets hold the same items, unchanged. Who added them isn't compared.</summary>
+    public static bool AreSame(AIAttachmentSet first, AIAttachmentSet second)
+        => first.ContextIds.SequenceEqual(second.ContextIds)
+            && first.Resources.Count() == second.Resources.Count()
+            && first.Resources.OrderBy(r => r.Id).Zip(second.Resources.OrderBy(r => r.Id))
+                .All(p => p.First.Id == p.Second.Id
+                    && p.First.SortOrder == p.Second.SortOrder
+                    && IsUnchanged(p.First, p.Second));
+
     /// <summary>
     /// Whether two versions of a resource would read the same thing: the same type and settings.
     /// </summary>

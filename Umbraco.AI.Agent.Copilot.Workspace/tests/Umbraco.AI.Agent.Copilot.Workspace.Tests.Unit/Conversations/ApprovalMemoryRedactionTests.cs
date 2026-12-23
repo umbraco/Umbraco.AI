@@ -16,6 +16,7 @@ using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 
@@ -160,7 +161,7 @@ public class ApprovalMemoryRedactionTests
             a.GetConversationAccessAsync(ConversationId, reader, It.IsAny<CancellationToken>())
                 == Task.FromResult(reader == Owner ? AIConversationAccessLevel.Owner : AIConversationAccessLevel.Collaborator));
         var service = new AIConversationService(
-            _repository.Object, Mock.Of<IAIFileStore>(), Accessor, Mock.Of<IEventAggregator>(), Repairer(_repository.Object), access, TestRedactor.Create(), TestAttachmentGuard.Unused(), TestRunLock.Free());
+            _repository.Object, Mock.Of<IAIFileStore>(), Accessor, Mock.Of<IEventAggregator>(), Repairer(_repository.Object), access, TestRedactor.Create(), TestAttachmentGuard.Unused(), TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
         var (items, _) = await service.GetMessagesPagedAsync(ConversationId, 0, 100);
         items.ShouldNotBeEmpty();
         return string.Join("\n", items.Select(m => m.ContentJson));

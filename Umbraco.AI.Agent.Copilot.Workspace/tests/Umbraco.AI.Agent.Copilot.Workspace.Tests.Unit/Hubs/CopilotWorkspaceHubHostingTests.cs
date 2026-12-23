@@ -278,7 +278,7 @@ public sealed class CopilotWorkspaceHubHostingTests : IAsyncLifetime
     [Fact]
     public void RemovingSomeoneIsPublishedToTheHub()
         => _app.Services.GetServices<INotificationHandler<AIConversationMembersChangedNotification>>()
-            .ShouldContain(h => h is CopilotWorkspaceHubMembershipHandler);
+            .ShouldContain(h => h is CopilotWorkspaceHubListHandler);
 
     [Fact]
     public async Task ADisabledUserIsDisconnected()

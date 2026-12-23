@@ -8,6 +8,7 @@ using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 
 using Xunit;
@@ -79,6 +80,100 @@ public class AIConversationServiceNotificationTests
         fileStore.Verify(f => f.CleanupThreadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
+    [Theory]
+    [InlineData("title", (int)AIConversationSaveChange.Title)]
+    [InlineData("agent", (int)AIConversationSaveChange.None)]
+    public async Task UpdateConversationAsync_SaysWhatListsNoLongerShow(string edit, int expected)
+    {
+        var conversationId = Guid.NewGuid();
+        var (service, repository, aggregator, _) = BuildService();
+        repository
+            .Setup(r => r.GetByIdAsync(conversationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new AIConversation { Id = conversationId, UserKey = UserKey, Title = "Plan" });
+        var saved = SavedNotifications(aggregator);
+        var update = new AIConversation
+        {
+            Id = conversationId,
+            Title = edit == "title" ? "Another plan" : "Plan",
+            AgentIdOrAlias = edit == "agent" ? "writer" : null,
+        };
+        repository
+            .Setup(r => r.UpdateAsync(
+                update, UserKey, It.IsAny<Action<AIConversation>>(), It.IsAny<CancellationToken>()))
+            .Returns(Task.CompletedTask);
+
+        await service.UpdateConversationAsync(update);
+
+        ((int)saved.Single().Change).ShouldBe(expected);
+    }
+
+    [Fact]
+    public async Task CreateConversationAsync_WhenTheClientGoesAfterTheWrite_StillAnnouncesTheFirstSave()
+    {
+        var (service, repository, aggregator, _) = BuildService();
+        using var request = new CancellationTokenSource();
+        var conversation = new AIConversation { Id = Guid.NewGuid() };
+        repository
+            .Setup(r => r.CreateAsync(It.IsAny<AIConversation>(), It.IsAny<CancellationToken>()))
+            .Callback(request.Cancel)
+            .ReturnsAsync(conversation);
+        var saved = SavedNotifications(aggregator);
+
+        await service.CreateConversationAsync(conversation, request.Token);
+
+        saved.Single().Change.ShouldBe(AIConversationSaveChange.Created);
+        aggregator.Verify(x => x.PublishAsync(It.IsAny<AIConversationSavedNotification>(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DeleteConversationAsync_WhenTheClientGoesAfterTheDelete_StillAnnouncesIt()
+    {
+        var conversationId = Guid.NewGuid();
+        var (service, repository, aggregator, _) = BuildService();
+        using var request = new CancellationTokenSource();
+        repository
+            .Setup(r => r.GetByIdAsync(conversationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AIConversation { Id = conversationId, UserKey = UserKey });
+        repository
+            .Setup(r => r.DeleteAsync(conversationId, UserKey, It.IsAny<CancellationToken>()))
+            .Callback(request.Cancel)
+            .ReturnsAsync(true);
+
+        await service.DeleteConversationAsync(conversationId, request.Token);
+
+        aggregator.Verify(x => x.PublishAsync(It.IsAny<AIConversationDeletedNotification>(), CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task DeleteConversationAsync_WhenTheFilesCannotBeCleanedUp_StillAnnouncesTheDelete()
+    {
+        var conversationId = Guid.NewGuid();
+        var (service, repository, aggregator, fileStore) = BuildService();
+        repository
+            .Setup(r => r.GetByIdAsync(conversationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AIConversation { Id = conversationId, UserKey = UserKey });
+        repository
+            .Setup(r => r.DeleteAsync(conversationId, UserKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        fileStore
+            .Setup(f => f.CleanupThreadAsync(It.IsAny<string>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new IOException("Locked"));
+
+        await Should.ThrowAsync<IOException>(() => service.DeleteConversationAsync(conversationId));
+
+        aggregator.Verify(x => x.PublishAsync(It.IsAny<AIConversationDeletedNotification>(), CancellationToken.None));
+    }
+
+    private static List<AIConversationSavedNotification> SavedNotifications(Mock<IEventAggregator> aggregator)
+    {
+        var saved = new List<AIConversationSavedNotification>();
+        aggregator
+            .Setup(x => x.PublishAsync(It.IsAny<AIConversationSavedNotification>(), It.IsAny<CancellationToken>()))
+            .Callback((AIConversationSavedNotification n, CancellationToken _) => saved.Add(n))
+            .Returns(Task.CompletedTask);
+        return saved;
+    }
+
     private static (AIConversationService Service, Mock<IAIConversationRepository> Repository, Mock<IEventAggregator> Aggregator, Mock<IAIFileStore> FileStore) BuildService()
     {
         var repository = new Mock<IAIConversationRepository>();
@@ -92,7 +187,7 @@ public class AIConversationServiceNotificationTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationService(repository.Object, fileStore.Object, accessor.Object, aggregator.Object, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), TestRedactor.Create(), TestAttachmentGuard.Unused(), TestRunLock.Free());
+        var service = new AIConversationService(repository.Object, fileStore.Object, accessor.Object, aggregator.Object, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), TestRedactor.Create(), TestAttachmentGuard.Unused(), TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
         return (service, repository, aggregator, fileStore);
     }
 }

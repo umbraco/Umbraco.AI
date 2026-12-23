@@ -7,6 +7,7 @@ using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 
 using Xunit;
@@ -36,7 +37,7 @@ public class AIProjectServiceDeleteTests
                 n.Cancel = true;
             })
             .Returns(Task.CompletedTask);
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused(), new Mock<ICoreScopeProvider>().Object);
 
         // Act / Assert
         var ex = await Should.ThrowAsync<InvalidOperationException>(() => service.DeleteProjectAsync(projectId));
@@ -59,7 +60,7 @@ public class AIProjectServiceDeleteTests
                 n.Cancel = true;
             })
             .Returns(Task.CompletedTask);
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused(), new Mock<ICoreScopeProvider>().Object);
         var project = new AIProject { Id = projectId, Name = "Docs", UserKey = UserKey };
 
         // Act / Assert
@@ -82,7 +83,7 @@ public class AIProjectServiceDeleteTests
         aggregator
             .Setup(x => x.PublishAsync(It.IsAny<AIProjectSavingNotification>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused(), new Mock<ICoreScopeProvider>().Object);
 
         // Act
         await service.SaveProjectAsync(project);
@@ -101,7 +102,7 @@ public class AIProjectServiceDeleteTests
         aggregator
             .Setup(x => x.PublishAsync(It.IsAny<AIProjectDeletingNotification>(), It.IsAny<CancellationToken>()))
             .Returns(Task.CompletedTask);
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused(), new Mock<ICoreScopeProvider>().Object);
 
         // Act
         await service.DeleteProjectAsync(projectId);
@@ -118,7 +119,7 @@ public class AIProjectServiceDeleteTests
         repository.Setup(r => r.DeleteAsync(projectId, UserKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(AIProjectDeleteResult.InUse);
         var aggregator = new Mock<IEventAggregator>();
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused(), new Mock<ICoreScopeProvider>().Object);
 
         await Should.ThrowAsync<AIProjectInUseException>(() => service.DeleteProjectAsync(projectId));
 
@@ -133,7 +134,7 @@ public class AIProjectServiceDeleteTests
         repository.Setup(r => r.DeleteAsync(projectId, UserKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(AIProjectDeleteResult.NotOwner);
         var aggregator = new Mock<IEventAggregator>();
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), aggregator.Object, Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused(), new Mock<ICoreScopeProvider>().Object);
 
         var exception = await Should.ThrowAsync<InvalidOperationException>(() => service.DeleteProjectAsync(projectId));
 
@@ -156,7 +157,7 @@ public class AIProjectServiceDeleteTests
                 reconcile(deleted ? null : new AIProject { Id = projectId, UserKey = Guid.NewGuid() });
                 return project;
             });
-        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), Mock.Of<IEventAggregator>(), Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused());
+        var service = new AIProjectService(repository.Object, BuildSecurityAccessor(), Mock.Of<IEventAggregator>(), Mock.Of<IAIConversationAccessService>(), TestAttachmentGuard.Unused(), new Mock<ICoreScopeProvider>().Object);
 
         await Should.ThrowAsync<InvalidOperationException>(
             () => service.SaveProjectAsync(new AIProject { Id = projectId, Name = "Docs", Instructions = "Mine" }));

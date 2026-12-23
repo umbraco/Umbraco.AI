@@ -192,6 +192,16 @@ internal sealed class AIConversationShareService : IAIConversationShareService
                 await _eventAggregator.PublishAfterCommitAsync(
                     _scopeProvider, new AIConversationShareCreatedNotification(saved, conversation, messages));
             }
+            else
+            {
+                // Their access may be less than before, which whatever serves them live has to hear.
+                await _eventAggregator.PublishAfterCommitAsync(
+                    _scopeProvider,
+                    new AIConversationMembersChangedNotification(conversationId, [], messages)
+                    {
+                        ChangedUserKeys = [recipientUserKey],
+                    });
+            }
         }
 
         return await _shareRepository.GetActiveByConversationAsync(conversationId, cancellationToken);
@@ -268,23 +278,24 @@ internal sealed class AIConversationShareService : IAIConversationShareService
     private static InvalidOperationException NotFound(Guid conversationId)
         => new($"Conversation '{conversationId}' was not found for the acting user.");
 
-    // Names only those with no access left: a revoked share doesn't take away access through the project.
-    // Takes no cancellation token: the change is already committed.
+    // A revoked share doesn't take away access through the project: those who keep some are named as changed,
+    // since it may be less than before. Takes no cancellation token: the change is already committed.
     private async Task PublishMembersChangedAsync(Guid conversationId, IReadOnlyList<Guid> revokedUserKeys)
     {
         var removed = new List<Guid>();
+        var changed = new List<Guid>();
         foreach (var userKey in revokedUserKeys)
         {
-            if (await _accessService.GetConversationAccessAsync(conversationId, userKey, CancellationToken.None)
-                == AIConversationAccessLevel.None)
-            {
-                removed.Add(userKey);
-            }
+            var access = await _accessService.GetConversationAccessAsync(conversationId, userKey, CancellationToken.None);
+            (access == AIConversationAccessLevel.None ? removed : changed).Add(userKey);
         }
 
         await _eventAggregator.PublishAfterCommitAsync(
             _scopeProvider,
-            new AIConversationMembersChangedNotification(conversationId, removed, new EventMessages()));
+            new AIConversationMembersChangedNotification(conversationId, removed, new EventMessages())
+            {
+                ChangedUserKeys = changed,
+            });
     }
 
     private Guid GetRequiredActingUserKey()

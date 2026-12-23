@@ -18,6 +18,7 @@ using Umbraco.AI.Core.Tools.Umbraco;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 
@@ -139,12 +140,12 @@ internal sealed class AttachmentServiceFixture
             ResentTurnFixtures.Repairer(Conversations.Object),
             Access.Object,
             Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRedactor.Create(),
-            Guard(), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRunLock.Free());
+            Guard(), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
 
     public IEventAggregator ProjectEvents { get; set; } = Mock.Of<IEventAggregator>();
 
     public AIProjectService ProjectService
-        => new(Projects.Object, Accessor(), ProjectEvents, Access.Object, Guard());
+        => new(Projects.Object, Accessor(), ProjectEvents, Access.Object, Guard(), new Mock<ICoreScopeProvider>().Object);
 
     private AIConversation StoredConversation() => new()
     {

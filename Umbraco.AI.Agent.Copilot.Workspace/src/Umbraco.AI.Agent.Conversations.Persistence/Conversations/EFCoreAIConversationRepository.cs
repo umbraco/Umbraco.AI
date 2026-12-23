@@ -90,6 +90,11 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                     !db.UserStates.Any(u => u.ConversationId == c.Id && u.UserKey == userKey && u.IsArchived));
             }
 
+            if (shape.ConversationId is { } conversationId)
+            {
+                listed = listed.Where(c => c.Id == conversationId);
+            }
+
             if (shape.StartedByMe)
             {
                 listed = listed.Where(c => c.UserKey == userKey);

@@ -10,6 +10,7 @@ using NUnit.Framework;
 
 using Shouldly;
 
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Persistence;
 using Umbraco.AI.Agent.Conversations.Persistence.Conversations;
@@ -279,6 +280,31 @@ internal sealed class ProjectChatsListTests(string provider)
 
     private async Task<List<string?>> TitlesAsync(AIConversationListQuery query)
         => (await _conversations.GetPagedAsync(_user, 0, 100, query)).Items.Select(c => c.Title).ToList();
+
+    [Test]
+    public async Task ListReader_GivesTheOneChatAsThatPersonsListHasIt()
+    {
+        await AddChatAsync("Another");
+        await AddChatAsync("Wanted");
+        var wanted = (await _conversations.GetPagedAsync(_user, 0, 100, new() { ProjectId = _project })).Items.Single(c => c.Title == "Wanted");
+        await _conversations.SetUserStateAsync(wanted.Id, _user, isPinned: true);
+
+        var row = await new AIConversationListReader(_conversations).GetAsync(wanted.Id, _project, _user);
+
+        row.ShouldNotBeNull();
+        row.Id.ShouldBe(wanted.Id);
+        row.IsPinned.ShouldBeTrue();
+        row.Access.ShouldBe(AIConversationAccessLevel.Owner);
+    }
+
+    [Test]
+    public async Task ListReader_ForSomeoneWhoseListDoesNotHaveTheChat_GivesNothing()
+    {
+        await AddChatAsync("Wanted");
+        var wanted = (await _conversations.GetPagedAsync(_user, 0, 100, new() { ProjectId = _project })).Items.Single();
+
+        (await new AIConversationListReader(_conversations).GetAsync(wanted.Id, _project, _other)).ShouldBeNull();
+    }
 
     private async Task AddProjectAsync(Guid id, Guid owner)
     {

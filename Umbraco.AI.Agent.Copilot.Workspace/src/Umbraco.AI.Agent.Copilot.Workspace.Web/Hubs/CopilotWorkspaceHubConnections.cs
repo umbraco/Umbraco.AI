@@ -158,6 +158,24 @@ internal sealed class CopilotWorkspaceHubConnections
         }
     }
 
+    /// <summary>The users with an open connection.</summary>
+    public IReadOnlyList<Guid> GetUsers()
+    {
+        lock (_lock)
+        {
+            return _connections.Values.Select(c => c.UserKey).Distinct().ToList();
+        }
+    }
+
+    /// <summary>A snapshot of all of a user's connections, whatever they watch.</summary>
+    public IReadOnlyList<string> GetUserConnections(Guid userKey)
+    {
+        lock (_lock)
+        {
+            return _connections.Where(c => c.Value.UserKey == userKey).Select(c => c.Key).ToList();
+        }
+    }
+
     /// <summary>
     /// Removes and closes all of a user's connections.
     /// </summary>

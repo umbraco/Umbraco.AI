@@ -6,10 +6,12 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 internal readonly record struct CopilotWorkspaceHubRecipient(Guid UserKey, string ConnectionId);
 
 /// <summary>
-/// Sends a chat's live messages to the other members watching it, without waiting for any of them.
+/// Sends live messages to members' connections, without waiting for any of them.
 /// </summary>
 internal sealed class CopilotWorkspaceHubBroadcaster
 {
+    private const int ChangeBytes = 256;
+
     // How long a message that must not be lost waits before asking again about access that couldn't be decided.
     private static readonly TimeSpan[] RetryDelays =
         [TimeSpan.FromMilliseconds(100), TimeSpan.FromMilliseconds(400), TimeSpan.FromSeconds(1)];
@@ -17,6 +19,8 @@ internal sealed class CopilotWorkspaceHubBroadcaster
     private readonly CopilotWorkspaceHubConnections _connections;
     private readonly CopilotWorkspaceHubMembers _members;
     private readonly IHubContext<CopilotWorkspaceHub> _hub;
+    private readonly Lock _lock = new();
+    private Task _inOrder = Task.CompletedTask;
 
     public CopilotWorkspaceHubBroadcaster(
         CopilotWorkspaceHubConnections connections,
@@ -69,7 +73,10 @@ internal sealed class CopilotWorkspaceHubBroadcaster
                 recipient.ConnectionId,
                 async cancellationToken =>
                 {
-                    switch (await AskAsync(conversationId, recipient.UserKey, keep, cancellationToken))
+                    switch (await AskAsync(
+                        token => _members.IsMemberAsync(conversationId, recipient.UserKey, token),
+                        keep,
+                        cancellationToken))
                     {
                         case null:
                             return;
@@ -87,15 +94,90 @@ internal sealed class CopilotWorkspaceHubBroadcaster
         }
     }
 
+    /// <summary>
+    /// Queues a message about a change to every connection of some users, whatever they watch. It must not be
+    /// lost, so it is kept in a full queue.
+    /// </summary>
+    /// <param name="userKeys">Who it may be for.</param>
+    /// <param name="method">The client method.</param>
+    /// <param name="mayReceive">
+    /// Asked for each connection when its turn to send comes. <c>null</c> when it can't be decided yet.
+    /// </param>
+    /// <param name="message">Builds the message for one recipient, or <c>null</c> to send them nothing.</param>
+    /// <param name="latestKey">
+    /// Makes this one unneeded while one with the same key still waits for the connection. Only for a message
+    /// that says to read something again.
+    /// </param>
+    public void SendToUsers(
+        IEnumerable<Guid> userKeys,
+        string method,
+        Func<Guid, CancellationToken, Task<bool?>> mayReceive,
+        Func<Guid, CancellationToken, Task<object?>> message,
+        object? latestKey = null)
+    {
+        foreach (var userKey in userKeys)
+        {
+            foreach (var connectionId in _connections.GetUserConnections(userKey))
+            {
+                _connections.Post(
+                    connectionId,
+                    async cancellationToken =>
+                    {
+                        if (await AskAsync(token => mayReceive(userKey, token), true, cancellationToken) == true
+                            && await message(userKey, cancellationToken) is { } built)
+                        {
+                            await _hub.Clients.Client(connectionId).SendAsync(method, built, cancellationToken);
+                        }
+                    },
+                    ChangeBytes,
+                    keep: true,
+                    latestKey);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Runs work after the caller has moved on, one at a time in the order given, outside the caller's request
+    /// and database scope. For working out who to send to.
+    /// </summary>
+    public void RunInOrder(Func<Task> work)
+    {
+        lock (_lock)
+        {
+            var previous = _inOrder;
+            using (ExecutionContext.IsFlowSuppressed() ? default(AsyncFlowControl?) : ExecutionContext.SuppressFlow())
+            {
+                _inOrder = Task.Run(async () =>
+                {
+                    // One that failed must not stop the ones behind it.
+                    await previous.ConfigureAwait(ConfigureAwaitOptions.SuppressThrowing);
+                    await work();
+                });
+            }
+        }
+    }
+
+    /// <summary>Completes when the work given so far has run.</summary>
+    internal Task WhenIdleAsync()
+    {
+        lock (_lock)
+        {
+            return _inOrder.ContinueWith(_ => { }, TaskScheduler.Default);
+        }
+    }
+
     // Null when it couldn't be decided. A failed read is thrown once there are no tries left, to be logged.
-    private async Task<bool?> AskAsync(Guid conversationId, Guid userKey, bool retry, CancellationToken cancellationToken)
+    private static async Task<bool?> AskAsync(
+        Func<CancellationToken, Task<bool?>> ask,
+        bool retry,
+        CancellationToken cancellationToken)
     {
         for (var attempt = 0; ; attempt++)
         {
             var isLastTry = !retry || attempt == RetryDelays.Length;
             try
             {
-                var isMember = await _members.IsMemberAsync(conversationId, userKey, cancellationToken);
+                var isMember = await ask(cancellationToken);
                 if (isMember is not null || isLastTry)
                 {
                     return isMember;

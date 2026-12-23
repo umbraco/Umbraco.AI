@@ -5,8 +5,8 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 /// streaming reply doesn't query per event.
 /// </summary>
 /// <remarks>
-/// A removed share drops every kept answer at once. A changed role or a disabled user publishes nothing, so
-/// those take effect when the answer expires.
+/// A removed or changed share drops every kept answer at once. A disabled user publishes nothing, so that takes
+/// effect when the answer expires.
 /// </remarks>
 internal sealed class CopilotWorkspaceHubMembers
 {

@@ -166,13 +166,13 @@ internal sealed class StarterLeftFixture : IDisposable
             ResentTurnFixtures.Repairer(Conversations),
             Access,
             TestRedactor.Create(),
-            TestAttachmentGuard.Unused(), TestRunLock.Free());
+            TestAttachmentGuard.Unused(), TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
 
     public AIConversationShareService ShareService
         => ShareServiceFactory.Create(Shares, Service, Accessor, Mock.Of<IEventAggregator>(), Conversations, Access);
 
     public AIProjectService ProjectService
-        => new(Projects, Accessor, Mock.Of<IEventAggregator>(), Access, TestAttachmentGuard.Unused());
+        => new(Projects, Accessor, Mock.Of<IEventAggregator>(), Access, TestAttachmentGuard.Unused(), new Mock<ICoreScopeProvider>().Object);
 
     public AIProjectShareService ProjectShareService(IUserService users)
         => new(

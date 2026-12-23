@@ -10,6 +10,9 @@ public sealed class AIConversationListQuery
     /// <summary>Only conversations in this project.</summary>
     public Guid? ProjectId { get; init; }
 
+    // Only this conversation: one person's own row of it, as the list gives it.
+    internal Guid? ConversationId { get; init; }
+
     /// <summary>Only conversations whose title or message content contains this, ignoring case.</summary>
     public string? Search { get; init; }
 

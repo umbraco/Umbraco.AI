@@ -17,4 +17,22 @@ public sealed class AIConversationSavedNotification : AIEntitySavedNotification<
         : base(entity, messages)
     {
     }
+
+    // What the save did that other people's lists show. A save that changes none of it says None.
+    internal AIConversationSaveChange Change { get; init; }
+}
+
+/// <summary>What a saved conversation's lists have to show differently.</summary>
+[Flags]
+internal enum AIConversationSaveChange
+{
+    None = 0,
+
+    /// <summary>This is the conversation's first save.</summary>
+    Created = 1,
+
+    Title = 2,
+
+    /// <summary>Its contexts or resources changed.</summary>
+    Attachments = 4,
 }

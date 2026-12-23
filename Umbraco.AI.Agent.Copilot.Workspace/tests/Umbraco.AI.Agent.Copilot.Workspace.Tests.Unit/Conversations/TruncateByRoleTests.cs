@@ -7,6 +7,7 @@ using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 
 using Xunit;
@@ -116,6 +117,6 @@ public class TruncateByRoleTests
             accessService,
             TestRedactor.Create(),
             TestAttachmentGuard.Unused(),
-            _lock.Object);
+            _lock.Object, new Mock<ICoreScopeProvider>().Object);
     }
 }

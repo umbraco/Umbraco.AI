@@ -3,6 +3,7 @@ using Shouldly;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Xunit;
 
@@ -233,6 +234,32 @@ public class ShareConversationTests
     /// <summary>Not yet exercised: resolving the service through the real Composer-registered DI graph.</summary>
     [Fact(Skip = "Pending real DI resolution — verified live in SC-10")]
     public Task ShareConversationAsync_ResolvedFromDI_SharesSuccessfully() => Task.CompletedTask;
+
+    [Fact]
+    public async Task SharingAgainWithOtherAccess_SaysWhoseAccessChanged()
+    {
+        var conversationId = Guid.NewGuid();
+        var (_, conversations, shares, aggregator) = BuildService();
+        SetupOwnedConversation(conversations, conversationId);
+        shares
+            .Setup(r => r.SaveAsync(It.IsAny<AIConversationShare>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((AIConversationShare share, CancellationToken _) => (share, false));
+        var user = Mock.Of<IUser>(u => u.Key == OwnerKey);
+        var accessor = Mock.Of<IBackOfficeSecurityAccessor>(a => a.BackOfficeSecurity!.CurrentUser == user);
+        var service = ShareServiceFactory.Create(
+            shares.Object,
+            conversations.Object,
+            accessor,
+            aggregator.Object,
+            scopes: new Mock<ICoreScopeProvider>().Object);
+
+        await service.ShareConversationAsync(conversationId, [RecipientKey], AIConversationShareScopeMode.Live);
+
+        aggregator.Verify(a => a.PublishAsync(
+            It.Is<AIConversationMembersChangedNotification>(n =>
+                n.ChangedUserKeys.Single() == RecipientKey && n.RemovedUserKeys.Count == 0),
+            It.IsAny<CancellationToken>()));
+    }
 
     private static AIConversation SetupOwnedConversation(Mock<IAIConversationService> conversations, Guid conversationId)
     {

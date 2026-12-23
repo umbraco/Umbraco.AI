@@ -80,6 +80,10 @@ public static class UmbracoBuilderExtensions
         // Answers who can do what with a chat or a project (owner, its shares, its project's shares).
         builder.Services.AddScoped<IAIConversationAccessService, AIConversationAccessService>();
 
+        // One person's list row of one chat, for telling them about it live.
+        builder.Services.AddScoped<AIConversationListReader>();
+        builder.Services.AddScoped<AIConversationAudienceReader>();
+
         // Checks what a member adds to someone else's chat or project against their own access.
         builder.Services.AddScoped<AIAttachmentAccessGuard>();
 

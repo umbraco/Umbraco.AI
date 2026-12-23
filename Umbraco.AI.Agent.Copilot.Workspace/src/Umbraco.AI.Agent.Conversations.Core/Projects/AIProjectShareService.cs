@@ -93,6 +93,16 @@ internal sealed class AIProjectShareService : IAIProjectShareService
                 await _eventAggregator.PublishAfterCommitAsync(
                     _scopeProvider, new AIProjectShareCreatedNotification(saved, project, messages));
             }
+            else
+            {
+                // Their access may be less than before, which whatever serves them live has to hear.
+                await _eventAggregator.PublishAfterCommitAsync(
+                    _scopeProvider,
+                    new AIProjectMembersChangedNotification(projectId, [], messages)
+                    {
+                        ChangedUserKeys = [recipientUserKey],
+                    });
+            }
         }
 
         return await _shareRepository.GetActiveByProjectAsync(projectId, cancellationToken);

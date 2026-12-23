@@ -169,6 +169,48 @@ public class ConversationMembershipTests
         _changes.ShouldHaveSingleItem().RemovedUserKeys.ShouldBeEmpty();
     }
 
+    // A direct share can go while the project still gives access, and that access may be less than before.
+    [Theory]
+    [InlineData("remove")]
+    [InlineData("leave")]
+    [InlineData("stop sharing")]
+    [InlineData("hand over and leave")]
+    public async Task SomeoneWhoLosesAShareButKeepsAccessIsNamedAsChanged(string how)
+    {
+        var losing = how is "remove" or "stop sharing" ? _other : _acting;
+        KeepsAccess(losing);
+
+        switch (how)
+        {
+            case "remove":
+                ActingUserOwnsTheChat();
+                _shares.Setup(r => r.RevokeAsync(_id, _acting, _other, It.IsAny<CancellationToken>())).ReturnsAsync(true);
+                await Service.RevokeConversationShareAsync(_id, _other);
+                break;
+            case "leave":
+                _shares.Setup(r => r.LeaveAsync(_id, _acting, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(AIConversationLeaveResult.Left);
+                await Service.LeaveConversationAsync(_id);
+                break;
+            case "stop sharing":
+                ActingUserOwnsTheChat();
+                _shares.Setup(r => r.RevokeAllAsync(_id, _acting, It.IsAny<CancellationToken>())).ReturnsAsync([_other]);
+                await Service.StopSharingConversationAsync(_id);
+                break;
+            default:
+                ActingUserOwnsTheChat();
+                TransferReturns(AIConversationTransferResult.Transferred);
+                _repository.Setup(r => r.GetByIdAsync(_id, It.IsAny<CancellationToken>()))
+                    .ReturnsAsync(new AIConversation());
+                await Service.TransferConversationOwnerAsync(_id, _other, leave: true);
+                break;
+        }
+
+        var change = _changes.ShouldHaveSingleItem();
+        change.RemovedUserKeys.ShouldBeEmpty();
+        change.ChangedUserKeys.ShouldBe([losing]);
+    }
+
     [Fact]
     public async Task TheOwnerCannotLeave()
     {

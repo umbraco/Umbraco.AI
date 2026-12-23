@@ -14,6 +14,7 @@ using Umbraco.Cms.Api.Common.ViewModels.Pagination;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 
@@ -429,7 +430,7 @@ public sealed class PersonalPinAndArchiveTests : IAsyncLifetime
             _f.Access,
             TestRedactor.Create(),
             TestAttachmentGuard.Unused(),
-            TestRunLock.Free());
+            TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
     }
 
     private Task<IActionResult> PinAsync(Guid userKey)

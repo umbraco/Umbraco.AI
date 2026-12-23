@@ -84,6 +84,24 @@ public class ProjectMembershipTests
     private void NothingIsSaved()
         => _shares.Verify(r => r.SaveAsync(It.IsAny<AIProjectShare>(), It.IsAny<CancellationToken>()), Times.Never);
 
+    // --- A changed access ---
+
+    [Fact]
+    public async Task SharingAgainWithOtherAccessSaysWhoseAccessChanged()
+    {
+        ActingUserOwnsTheProject();
+        _shares
+            .Setup(r => r.SaveAsync(It.IsAny<AIProjectShare>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((AIProjectShare share, CancellationToken _) => (share, false));
+
+        await Service.ShareProjectAsync(_id, [_other], Mode.Live);
+
+        var change = _changes.ShouldHaveSingleItem();
+        change.ChangedUserKeys.ShouldBe([_other]);
+        change.RemovedUserKeys.ShouldBeEmpty();
+        _invites.ShouldBeEmpty();
+    }
+
     // --- Share ---
 
     [Theory]

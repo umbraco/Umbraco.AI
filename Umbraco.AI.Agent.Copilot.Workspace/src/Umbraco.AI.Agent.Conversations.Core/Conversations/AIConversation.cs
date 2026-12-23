@@ -1,3 +1,5 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
+
 namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 
 /// <summary>
@@ -36,24 +38,59 @@ public sealed class AIConversation
     public IList<Guid> ContextIds { get; set; } = [];
 
     /// <summary>
+    /// Who attached each of <see cref="ContextIds"/>, keyed by context id. Maintained from the acting
+    /// user, never taken from a caller's request. A context id with no entry counts as the owner's; an
+    /// entry for an id not in <see cref="ContextIds"/> is ignored.
+    /// </summary>
+    public IDictionary<Guid, Guid> ContextAddedBy { get; set; } = new Dictionary<Guid, Guid>();
+
+    /// <summary>
     /// Resources attached to <em>this conversation only</em> (the "attach a direct resource"
     /// mechanism at conversation scope). These stack on top of the owning project's resources at run
     /// time — they do not replace them.
     /// </summary>
     public IList<AIAttachedResource> Resources { get; set; } = [];
 
-    /// <summary>Whether the conversation is pinned.</summary>
+    /// <summary>
+    /// Whether the acting user pinned the conversation. Pins are personal: nobody else sees them.
+    /// </summary>
     public bool IsPinned { get; set; }
 
-    /// <summary>Whether the conversation is archived.</summary>
+    /// <summary>
+    /// Whether the conversation is archived for the acting user: for everyone
+    /// (<see cref="IsArchivedForEveryone"/>) or only for them.
+    /// </summary>
     public bool IsArchived { get; set; }
 
     /// <summary>
+    /// Whether the conversation is archived for everyone, which only its owner can undo. Server-computed; never
+    /// taken from a caller.
+    /// </summary>
+    public bool IsArchivedForEveryone { get; set; }
+
+    /// <summary>
     /// Whether at least one active (non-revoked) share exists for this conversation. Read-only and
-    /// server-computed — only populated by the paged list query (<see cref="IAIConversationRepository.GetPagedAsync"/>);
-    /// never set by a caller, the same posture as <see cref="UserKey"/>.
+    /// server-computed, by the reads that return a conversation; never set by a caller, the same posture as
+    /// <see cref="UserKey"/>.
     /// </summary>
     public bool HasActiveShares { get; set; }
+
+    /// <summary>
+    /// What the acting user can do with this conversation. Server-computed by the reads and writes that return
+    /// a conversation, never stored or taken from a caller; <see cref="AIConversationAccessLevel.None"/>
+    /// otherwise.
+    /// </summary>
+    public AIConversationAccessLevel Access { get; set; }
+
+    /// <summary>
+    /// Whether the acting user has the owner's controls only because the person who owns this conversation is
+    /// no longer on its project. Such a user can't hand it over or move it out of the project. Server-computed,
+    /// like <see cref="Access"/>.
+    /// </summary>
+    public bool IsStandingIn { get; set; }
+
+    /// <summary>Whether the acting user has no access to the conversation's project, so isn't told it.</summary>
+    internal bool HidesProject { get; set; }
 
     /// <summary>Creation timestamp.</summary>
     public DateTime DateCreated { get; set; }

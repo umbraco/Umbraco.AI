@@ -1,23 +1,28 @@
 using Asp.Versioning;
 
+using Microsoft.Agents.AI;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
 
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Surfaces;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Agents;
+using Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Agents.Selection;
 using Umbraco.AI.Agent.Core.AGUI;
 using Umbraco.AI.Agent.Core.Surfaces;
+using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Models;
 using Umbraco.AI.AGUI.Streaming;
 using Umbraco.AI.Core.Contexts.Resolvers;
 using Umbraco.Cms.Core.DependencyInjection;
 
+using AIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
 using CoreConstants = Umbraco.AI.Core.Constants;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Api.Management.Stream.Controllers;
@@ -25,14 +30,14 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Api.Management.Stream.Controlle
 /// <summary>
 /// Streams a persisted Copilot Workspace conversation with AG-UI (SSE), loading and persisting history
 /// through the durable conversation store. This is the one endpoint that binds a run to a conversation;
-/// ownership is enforced here at the bind point (B7), and persistence is attached via
+/// access is enforced here at the bind point (owner or collaborator), one reply runs at a time, everything
+/// runs as the sender, and persistence is attached via
 /// <see cref="AIAgentExecutionOptions.ConversationHistory"/> so the whole run goes through the single
 /// <see cref="IAIAgentService"/> assembly path (no duplicated orchestration).
 /// </summary>
 [ApiVersion("1.0")]
 public class StreamConversationAGUIController : CopilotWorkspaceStreamControllerBase
 {
-    private readonly IAIConversationService _conversationService;
     private readonly IAIProjectService _projectService;
     private readonly IAIAgentService _agentService;
     private readonly IAIAgentSelectionService _selectionService;
@@ -41,6 +46,8 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
     private readonly ConversationChatHistoryProvider _historyProvider;
     private readonly AIAgentScopeValidator _scopeValidator;
     private readonly AIAgentSurfaceCollection _surfaces;
+    private readonly AIConversationRunCoordinator _runs;
+    private readonly CopilotWorkspaceRunRelay _relay;
 
     /// <summary>Initializes a new instance of the <see cref="StreamConversationAGUIController"/> class.</summary>
     [Obsolete("Use the constructor that accepts an IAIAgentSelectionService and IAGUIMessageConverter so that 'auto' conversations run through the pluggable selector chain. Will be removed in v20.")]
@@ -59,7 +66,9 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             toolConverter,
             historyProvider,
             StaticServiceProvider.Instance.GetRequiredService<AIAgentScopeValidator>(),
-            StaticServiceProvider.Instance.GetRequiredService<AIAgentSurfaceCollection>())
+            StaticServiceProvider.Instance.GetRequiredService<AIAgentSurfaceCollection>(),
+            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>(),
+            StaticServiceProvider.Instance.GetRequiredService<CopilotWorkspaceRunRelay>())
     {
     }
 
@@ -82,7 +91,36 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             toolConverter,
             historyProvider,
             StaticServiceProvider.Instance.GetRequiredService<AIAgentScopeValidator>(),
-            StaticServiceProvider.Instance.GetRequiredService<AIAgentSurfaceCollection>())
+            StaticServiceProvider.Instance.GetRequiredService<AIAgentSurfaceCollection>(),
+            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>(),
+            StaticServiceProvider.Instance.GetRequiredService<CopilotWorkspaceRunRelay>())
+    {
+    }
+
+    /// <summary>Initializes a new instance of the <see cref="StreamConversationAGUIController"/> class.</summary>
+    [Obsolete("Use the constructor that accepts an AIConversationRunCoordinator. Will be removed in v21.")]
+    public StreamConversationAGUIController(
+        IAIConversationService conversationService,
+        IAIProjectService projectService,
+        IAIAgentService agentService,
+        IAIAgentSelectionService selectionService,
+        IAGUIMessageConverter messageConverter,
+        IAGUIToolConverter toolConverter,
+        ConversationChatHistoryProvider historyProvider,
+        AIAgentScopeValidator scopeValidator,
+        AIAgentSurfaceCollection surfaces)
+        : this(
+            conversationService,
+            projectService,
+            agentService,
+            selectionService,
+            messageConverter,
+            toolConverter,
+            historyProvider,
+            scopeValidator,
+            surfaces,
+            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>(),
+            StaticServiceProvider.Instance.GetRequiredService<CopilotWorkspaceRunRelay>())
     {
     }
 
@@ -103,9 +141,12 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         IAGUIToolConverter toolConverter,
         ConversationChatHistoryProvider historyProvider,
         AIAgentScopeValidator scopeValidator,
-        AIAgentSurfaceCollection surfaces)
+        AIAgentSurfaceCollection surfaces,
+        AIConversationRunCoordinator runs,
+        CopilotWorkspaceRunRelay relay)
     {
-        _conversationService = conversationService;
+        _runs = runs;
+        _relay = relay;
         _projectService = projectService;
         _agentService = agentService;
         _selectionService = selectionService;
@@ -127,32 +168,117 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
     [MapToApiVersion("1.0")]
     [Produces("text/event-stream")]
     [ProducesResponseType(StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
     public async Task<IResult> StreamAgentAGUI(
         Guid id,
         AGUIRunRequest request,
         CancellationToken cancellationToken = default)
     {
-        // Ownership pinned at the ConversationId bind point (B7). GetConversationAsync is scoped to the
-        // acting user, so a conversation the caller does not own is indistinguishable from missing.
-        var conversation = await _conversationService.GetConversationAsync(id, cancellationToken);
+        // Access pinned at the ConversationId bind point (B7): a conversation the caller neither owns nor
+        // collaborates on is indistinguishable from missing, so a Viewer gets 404 too.
+        var conversation = await _runs.FindConversationAsync(id, cancellationToken);
         if (conversation is null)
         {
-            return Results.NotFound(new ProblemDetails
-            {
-                Type = "Error",
-                Title = "Conversation not found",
-                Detail = "The specified conversation could not be found for the current user.",
-                Status = StatusCodes.Status404NotFound,
-            });
+            return ConversationNotFound();
         }
+
+        var start = await _runs.TryStartAsync(id, cancellationToken);
+        if (start.Run is not { } run)
+        {
+            if (start.ConversationGone)
+            {
+                return ConversationNotFound();
+            }
+
+            _relay.RunRefused(id, start.SenderUserKey, SentMessageIds(request));
+            return ReplyAlreadyRunning(start);
+        }
+
+        // Every way out but a stream that takes the lock over must free it.
+        var streaming = false;
+        try
+        {
+            // Held until the lock is free, when the next queued message gets its turn.
+            var queued = _relay.BeginRun(id, run.UserKey, SentMessageIds(request));
+            run.OnReleased(queued.End);
+
+            // Setup can be slow (agent selection may ask a model), so the lock is kept from here.
+            await using var heartbeat = run.KeepAlive();
+
+            var (events, refusal) = await PrepareRunAsync(conversation, run, request, cancellationToken);
+            if (refusal is not null)
+            {
+                return refusal;
+            }
+
+            // In case the result is never read: nothing then ends the stream that would release.
+            HttpContext?.Response.OnCompleted(run.ReleaseAsync);
+            streaming = true;
+            // Outside the lock's wrapper, so other members hear the run has finished once it is saved and free.
+            return new AGUIEventStreamResult(_relay.RelayAsync(
+                queued, ConversationRunStream.HoldAsync(run, events!, cancellationToken)));
+        }
+        finally
+        {
+            if (!streaming)
+            {
+                await run.ReleaseAsync();
+            }
+        }
+    }
+
+    private async Task<(IAsyncEnumerable<IAGUIEvent>? Events, IResult? Refusal)> PrepareRunAsync(
+        AIConversation conversation,
+        AIConversationRun run,
+        AGUIRunRequest request,
+        CancellationToken cancellationToken)
+    {
+        var id = conversation.Id;
 
         // The conversation id is the AG-UI threadId (threadId := conversationId): uploaded files are
         // stored under the run's threadId, while history rehydration, conversation delete and the file
         // lifecycle provider all look them up by conversation id. The client sends its own random
         // threadId, so pin it to the route id rather than trusting the client value (#748).
         request.ThreadId = id.ToString();
+
+        // Only the sender's own open approvals can be answered. Another person's isn't theirs, and a closed one
+        // would repeat a tool call, or run an action a second time.
+        var approvalCallIds = ApprovalCallIds(request);
+        if (await _historyProvider.FindApprovalRefusalAsync(id, approvalCallIds, cancellationToken) is { } refusal)
+        {
+            return (null, Results.Problem(new ProblemDetails
+            {
+                Type = "Error",
+                Title = "Approval not available",
+                Detail = refusal,
+                Status = StatusCodes.Status403Forbidden,
+            }));
+        }
+
+        // The client's own history is not taken on trust. This comes before anything reads the messages, so
+        // what is left out can't steer the agent pick either.
+        var (hasSomethingToAnswer, turnToContinue) = await _historyProvider.AcceptFromRequestAsync(
+            id, conversation.UserKey, conversation.Access == AIConversationAccessLevel.Owner, request, cancellationToken);
+
+        // A run with nothing to reply to would add a reply nobody asked for, and deny pending approvals on the way.
+        // Not 409: the client sends the same request again on that.
+        if (!hasSomethingToAnswer)
+        {
+            return (null, Results.Problem(new ProblemDetails
+            {
+                Type = "Error",
+                Title = "Nothing to reply to",
+                Detail = "The request holds no new message or tool result from you, and nothing is waiting for your reply.",
+                Status = StatusCodes.Status400BadRequest,
+            }));
+        }
+
+        // The sender moves on from their own waiting approvals when they send a new message. Answering only some
+        // of a reply's calls moves on from the rest of that reply. Nothing else cancels one.
+        var sentMessage = request.Messages?.Any(m => m.Role == AGUIMessageRole.User) == true;
 
         // Tool metadata travels inline via AGUITool.Metadata per AG-UI spec — computed once and reused
         // both for the (possible) auto-selection input and the eventual run.
@@ -170,13 +296,13 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         }
         catch (AIAgentNotAvailableException)
         {
-            return Results.Problem(new ProblemDetails
+            return (null, Results.Problem(new ProblemDetails
             {
                 Type = "Error",
                 Title = AIAgentNotAvailableProblem.Title,
                 Detail = AIAgentNotAvailableProblem.Detail,
                 Status = StatusCodes.Status403Forbidden,
-            });
+            }));
         }
 
         Guid agentId;
@@ -187,16 +313,16 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         }
         else
         {
-            selection = await SelectAgentAsync(conversation, request, frontendTools, cancellationToken);
+            selection = await SelectAgentAsync(run, request, frontendTools, cancellationToken);
             if (selection is null)
             {
-                return Results.NotFound(new ProblemDetails
+                return (null, Results.NotFound(new ProblemDetails
                 {
                     Type = "Error",
                     Title = "No agent available",
                     Detail = "No active agent is available for the Copilot Workspace surface.",
                     Status = StatusCodes.Status404NotFound,
-                });
+                }));
             }
 
             agentId = selection.Agent.Id;
@@ -207,18 +333,26 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         var binding = new AIConversationHistoryBinding(
             _historyProvider,
             id,
-            session => _historyProvider.BindConversation(session, id))
+            session =>
+            {
+                _historyProvider.BindConversation(session, id);
+                _historyProvider.RecordRun(session, run);
+                if (turnToContinue is not null)
+                {
+                    _historyProvider.ContinueTurn(session, turnToContinue);
+                }
+            })
         {
             // On an approval resume after a reload, the original tool call lives only in persisted
             // history — recover it so the run can correlate the approval rather than skip it (B2).
             ResolveApprovalToolCalls = async (callIds, ct) =>
                 await _historyProvider.GetApprovalToolCallsAsync(id, callIds, ct),
 
-            // A refresh/reload before Approve/Deny leaves a dangling approval request in persisted
-            // history — recover it so a subsequent non-resume turn can auto-deny it instead of bricking
-            // the conversation on FICC's unresolved-approval check.
-            ResolveDanglingApprovalRequests = async ct =>
-                await _historyProvider.GetDanglingApprovalRequestsAsync(id, ct),
+            // The sender's own requests this run leaves unanswered are denied ahead of what they sent, so the
+            // model sees them settled. Everyone else's stay open.
+            ResolveDanglingApprovalRequests = async ct => sentMessage
+                ? await _historyProvider.GetDanglingApprovalRequestsAsync(id, ct)
+                : await _historyProvider.GetUnansweredInSameReplyAsync(id, approvalCallIds, ct),
 
             // A fresh AgentSession is created per HTTP request (below), but session-scoped decorators
             // (e.g. tool-approval-response binding) record their own state directly on the session
@@ -235,7 +369,10 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
                 DropAlreadyPersistedLeadingMessages: async (messages, ct) =>
                     await _historyProvider.DropAlreadyPersistedLeadingMessagesAsync(id, messages, ct),
                 ResolveLastPersistedMessageId: async ct =>
-                    await _historyProvider.GetLastPersistedMessageIdAsync(id, ct)),
+                    await _historyProvider.GetLastPersistedMessageIdAsync(id, ct))
+            {
+                NameSnapshotMessages = (messages, ct) => _historyProvider.NameSnapshotSendersAsync(id, messages, ct),
+            },
         };
 
         var options = new AIAgentExecutionOptions
@@ -255,8 +392,45 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             events = AGUIAgentSelectedEvent.Prepend(events, selection, cancellationToken);
         }
 
-        return new AGUIEventStreamResult(events);
+        return (events, null);
     }
+
+    private static IResult ConversationNotFound() => Results.NotFound(new ProblemDetails
+    {
+        Type = "Error",
+        Title = "Conversation not found",
+        Detail = "The specified conversation could not be found for the current user.",
+        Status = StatusCodes.Status404NotFound,
+    });
+
+    private static IResult ReplyAlreadyRunning(AIConversationRunStart start)
+    {
+        var problem = new ProblemDetails
+        {
+            Type = "Error",
+            Title = "A reply is already running",
+            Detail = "Send your message again when it has finished.",
+            Status = StatusCodes.Status409Conflict,
+        };
+        problem.Extensions["activeRunUserKey"] = start.HolderUserKey;
+        problem.Extensions["activeRunUserName"] = start.HolderUserName;
+        return Results.Problem(problem);
+    }
+
+    // The ids of the user messages sent with this request: a queued one among them has had its turn.
+    private static List<Guid> SentMessageIds(AGUIRunRequest request)
+        => (request.Messages ?? [])
+            .Where(m => m.Role == AGUIMessageRole.User)
+            .Select(m => Guid.TryParse(m.Id, out var id) ? id : Guid.Empty)
+            .Where(id => id != Guid.Empty)
+            .ToList();
+
+    // The tool calls this request's resume entries approve or deny.
+    private static List<string> ApprovalCallIds(AGUIRunRequest request)
+        => (request.Resume ?? [])
+            .Select(e => AGUIInterruptKind.GetCallId(e.InterruptId))
+            .OfType<string>()
+            .ToList();
 
     /// <summary>
     /// Resolves the conversation's explicitly stored agent (by id or alias), when it names one that can
@@ -285,7 +459,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
     /// the agent that produced the conversation's newest assistant message, if any.
     /// </summary>
     private async Task<AIAgentSelectionResult?> SelectAgentAsync(
-        AIConversation conversation,
+        AIConversationRun run,
         AGUIRunRequest request,
         IEnumerable<AIFrontendTool>? frontendTools,
         CancellationToken cancellationToken)
@@ -293,7 +467,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         var messages = _messageConverter.ConvertToChatMessages(request.Messages);
         if (!messages.Any(m => m.Role == ChatRole.User && !string.IsNullOrWhiteSpace(m.Text)))
         {
-            var lastUserMessage = await _conversationService.GetLastUserMessageTextAsync(conversation.Id, cancellationToken);
+            var lastUserMessage = await run.GetLastUserMessageTextAsync(cancellationToken);
             if (!string.IsNullOrWhiteSpace(lastUserMessage))
             {
                 messages = [.. messages, new ChatMessage(ChatRole.User, lastUserMessage)];
@@ -310,7 +484,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             // AIAgentExecutionOptions.AdditionalProperties (see BuildRuntimeContextAsync), not here.
             ContextItems = [],
             FrontendTools = frontendTools?.ToList() ?? [],
-            PreviousAgentId = await _conversationService.GetLastAssistantAgentIdAsync(conversation.Id, cancellationToken),
+            PreviousAgentId = await run.GetLastAssistantAgentIdAsync(cancellationToken),
         };
 
         return await _selectionService.SelectAgentAsync(input, cancellationToken);
@@ -329,10 +503,14 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         CancellationToken cancellationToken)
     {
         IReadOnlyDictionary<string, object?>? projectContext = null;
-        if (conversation.ProjectId is not null)
+        if (conversation.ProjectId is { } projectId)
         {
-            var project = await _projectService.GetProjectAsync(conversation.ProjectId.Value, cancellationToken);
-            projectContext = project is null ? null : ProjectRuntimeContextBuilder.Build(project);
+            // The sender's access to the project decides, not their access to the chat: a share on the chat
+            // alone gives none, and returns null here.
+            var project = await _projectService.GetProjectForReaderAsync(projectId, cancellationToken);
+            projectContext = project is null
+                ? ProjectRuntimeContextBuilder.BuildWithoutAccess(projectId)
+                : ProjectRuntimeContextBuilder.Build(project);
         }
 
         var conversationContext = ConversationRuntimeContextBuilder.Build(conversation);

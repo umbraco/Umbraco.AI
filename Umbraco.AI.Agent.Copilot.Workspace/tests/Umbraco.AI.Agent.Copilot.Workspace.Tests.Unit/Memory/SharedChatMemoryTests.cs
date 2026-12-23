@@ -1,4 +1,6 @@
 // MEM-15 — Shared chat memory (server side: AC1-AC3, AC6, AC7, AC9, AC10)
+using Moq;
+
 using Shouldly;
 
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
@@ -9,7 +11,7 @@ using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Memory;
 
-// Driven through WorkspaceMemorySpaceResolver with the project, conversation, share and user services
+// Driven through WorkspaceMemorySpaceResolver with the access, share and user services
 // mocked at their interfaces. AC1, AC2 also cover IAIConversationShareService.ConversationHasEverBeenSharedAsync (T21).
 public class SharedChatMemoryTests
 {
@@ -30,6 +32,25 @@ public class SharedChatMemoryTests
 
             space.ShouldNotBeNull();
             (space.SpaceType, space.SpaceKey).ShouldBe((WorkspaceMemorySpaceTypes.Conversation, conversationId));
+        }
+    }
+
+    public class GivenAChatWhoseStarterLeftItsProject
+    {
+        private readonly Guid _conversationId = Guid.NewGuid();
+        private readonly Guid _starter = Guid.NewGuid();
+        private readonly Guid _projectOwner = Guid.NewGuid();
+        private readonly WorkspaceMemoryFixture _fixture = new();
+
+        [Fact]
+        public async Task TheProjectOwnerStandingIn_CanReadAndWrite()
+        {
+            _fixture.WithUser(_projectOwner)
+                .WithConversation(_conversationId, _starter, _projectOwner)
+                .WithOwnerControls(_conversationId, _projectOwner);
+
+            (await _fixture.Resolver.CanReadSpaceAsync(ConversationSpace(_conversationId), _projectOwner)).ShouldBeTrue();
+            (await _fixture.Resolver.CanWriteSpaceAsync(ConversationSpace(_conversationId), _projectOwner)).ShouldBeTrue();
         }
     }
 

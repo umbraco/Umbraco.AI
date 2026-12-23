@@ -6,7 +6,7 @@ namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models
 /// API response model for a conversation shared with the acting user, including its visible
 /// messages (<c>GET /conversations/{id}/shared-view</c>). Deliberately a separate shape from
 /// <see cref="ConversationResponseModel"/> rather than a reuse of it: sharing has no owner-only
-/// concepts (pinning, archiving, project membership, whether other shares exist), and needs the
+/// concepts (project membership, whether other shares exist), and needs the
 /// owner's display name, which the owner's own response model never does since a conversation
 /// never has to name its own owner to the owner.
 /// </summary>
@@ -34,10 +34,13 @@ public sealed class SharedConversationResponseModel
     public IEnumerable<ContextResourceModel> Resources { get; set; } = [];
 
     /// <summary>
-    /// The conversation's visible messages, in ascending order — every message for a <c>Live</c>
-    /// share, or only those at or before the <c>Snapshot</c> cutoff.
+    /// The conversation's visible messages, in ascending order — only those at or before the cutoff when a
+    /// <c>Snapshot</c> share is all the acting user has, every message otherwise.
     /// </summary>
     public IEnumerable<MessageResponseModel> Messages { get; set; } = [];
+
+    /// <summary>What the acting user can do with it: <c>"Collaborator"</c> or <c>"Viewer"</c>.</summary>
+    public string Access { get; set; } = string.Empty;
 
     /// <summary>Creation timestamp.</summary>
     public DateTime DateCreated { get; set; }
@@ -47,4 +50,13 @@ public sealed class SharedConversationResponseModel
 
     /// <summary>Timestamp of the most recent message.</summary>
     public DateTime? LastMessageAt { get; set; }
+
+    /// <summary>Whether the acting user pinned the conversation. Pins are personal.</summary>
+    public bool IsPinned { get; set; }
+
+    /// <summary>Whether it is archived for everyone, or by the acting user for themselves.</summary>
+    public bool IsArchived { get; set; }
+
+    /// <summary>Whether it is archived for everyone, which only its owner can undo.</summary>
+    public bool IsArchivedForEveryone { get; set; }
 }

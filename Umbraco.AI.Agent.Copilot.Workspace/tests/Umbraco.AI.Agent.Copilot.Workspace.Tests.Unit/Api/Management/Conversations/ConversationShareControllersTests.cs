@@ -73,6 +73,24 @@ public class ConversationShareControllersTests
         result.ShouldBeOfType<NotFoundObjectResult>();
     }
 
+    [Fact]
+    public async Task Share_WithARecipientWhoIsNotAUser_Returns400()
+    {
+        var shareService = new Mock<IAIConversationShareService>();
+        shareService
+            .Setup(s => s.ShareConversationAsync(
+                ConversationId, It.IsAny<IReadOnlyList<Guid>>(), AIConversationShareScopeMode.Collaborative, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new AIConversationShareRecipientUnknownException(RecipientUserKey));
+        var controller = new ShareConversationController(shareService.Object, Mock.Of<IUserService>(), BuildMapper());
+
+        var result = await controller.Share(
+            ConversationId,
+            new ShareConversationRequestModel { RecipientUserKeys = [RecipientUserKey], ScopeMode = "Collaborative" });
+
+        var problem = result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBeOfType<ProblemDetails>();
+        problem.Title.ShouldBe("Conversation share recipient unknown");
+    }
+
     [Theory]
     [InlineData("nonsense")]
     [InlineData("7")] // Numeric strings parse via Enum.TryParse even with no matching named member.
@@ -115,7 +133,7 @@ public class ConversationShareControllersTests
         var recipient = new Mock<IUser>();
         recipient.Setup(u => u.Name).Returns("Dagny Hansen");
         var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetAsync(RecipientUserKey)).ReturnsAsync(recipient.Object);
+        userService.Setup(u => u.GetAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync([Keyed(recipient, RecipientUserKey)]);
 
         var controller = new ShareConversationController(shareService.Object, userService.Object, BuildMapper());
 
@@ -169,7 +187,7 @@ public class ConversationShareControllersTests
         var recipient = new Mock<IUser>();
         recipient.Setup(u => u.Name).Returns("Dagny Hansen");
         var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetAsync(RecipientUserKey)).ReturnsAsync(recipient.Object);
+        userService.Setup(u => u.GetAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync([Keyed(recipient, RecipientUserKey)]);
 
         var controller = new GetConversationSharesController(shareService.Object, userService.Object, BuildMapper());
 
@@ -197,7 +215,7 @@ public class ConversationShareControllersTests
             DateShared = DateTime.UtcNow,
         };
         var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetAsync(RecipientUserKey)).ReturnsAsync((IUser?)null);
+        userService.Setup(u => u.GetAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync([]);
 
         // Act
         var models = await ConversationShareResponseModelFactory.MapAsync(BuildMapper(), userService.Object, [share]);
@@ -249,4 +267,10 @@ public class ConversationShareControllersTests
             }),
             Mock.Of<ICoreScopeProvider>(),
             NullLogger<UmbracoMapper>.Instance);
+
+    private static IUser Keyed(Mock<IUser> user, Guid key)
+    {
+        user.Setup(u => u.Key).Returns(key);
+        return user.Object;
+    }
 }

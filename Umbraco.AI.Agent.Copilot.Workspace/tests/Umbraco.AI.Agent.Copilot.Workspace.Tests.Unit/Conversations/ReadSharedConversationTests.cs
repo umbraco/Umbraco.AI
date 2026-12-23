@@ -1,9 +1,12 @@
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
@@ -207,7 +210,7 @@ public class ReadSharedConversationTests
         var result = await service.GetSharedConversationAsync(conversationId);
 
         result.ShouldBeNull();
-        conversations.Verify(r => r.GetByIdAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
+        conversations.Verify(r => r.GetMessagesAsync(It.IsAny<Guid>(), It.IsAny<CancellationToken>()), Times.Never);
     }
 
     [Fact]
@@ -219,7 +222,7 @@ public class ReadSharedConversationTests
         var shares = new Mock<IAIConversationShareRepository>();
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns((IBackOfficeSecurity?)null);
-        var service = new AIConversationShareReadService(shares.Object, conversations.Object, accessor.Object, new AIHeldMemoryRedactor(Mock.Of<Umbraco.AI.Agent.Core.Memory.IAIMemoryService>()));
+        var service = new AIConversationShareReadService(shares.Object, conversations.Object, accessor.Object, TestRedactor.Create(), Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>());
 
         var result = await service.GetSharedConversationAsync(Guid.NewGuid());
 
@@ -261,7 +264,7 @@ public class ReadSharedConversationTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationShareReadService(shares.Object, conversations.Object, accessor.Object, new AIHeldMemoryRedactor(Mock.Of<Umbraco.AI.Agent.Core.Memory.IAIMemoryService>()));
+        var service = new AIConversationShareReadService(shares.Object, conversations.Object, accessor.Object, TestRedactor.Create(), Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>());
         return (service, conversations, shares);
     }
 }

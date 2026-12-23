@@ -27,9 +27,12 @@ public sealed class UpdateConversationRequestModel
     /// <summary>Resources attached to this conversation only.</summary>
     public IEnumerable<ContextResourceModel> Resources { get; set; } = [];
 
-    /// <summary>Whether the conversation is pinned.</summary>
+    /// <summary>Whether the acting user pins the conversation. Nobody else's pin changes.</summary>
     public bool IsPinned { get; set; }
 
-    /// <summary>Whether the conversation is archived.</summary>
+    /// <summary>
+    /// Whether the conversation is archived, as the response reported it. Unchanged, the archive is left as it
+    /// is; newly true archives it for everyone; newly false restores it for everyone and for the acting user.
+    /// </summary>
     public bool IsArchived { get; set; }
 }

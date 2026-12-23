@@ -1,8 +1,11 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controllers;
@@ -14,6 +17,7 @@ using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Services;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Api.Management.Conversations;
@@ -43,13 +47,13 @@ public class SharedConversationControllersTests
         };
         var shareReadService = new Mock<IAIConversationShareReadService>();
         shareReadService
-            .Setup(s => s.GetSharedConversationsPagedAsync(0, 100, null, It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetSharedConversationsPagedAsync(0, 100, null, false, It.IsAny<CancellationToken>()))
             .ReturnsAsync((new[] { summary }, 1));
 
         var owner = new Mock<IUser>();
         owner.Setup(u => u.Name).Returns("Dagny Hansen");
         var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetAsync(OwnerUserKey)).ReturnsAsync(owner.Object);
+        userService.Setup(u => u.GetAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync([Keyed(owner, OwnerUserKey)]);
 
         var controller = new SharedWithMeConversationsController(shareReadService.Object, userService.Object, BuildMapper());
 
@@ -81,11 +85,11 @@ public class SharedConversationControllersTests
         };
         var shareReadService = new Mock<IAIConversationShareReadService>();
         shareReadService
-            .Setup(s => s.GetSharedConversationsPagedAsync(0, 100, null, It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetSharedConversationsPagedAsync(0, 100, null, false, It.IsAny<CancellationToken>()))
             .ReturnsAsync((new[] { summary }, 1));
 
         var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetAsync(OwnerUserKey)).ReturnsAsync((IUser?)null);
+        userService.Setup(u => u.GetAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync([]);
 
         var controller = new SharedWithMeConversationsController(shareReadService.Object, userService.Object, BuildMapper());
 
@@ -109,7 +113,7 @@ public class SharedConversationControllersTests
         // narrowing exists to close.
         var shareReadService = new Mock<IAIConversationShareReadService>();
         shareReadService
-            .Setup(s => s.GetSharedConversationsPagedAsync(5, 20, "checkout", It.IsAny<CancellationToken>()))
+            .Setup(s => s.GetSharedConversationsPagedAsync(5, 20, "checkout", false, It.IsAny<CancellationToken>()))
             .ReturnsAsync((Array.Empty<AISharedConversationSummary>(), 0));
 
         var controller = new SharedWithMeConversationsController(shareReadService.Object, Mock.Of<IUserService>(), BuildMapper());
@@ -119,7 +123,7 @@ public class SharedConversationControllersTests
 
         // Assert
         shareReadService.Verify(
-            s => s.GetSharedConversationsPagedAsync(5, 20, "checkout", It.IsAny<CancellationToken>()),
+            s => s.GetSharedConversationsPagedAsync(5, 20, "checkout", false, It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -170,7 +174,7 @@ public class SharedConversationControllersTests
         var owner = new Mock<IUser>();
         owner.Setup(u => u.Name).Returns("Dagny Hansen");
         var userService = new Mock<IUserService>();
-        userService.Setup(u => u.GetAsync(OwnerUserKey)).ReturnsAsync(owner.Object);
+        userService.Setup(u => u.GetAsync(It.IsAny<IEnumerable<Guid>>())).ReturnsAsync([Keyed(owner, OwnerUserKey)]);
 
         var controller = new SharedViewConversationController(shareReadService.Object, userService.Object, BuildMapper());
 
@@ -273,4 +277,10 @@ public class SharedConversationControllersTests
             }),
             Mock.Of<ICoreScopeProvider>(),
             NullLogger<UmbracoMapper>.Instance);
+
+    private static IUser Keyed(Mock<IUser> user, Guid key)
+    {
+        user.Setup(u => u.Key).Returns(key);
+        return user.Object;
+    }
 }

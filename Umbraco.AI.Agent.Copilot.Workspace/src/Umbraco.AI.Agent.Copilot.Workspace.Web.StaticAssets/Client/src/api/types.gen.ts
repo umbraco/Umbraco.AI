@@ -64,6 +64,26 @@ export type AGUIToolModel = {
     };
 };
 
+export type AiConversationOrderByModel = 'LastActivity' | 'Name' | 'Created';
+
+export type AttributedResourceResponseModel = {
+    addedByUserKey?: null | string;
+    addedByName?: null | string;
+    id: string;
+    resourceTypeId: string;
+    name: string;
+    description?: null | string;
+    sortOrder: number;
+    settings?: unknown;
+    injectionMode: string;
+};
+
+export type ContextAttributionResponseModel = {
+    contextId: string;
+    addedByUserKey: string;
+    addedByName: string;
+};
+
 export type ContextResourceModel = {
     id: string;
     resourceTypeId: string;
@@ -74,6 +94,11 @@ export type ContextResourceModel = {
     injectionMode: string;
 };
 
+export type ConversationAttachmentsRequestModel = {
+    contextIds: Array<string>;
+    resources: Array<ContextResourceModel>;
+};
+
 export type ConversationResponseModel = {
     id: string;
     projectId?: null | string;
@@ -81,9 +106,15 @@ export type ConversationResponseModel = {
     agentIdOrAlias?: null | string;
     profileId?: null | string;
     contextIds: Array<string>;
-    resources: Array<ContextResourceModel>;
+    contextAttributions: Array<ContextAttributionResponseModel>;
+    resources: Array<AttributedResourceResponseModel>;
+    startedByUserKey: string;
+    startedByName: string;
+    access: string;
+    isStandingIn: boolean;
     isPinned: boolean;
     isArchived: boolean;
+    isArchivedForEveryone: boolean;
     hasActiveShares: boolean;
     dateCreated: string;
     dateModified: string;
@@ -106,6 +137,8 @@ export type CreateConversationRequestModel = {
     resources: Array<ContextResourceModel>;
 };
 
+export type DirectionModel = 'Ascending' | 'Descending';
+
 export type JsonElement = unknown;
 
 export type MessageResponseModel = {
@@ -117,6 +150,10 @@ export type MessageResponseModel = {
     inputTokens?: null | number;
     outputTokens?: null | number;
     agentId?: null | string;
+    senderUserKey?: null | string;
+    senderName?: null | string;
+    aguiMessageId?: null | string;
+    toolApprovals: Array<ToolApprovalResponseModel>;
     dateCreated: string;
 };
 
@@ -140,12 +177,22 @@ export type PagedSharedConversationSummaryResponseModel = {
     items: Array<SharedConversationSummaryResponseModel>;
 };
 
+export type PagedSharedProjectResponseModel = {
+    total: number;
+    items: Array<SharedProjectResponseModel>;
+};
+
 export type ProblemDetails = {
     type?: null | string;
     title?: null | string;
     status?: null | number;
     detail?: null | string;
     instance?: null | string;
+};
+
+export type ProjectAttachmentsRequestModel = {
+    contextIds: Array<string>;
+    resources: Array<ContextResourceModel>;
 };
 
 export type ProjectRequestModel = {
@@ -162,9 +209,20 @@ export type ProjectResponseModel = {
     description?: null | string;
     instructions?: null | string;
     contextIds: Array<string>;
-    resources: Array<ContextResourceModel>;
+    contextAttributions: Array<ContextAttributionResponseModel>;
+    resources: Array<AttributedResourceResponseModel>;
+    ownerName: string;
+    hasActiveShares: boolean;
+    access: string;
     dateCreated: string;
     dateModified: string;
+};
+
+export type ProjectShareResponseModel = {
+    userKey: string;
+    userName: string;
+    scopeMode: string;
+    dateShared: string;
 };
 
 export type ShareConversationRequestModel = {
@@ -181,9 +239,13 @@ export type SharedConversationResponseModel = {
     contextIds: Array<string>;
     resources: Array<ContextResourceModel>;
     messages: Array<MessageResponseModel>;
+    access: string;
     dateCreated: string;
     dateModified: string;
     lastMessageAt?: null | string;
+    isPinned: boolean;
+    isArchived: boolean;
+    isArchivedForEveryone: boolean;
 };
 
 export type SharedConversationSummaryResponseModel = {
@@ -192,6 +254,39 @@ export type SharedConversationSummaryResponseModel = {
     ownerDisplayName: string;
     scopeMode: string;
     dateShared: string;
+    isPinned: boolean;
+    isArchived: boolean;
+    isArchivedForEveryone: boolean;
+};
+
+export type SharedProjectResponseModel = {
+    id: string;
+    name: string;
+    ownerName: string;
+    scopeMode: string;
+};
+
+export type ShareProjectRequestModel = {
+    recipientUserKeys: Array<string>;
+    scopeMode: string;
+};
+
+export type ToolApprovalResponseModel = {
+    toolCallId: string;
+    status: string;
+    cancelReason?: null | string;
+    userKey: string;
+    userName?: null | string;
+};
+
+export type TransferConversationOwnerRequestModel = {
+    userKey: string;
+    leave: boolean;
+};
+
+export type TransferProjectOwnerRequestModel = {
+    userKey: string;
+    leave: boolean;
 };
 
 export type UpdateConversationRequestModel = {
@@ -214,6 +309,10 @@ export type GetAllData = {
         includeArchived?: boolean;
         skip?: number;
         take?: number;
+        filter?: string;
+        startedByMe?: boolean;
+        orderBy?: AiConversationOrderByModel;
+        orderDirection?: DirectionModel;
     };
     url: '/umbraco/ai/management/api/v1/conversations';
 };
@@ -250,6 +349,10 @@ export type CreateErrors = {
      * The resource is protected and requires an authentication token
      */
     401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
 };
 
 export type CreateError = CreateErrors[keyof CreateErrors];
@@ -342,6 +445,10 @@ export type UpdateErrors = {
      */
     401: unknown;
     /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
      * Not Found
      */
     404: ProblemDetails;
@@ -355,6 +462,177 @@ export type UpdateResponses = {
      */
     204: unknown;
 };
+
+export type RestoreForEveryoneData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/conversations/{id}/archive';
+};
+
+export type RestoreForEveryoneErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type RestoreForEveryoneError = RestoreForEveryoneErrors[keyof RestoreForEveryoneErrors];
+
+export type RestoreForEveryoneResponses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
+
+export type ArchiveForEveryoneData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/conversations/{id}/archive';
+};
+
+export type ArchiveForEveryoneErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type ArchiveForEveryoneError = ArchiveForEveryoneErrors[keyof ArchiveForEveryoneErrors];
+
+export type ArchiveForEveryoneResponses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
+
+export type RestoreForMeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/conversations/{id}/archive/me';
+};
+
+export type RestoreForMeErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type RestoreForMeError = RestoreForMeErrors[keyof RestoreForMeErrors];
+
+export type RestoreForMeResponses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
+
+export type ArchiveForMeData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/conversations/{id}/archive/me';
+};
+
+export type ArchiveForMeErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type ArchiveForMeError = ArchiveForMeErrors[keyof ArchiveForMeErrors];
+
+export type ArchiveForMeResponses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
+
+export type UpdateAttachmentsData = {
+    body: ConversationAttachmentsRequestModel;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/conversations/{id}/attachments';
+};
+
+export type UpdateAttachmentsErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type UpdateAttachmentsError = UpdateAttachmentsErrors[keyof UpdateAttachmentsErrors];
+
+export type UpdateAttachmentsResponses = {
+    /**
+     * OK
+     */
+    200: ConversationResponseModel;
+};
+
+export type UpdateAttachmentsResponse = UpdateAttachmentsResponses[keyof UpdateAttachmentsResponses];
 
 export type GetMessagesData = {
     body?: never;
@@ -409,14 +687,115 @@ export type TruncateAfterLastUserMessageErrors = {
      */
     401: unknown;
     /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
      * Not Found
      */
     404: ProblemDetails;
+    /**
+     * Conflict
+     */
+    409: ProblemDetails;
 };
 
 export type TruncateAfterLastUserMessageError = TruncateAfterLastUserMessageErrors[keyof TruncateAfterLastUserMessageErrors];
 
 export type TruncateAfterLastUserMessageResponses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
+
+export type TransferOwnerData = {
+    body: TransferConversationOwnerRequestModel;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/conversations/{id}/owner';
+};
+
+export type TransferOwnerErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type TransferOwnerError = TransferOwnerErrors[keyof TransferOwnerErrors];
+
+export type TransferOwnerResponses = {
+    /**
+     * OK
+     */
+    200: ConversationResponseModel;
+};
+
+export type TransferOwnerResponse = TransferOwnerResponses[keyof TransferOwnerResponses];
+
+export type UnpinData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/conversations/{id}/pin';
+};
+
+export type UnpinErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type UnpinError = UnpinErrors[keyof UnpinErrors];
+
+export type UnpinResponses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
+
+export type PinData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/conversations/{id}/pin';
+};
+
+export type PinErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type PinError = PinErrors[keyof PinErrors];
+
+export type PinResponses = {
     /**
      * No Content
      */
@@ -453,6 +832,35 @@ export type GetSharedViewResponses = {
 };
 
 export type GetSharedViewResponse = GetSharedViewResponses[keyof GetSharedViewResponses];
+
+export type StopSharingData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/conversations/{id}/shares';
+};
+
+export type StopSharingErrors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type StopSharingError = StopSharingErrors[keyof StopSharingErrors];
+
+export type StopSharingResponses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
 
 export type GetSharesData = {
     body?: never;
@@ -550,6 +958,39 @@ export type RevokeResponses = {
     204: unknown;
 };
 
+export type LeaveData = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/conversations/{id}/shares/me';
+};
+
+export type LeaveErrors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type LeaveError = LeaveErrors[keyof LeaveErrors];
+
+export type LeaveResponses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
+
 export type GetSharedWithMeData = {
     body?: never;
     path?: never;
@@ -557,6 +998,7 @@ export type GetSharedWithMeData = {
         search?: string;
         skip?: number;
         take?: number;
+        includeArchived?: boolean;
     };
     url: '/umbraco/ai/management/api/v1/conversations/shared-with-me';
 };
@@ -616,7 +1058,13 @@ export type Create2Errors = {
      * The resource is protected and requires an authentication token
      */
     401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
 };
+
+export type Create2Error = Create2Errors[keyof Create2Errors];
 
 export type Create2Responses = {
     /**
@@ -706,6 +1154,10 @@ export type Update2Errors = {
      */
     401: unknown;
     /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
      * Not Found
      */
     404: ProblemDetails;
@@ -720,6 +1172,264 @@ export type Update2Responses = {
     204: unknown;
 };
 
+export type UpdateAttachments2Data = {
+    body: ProjectAttachmentsRequestModel;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/projects/{id}/attachments';
+};
+
+export type UpdateAttachments2Errors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Forbidden
+     */
+    403: ProblemDetails;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type UpdateAttachments2Error = UpdateAttachments2Errors[keyof UpdateAttachments2Errors];
+
+export type UpdateAttachments2Responses = {
+    /**
+     * OK
+     */
+    200: ProjectResponseModel;
+};
+
+export type UpdateAttachments2Response = UpdateAttachments2Responses[keyof UpdateAttachments2Responses];
+
+export type TransferOwner2Data = {
+    body: TransferProjectOwnerRequestModel;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/projects/{id}/owner';
+};
+
+export type TransferOwner2Errors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type TransferOwner2Error = TransferOwner2Errors[keyof TransferOwner2Errors];
+
+export type TransferOwner2Responses = {
+    /**
+     * OK
+     */
+    200: ProjectResponseModel;
+};
+
+export type TransferOwner2Response = TransferOwner2Responses[keyof TransferOwner2Responses];
+
+export type StopSharing2Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/projects/{id}/shares';
+};
+
+export type StopSharing2Errors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type StopSharing2Error = StopSharing2Errors[keyof StopSharing2Errors];
+
+export type StopSharing2Responses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
+
+export type GetShares2Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/projects/{id}/shares';
+};
+
+export type GetShares2Errors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type GetShares2Error = GetShares2Errors[keyof GetShares2Errors];
+
+export type GetShares2Responses = {
+    /**
+     * OK
+     */
+    200: Array<ProjectShareResponseModel>;
+};
+
+export type GetShares2Response = GetShares2Responses[keyof GetShares2Responses];
+
+export type Share2Data = {
+    body: ShareProjectRequestModel;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/projects/{id}/shares';
+};
+
+export type Share2Errors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type Share2Error = Share2Errors[keyof Share2Errors];
+
+export type Share2Responses = {
+    /**
+     * OK
+     */
+    200: Array<ProjectShareResponseModel>;
+};
+
+export type Share2Response = Share2Responses[keyof Share2Responses];
+
+export type Revoke2Data = {
+    body?: never;
+    path: {
+        id: string;
+        userKey: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/projects/{id}/shares/{userKey}';
+};
+
+export type Revoke2Errors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type Revoke2Error = Revoke2Errors[keyof Revoke2Errors];
+
+export type Revoke2Responses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
+
+export type Leave2Data = {
+    body?: never;
+    path: {
+        id: string;
+    };
+    query?: never;
+    url: '/umbraco/ai/management/api/v1/projects/{id}/shares/me';
+};
+
+export type Leave2Errors = {
+    /**
+     * Bad Request
+     */
+    400: ProblemDetails;
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+    /**
+     * Not Found
+     */
+    404: ProblemDetails;
+};
+
+export type Leave2Error = Leave2Errors[keyof Leave2Errors];
+
+export type Leave2Responses = {
+    /**
+     * No Content
+     */
+    204: unknown;
+};
+
+export type GetSharedWithMe2Data = {
+    body?: never;
+    path?: never;
+    query?: {
+        skip?: number;
+        take?: number;
+    };
+    url: '/umbraco/ai/management/api/v1/projects/shared-with-me';
+};
+
+export type GetSharedWithMe2Errors = {
+    /**
+     * The resource is protected and requires an authentication token
+     */
+    401: unknown;
+};
+
+export type GetSharedWithMe2Responses = {
+    /**
+     * OK
+     */
+    200: PagedSharedProjectResponseModel;
+};
+
+export type GetSharedWithMe2Response = GetSharedWithMe2Responses[keyof GetSharedWithMe2Responses];
+
 export type StreamAgentAGUIData = {
     body: AGUIRunRequestModel;
     path: {
@@ -731,13 +1441,25 @@ export type StreamAgentAGUIData = {
 
 export type StreamAgentAGUIErrors = {
     /**
+     * Bad Request
+     */
+    400: unknown;
+    /**
      * The resource is protected and requires an authentication token
      */
     401: unknown;
     /**
+     * Forbidden
+     */
+    403: unknown;
+    /**
      * Not Found
      */
     404: unknown;
+    /**
+     * Conflict
+     */
+    409: unknown;
 };
 
 export type StreamAgentAGUIResponses = {

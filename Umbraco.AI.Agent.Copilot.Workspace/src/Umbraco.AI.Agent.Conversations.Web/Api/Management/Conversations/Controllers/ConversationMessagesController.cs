@@ -1,10 +1,15 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.Extensions.DependencyInjection;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.Cms.Api.Common.ViewModels.Pagination;
+using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Cms.Core.Mapping;
+using Umbraco.Cms.Core.Services;
 
 namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controllers;
 
@@ -15,16 +20,29 @@ namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Contro
 public class ConversationMessagesController : ConversationControllerBase
 {
     private readonly IAIConversationService _conversationService;
+    private readonly IUserService _userService;
     private readonly IUmbracoMapper _umbracoMapper;
 
     /// <summary>Initializes a new instance of the <see cref="ConversationMessagesController"/> class.</summary>
-    public ConversationMessagesController(IAIConversationService conversationService, IUmbracoMapper umbracoMapper)
+    [ActivatorUtilitiesConstructor]
+    public ConversationMessagesController(
+        IAIConversationService conversationService,
+        IUserService userService,
+        IUmbracoMapper umbracoMapper)
     {
         _conversationService = conversationService;
+        _userService = userService;
         _umbracoMapper = umbracoMapper;
     }
 
-    /// <summary>Gets a page of messages for one of the acting user's conversations.</summary>
+    /// <summary>Initializes a new instance of the <see cref="ConversationMessagesController"/> class.</summary>
+    [Obsolete("Use the constructor that takes an IUserService. Will be removed in v21.")]
+    public ConversationMessagesController(IAIConversationService conversationService, IUmbracoMapper umbracoMapper)
+        : this(conversationService, StaticServiceProvider.Instance.GetRequiredService<IUserService>(), umbracoMapper)
+    {
+    }
+
+    /// <summary>Gets a page of messages for a conversation the acting user owns or collaborates on.</summary>
     /// <param name="id">The conversation id.</param>
     /// <param name="skip">Number of items to skip.</param>
     /// <param name="take">Number of items to take.</param>
@@ -47,7 +65,7 @@ public class ConversationMessagesController : ConversationControllerBase
             return Ok(new PagedViewModel<MessageResponseModel>
             {
                 Total = total,
-                Items = _umbracoMapper.MapEnumerable<AIMessage, MessageResponseModel>(items),
+                Items = await ConversationResponseModelFactory.MapMessagesAsync(_umbracoMapper, _userService, items),
             });
         }
         catch (InvalidOperationException)

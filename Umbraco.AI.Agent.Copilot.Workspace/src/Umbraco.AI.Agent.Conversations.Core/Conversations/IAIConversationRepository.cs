@@ -1,3 +1,5 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
+
 namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 
 /// <summary>
@@ -13,32 +15,109 @@ internal interface IAIConversationRepository
     Task<AIConversation?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Gets a paged list of a user's conversations, newest activity first. Optionally filters by
-    /// project, a search term (matched against title AND message content), and archived state.
+    /// Whether the user has the owner's controls on a conversation in a project: its starter while they own
+    /// the project or are an active collaborator on it, otherwise the project's owner. Ask through
+    /// <c>IsOwnerAsync</c>, which also covers a conversation outside a project.
+    /// </summary>
+    Task<bool> IsProjectConversationOwnerAsync(
+        Guid projectId,
+        Guid starterUserKey,
+        Guid userKey,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets a paged list of the conversations a user takes part in, newest activity first: their own outside
+    /// a project, and every one in projects they own or are shared on. Each comes back with what the user can do
+    /// with it (<see cref="AIConversation.Access"/>). <paramref name="query"/> narrows and sorts the list;
+    /// without one it holds every unarchived conversation. Ties are broken so that pages never overlap.
     /// </summary>
     Task<(IReadOnlyList<AIConversation> Items, int Total)> GetPagedAsync(
         Guid userKey,
         int skip,
         int take,
-        Guid? projectId = null,
-        string? search = null,
-        bool includeArchived = false,
+        AIConversationListQuery? query = null,
         CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Returns true if the user has any conversation (archived included) attached to the given project.
-    /// Used to block deletion of a project that still owns conversations.
+    /// Returns true if the user started any conversation (archived included) in the given project and still
+    /// collaborates on it. Used to block deletion of a project that still owns conversations.
     /// </summary>
     Task<bool> ExistsByProjectAsync(Guid userKey, Guid projectId, CancellationToken cancellationToken = default);
 
-    /// <summary>Creates a conversation.</summary>
+    /// <summary>
+    /// Creates a conversation. When it is in a project, its owner must still be able to take part in that
+    /// project at the time of the write, or <c>AIProjectUnavailableException</c> is thrown.
+    /// </summary>
     Task<AIConversation> CreateAsync(AIConversation conversation, CancellationToken cancellationToken = default);
 
-    /// <summary>Updates conversation metadata (title, pin, archive, project, profile, agent).</summary>
-    Task UpdateAsync(AIConversation conversation, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Updates a conversation's metadata and attachments for the user with the owner's controls on it, or
+    /// throws <see cref="InvalidOperationException"/> when <paramref name="actingUserKey"/> doesn't have them
+    /// at the time of the write, and <c>AIConversationMoveForbiddenException</c> when someone other than the
+    /// starter changes its project. <paramref name="reconcile"/> is given the stored
+    /// conversation inside the write scope and may change <paramref name="conversation"/> or throw, so a
+    /// rule about what is stored can't be overtaken by another write. Does nothing if it no longer exists.
+    /// A move into a project is re-checked the same way as in <see cref="CreateAsync"/>.
+    /// <para>
+    /// <see cref="AIConversation.IsPinned"/> is the acting user's own pin. <see cref="AIConversation.IsArchived"/>
+    /// is compared with what they see now: the same changes nothing, newly archived archives for everyone, and
+    /// no longer archived restores it for everyone and for them. When only their own pin or archive changed,
+    /// the conversation's version and dates are left alone.
+    /// </para>
+    /// </summary>
+    Task UpdateAsync(
+        AIConversation conversation,
+        Guid actingUserKey,
+        Action<AIConversation> reconcile,
+        CancellationToken cancellationToken = default);
 
-    /// <summary>Deletes a conversation (cascades to its messages).</summary>
-    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Updates only a conversation's contexts and resources. <paramref name="apply"/> is given the stored
+    /// conversation inside the write scope; only the context ids, their contributors and the resources it
+    /// leaves on it are saved, and it is told whether the user has the owner's controls. Returns it, or null,
+    /// writing nothing, if it no longer exists or <paramref name="actingUserKey"/> has by then neither those
+    /// controls nor collaborator access.
+    /// </summary>
+    Task<AIConversation?> UpdateAttachmentsAsync(
+        Guid id,
+        Guid actingUserKey,
+        Action<AIConversation, bool> apply,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Gets what the user pinned and archived for themselves on a conversation, or null.</summary>
+    Task<AIConversationUserState?> GetUserStateAsync(Guid conversationId, Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pins or archives a conversation for one user, changing only what is given. The conversation itself, its
+    /// version and dates included, is left alone. Does nothing when it no longer exists. Access is the caller's
+    /// to check: a row for someone without access is ignored by every read.
+    /// </summary>
+    Task SetUserStateAsync(
+        Guid conversationId,
+        Guid userKey,
+        bool? isPinned = null,
+        bool? isArchived = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Removes everything a user pinned or archived for themselves.</summary>
+    Task DeleteUserStatesAsync(Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Archives or restores a conversation for everyone. Restoring also restores it for
+    /// <paramref name="actingUserKey"/> themselves. Returns false, changing nothing, when it no longer exists or
+    /// they don't have the owner's controls on it at the time of the write.
+    /// </summary>
+    Task<bool> SetArchivedForEveryoneAsync(
+        Guid conversationId,
+        Guid actingUserKey,
+        bool isArchived,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes a conversation (cascades to its messages). Returns false, deleting nothing, when it no longer
+    /// exists or <paramref name="actingUserKey"/> doesn't have the owner's controls on it.
+    /// </summary>
+    Task<bool> DeleteAsync(Guid id, Guid actingUserKey, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Gets the conversation's persisted MAF session-state blob (see <c>AIConversationEntity.SessionStateJson</c>),
@@ -49,11 +128,10 @@ internal interface IAIConversationRepository
     Task<string?> GetSessionStateJsonAsync(Guid id, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Saves the conversation's MAF session-state blob. A no-op when the conversation no longer exists
-    /// (e.g. deleted mid-run). Does not bump <see cref="AIConversation.Version"/> or <c>DateModified</c> —
-    /// this is an execution detail, not user-visible conversation metadata.
+    /// Replaces the conversation's session-state blob with what <paramref name="update"/> makes of the stored
+    /// one and the chat's owner, in one transaction. Does nothing when the conversation is gone.
     /// </summary>
-    Task SetSessionStateJsonAsync(Guid id, string? sessionStateJson, CancellationToken cancellationToken = default);
+    Task UpdateSessionStateJsonAsync(Guid id, Func<string?, Guid, string?> update, CancellationToken cancellationToken = default);
 
     // --- Messages ---
 
@@ -85,9 +163,22 @@ internal interface IAIConversationRepository
     /// Appends new messages to a conversation. The repository assigns each message an authoritative,
     /// contiguous <see cref="AIMessage.Sequence"/> server-side and retries on a unique-key conflict from
     /// a concurrent writer (interrogation B1), so a streamed response is never lost. Updates the
-    /// conversation's <c>LastMessageAt</c> and bumps its <c>Version</c>.
+    /// conversation's <c>LastMessageAt</c> and bumps its <c>Version</c>. Throws <see cref="ArgumentException"/>,
+    /// saving nothing, when a user message has no <see cref="AIMessage.SenderUserKey"/>.
     /// </summary>
     Task AddMessagesAsync(Guid conversationId, IReadOnlyList<AIMessage> messages, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Marks approval requests of a conversation closed, by request id. A request already closed keeps its mark.
+    /// Returns the ids that were still open.
+    /// </summary>
+    Task<IReadOnlyCollection<string>> CloseApprovalRequestsAsync(
+        Guid conversationId,
+        IReadOnlyDictionary<string, AIToolApprovalClosure> closures,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Closes every open approval request a user is waiting to answer, in any conversation.</summary>
+    Task CloseApprovalRequestsOfUserAsync(Guid userKey, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Deletes all messages at or after <paramref name="fromSequence"/> — used to reconcile a
@@ -100,9 +191,16 @@ internal interface IAIConversationRepository
     /// of the most recent turn — and returns how many messages were removed. This is the regenerate
     /// truncation: the cutoff is derived server-side because the client cannot address stored rows (its
     /// display projection drops tool/system messages, and messages created live in a run carry
-    /// client-side ids that were never persisted). A conversation with no user message is left untouched.
+    /// client-side ids that were never persisted). The last user message is the last one a person sent: an
+    /// approval answer goes with the turn it answers, so the tool runs again only on a new approval. A
+    /// conversation with no user message is left untouched.
+    /// Throws <see cref="InvalidOperationException"/> when the conversation is gone or
+    /// <paramref name="actingUserKey"/> doesn't have the owner's controls on it.
     /// </summary>
-    Task<int> DeleteMessagesAfterLastUserMessageAsync(Guid conversationId, CancellationToken cancellationToken = default);
+    Task<int> DeleteMessagesAfterLastUserMessageAsync(
+        Guid conversationId,
+        Guid actingUserKey,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Rewrites stored messages in one transaction: each message in <paramref name="updates"/> has its
@@ -119,4 +217,16 @@ internal interface IAIConversationRepository
         IReadOnlyList<AIMessage> updates,
         IReadOnlyList<Guid> deleteIds,
         CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Reads in one query what decides a user's access to someone else's conversation, or a conversation in a
+    /// project. Null when the conversation doesn't exist.
+    /// </summary>
+    Task<AIConversationAccessFacts?> GetAccessFactsAsync(Guid conversationId, Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Gets who sent the conversation's last user message: its stored sender, else the conversation's owner.
+    /// Null when it has no user message. Approval answers aren't counted as user messages.
+    /// </summary>
+    Task<Guid?> GetLastUserMessageSenderAsync(Guid conversationId, CancellationToken cancellationToken = default);
 }

@@ -1,0 +1,248 @@
+# Build log
+
+Demo site: https://127.0.0.1:44301 · start: `cd demos/v18/Umbraco.AI.DemoSite && dotnet run --launch-profile DemoSite` · log: `/private/tmp/claude-501/s/573560283396/scratchpad/demo-site.log`
+
+PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finished task)
+
+## Carried forward from reviews
+
+- **From T16, for T17 (wiring the library):** supply `queue$` (a list, even empty, keeps the composer open
+  during runs; the context's `sendUserMessage` must then queue), pass the queue id as `messageId` on `yourTurn`,
+  `editQueuedMessage`/`deleteQueuedMessage` (edit returns the draft, or undefined once the turn started),
+  `typingNames$` (expire without flicker), `userTyping` (throttle to once a second), `observedReply$`,
+  `respondToApprovals`, `sender` and `toolApprovals` on messages, and `onRunRefused` (return true on 409 and keep
+  the message; `message` is undefined for approval answers, tool results and redo).
+- **From T16, for T17 (order):** `Watch`, load, then `observeRun` (loading ends an observation; add `gap()` when
+  opened mid-run). On `runFinished` call `end({ failed })` then `reloadMessages()`; reload on `runStarted`, a gap,
+  reconnect, 403 and 409 too. In the Workspace mapper use `aguiMessageId` as a user message's id, map a Waiting
+  call to pending (not error or "Result unavailable"), and keep hidden tool rows. `loadInitial` returns `[]` on a
+  failed request, so make it throw or a reload blanks the chat.
+- **From T16, for T17 (approvals, needs server work):** do not supply `respondToApprovals` until
+  `ToolApprovalResponseModel` returns `title`, `message` and `confirmPhrase` for the asker's own waiting calls,
+  resolved at read time. Without them a restored card shows raw arguments and has no typed-phrase check.
+- **From T16, to confirm:** in the dark theme other people's messages look the same as your own, because that
+  theme gives `--uui-color-current` and `--uui-color-selected` the same blue. Only the name tells them apart.
+- **From T15, for T28:** the chat list now includes other people's chats in shared projects. The sidebar's pin
+  still uses the owner-only update, so it answers 404 for them (use the `pin` endpoints), and they count toward the
+  200-row list. Shared with me now sends `includeArchived: true`, so it also lists chats the recipient archived
+  for themselves.
+- **From T15, for T17 and T31:** the open chat saves its whole in-memory copy, so a change made elsewhere (archive,
+  resources) can be undone by the next agent or context edit until the chat refetches.
+- **From T15, for release:** sidebar pin, rename, move and archive removed a chat's direct resources, because the
+  list returns none and the row was written back. The bug is in released v18 (v17 and v19 not checked). Fixed on
+  this branch.
+- **From T34 (review, not scheduled):** two overlapping saves by the starter can announce the wrong move, because
+  `Moved` is worked out from a copy read before the write. A tab can then stay stale until reload, with up to 1
+  second of cached access. Fix: have the repository report the project it replaced.
+- **From T34, for T15 and T31:** `PUT conversations/{id}` without `isArchived` restores an archived chat, so a
+  client must always send it when it moves a chat.
+- **From T34, not checked live:** SQL Server, several tabs or reconnects, a project owner standing in, a queued
+  message surviving a move with a direct share, Snapshot shares and delete events.
+- **From T14, for T16 and T17:** `accessRemoved` with only a `projectId` doesn't mean every chat in the project is
+  gone (a direct share can keep one), so refetch. A member moved to Viewer gets one `members` change. An agent
+  change sends no event. `conversationAdded` is sent when the chat is created, just before its first message is
+  saved.
+- **From T34, for T16 and T17:** `conversationChanged` can also be `archive` or `project`, and `projectChanged`
+  can also be `title` or `attachments`. On `project` the chat's project changed, so reload the lists of both.
+  `conversationAdded` can name a chat the tab already has (moved between projects, or a viewer made a
+  collaborator by the move), so add or replace by id.
+- **From T34, not scheduled:** a failed audience read is logged and not retried; if it fails before a move,
+  nobody gets `accessRemoved` for it (queued messages still go). Viewers who keep a moved chat get no event. A
+  project's description change sends no event.
+- **From T12, for T16 and T17:** a watcher gets no sender message, reasoning, state, step or messages
+  snapshot events, so refetch on `runStarted` and `runFinished`. Drop the streamed reply on any `RUN_ERROR`
+  (watchers get a generic error, never the guardrail code). `runFinished.failed` is true for a stopped or
+  disconnected run too. A run paused for approval ends as `success`, after one custom `approval_waiting`
+  event (`toolCallId`, `userKey`, `userName`) per approval; it is live only, so a chat opened later needs the
+  same from the saved messages (T33 and T16). After an approval resume a watcher sees the tool result as
+  private until it refetches. `runId` on the hub is the server's own.
+- **From T12, for T13:** send `queueChanged` and `yourTurn` through `CopilotWorkspaceHubBroadcaster`'s
+  per-connection queue, marked to keep where a drop would matter.
+- **From T12 (review, not scheduled):** a kept message is dropped with no log line when access still can't
+  be decided after the last try (`CopilotWorkspaceHubBroadcaster.cs`).
+- **From T12, for the PR:** the hub refuses an `Origin` that is neither the request's host nor
+  `Umbraco:CMS:Security:BackOfficeHost`; a proxy that rewrites the host needs forwarded headers or that
+  setting. Watchers see ordinary tools' arguments and results, as in the saved chat.
+- **From T11, for T12, T13 and T17:** a connection closes when its access token expires (300 s on the demo
+  site), so `seq` gaps and reconnects are routine.
+- **From T11, for T13:** `Watch` returns a plain `Task`; make it return `WatchState`. Gate `Queue` again.
+  Queued items must keep their place across these reconnects (grace period or original `dateQueued`), which
+  ARCHITECTURE doesn't cover. `Queue` content over SignalR's 32 KB message limit fails.
+- **From T11, for T14:** the connection map has no "all connections of a user" method yet. Don't gate
+  `accessRemoved` on `GetChatMemberAsync`: the people it goes to fail it.
+- **From T11, for T17:** expiry and sign-out both close the socket. In the smoke, expiry let automatic
+  reconnect start but every retry failed with the old cookie; sign-out was seen (builder) to close without
+  `allowReconnect`, so restart in `onclose` too. Reconnecting must not refresh the token for an idle user, or
+  the backoffice's idle timeout is defeated. A connection refused by the 30-per-user cap or the user check is
+  aborted with no reason, so don't retry in a tight loop. Send `Typing` at most once a second and `Watch` again
+  after every reconnect. Refusal messages end "You don't have access to this chat." Honour skip-negotiation.
+- **From T11, not scheduled:** SignalR logs every refused call as `[ERR]` with a stack trace. Single server
+  only: no backplane.
+- **From T30, for T31 (and release):** call `shared-with-me?includeArchived=true`. Until T31, a
+  chat its owner archives vanishes from a recipient's "Shared with me", and only the owner can pin
+  in today's client. Don't release T30 without T31.
+- **From T30, a follow-up (older than T30):** on SQL Server the chat list scans the chat table
+  when no chat is in any project (`DbContextMembershipExtensions.cs:109`; adding
+  `ProjectId != null` to that id set is untested).
+- **From T30, local databases:** the Collaboration migration was amended in place again, so a
+  database that had already run it needs the `UserState` table added by hand (done on the demo
+  site, 23-12-2026).
+- **From T30, small:** the first old-style `PUT` on an upgraded chat with contexts still bumps the
+  version once, because the contexts column is rewritten from its old format.
+- **From T1, for the PR:** undoing the migration on SQL Server cuts context lists longer than 4000 characters.
+- **From T3 and T4:** code that needs both rows locks the conversation, then the project
+  (T5 did the project side). The run lock (T7) only touches the conversation row.
+- **From T3, for T16 and T19:** a member's save must send other people's resources back unchanged (position aside), and a new resource a member adds comes back with a new id, so reload from the response.
+- **From T3 and T7:** CI never runs `SqlServerAttachmentLockTests` or
+  `SqlServerOwnershipLockTests` or `SqlServerRunLockTests` (opt-in, projects included). Set `UMBRACO_AI_TEST_SQLSERVER` and run them by hand when
+  these repositories change.
+- **From T4, for T13 and T14:** changing a Collaborator to Viewer publishes no notification, so
+  decide how their queued messages and hub features are dropped.
+- **From T4, for T22:** Collaborative shares send today's email, which says the recipient can't
+  send messages.
+- **From T26, for T13 and T14:** leaving or being removed from a project also moves the owner's
+  controls on that person's chats to the project's owner, and being added back moves them back.
+  Nothing is published for it beyond the project's members-changed notification.
+- **From T5, for T14:** project shares are gone by `AIProjectDeletedNotification`, so collect
+  members before the delete. Changing Collaborator to Viewer publishes nothing. The project and
+  conversation saved and deleted notifications are published with the request's token, so a
+  client disconnect can skip handlers (older code); publish them as the share notifications are.
+- **From T25, for T20:** the refusal message doesn't name the refused item. The client's `#write`
+  (`conversation-workspace.context.ts`) updates the screen first and doesn't roll back, so after a
+  403 every later save resends the item and fails too: roll back as well as showing the message.
+- **From T25, hardening (not scheduled):** allow a blank `contentId` only when every key of that
+  name is blank (today a mixed-case duplicate is stopped by the parser throwing); cover the
+  "saved back untouched" round trip through the real repository; another package's resource type
+  can now make an owner's save answer 500 or 403 if it fails to resolve.
+- **From T25, for the PR:** existing single-user behaviour changes. A context holding any page or
+  media the person can't read can no longer be attached by them (before, the run left that part
+  out), and someone without the Content section can't attach a context that holds a page.
+- **From T8, for T15 and T18:** the current client lists a Viewer's chats but can't open them;
+  they open through `shared-view`.
+- **From T8, for T22:** the invite email wasn't verified live: the demo site's mail pickup folder `umbraco/Data/TEMP/Emails` doesn't exist, so sends fail with `DirectoryNotFoundException`.
+- **From T9, small:** `PUT /projects/{id}` still answers 404 when a handler cancels the save;
+  `AIProjectSaveCancelledException` can now answer 400.
+- **From T23, for T24:** `conversation-context-panel.element.ts` shows memory actions only for a
+  chat that isn't shared to you, and fetches project memory for the owner only.
+- **From T23 (not scheduled):** `UserHasActiveLiveShareAsync` has no production caller now; it is
+  public and has shipped, so it stays unless someone obsoletes it.
+- **From T27, for T28:** regenerate the client (T15). `orderBy` values appear as `LastActivity`,
+  `Name`, `Created`; the operation is still `getAll`. A chat's owner name is `startedByName` and
+  its `hasActiveShares` counts shares of the chat only, not of its project.
+- **From T27 (not scheduled):** the older `search` branch in `EFCoreAIConversationRepository` uses
+  `ToLower()`, which follows the request culture (a Turkish user's capital I can miss on SQL
+  Server), and doesn't fold non-English letters on SQLite.
+- **From T27, for the PR:** on SQLite, name order folds A to Z only, so "Ærø" sorts after "Z".
+  `ProjectChatsListTests` also has opt-in SQL Server runs CI never does.
+- **From T29, for T12, T13 and T14:** a saved memory call or result shows by whose run it was, stamped as the run is
+  stored (`AIRunSender`). Any new code that stores tool calls or results must stamp them too: once a second
+  person has written in a chat, an unstamped memory call or failed result shows to nobody.
+- **From T29, for T16:** a hidden memory result is flagged `private: true` (empty text, empty id). The memory
+  notes don't read the flag yet, so show it as "something was remembered" with no actions.
+- **From T29, for the PR:** the arguments of someone else's `remember` call are always blanked, even for a shared
+  memory; its text still shows from the result, which is what the chat note reads. A save denied because another
+  person wrote in the chat shows its original sender the "held for the owner" note.
+- **From T29 (not scheduled):** reply and reasoning text can repeat "about you" text the model was given, and
+  is not redacted. A shared-space memory later moved to "about you" keeps showing its old saved result.
+- **From T29 (review, not scheduled):** `AIMemoryTextRedactor.IsMemoryResult` checks a result's shape
+  before which tool was called. In a chat that mentions `remember` or `forget`, another tool returning
+  `status` plus `memory.text` with no space or id shows as a held memory, to a private chat's owner too.
+  Fix: skip results whose id belongs only to other tools' calls.
+- **From T29 (review, not scheduled):** with repeated call ids in a shared chat, another tool's unstamped
+  result that quotes someone's whole memory note is hidden from everyone, whoever ran it included.
+- **From T29, for the PR and release:** the Workspace now implements `IAIFileThreadAccessProvider`, new in
+  `Umbraco.AI.Agent`, so release both and raise the Workspace's `Umbraco.AI.Agent` floor.
+- **Found in T29, deserves its own issue (not T29's):** an approval-required tool called with no arguments
+  breaks every later turn of that chat ("no matching ToolApprovalResponseContent"), private chats included.
+  The agent's approval binder repairs calls that have arguments. Predates T29.
+- **From T29, for the PR:** `AIFileStore.StoreAsync` now throws for a thread id with a slash, a trailing dot or
+  space, `:$`, or `~` plus a digit, and for `.` or `..`. It accepted them before; built-in clients use GUIDs.
+- **From T10, for T16:** streamed reply ids aren't saved. The client keeps the message ids it added for
+  each run and, on refetch, replaces that whole streamed tail with the fetched rows. Never match assistant
+  or tool messages by id; match user messages by `aguiMessageId`.
+- **From T10, for T17:** `stream-agui` and `after-last-user` now answer 409 while a reply runs, and 403 for
+  an approval that isn't the sender's or is no longer open. The client handles neither yet. Stop followed
+  at once by a resend can get 409 for a moment. Regenerate the client (T15) for the new status codes.
+- **From T10, for T33:** another person's message auto-denies your pending approval, and the model is
+  told the browser was reloaded. The user chose to keep the request open instead (R27).
+- **From T10 (not scheduled):** `AIResentTurnMerger`'s resent-turn merge can no longer match in the
+  Workspace, so it and its tests can go. A tool-call `resume` entry for a call with no id and no stored
+  result keeps its `generated-` id (not our client's path). `AGUIMessageConverter`'s empty-id change has no
+  test in `Umbraco.AI.Agent`. Memory's outside-content guard doesn't count other members' earlier chat
+  text, and a new project owner inherits trust in text the old owner wrote.
+- **From T32, for T16 and T17:** resending a stopped message (same id) answers 400 once part of a reply was
+  kept; redo or a new message works. After a run that kept only the user message, the resend runs. A send
+  right after a disconnect can get one 409.
+- **From T32, for the PR:** a stopped or failed run now keeps the user message, the streamed text and
+  finished tool results; before it kept nothing, the user message included. It keeps nothing when a
+  guardrail blocked the run or the run failed before reaching the model pipeline. With output guardrails a
+  cut-short reply loses its text; with input guardrails nothing is kept before the model has answered. An
+  unfinished call is stored as "Aborted" even if it may have acted.
+- **From T32 (not scheduled):** `AICutShortRun` tracks answered calls by call id only, so a provider that
+  repeats ids or sends none could leave a later unfinished call without a result (read, not tested). The
+  no-argument approval bug noted under T29 is still there for runs that finish normally.
+- **Found in T10, deserves its own issue (read in code, not reproduced):** the chat client's
+  `#mergeMessagesSnapshot` replaces its list with `MESSAGES_SNAPSHOT`, but a saved chat sends only new
+  messages, so attaching a file in a chat with history would clear earlier messages until reload.
+  A frontend tool called in that turn then sends nothing back and the run answers 400. Fix before release
+  (T16 or T17).
+- **From T10, for release:** the Workspace needs this `Umbraco.AI.Agent` (the converter change).
+- **For T33 (test done 23-12-2026: keeping the request open works, on fake and real Anthropic runs):**
+  1. `ConversationChatHistoryProvider.ProvideChatHistoryAsync`: for the model only, turn each unanswered
+     request into its call plus a "still waiting for <name>" result. Never store it.
+  2. `GetDanglingApprovalRequestsAsync`: return only the sender's own requests.
+  3. `AGUIStreamingService.StreamCoreAsync`: put a cancelled request's denial before the new message, with
+     honest wording. In private chats too: today the model ignored the new message and asked again.
+  4. The model asked for the same action again in the colleague's run. When approving, if the same tool and
+     arguments already ran since the request, don't run it again; answer with that reason. Check it under
+     the run lock.
+  5. With thinking on, approving late once gave an empty reply; dropping the thought or moving that turn last fixed it.
+  6. Still to test: a guardrail-blocked run after the tool ran (the request could stay open and run again),
+     redo, stopped runs, lost access, memory redaction, several calls in one reply, a real database.
+- **From T33, for T13, T16 and T17:** the messages read carries `toolApprovals` per message (`toolCallId`,
+  `status`, `cancelReason`, `userKey`, `userName`): Waiting, Approved, Denied, Cancelled (NotAnswered,
+  SameAction, AccessChanged) or Unconfirmed (approved or started, outcome not saved). Snapshot viewers get
+  none. Show buttons only when `userKey` is the signed-in user. Open chats aren't told live that a request
+  was cancelled, so refetch. Answering a closed or someone else's request answers 403. The TypeScript client
+  isn't regenerated yet (T15).
+- **From T33, for the PR:** a new message now cancels your waiting request in private chats too, ahead of
+  the message, even if a guardrail then blocks that message. A vague "ok, go ahead" from another person
+  can raise their own request for the same action; nothing runs until they approve it.
+- **From T13, for T17:** hold the item before calling `Queue` (`yourTurn` can arrive before the call returns). Drop it
+  once its send starts and don't `Queue` that id again. `Unqueue` a `yourTurn` for an id no longer held, and ignore a
+  repeated one. A 409 keeps the item queued. After every reconnect, `Queue` again with the same ids within 60 s to keep
+  the place. A hub message received while `Watch` is pending wins over its result. `queueChanged` only reaches tabs
+  watching that chat. The limit message arrives after SignalR's "An unexpected error occurred ... HubException:" prefix.
+- **From T13, for T14:** a removed member's queued message stays visible to others until the next queue change, turn
+  or `Watch`. Drop it from the members-changed handler.
+- **From T13, not checked live:** removal after 3 missed turns, the 50 per chat and 50 per person limits, the 409
+  retry and a server restart (unit tests only, except the restart itself).
+
+## Tasks
+
+- **Baseline** (22-12-2026, after merging `v18/dev`): Workspace solution builds with 0 errors; 269 unit tests (3 skipped) and 11 integration tests pass; all frontends build.
+- **T1** `70e0c46f2` Workspace solution build 0 errors; unit 285 passed, 3 skipped; integration 18 passed; format and pre-review checks clean; review PASS in 1 round; demo site smoke PASS through the Management API on SQLite (migration applied, old-form chat contexts read and saved, new project and chat with contexts saved and re-read; old-form project row not checked live, covered by integration test only; UI not driven). SQL Server: migration generated; its SQL scripts were applied up and down on a throwaway SQL Server 2022 container by the reviewer, but no site or repository run on SQL Server.
+- **T2** `33f450b12` Workspace solution build 0 errors; unit 340 passed, 3 skipped; integration 32 passed; format and pre-review checks clean; review PASS in 2 rounds (round 1: format only); demo site smoke PASS through the Management API on SQLite (member reads messages of a Collaborative share, 404 before sharing, on a Live share and after revoke; writes and GET by id refused; project owner lists and reads a member's chat). Not run: shared-project access live (no sharing endpoint until a later task), a non-admin member, SQL Server, UI.
+- **T3** `0665ce920` Workspace solution build 0 errors; unit 415 passed, 3 skipped; integration 36 passed, 8 skipped (the opt-in SQL Server lock tests, which passed 8/8 on a throwaway SQL Server 2022 container, run by builder and reviewer); format clean; pre-review checks: one test-skip finding kept and accepted by the reviewer; review PASS in 2 rounds (round 1: SQL Server race, unreadable settings); demo site smoke PASS through the Management API on SQLite (attribution stored and not forgeable, old rows re-save, projectId rule on create and update, non-owner PUT 404). Not exercised live: the member attachment methods and the access guard (no route until T8/T9), a Collaborator on a shared project, the UI.
+- **T4** `3e5955939` Workspace solution build 0 errors; unit 444 passed, 3 skipped; integration 61 passed, 22 skipped (opt-in SQL Server lock tests, which passed 22/22 on a throwaway SQL Server 2022 container, run by builder and reviewer; no persistence change after that run); format: only pre-existing using-block blank lines in untouched lines; pre-review checks: one test-skip finding kept and accepted by the reviewer; review PASS in 2 rounds (round 1: post-commit notification lost on client disconnect); demo site smoke PASS through the Management API on SQLite (Collaborative share, member reads, role change in place, unknown user 400, non-owner 404, revoke, re-share, owner PUT and delete). Not exercised live: leave, stop sharing and hand over (no endpoint until T8), message content and a successful Snapshot share (chat had no messages), SQL Server, UI.
+- **T5** `2d7243179` Workspace solution build 0 errors; unit 482 passed, 3 skipped; integration 91 passed, 50 skipped (opt-in SQL Server lock tests); reviewer ran all 141 with none skipped on a throwaway SQL Server 2022 container, read-committed snapshot on and off; format: only pre-existing using-block blank lines in untouched lines; pre-review checks clean; review PASS in 1 round; demo site smoke PASS through the Management API on SQLite (project create, read, list, update, attachments, delete; chats inside a project; delete refused with own chat; non-member 400/404). Not exercised live: the project share service, a shared project and the other-members'-chats delete refusal (no route until T9), SQL Server, UI.
+- **T25** `fec9d02b3` Workspace solution build 0 errors; unit 542 passed, 3 skipped; integration 91 passed, 50 skipped (opt-in SQL Server lock tests, not run; no persistence change); format and pre-review checks clean; review PASS in 1 round; demo site smoke PASS through the Management API on SQLite (member owner: 403 on create, update and repoint with unreadable content and contexts, saved with readable; older chat and project re-saved after access was narrowed; admin content and media create; deleted and recycled pages still accepted for a root start node, not tried with a limited one). Not exercised: attachment-save routes (none until T8/T9), UI, SQL Server.
+- **T6** `fd704cb7d` Both solutions build with 0 errors; Workspace unit 573 passed, 3 skipped; integration 93 passed, 56 skipped (opt-in SQL Server); all 149 integration tests passed on a throwaway SQL Server container after the persistence change (none since); Agent unit 966, integration 109 passed; format and pre-review checks clean; review PASS in 3 rounds (rounds 1 and 2: a resent message could be credited to a colleague by swapping its attachment); demo site smoke PASS through stream-agui with Anthropic on SQLite (reply finished, sender stored on user rows only, snapshot carried the real name over a forged one). Not exercised live: two different users in one chat, SQL Server, UI.
+- **T7** `9984c06af` Workspace solution build 0 errors; unit 573 passed, 3 skipped; integration 107 passed, 60 skipped (opt-in SQL Server); all 167 passed with none skipped on a throwaway SQL Server 2022 container (builder, including concurrent takes); no pending model changes on either provider; format clean; one pre-review finding kept (opt-in Assert.Ignore, judged fine); review PASS in 1 round; demo site smoke PASS on SQLite (new chat, one Anthropic turn, rename, re-read). The lock has no caller until T10, so it was not exercised live; the amended migration was not applied to a fresh demo database (the column was added by hand to the existing one).
+- **T26** `d50584903` Workspace solution build 0 errors; unit 619 passed, 3 skipped; integration 201 passed with none skipped, on a throwaway SQL Server 2022 container (removed after); format and pre-review checks clean; review PASS in 2 rounds (round 1: the chat list query scanned every chat on SQL Server); demo site smoke PASS through the Management API on SQLite (chats with no project and in the caller's own project: create, list, search, open, rename, pin, archive, one Anthropic turn, truncate, move in and out, delete; project delete refused while a chat was in it). Not exercised live: a departed starter or the project's owner standing in (no project sharing endpoint until T9), a second user, chat sharing, attachments, SQL Server, UI.
+- **T8** `2a2e3cffd` Workspace solution build 0 errors; unit 687 passed, 3 skipped; integration 202 passed with none skipped on a throwaway SQL Server container (after that only using order and one unit test changed); pre-review checks clean; review PASS in 2 rounds (round 1: snapshot with no cutoff, reply ids, owner-only fields); demo site smoke PASS through the Management API on SQLite with two users (share, member read, attach, refused remove, leave, hand over, stop sharing, Viewer live and snapshot; member user put back and disabled). Not exercised live: anything through a project share (no endpoint until T9), sending as a member (T10), member resource attachments, truncate as a Collaborator, the invite email, SQL Server, UI.
+- **T9** `8b258391a` Workspace solution build 0 errors; unit 734 passed, 3 skipped; integration 203 passed with none skipped on a throwaway SQL Server 2022 container (removed after), and 125 passed, 78 skipped after the fix round (no repository change); format and pre-review checks clean; review PASS in 2 rounds (round 1: members could not read a project's shares); demo site smoke PASS through the Management API on SQLite with two users (share, member reads and starts a chat, attachments, leave, stand-in, re-add, delete refused, Viewer, hand over, stop sharing; member user put back and disabled, its demo password changed). Not exercised live: sending as a member (T10), owner removing one share, hand over with leave, content and media resources, invite email, SQL Server, UI.
+- **T23** `c513f4dc8` Workspace build 0 errors; unit 772 passed, 3 skipped; integration 125 passed, 78 skipped without SQL Server (no repository changed, opt-in tests not run); review PASS in 1 round; live two-user Management API smoke on SQLite PASS for Collaborator, Live Viewer, Snapshot Viewer, removed user and chat-only member on a chat and a project, plus held text hidden from the Live Viewer. A member's own chat turn is not exercised until T10.
+- **T27** `b9d81a8b7` Workspace build 0 errors; unit 808 passed, 3 skipped; integration 278 passed, none skipped, on a throwaway SQL Server container (removed after); review PASS in 2 rounds (round 1: name filter followed the request culture); pre-review check: one kept finding (opt-in SQL Server Assert.Ignore); two-user Management API smoke on the SQLite demo site PASS (715 checks: filters, orders, paging, stranger empty page, Collaborator share list, owner-only hasActiveShares, today's call). Not exercised: UI, live SQL Server site.
+- **T29** `7cb5f3270` Workspace and Agent solutions build with 0 errors; Workspace unit 910 passed, 3 skipped; integration 281 passed with SQL Server on a throwaway container after the last repository change, 164 passed and 117 skipped without it on the final code; Agent unit 983, integration 109 passed; format and pre-review checks clean (after that only a whitespace format fix in one test file); security review PASS after a rethink (3 FAILs in 5 rounds); two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS, 58 checks (memory text hidden from member and new owner, own kept, file opens, 404 after removal). Not exercised: a member's own turn (T10), a new owner's turn, project sharing, held memories and forget live, UI
+- **T10** `337e06118` Workspace and Agent solutions build with 0 errors; Workspace unit 980 passed, 3 skipped; integration 293 passed, none skipped, with SQL Server on a throwaway container (removed after); Agent unit 983, integration 109 passed; format and pre-review checks clean; security review PASS in 5 rounds (rounds 1 and 4 failed); two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS after one FAIL (collaborator and owner turns, 409 on a second send, disconnect frees the lock, Viewer and removed person 404, shared project, hand-over, truncate by role, forged request messages ignored, frontend tool and approval round trips, redo asks for approval again). Not exercised: UI, the 90 second stale lock, a never-shared user, a SQL Server site
+- **T32** `952c764fc` Workspace solution build 0 errors; unit 1023 passed, 3 skipped; integration 174 passed, 119 skipped without SQL Server (293 passed, none skipped, on a throwaway SQL Server 2022 container before the fix round; no persistence change); Umbraco.AI.Agent not touched; format and pre-review checks clean; review PASS in 2 rounds (round 1: a finished call stored as Aborted when another call in the batch was cut short); demo site smoke PASS through the Management API with real Anthropic turns on SQLite (stop mid-text, after a tool result, at tool start and with two calls; failed run; two users; resend and redo; approved tool with arguments). Not exercised live: failure after output had streamed, guardrails, frontend tools, the no-argument approval, a SQL Server site, UI
+- **T30** `8a1924b9d` Workspace solution build 0 errors; unit 1077 passed, 3 skipped; integration 319 passed, none skipped, with SQL Server on a throwaway container (only usings and comments changed after; then 187 passed, 132 skipped without it); fresh install, upgrade from the released schema and Down on both providers; format clean; one pre-review finding kept (opt-in SQL Server Assert.Ignore); review PASS in 2 rounds (round 1: import order); two-user Management API smoke on the SQLite demo site PASS (8 areas: separate pins, both archives, Viewer, removed and re-added, hand-over, project list, old PUT). Demo database: table added and pin copied by hand. Not exercised: UI, the version number and migration live, a SQL Server site, hand-over with leave
+- **T11** `db1dbb0aa` Workspace solution build 0 errors; unit 1142 passed, 3 skipped; integration 187 passed, 132 skipped (opt-in SQL Server; no persistence change); hosting tests use a small TestServer with a fake token; format and pre-review checks clean; review PASS in 1 round; demo site smoke PASS with a real SignalR client and two users on SQLite (anonymous 401; owner and Collaborator typing over two tabs; Live, Snapshot, stranger refused; removed, downgraded, disabled, section removed receive nothing; sign-out and 300 s token expiry close the socket; CMS server event hub still connects). Not exercised: SQL Server, multi-server, the connection cap live, a browser client
+- **T12** `e0c3b0a17` Workspace and Agent solutions build with 0 errors; Workspace unit 1231 passed, 3 skipped; integration 187 passed, 132 skipped (opt-in SQL Server; no repository change), 4 full runs green after one unnamed integration failure in the builder's first run; Agent unit 985, integration 109 passed; format and pre-review checks clean; security review PASS in 2 rounds; demo site smoke PASS with a real SignalR client, two users and real Anthropic turns on SQLite (order over two tabs both ways, about-you memory hidden, approval pause, stop, share revoked mid-reply with nothing after, Live and Snapshot refused, stalled watchers not slowing the sender, foreign Origin refused). Not exercised: SQL Server, multi-server, a browser client, guardrails
+- **T33** `1d1c10ac1` Workspace solution build 0 errors; unit 1284 passed, 3 skipped; integration 372 passed, none skipped, with SQL Server on a throwaway container (removed after); Agent unit 986, integration 109 passed (Agent unchanged after that run); format and pre-review checks clean; security review PASS in 3 rounds (rounds 1 and 2 failed: stuck chat with thinking, SQL Server deadlocks, hand-over of old requests, user erase), then PASS on two small follow-ups; two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS (member waits, owner chats, approve runs once, deny runs nothing, owner refused, own new message cancels, same action asked by both runs once, removed and re-added member refused, private chat approve and cancel); first smoke found the stand-in wording stopped another person asking for the same action, fixed and retested. Not exercised live: UI, watchers, SQL Server site, two approvals at once, several approvals in one reply, hand-over, redo, stopped or guardrail-blocked run
+- **T13** `02f12d4ec` Workspace solution build 0 errors; unit 1366 passed, 3 skipped; integration 214 passed, 158 skipped (opt-in SQL Server tests, no persistence change); format and pre-review checks clean; review PASS in 2 rounds (round 1: queued message lost when the run lock was still held); demo site smoke PASS over the real hub and stream-agui with two users on SQLite and Anthropic (turn hand-off, Watch mid-run, Unqueue, reconnect keeps place, dropped connection removed at 60 s, order, Viewer refused and downgrade drops the item, length and per-person limits, unanswered turn moves on at 15 s). Not exercised live: removal after 3 misses, per-chat and 50-per-person limits, the 409 retry, server restart, browser UI, SQL Server.
+- **T14** `3c76c881e` Workspace unit 1412 passed, 3 skipped; integration 376 passed with SQL Server (builder run); 2 review rounds, PASS; live smoke with two users over the hub and Management API passed, one Anthropic turn included
+- **T34** `d48e4a018` Workspace unit 1444 passed, 3 skipped; integration 216 passed, 160 skipped (opt-in SQL Server, not run: no repository change); format and pre-review checks clean; security review PASS in 1 round; two-user smoke over the real hub and Management API on the SQLite demo site PASS (9 areas: moves in, out and between projects, direct share surviving, queued message dropped with one Anthropic turn, archive and restore, personal pin and archive silent, rename, attachments, Viewers)
+- **T15** `bf0fc36a9` build:copilot-workspace passed; copilot-workspace vitest 160/160; opus review PASS in 1 round (regenerated client identical to a second generator run); browser smoke on the demo site PASS: list, private chat with reload, rename, archive/restore, project move, pin, resources kept after sidebar actions, snapshot share and stop, delete. Not covered: changes from a second tab or user, Live shares, SQL Server
+- **T16** `24aa11747` build agent-ui, copilot, copilot-workspace; vitest agent-ui 157, copilot 53, copilot-workspace 160; prettier and pre-review checks clean; opus review PASS in 2 rounds (round 1: ignored types file not staged, restored approval card without title or confirm phrase, answered and refused approvals shown wrong); demo site smoke (SQLite): private chats in Copilot and the Workspace pass (send, stop, redo, approve, deny, attachment, tool chips, tables; Copilot's agent runs on OpenAI), attach fix pass, new parts through a throwaway harness in light and dark. Smoke failed one item, left open for the user: other-person pink is the same blue as your own in the dark theme. Not exercised: real hub events, live reply indicator, screen reader, restored card in a browser. Attach fix is its own commit 2ab5858c9. Screenshots: workspace-chat-after.png (Copilot section, New chat, Website Assistant), attach-history-after.png (same, attach a text file), copilot-chat-after.png (Content, Home, Copilot button), collab-chat-light.png, collab-chat-dark.png, collab-approvals-light.png, collab-approvals-dark.png (harness data)

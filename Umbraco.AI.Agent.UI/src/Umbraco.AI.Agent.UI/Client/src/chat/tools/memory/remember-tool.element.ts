@@ -16,6 +16,8 @@ interface RememberResult {
     /** English, for the model. The note shows `reasonCode` through its translation files instead. */
     reason?: string;
     reasonCode?: string;
+    /** Someone else's memory: the server says only that something happened. */
+    private?: boolean;
     moveTarget?: UaiMemoryMoveTargetModel & { label?: string | null };
 }
 
@@ -31,6 +33,7 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
     }
 
     protected override get toolMemory(): UaiMemoryToolMemory | undefined {
+        if (this.#result?.private) return undefined;
         const status = this.#result?.status;
         return status === "saved" || status === "held" ? readToolMemory(this.#result?.memory) : undefined;
     }
@@ -73,6 +76,15 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
         const t = (key: string, ...args: unknown[]) => this.localize.term(key, ...args);
         const result = this.#result;
         const original = this.toolMemory;
+
+        if (result?.private) {
+            const saved = result.status !== "not_saved";
+            return {
+                variant: "muted",
+                icon: saved ? "icon-bookmark" : "icon-block",
+                label: t(saved ? "uaiMemoryNote_privateSaved" : "uaiMemoryNote_privateNotSaved"),
+            };
+        }
 
         if (this.status === "error" && !result?.status) {
             return { variant: "not-saved", icon: "icon-block", label: t("uaiMemoryNote_failed") };

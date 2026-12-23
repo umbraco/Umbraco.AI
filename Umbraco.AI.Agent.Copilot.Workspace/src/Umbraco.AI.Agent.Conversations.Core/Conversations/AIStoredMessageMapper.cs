@@ -82,6 +82,7 @@ internal static class AIStoredMessageMapper
             Sequence = row.Sequence,
             Role = row.Role,
             AgentId = row.AgentId,
+            SenderUserKey = row.SenderUserKey,
             ContentJson = Serialize(message),
             ContentText = message.Text,
             SchemaVersion = row.SchemaVersion,
@@ -89,6 +90,14 @@ internal static class AIStoredMessageMapper
             OutputTokens = row.OutputTokens,
             DateCreated = row.DateCreated,
         };
+
+    /// <summary>
+    /// Whether <paramref name="message"/> is something a person said. An approval answer is stored in the user
+    /// role too, but belongs to the turn it answers.
+    /// </summary>
+    internal static bool IsFromUser(ChatMessage message)
+        => message.Role == ChatRole.User
+            && (message.Contents.Count == 0 || message.Contents.Any(c => c is not ToolApprovalResponseContent));
 
     /// <summary>A copy of <paramref name="message"/> with the same metadata and the given contents.</summary>
     internal static ChatMessage WithContents(ChatMessage message, IList<AIContent> contents)

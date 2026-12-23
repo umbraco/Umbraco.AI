@@ -10,8 +10,8 @@ public sealed class ShareConversationRequestModel
     public IEnumerable<Guid> RecipientUserKeys { get; set; } = [];
 
     /// <summary>
-    /// How much of the conversation stays visible to the recipients — <c>"Snapshot"</c> or
-    /// <c>"Live"</c> (see <c>AIConversationShareScopeMode</c>), case-insensitive.
+    /// What the recipients get — <c>"Snapshot"</c>, <c>"Live"</c> or <c>"Collaborative"</c> (see
+    /// <c>AIConversationShareScopeMode</c>), case-insensitive.
     /// </summary>
     public string ScopeMode { get; set; } = string.Empty;
 }

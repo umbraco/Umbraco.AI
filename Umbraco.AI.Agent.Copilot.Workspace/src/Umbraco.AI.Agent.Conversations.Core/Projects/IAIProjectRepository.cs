@@ -21,12 +21,31 @@ internal interface IAIProjectRepository
     /// Creates or updates a project. On update, reconciles the resource collection (adds new, updates
     /// existing, removes deleted) and bumps <see cref="AIProject.Version"/>.
     /// </summary>
-    Task<AIProject> SaveAsync(AIProject project, CancellationToken cancellationToken = default);
+    /// <remarks>
+    /// <paramref name="reconcile"/> is given the stored project (null on create) inside the write scope and
+    /// may change <paramref name="project"/> or throw.
+    /// </remarks>
+    Task<AIProject> SaveAsync(
+        AIProject project,
+        Action<AIProject?> reconcile,
+        CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Deletes a project. Its directly-attached resources cascade-delete. Callers block deletion of a
-    /// project that still owns conversations at the service layer; the conversation FK's
-    /// <c>SetNull</c> behaviour remains only as a DB-level backstop.
+    /// Updates only a project's contexts and resources. <paramref name="apply"/> is given the stored project
+    /// inside the write scope; only the context ids, their contributors and the resources it leaves on it are
+    /// saved. Returns it, or null, writing nothing, if it no longer exists or
+    /// <paramref name="actingUserKey"/> is by then neither its owner nor a collaborator.
     /// </summary>
-    Task DeleteAsync(Guid id, CancellationToken cancellationToken = default);
+    Task<AIProject?> UpdateAttachmentsAsync(
+        Guid id,
+        Guid actingUserKey,
+        Action<AIProject> apply,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes a project. Its directly-attached resources and its shares cascade-delete. Deletes nothing when
+    /// <paramref name="ownerUserKey"/> doesn't own it, or it holds any conversation, whoever's: both are
+    /// checked in the same transaction as the delete.
+    /// </summary>
+    Task<AIProjectDeleteResult> DeleteAsync(Guid id, Guid ownerUserKey, CancellationToken cancellationToken = default);
 }

@@ -1,19 +1,26 @@
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.Logging.Abstractions;
+
 using Moq;
+
 using Shouldly;
+
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controllers;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Mapping;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Projects.Mapping;
 using Umbraco.AI.Agent.Core.FileStore;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
+using Umbraco.Cms.Core.Services;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Api.Management.Conversations;
@@ -36,7 +43,7 @@ public class ConversationSaveCancelledApiTests
     {
         // Arrange
         var harness = new Harness(cancelSaves: true);
-        var controller = new CreateConversationController(harness.Service, harness.Mapper);
+        var controller = new CreateConversationController(harness.Service, Mock.Of<IUserService>(), harness.Mapper);
 
         // Act
         var result = await controller.Create(new CreateConversationRequestModel { AgentIdOrAlias = "nope" });
@@ -50,7 +57,7 @@ public class ConversationSaveCancelledApiTests
     {
         // Arrange
         var harness = new Harness(cancelSaves: false);
-        var controller = new CreateConversationController(harness.Service, harness.Mapper);
+        var controller = new CreateConversationController(harness.Service, Mock.Of<IUserService>(), harness.Mapper);
 
         // Act
         var result = await controller.Create(new CreateConversationRequestModel { AgentIdOrAlias = "auto" });
@@ -101,6 +108,41 @@ public class ConversationSaveCancelledApiTests
         AssertSaveCancelled(result);
     }
 
+    [Fact]
+    public async Task UpdateAttachments_WhenSaveIsCancelled_Returns400WithTheReason()
+    {
+        var harness = new Harness(cancelSaves: true);
+        var controller = new UpdateConversationAttachmentsController(harness.Service, Mock.Of<IUserService>(), harness.Mapper);
+
+        var result = await controller.UpdateAttachments(ConversationId, new ConversationAttachmentsRequestModel());
+
+        AssertSaveCancelled(result);
+    }
+
+    [Fact]
+    public async Task Create_InAProjectTheUserCannotUse_Returns400()
+    {
+        var harness = new Harness(cancelSaves: false);
+        var controller = new CreateConversationController(harness.Service, Mock.Of<IUserService>(), harness.Mapper);
+
+        var result = await controller.Create(new CreateConversationRequestModel { ProjectId = Guid.NewGuid() });
+
+        var problem = result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBeOfType<ProblemDetails>();
+        problem.Title.ShouldBe("Project not available");
+    }
+
+    [Fact]
+    public async Task Update_IntoAProjectTheUserCannotUse_Returns400()
+    {
+        var harness = new Harness(cancelSaves: false);
+        var controller = new UpdateConversationController(harness.Service, harness.Mapper);
+
+        var result = await controller.Update(ConversationId, new UpdateConversationRequestModel { ProjectId = Guid.NewGuid() });
+
+        var problem = result.ShouldBeOfType<BadRequestObjectResult>().Value.ShouldBeOfType<ProblemDetails>();
+        problem.Title.ShouldBe("Project not available");
+    }
+
     private static void AssertSaveCancelled(IActionResult result)
     {
         var badRequest = result.ShouldBeOfType<BadRequestObjectResult>();
@@ -142,7 +184,7 @@ public class ConversationSaveCancelledApiTests
             var accessor = new Mock<IBackOfficeSecurityAccessor>();
             accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-            Service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, aggregator.Object, Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(repository.Object));
+            Service = new AIConversationService(repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, aggregator.Object, Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRedactor.Create(), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestAttachmentGuard.Unused(), Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations.TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
 
             Mapper = new UmbracoMapper(
                 new MapDefinitionCollection(() => new IMapDefinition[]

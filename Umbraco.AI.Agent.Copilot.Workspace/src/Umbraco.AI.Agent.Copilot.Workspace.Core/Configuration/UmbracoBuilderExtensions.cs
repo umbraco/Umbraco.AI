@@ -1,5 +1,7 @@
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Conversations;
+using Umbraco.AI.Agent.Copilot.Workspace.Core.Files;
+using Umbraco.AI.Agent.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Extensions;
 
@@ -24,6 +26,9 @@ public static class UmbracoBuilderExtensions
         // host-agnostic Conversations core's own AddUmbracoAIConversationsCore) because building the
         // email's "view conversation" link needs the Workspace section pathname.
         builder.AddNotificationAsyncHandler<AIConversationShareCreatedNotification, AIConversationShareCreatedNotificationHandler>();
+
+        // A chat's files open for everyone who can read it, and for nobody else.
+        builder.AIFileThreadAccessProviders().Append<WorkspaceConversationFileAccessProvider>();
 
         return builder;
     }

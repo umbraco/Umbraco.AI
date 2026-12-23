@@ -1,7 +1,11 @@
 import { UmbControllerBase } from "@umbraco-cms/backoffice/class-api";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { BehaviorSubject, Subscription, distinctUntilChanged, map } from "rxjs";
-import { UaiFrontendToolExecutor, type UaiFrontendToolResult, type UaiFrontendToolStatusUpdate } from "./frontend-tool.executor.js";
+import {
+    UaiFrontendToolExecutor,
+    type UaiFrontendToolResult,
+    type UaiFrontendToolStatusUpdate,
+} from "./frontend-tool.executor.js";
 import { UaiInterruptHandlerRegistry } from "./interrupt-handler.registry.js";
 import { UaiToolExecutionHandler } from "./handlers/tool-execution.handler.js";
 import type { UaiToolRendererManager } from "./tool-renderer.manager.js";
@@ -16,9 +20,13 @@ import type {
     UaiToolCallStatus,
     UaiAgentItem,
     UaiInputContent,
+    UaiApprovalAnswer,
+    UaiObservedReply,
+    UaiToolApproval,
 } from "../types/index.js";
 import { safeParseJson } from "../utils/json.js";
-import type { UaiAgentClient } from "@umbraco-ai/agent";
+import { UaiAgentClient, type AgentClientCallbacks, type AgentTransport, type AGUIEvent } from "@umbraco-ai/agent";
+import { Subject } from "rxjs";
 import { UaiClientOwnedConversationStrategy, type UaiConversationStrategy } from "./conversation-strategy.js";
 
 /**
@@ -44,6 +52,36 @@ export interface UaiRunControllerConfig {
      * frontend tool sees the entity as that tool left it, not as it was when the user sent the message.
      */
     collectContext?: () => Promise<Array<{ description: string; value: string }>>;
+    /**
+     * Called when a run fails, before anything shows. Return true when the surface takes it, such as a
+     * refusal because another reply is running, and no error is shown.
+     *
+     * The controller is already idle, so the surface can reload or follow another run from here.
+     * `message` is the message that started the run, taken out of the thread for the surface to hold on
+     * to. It is undefined when the run didn't start from a new message: an answer to an approval (its
+     * requests show as waiting again), a frontend tool's result (it stays in the thread, unsent, so
+     * reload) or a regenerate.
+     */
+    onRunRefused?: (error: Error, message: UaiChatMessage | undefined) => boolean;
+}
+
+/** A run that someone else started, fed from outside. See {@link UaiRunController.observeRun}. */
+export interface UaiObservedRun {
+    /** Shows one AG-UI event of the run. */
+    apply(event: unknown): void;
+    /** Events were lost, or the chat was opened mid-run: nothing more is shown, but the reply still runs. */
+    gap(): void;
+    /** The run is over, or no longer followed. With `failed`, what it streamed is removed. */
+    end(options?: { failed?: boolean }): void;
+}
+
+interface ObservedState {
+    reply: UaiObservedReply;
+    client: UaiAgentClient;
+    events: Subject<AGUIEvent>;
+    /** Messages this run added, which a reload keeps while it is still followed. */
+    messageIds: Set<string>;
+    agentName?: string;
 }
 
 /**
@@ -64,6 +102,20 @@ export class UaiRunController extends UmbControllerBase {
     #handlerRegistry = new UaiInterruptHandlerRegistry();
     #strategy: UaiConversationStrategy;
     #collectContext?: () => Promise<Array<{ description: string; value: string }>>;
+    #onRunRefused?: UaiRunControllerConfig["onRunRefused"];
+
+    /** Someone else's run being shown. Never at the same time as a run of this user. */
+    #observed?: ObservedState;
+    #observedReply = new BehaviorSubject<UaiObservedReply | undefined>(undefined);
+    readonly observedReply$ = this.#observedReply.asObservable();
+
+    /** The interrupt whose approval card is up, if any. */
+    #openCard?: UaiInterruptInfo;
+
+    #loadVersion = 0;
+
+    /** The thread as it was before the approval answers now being sent, to go back to if they're refused. */
+    #beforeAnswers?: { messages: UaiChatMessage[]; callIds: Set<string> };
 
     /** ID of the assistant message currently being streamed */
     #currentAssistantMessageId: string | null = null;
@@ -96,7 +148,8 @@ export class UaiRunController extends UmbControllerBase {
     );
 
     #resolvedAgent = new BehaviorSubject<
-        { agentId: string; agentName: string; agentAlias: string; selectorId?: string; reason?: string | null } | undefined
+        | { agentId: string; agentName: string; agentAlias: string; selectorId?: string; reason?: string | null }
+        | undefined
     >(undefined);
     readonly resolvedAgent$ = this.#resolvedAgent.asObservable();
 
@@ -111,6 +164,8 @@ export class UaiRunController extends UmbControllerBase {
         this.#frontendToolManager = config.frontendToolManager;
         this.#strategy = config.conversationStrategy ?? new UaiClientOwnedConversationStrategy();
         this.#collectContext = config.collectContext;
+        this.#onRunRefused = config.onRunRefused;
+        this.#subscriptions.push(hitlContext.interrupt$.subscribe((card) => (this.#openCard = card)));
 
         // Create frontend tool executor if frontend tools are available
         if (this.#frontendToolManager) {
@@ -146,6 +201,8 @@ export class UaiRunController extends UmbControllerBase {
         if (this.#agent?.id === agent.id) return;
         this.#agent = agent;
         this.#createClient();
+        // What follows belongs to the run being shown, which the switch doesn't touch.
+        if (this.#observed) return;
         // Preserve the conversation across an agent switch — the thread belongs to the topic/item,
         // not the agent, so switching who answers continues the same discussion. Only transient run
         // state is cleared so the next turn starts cleanly.
@@ -168,8 +225,11 @@ export class UaiRunController extends UmbControllerBase {
 
     /** Starts a new turn, with a fresh signal for everything that belongs to it. */
     #startTurn(): AbortSignal {
+        // This user's run takes over from any being shown.
+        this.#endObservation();
         // A new turn leaves behind any approvals still waiting for an answer from the previous one.
         this.#approvalBatch = undefined;
+        this.#beforeAnswers = undefined;
         this.#turnAbort = new AbortController();
         return this.#turnAbort.signal;
     }
@@ -203,14 +263,28 @@ export class UaiRunController extends UmbControllerBase {
         return this.#resolvedAgent.value?.agentId;
     }
 
-    sendUserMessage(content: string, context?: Array<{ description: string; value: string }>, contentParts?: UaiInputContent[]): void {
+    /**
+     * @param messageId The id to send the message with, when the surface has already given it one.
+     */
+    sendUserMessage(
+        content: string,
+        context?: Array<{ description: string; value: string }>,
+        contentParts?: UaiInputContent[],
+        messageId?: string,
+    ): void {
         if (!this.#client || (!content.trim() && !contentParts?.length)) return;
 
         this.#pendingContext = context ?? [];
         this.#errorHandled = false;
 
+        // Sending instead of answering an approval card cancels its request, so the card goes too.
+        if (this.#openCard && !this.isRunning) {
+            this.#turnAbort?.abort();
+            this.#reconcileAbortedToolCalls();
+        }
+
         const userMessage: UaiChatMessage = {
-            id: crypto.randomUUID(),
+            id: messageId ?? crypto.randomUUID(),
             role: "user",
             content,
             contentParts,
@@ -236,6 +310,7 @@ export class UaiRunController extends UmbControllerBase {
 
     /** Starting a new conversation discards the previous auto-selection pick. */
     resetConversation(): void {
+        this.#endObservation();
         this.#messages.next([]);
         this.#localOnlyMessageIds.clear();
         this.#runStartMessageId = null;
@@ -258,6 +333,7 @@ export class UaiRunController extends UmbControllerBase {
     }
 
     abortRun(): void {
+        this.#endObservation();
         if (!this.#client) return;
 
         // Only a cancel of a run in flight counts. Closing the panel calls this while idle, and a backend
@@ -302,7 +378,9 @@ export class UaiRunController extends UmbControllerBase {
                 return {
                     ...msg,
                     toolCalls: msg.toolCalls.map((tc) =>
-                        unresolvedIds.has(tc.id) ? { ...tc, status: "error" as UaiToolCallStatus, result: "Aborted" } : tc,
+                        unresolvedIds.has(tc.id)
+                            ? { ...tc, status: "error" as UaiToolCallStatus, result: "Aborted" }
+                            : tc,
                     ),
                 };
             }
@@ -321,7 +399,7 @@ export class UaiRunController extends UmbControllerBase {
     }
 
     async regenerateLastMessage(): Promise<void> {
-        if (!this.#client) return;
+        if (!this.#client || this.#observed) return;
 
         // Never regenerate mid-run, nor while an interrupt is still open: the outstanding approval or
         // tool call lives in the very tail we are about to drop, so the resume would have nothing left to
@@ -399,7 +477,170 @@ export class UaiRunController extends UmbControllerBase {
      * server supplies the authoritative history to the model on each turn.
      */
     async loadInitialMessages(): Promise<void> {
-        this.#messages.next(this.#sanitizeOrphanedToolCalls(await this.#strategy.loadInitial()));
+        this.#endObservation();
+        const version = ++this.#loadVersion;
+        const loaded = await this.#strategy.loadInitial();
+        // A later load has the newer thread.
+        if (version !== this.#loadVersion) return;
+        this.#messages.next(this.#sanitizeOrphanedToolCalls(loaded));
+    }
+
+    /**
+     * Replaces the thread with the stored messages, for a chat that others write to. What was streamed
+     * here is dropped in favour of the stored rows, except for a run still being shown and anything added
+     * while loading, which stay after them. Does nothing while this user's own run is in flight.
+     */
+    async reloadMessages(): Promise<void> {
+        if (this.isRunning) return;
+
+        const before = new Set(this.#messages.value.map((msg) => msg.id));
+        const version = ++this.#loadVersion;
+        const stored = this.#sanitizeOrphanedToolCalls(await this.#strategy.loadInitial());
+        if (version !== this.#loadVersion) return;
+
+        // A card for a request that no longer waits can't be answered any more.
+        const callId = this.#openCard?.payload?.toolCallId;
+        const closed = stored.some((msg) =>
+            msg.toolApprovals?.some((a) => a.toolCallId === callId && a.status !== "Waiting"),
+        );
+        if (closed) this.#turnAbort?.abort();
+
+        const storedIds = new Set(stored.map((msg) => msg.id));
+        const live = this.#observed?.messageIds;
+        const kept = this.#messages.value.filter(
+            (msg) => !storedIds.has(msg.id) && (live?.has(msg.id) || !before.has(msg.id)),
+        );
+        this.#messages.next([...stored, ...kept]);
+        // What is stored is what was just read, whatever else the thread holds.
+        this.#strategy.onTurnComplete?.(stored);
+    }
+
+    /**
+     * Shows a run that someone else started, from the events the surface receives for it. Nothing is sent
+     * to the server, no frontend tool runs and no approval is asked for. Returns undefined while this
+     * user's own run is in flight.
+     */
+    observeRun(run: { userName: string }): UaiObservedRun | undefined {
+        if (this.isRunning) return undefined;
+        this.#endObservation();
+
+        // The client that reads this user's own runs reads these too, fed by hand instead of by a request.
+        const events = new Subject<AGUIEvent>();
+        const transport: AgentTransport = { run: () => events, setMessages: () => {}, abortRun: () => {} };
+        const observed: ObservedState = {
+            reply: { userName: run.userName, isStreaming: true },
+            client: new UaiAgentClient(transport, this.#observedCallbacks()),
+            events,
+            messageIds: new Set(),
+        };
+        observed.client.sendMessage([]);
+
+        this.#observed = observed;
+        this.#currentAssistantMessageId = null;
+        this.#currentToolCalls = [];
+        this.#streamingContent.next("");
+        this.#observedReply.next(observed.reply);
+
+        const isFollowed = () => this.#observed === observed && observed.reply.isStreaming;
+        return {
+            apply: (event) => {
+                if (!isFollowed()) return;
+                const before = new Set(this.#messages.value.map((msg) => msg.id));
+                events.next(event as AGUIEvent);
+                for (const msg of this.#messages.value) {
+                    if (!before.has(msg.id)) observed.messageIds.add(msg.id);
+                }
+            },
+            gap: () => {
+                if (!isFollowed()) return;
+                observed.reply = { ...observed.reply, isStreaming: false };
+                this.#streamingContent.next("");
+                this.#observedReply.next(observed.reply);
+            },
+            end: (options) => {
+                if (this.#observed !== observed) return;
+                if (options?.failed) this.#dropObserved();
+                this.#endObservation();
+            },
+        };
+    }
+
+    #endObservation(): void {
+        if (!this.#observed) return;
+        this.#observed = undefined;
+        this.#currentAssistantMessageId = null;
+        this.#currentToolCalls = [];
+        this.#streamingContent.next("");
+        this.#observedReply.next(undefined);
+    }
+
+    /** Removes what a failed run streamed; nothing more of it is shown. */
+    #dropObserved(): void {
+        const ids = this.#observed?.messageIds;
+        if (!ids?.size) return;
+        this.#messages.next(this.#messages.value.filter((msg) => !ids.has(msg.id)));
+    }
+
+    #observedCallbacks(): AgentClientCallbacks {
+        return {
+            ...this.#streamCallbacks(),
+            onRunFinished: () => {
+                this.#streamingContent.next("");
+                this.#currentAssistantMessageId = null;
+                this.#currentToolCalls = [];
+            },
+            onCustomEvent: (name, value) => {
+                if (name === "agent_selected" && this.#observed) {
+                    this.#observed.agentName = (value as { agentName: string }).agentName;
+                } else if (name === "approval_waiting") {
+                    const { toolCallId, userName } = value as { toolCallId: string; userName?: string };
+                    this.#setToolApproval({ toolCallId, status: "Waiting", userName, isCurrentUser: false });
+                }
+            },
+            onError: () => {
+                this.#dropObserved();
+                this.#endObservation();
+            },
+        };
+    }
+
+    #setToolApproval(approval: UaiToolApproval): void {
+        this.#messages.next(
+            this.#messages.value.map((msg) =>
+                msg.toolCalls?.some((tc) => tc.id === approval.toolCallId)
+                    ? {
+                          ...msg,
+                          toolApprovals: [
+                              ...(msg.toolApprovals ?? []).filter((a) => a.toolCallId !== approval.toolCallId),
+                              approval,
+                          ],
+                      }
+                    : msg,
+            ),
+        );
+    }
+
+    /** Answers tool calls that wait for this user and have no live approval card, such as after a reload. */
+    respondToApprovals(answers: UaiApprovalAnswer[]): void {
+        if (!this.#client || this.isRunning || !answers.length) return;
+
+        this.#errorHandled = false;
+        this.#runStartMessageId = null;
+        this.#startTurn();
+
+        void this.#resumeApprovals(
+            answers.map(({ toolCallId, approved }) => ({
+                interrupt: {
+                    id: `approval:${toolCallId}`,
+                    reason: "human_approval",
+                    type: "approval",
+                    title: "",
+                    message: "",
+                    payload: { toolCallId },
+                },
+                response: { approved },
+            })),
+        );
     }
 
     /**
@@ -438,159 +679,174 @@ export class UaiRunController extends UmbControllerBase {
     #createClient(): void {
         if (!this.#agent) return;
 
-        this.#client = this.#strategy.createClient(
-            this.#agent,
-            {
-                onTextStart: (messageId) => {
-                    // The model is generating again -- if the caption still says "Calling
-                    // <tool>..." from the last tool call, fall back to "Thinking...". Only
-                    // replace an "executing" caption so an awaiting_input state isn't clobbered.
-                    if (this.#agentState.value?.status === "executing") {
-                        this.#agentState.next({ status: "thinking" });
-                    }
-
-                    const messages = this.#messages.value;
-                    const lastMessage = messages[messages.length - 1];
-
-                    const isAfterTool =
-                        lastMessage?.role === "tool" ||
-                        (lastMessage?.role === "assistant" && lastMessage.toolCalls?.length);
-
-                    const isDifferentMessageId =
-                        messageId && this.#currentAssistantMessageId && messageId !== this.#currentAssistantMessageId;
-
-                    if (isAfterTool || isDifferentMessageId) {
-                        const newMessage: UaiChatMessage = {
-                            id: messageId || crypto.randomUUID(),
-                            role: "assistant",
-                            content: "",
-                            timestamp: new Date(),
-                            agentName: this.#resolvedAgent.value?.agentName,
-                        };
-                        this.#messages.next([...messages, newMessage]);
-                        this.#currentAssistantMessageId = newMessage.id;
-                    } else if (!this.#currentAssistantMessageId) {
-                        const newMessage: UaiChatMessage = {
-                            id: messageId || crypto.randomUUID(),
-                            role: "assistant",
-                            content: "",
-                            timestamp: new Date(),
-                            agentName: this.#resolvedAgent.value?.agentName,
-                        };
-                        this.#messages.next([...messages, newMessage]);
-                        this.#currentAssistantMessageId = newMessage.id;
-                    }
-                },
-                onTextDelta: (delta) => {
-                    this.#streamingContent.next(this.#streamingContent.value + delta);
-
-                    if (this.#currentAssistantMessageId) {
-                        const messages = this.#messages.value.map((msg) =>
-                            msg.id === this.#currentAssistantMessageId ? { ...msg, content: msg.content + delta } : msg,
-                        );
-                        this.#messages.next(messages);
-                    }
-                },
-                onTextEnd: () => {
-                    // Text complete
-                },
-                onToolCallStart: (info) => {
-                    let messages = [...this.#messages.value];
-
-                    // A backend HITL approval call is emitted once on the initial run (shown
-                    // pending while awaiting approval) and AGAIN on the resume run once it
-                    // actually executes. Correlate by tool call id so the existing entry
-                    // transitions in place — matching the single-entry frontend-tool behaviour —
-                    // rather than appending a duplicate card.
-                    const existingIndex = messages.findIndex(
-                        (m) => m.role === "assistant" && m.toolCalls?.some((tc) => tc.id === info.id),
-                    );
-
-                    if (existingIndex !== -1) {
-                        const existing = messages[existingIndex];
-                        // A denied approval call is already marked "error"; don't revive it to
-                        // "executing" if the resume stream happens to re-surface the call.
-                        const nextStatus = (tc: UaiToolCallInfo): UaiToolCallStatus =>
-                            tc.status === "error" ? "error" : "executing";
-                        messages[existingIndex] = {
-                            ...existing,
-                            toolCalls: existing.toolCalls!.map((tc) =>
-                                tc.id === info.id ? { ...tc, status: nextStatus(tc) } : tc,
-                            ),
-                        };
-                        this.#currentAssistantMessageId = existing.id;
-                        const existingCall = existing.toolCalls!.find((tc) => tc.id === info.id);
-                        this.#currentToolCalls = [
-                            ...this.#currentToolCalls.filter((tc) => tc.id !== info.id),
-                            { ...info, status: existingCall ? nextStatus(existingCall) : "executing" },
-                        ];
-                        this.#messages.next(messages);
-                        this.#agentState.next({ status: "executing", currentStep: `Calling ${info.name}...` });
-                        return;
-                    }
-
-                    const toolCall: UaiToolCallInfo = { ...info, status: "pending" };
-                    this.#currentToolCalls = [...this.#currentToolCalls, toolCall];
-
-                    if (!this.#currentAssistantMessageId) {
-                        const newMessage: UaiChatMessage = {
-                            id: crypto.randomUUID(),
-                            role: "assistant",
-                            content: "",
-                            toolCalls: [toolCall],
-                            timestamp: new Date(),
-                            agentName: this.#resolvedAgent.value?.agentName,
-                        };
-                        messages.push(newMessage);
-                        this.#currentAssistantMessageId = newMessage.id;
-                    } else {
-                        messages = messages.map((msg) =>
-                            msg.id === this.#currentAssistantMessageId
-                                ? { ...msg, toolCalls: [...(msg.toolCalls || []), toolCall] }
-                                : msg,
-                        );
-                    }
-
-                    this.#messages.next(messages);
-                    this.#agentState.next({ status: "executing", currentStep: `Calling ${info.name}...` });
-                },
-                onToolCallArgsEnd: (id, args) => this.#handleToolCallArgsEnd(id, args),
-                onToolCallResult: (id, result) => this.#handleServerToolResult(id, result),
-                onRunFinished: (event) => this.#handleRunFinished(event),
-                onStateSnapshot: (state) => this.#agentState.next(state),
-                onStateDelta: (delta) => {
-                    const merged = { ...this.#agentState.value, ...delta } as UaiAgentState;
-                    this.#agentState.next(merged);
-                },
-                onMessagesSnapshot: (snapshot) => this.#mergeMessagesSnapshot(snapshot),
-                onCustomEvent: (name, value) => {
-                    if (name === "agent_selected") {
-                        const agentInfo = value as {
-                            agentId: string;
-                            agentName: string;
-                            agentAlias: string;
-                            selectorId?: string;
-                            reason?: string | null;
-                        };
-                        this.#resolvedAgent.next(agentInfo);
-                    } else if (name === "conversation_persisted_boundary") {
-                        // Authoritative correction for a persisted strategy's own "already sent"
-                        // boundary — see the onServerPersistedBoundary contract (umbraco/Umbraco.AI#375).
-                        const { lastPersistedMessageId } = value as { lastPersistedMessageId: string };
-                        this.#strategy.onServerPersistedBoundary?.(lastPersistedMessageId, this.#messages.value);
-                    }
-                },
-                onError: (error, code) => {
-                    console.error("Run error:", error);
-                    this.#errorHandled = true;
-                    const blocked = code === "GuardrailBlocked";
-                    if (blocked) {
-                        this.#dropBlockedTurn();
-                    }
-                    this.#handleError(error.message, blocked);
-                },
+        this.#client = this.#strategy.createClient(this.#agent, {
+            ...this.#streamCallbacks(),
+            onRunFinished: (event) => this.#handleRunFinished(event),
+            onStateSnapshot: (state) => this.#agentState.next(state),
+            onStateDelta: (delta) => {
+                const merged = { ...this.#agentState.value, ...delta } as UaiAgentState;
+                this.#agentState.next(merged);
             },
-        );
+            onMessagesSnapshot: (snapshot) => this.#mergeMessagesSnapshot(snapshot),
+            onCustomEvent: (name, value) => {
+                if (name === "agent_selected") {
+                    const agentInfo = value as {
+                        agentId: string;
+                        agentName: string;
+                        agentAlias: string;
+                        selectorId?: string;
+                        reason?: string | null;
+                    };
+                    this.#resolvedAgent.next(agentInfo);
+                } else if (name === "conversation_persisted_boundary") {
+                    // Authoritative correction for a persisted strategy's own "already sent"
+                    // boundary — see the onServerPersistedBoundary contract (umbraco/Umbraco.AI#375).
+                    const { lastPersistedMessageId } = value as { lastPersistedMessageId: string };
+                    this.#strategy.onServerPersistedBoundary?.(lastPersistedMessageId, this.#messages.value);
+                }
+            },
+            onError: (error, code) => {
+                console.error("Run error:", error);
+                this.#errorHandled = true;
+                if (this.#takeRefusal(error)) return;
+                const blocked = code === "GuardrailBlocked";
+                if (blocked) {
+                    this.#dropBlockedTurn();
+                }
+                this.#handleError(error.message, blocked);
+            },
+        });
+    }
+
+    /** Who the reply being streamed is from. */
+    get #replyAgentName(): string | undefined {
+        return this.#observed ? this.#observed.agentName : this.#resolvedAgent.value?.agentName;
+    }
+
+    /** The status of this user's own run. A run being shown is someone else's and has none. */
+    #setRunState(state: UaiAgentState): void {
+        if (!this.#observed) this.#agentState.next(state);
+    }
+
+    /** What any run's events do to the thread, whoever started it. */
+    #streamCallbacks(): AgentClientCallbacks {
+        return {
+            onTextStart: (messageId) => {
+                // The model is generating again -- if the caption still says "Calling
+                // <tool>..." from the last tool call, fall back to "Thinking...". Only
+                // replace an "executing" caption so an awaiting_input state isn't clobbered.
+                if (this.#agentState.value?.status === "executing") {
+                    this.#setRunState({ status: "thinking" });
+                }
+
+                const messages = this.#messages.value;
+                const lastMessage = messages[messages.length - 1];
+
+                const isAfterTool =
+                    lastMessage?.role === "tool" ||
+                    (lastMessage?.role === "assistant" && lastMessage.toolCalls?.length);
+
+                const isDifferentMessageId =
+                    messageId && this.#currentAssistantMessageId && messageId !== this.#currentAssistantMessageId;
+
+                if (isAfterTool || isDifferentMessageId) {
+                    const newMessage: UaiChatMessage = {
+                        id: messageId || crypto.randomUUID(),
+                        role: "assistant",
+                        content: "",
+                        timestamp: new Date(),
+                        agentName: this.#replyAgentName,
+                    };
+                    this.#messages.next([...messages, newMessage]);
+                    this.#currentAssistantMessageId = newMessage.id;
+                } else if (!this.#currentAssistantMessageId) {
+                    const newMessage: UaiChatMessage = {
+                        id: messageId || crypto.randomUUID(),
+                        role: "assistant",
+                        content: "",
+                        timestamp: new Date(),
+                        agentName: this.#replyAgentName,
+                    };
+                    this.#messages.next([...messages, newMessage]);
+                    this.#currentAssistantMessageId = newMessage.id;
+                }
+            },
+            onTextDelta: (delta) => {
+                this.#streamingContent.next(this.#streamingContent.value + delta);
+
+                if (this.#currentAssistantMessageId) {
+                    const messages = this.#messages.value.map((msg) =>
+                        msg.id === this.#currentAssistantMessageId ? { ...msg, content: msg.content + delta } : msg,
+                    );
+                    this.#messages.next(messages);
+                }
+            },
+            onTextEnd: () => {
+                // Text complete
+            },
+            onToolCallStart: (info) => {
+                let messages = [...this.#messages.value];
+
+                // A backend HITL approval call is emitted once on the initial run (shown
+                // pending while awaiting approval) and AGAIN on the resume run once it
+                // actually executes. Correlate by tool call id so the existing entry
+                // transitions in place — matching the single-entry frontend-tool behaviour —
+                // rather than appending a duplicate card.
+                const existingIndex = messages.findIndex(
+                    (m) => m.role === "assistant" && m.toolCalls?.some((tc) => tc.id === info.id),
+                );
+
+                if (existingIndex !== -1) {
+                    const existing = messages[existingIndex];
+                    // A denied approval call is already marked "error"; don't revive it to
+                    // "executing" if the resume stream happens to re-surface the call.
+                    const nextStatus = (tc: UaiToolCallInfo): UaiToolCallStatus =>
+                        tc.status === "error" ? "error" : "executing";
+                    messages[existingIndex] = {
+                        ...existing,
+                        toolCalls: existing.toolCalls!.map((tc) =>
+                            tc.id === info.id ? { ...tc, status: nextStatus(tc) } : tc,
+                        ),
+                    };
+                    this.#currentAssistantMessageId = existing.id;
+                    const existingCall = existing.toolCalls!.find((tc) => tc.id === info.id);
+                    this.#currentToolCalls = [
+                        ...this.#currentToolCalls.filter((tc) => tc.id !== info.id),
+                        { ...info, status: existingCall ? nextStatus(existingCall) : "executing" },
+                    ];
+                    this.#messages.next(messages);
+                    this.#setRunState({ status: "executing", currentStep: `Calling ${info.name}...` });
+                    return;
+                }
+
+                const toolCall: UaiToolCallInfo = { ...info, status: "pending" };
+                this.#currentToolCalls = [...this.#currentToolCalls, toolCall];
+
+                if (!this.#currentAssistantMessageId) {
+                    const newMessage: UaiChatMessage = {
+                        id: crypto.randomUUID(),
+                        role: "assistant",
+                        content: "",
+                        toolCalls: [toolCall],
+                        timestamp: new Date(),
+                        agentName: this.#replyAgentName,
+                    };
+                    messages.push(newMessage);
+                    this.#currentAssistantMessageId = newMessage.id;
+                } else {
+                    messages = messages.map((msg) =>
+                        msg.id === this.#currentAssistantMessageId
+                            ? { ...msg, toolCalls: [...(msg.toolCalls || []), toolCall] }
+                            : msg,
+                    );
+                }
+
+                this.#messages.next(messages);
+                this.#setRunState({ status: "executing", currentStep: `Calling ${info.name}...` });
+            },
+            onToolCallArgsEnd: (id, args) => this.#handleToolCallArgsEnd(id, args),
+            onToolCallResult: (id, result) => this.#handleServerToolResult(id, result),
+        };
     }
 
     #handleToolCallArgsEnd(toolCallId: string, argsJson: string): void {
@@ -635,8 +891,7 @@ export class UaiRunController extends UmbControllerBase {
     #handleServerToolResult(toolCallId: string, result: string): void {
         // Preserve a denied approval call's "error" status — don't let the resume stream's
         // result flip it to a completed tick.
-        const nextStatus = (tc: UaiToolCallInfo): UaiToolCallStatus =>
-            tc.status === "error" ? "error" : "completed";
+        const nextStatus = (tc: UaiToolCallInfo): UaiToolCallStatus => (tc.status === "error" ? "error" : "completed");
 
         this.#currentToolCalls = this.#currentToolCalls.map((tc) =>
             tc.id === toolCallId ? { ...tc, status: nextStatus(tc), result } : tc,
@@ -666,9 +921,7 @@ export class UaiRunController extends UmbControllerBase {
 
         // If no other tool call is still pending/executing, the caption shouldn't keep
         // naming this tool while the model generates its next turn.
-        const stillRunning = this.#currentToolCalls.some(
-            (tc) => tc.status === "pending" || tc.status === "executing",
-        );
+        const stillRunning = this.#currentToolCalls.some((tc) => tc.status === "pending" || tc.status === "executing");
         if (!stillRunning && this.#agentState.value?.status === "executing") {
             this.#agentState.next({ status: "thinking" });
         }
@@ -786,6 +1039,33 @@ export class UaiRunController extends UmbControllerBase {
         };
     }
 
+    /** Offers a failed run to the surface, and takes back what it takes over. */
+    #takeRefusal(error: Error): boolean {
+        if (!this.#onRunRefused) return false;
+
+        const startId = this.#runStartMessageId;
+        const answers = this.#beforeAnswers;
+        const thread = this.#messages.value;
+        const message = thread.find((msg) => msg.id === startId);
+
+        // Everything is taken back and idle before the surface hears of it, so it can act from there.
+        const before = new Map(
+            answers?.messages
+                .filter((msg) => msg.toolCalls?.some((tc) => answers.callIds.has(tc.id)))
+                .map((msg) => [msg.id, msg]),
+        );
+        this.#runStartMessageId = null;
+        this.#beforeAnswers = undefined;
+        this.#messages.next(thread.filter((msg) => msg.id !== startId).map((msg) => before.get(msg.id) ?? msg));
+        this.#agentState.next(undefined);
+
+        if (this.#onRunRefused(error, message)) return true;
+
+        this.#runStartMessageId = startId;
+        this.#messages.next(thread);
+        return false;
+    }
+
     #handleError(error?: string, localOnly = false): void {
         const errorMessage: UaiChatMessage = {
             id: crypto.randomUUID(),
@@ -837,9 +1117,11 @@ export class UaiRunController extends UmbControllerBase {
     }
 
     async #resumeRun(response?: unknown, interrupt?: UaiInterruptInfo): Promise<void> {
+        this.#endObservation();
         // The run that paused for this interrupt was stored, so a block from here on only drops the
         // blocked text, not the question.
         this.#runStartMessageId = null;
+        this.#beforeAnswers = undefined;
         // Backend human_approval interrupts resume via an AG-UI resume entry — NOT a chat
         // message. The decision payload ({ approved: bool }) is correlated server-side by
         // the interrupt id ("approval:<callId>"); the pending tool call is already replayed
@@ -878,25 +1160,44 @@ export class UaiRunController extends UmbControllerBase {
 
     /** Resumes the run with one AG-UI resume entry per approval answered (one for a single approval). */
     async #resumeApprovals(answers: Array<{ interrupt: UaiInterruptInfo; response?: unknown }>): Promise<void> {
+        this.#endObservation();
+        const threadBefore = this.#messages.value;
+        const answered = new Map<string, boolean>();
         const resume = answers.map(({ interrupt, response }) => {
             const payload = typeof response === "string" ? safeParseJson(response) : response;
             const approved = (payload as { approved?: boolean } | null)?.approved === true;
 
-            // On denial, mark the pending approval tool-call entry as errored (red) so it matches
-            // the frontend-tool deny UX (#handleToolResult maps a denied result to "error", not a
-            // completed tick). The run still resumes so the model is told it was denied and can
-            // respond; the guards in onToolCallStart / #handleServerToolResult keep the resume
-            // stream from flipping this back to executing/completed.
-            if (!approved) {
-                const toolCallId =
-                    (interrupt.payload?.toolCallId as string | undefined) ??
-                    (interrupt.id.startsWith("approval:") ? interrupt.id.slice("approval:".length) : undefined);
-                if (toolCallId) {
-                    this.#setToolCallStatus(toolCallId, "error", "Approval denied");
-                }
+            const toolCallId =
+                (interrupt.payload?.toolCallId as string | undefined) ??
+                (interrupt.id.startsWith("approval:") ? interrupt.id.slice("approval:".length) : undefined);
+            if (toolCallId) {
+                answered.set(toolCallId, approved);
+                // On denial, mark the pending approval tool-call entry as errored (red) so it matches
+                // the frontend-tool deny UX (#handleToolResult maps a denied result to "error", not a
+                // completed tick). The run still resumes so the model is told it was denied and can
+                // respond; the guards in onToolCallStart / #handleServerToolResult keep the resume
+                // stream from flipping this back to executing/completed.
+                if (!approved) this.#setToolCallStatus(toolCallId, "error", "Approval denied");
             }
             return { interruptId: interrupt.id, status: "resolved" as const, payload };
         });
+
+        // An answered request no longer waits, whether it was answered on a live card or a restored one.
+        this.#beforeAnswers = { messages: threadBefore, callIds: new Set(answered.keys()) };
+        this.#messages.next(
+            this.#messages.value.map((msg) =>
+                msg.toolApprovals?.some((a) => answered.has(a.toolCallId))
+                    ? {
+                          ...msg,
+                          toolApprovals: msg.toolApprovals.map((a) =>
+                              answered.has(a.toolCallId)
+                                  ? { ...a, status: answered.get(a.toolCallId) ? "Approved" : "Denied" }
+                                  : a,
+                          ),
+                      }
+                    : msg,
+            ),
+        );
 
         this.#agentState.next({ status: "thinking" });
         if (this.#collectContext && !(await this.#refreshPendingContext())) return;
@@ -954,46 +1255,35 @@ export class UaiRunController extends UmbControllerBase {
     }
 
     /**
-     * Merge a server messages snapshot with existing client messages.
-     * Preserves client-only properties (agentName, contentParts, timestamp)
-     * for messages that already exist, while adopting updates from the snapshot
-     * (e.g., file ID references replacing base64 data).
+     * Merge a server messages snapshot into the existing client messages, updating matching messages in
+     * place (e.g. base64 data swapped for file references) while keeping client-only properties
+     * (agentName, contentParts, timestamp, sender, toolApprovals).
+     *
+     * The snapshot only covers what was sent, which a server-persisted surface limits to the new turn and
+     * every surface limits to what isn't local-only, so a message missing from it is kept as it is.
      */
     #mergeMessagesSnapshot(snapshot: UaiChatMessage[]): void {
         const existing = this.#messages.value;
+        const snapshotById = new Map(snapshot.map((msg) => [msg.id, msg]));
 
-        // Build lookup of existing messages by ID for O(1) matching
-        const existingById = new Map<string, UaiChatMessage>();
-        for (const msg of existing) {
-            existingById.set(msg.id, msg);
-        }
-
-        // Merge: use snapshot order/content, but preserve client-enriched properties
-        const merged = snapshot.map((snapshotMsg) => {
-            const clientMsg = existingById.get(snapshotMsg.id);
-            if (!clientMsg) {
-                return snapshotMsg;
-            }
+        const merged = existing.map((clientMsg): UaiChatMessage => {
+            const snapshotMsg = snapshotById.get(clientMsg.id);
+            if (!snapshotMsg) return clientMsg;
 
             return {
                 ...snapshotMsg,
                 // Preserve client-only properties
                 agentName: clientMsg.agentName ?? snapshotMsg.agentName,
                 timestamp: clientMsg.timestamp,
+                sender: clientMsg.sender,
+                toolApprovals: clientMsg.toolApprovals,
                 // Use client contentParts if snapshot doesn't have them
                 // (snapshot may have updated file references)
                 contentParts: snapshotMsg.contentParts ?? clientMsg.contentParts,
             };
         });
 
-        // The snapshot is built from what was sent, which leaves out local-only messages. Keep each one
-        // after the message it followed, so a blocked turn doesn't vanish from the chat.
-        existing.forEach((msg, i) => {
-            if (!this.#localOnlyMessageIds.has(msg.id) || merged.some((m) => m.id === msg.id)) return;
-            const at = i === 0 ? 0 : merged.findIndex((m) => m.id === existing[i - 1].id) + 1;
-            if (i === 0 || at > 0) merged.splice(at, 0, msg);
-        });
-
-        this.#messages.next(merged);
+        const existingIds = new Set(existing.map((msg) => msg.id));
+        this.#messages.next([...merged, ...snapshot.filter((msg) => !existingIds.has(msg.id))]);
     }
 }

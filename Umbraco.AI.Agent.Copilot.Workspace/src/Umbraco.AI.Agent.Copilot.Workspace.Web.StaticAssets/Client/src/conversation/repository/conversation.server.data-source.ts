@@ -65,10 +65,7 @@ export class UaiConversationServerDataSource {
 
     async getMessages(id: string, skip = 0, take = 500) {
         await copilotWorkspaceClientReady;
-        return tryExecute(
-            this.#host,
-            ConversationsService.getMessages({ path: { id }, query: { skip, take } }),
-        );
+        return tryExecute(this.#host, ConversationsService.getMessages({ path: { id }, query: { skip, take } }));
     }
 
     async share(id: string, request: ShareConversationRequestModel) {
@@ -88,7 +85,11 @@ export class UaiConversationServerDataSource {
 
     async getSharedWithMe(skip = 0, take = 200, search?: string) {
         await copilotWorkspaceClientReady;
-        return tryExecute(this.#host, ConversationsService.getSharedWithMe({ query: { skip, take, search } }));
+        // The server leaves archived chats out by default; one its owner archived must stay listed here.
+        return tryExecute(
+            this.#host,
+            ConversationsService.getSharedWithMe({ query: { skip, take, search, includeArchived: true } }),
+        );
     }
 
     async getSharedView(id: string) {

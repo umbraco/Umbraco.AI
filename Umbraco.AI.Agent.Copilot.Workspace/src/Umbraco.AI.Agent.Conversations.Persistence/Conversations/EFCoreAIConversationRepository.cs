@@ -1,5 +1,8 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Extensions;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
@@ -18,12 +21,16 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
     private readonly IEFCoreScopeProvider<UmbracoAIConversationsDbContext> _scopeProvider;
     private readonly AIConversationEntityFactory _factory;
 
+    private readonly ILogger<EFCoreAIConversationRepository> _logger;
+
     public EFCoreAIConversationRepository(
         IEFCoreScopeProvider<UmbracoAIConversationsDbContext> scopeProvider,
-        AIConversationEntityFactory factory)
+        AIConversationEntityFactory factory,
+        ILogger<EFCoreAIConversationRepository>? logger = null)
     {
         _scopeProvider = scopeProvider;
         _factory = factory;
+        _logger = logger ?? NullLogger<EFCoreAIConversationRepository>.Instance;
     }
 
     // --- Conversations ---
@@ -33,71 +40,106 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
-            var entity = await db.Conversations.AsNoTracking().FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
-            if (entity is null)
+            var row = await db.Conversations.AsNoTracking()
+                .Where(e => e.Id == id)
+                .Select(e => new
+                {
+                    Entity = e,
+                    HasActiveShares = db.ConversationShares.Any(s => s.ConversationId == e.Id && s.DateRevoked == null),
+                })
+                .FirstOrDefaultAsync(cancellationToken);
+            if (row is null)
             {
-                return ((AIConversationEntity?)null, new List<AIConversationResourceEntity>());
+                return ((AIConversationEntity?)null, new List<AIConversationResourceEntity>(), false);
             }
 
             var resources = await db.ConversationResources.AsNoTracking()
                 .Where(r => r.ConversationId == id)
                 .ToListAsync(cancellationToken);
 
-            return (entity, resources);
+            return (row.Entity, resources, row.HasActiveShares);
         });
         scope.Complete();
-        return result.Item1 is null ? null : _factory.BuildDomain(result.Item1, result.Item2);
+
+        if (result.Item1 is null)
+        {
+            return null;
+        }
+
+        var conversation = _factory.BuildDomain(result.Item1, result.Item2);
+        conversation.HasActiveShares = result.Item3;
+        return conversation;
     }
 
     public async Task<(IReadOnlyList<AIConversation> Items, int Total)> GetPagedAsync(
         Guid userKey,
         int skip,
         int take,
-        Guid? projectId = null,
-        string? search = null,
-        bool includeArchived = false,
+        AIConversationListQuery? query = null,
         CancellationToken cancellationToken = default)
     {
+        var shape = query ?? new AIConversationListQuery();
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
-            IQueryable<AIConversationEntity> query = db.Conversations.AsNoTracking()
-                .Where(c => c.UserKey == userKey);
+            IQueryable<AIConversationEntity> listed = db.ListedConversations(userKey, shape.ProjectId).AsNoTracking();
 
-            if (!includeArchived)
+            if (!shape.IncludeArchived)
             {
-                query = query.Where(c => !c.IsArchived);
+                listed = listed.Where(c => !c.IsArchived &&
+                    !db.UserStates.Any(u => u.ConversationId == c.Id && u.UserKey == userKey && u.IsArchived));
             }
 
-            if (projectId.HasValue)
+            if (shape.ConversationId is { } conversationId)
             {
-                query = query.Where(c => c.ProjectId == projectId.Value);
+                listed = listed.Where(c => c.Id == conversationId);
             }
 
-            if (!string.IsNullOrWhiteSpace(search))
+            if (shape.StartedByMe)
             {
-                var s = search.ToLower();
+                listed = listed.Where(c => c.UserKey == userKey);
+            }
+
+            if (!string.IsNullOrWhiteSpace(shape.Filter))
+            {
+                listed = listed.WhereTitleContains(db, shape.Filter);
+            }
+
+            if (!string.IsNullOrWhiteSpace(shape.Search))
+            {
+                var s = shape.Search.ToLower();
                 // Title OR message-content match (content search — decision #2).
-                query = query.Where(c =>
+                listed = listed.Where(c =>
                     (c.Title != null && c.Title.ToLower().Contains(s)) ||
                     db.Messages.Any(m => m.ConversationId == c.Id &&
                                          m.ContentText != null &&
                                          m.ContentText.ToLower().Contains(s)));
             }
 
-            var total = await query.CountAsync(cancellationToken);
+            var total = await listed.CountAsync(cancellationToken);
+            const int collaborative = (int)AIConversationShareScopeMode.Collaborative;
 
-            // HasActiveShares is computed in the same projection (a correlated subquery, not a
-            // follow-up query per conversation) to avoid an N+1 — ARCHITECTURE.md decision 6.
-            var items = await query
-                .OrderByDescending(c => c.LastMessageAt ?? c.DateCreated)
-                .ThenByDescending(c => c.DateCreated)
+            // What the user can do with each row, and whether it is shared, are read in the same projection
+            // (correlated subqueries, not a follow-up query per conversation) to avoid an N+1.
+            var items = await listed
+                .Sorted(shape.OrderBy, shape.OrderDirection)
                 .Skip(skip)
                 .Take(take)
                 .Select(c => new
                 {
                     Conversation = c,
                     HasActiveShares = db.ConversationShares.Any(s => s.ConversationId == c.Id && s.DateRevoked == null),
+                    IsPinned = db.UserStates.Any(u => u.ConversationId == c.Id && u.UserKey == userKey && u.IsPinned),
+                    IsArchivedForMe = db.UserStates.Any(u => u.ConversationId == c.Id && u.UserKey == userKey && u.IsArchived),
+                    OwnsProject = db.Projects.Any(p => p.Id == c.ProjectId && p.UserKey == userKey),
+                    CollaboratesOnProject = db.ProjectShares.Any(s => s.ProjectId == c.ProjectId &&
+                        s.SharedWithUserKey == userKey && s.DateRevoked == null && s.ScopeMode == collaborative),
+                    StarterInProject =
+                        db.Projects.Any(p => p.Id == c.ProjectId && p.UserKey == c.UserKey) ||
+                        db.ProjectShares.Any(s => s.ProjectId == c.ProjectId &&
+                            s.SharedWithUserKey == c.UserKey && s.DateRevoked == null && s.ScopeMode == collaborative),
+                    CollaboratesOnChat = db.ConversationShares.Any(s => s.ConversationId == c.Id &&
+                        s.SharedWithUserKey == userKey && s.DateRevoked == null && s.ScopeMode == collaborative),
                 })
                 .ToListAsync(cancellationToken);
 
@@ -109,8 +151,21 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         // an N+1 resource load. GetByIdAsync loads them for the single-conversation views.
         return (result.items.Select(e =>
         {
-            var conversation = _factory.BuildDomain(e.Conversation, []);
+            var conversation = _factory.BuildDomain(e.Conversation, [])
+                .WithUserState(new AIConversationUserState(e.IsPinned, e.IsArchivedForMe));
+
+            var facts = new AIConversationAccessFacts(
+                e.OwnsProject, e.CollaboratesOnProject, e.StarterInProject, e.CollaboratesOnChat);
+
+            // A listed chat with no project is the user's own.
+            var access = conversation.ProjectId is null || facts.IsOwner(conversation.ProjectId, conversation.UserKey, userKey)
+                ? AIConversationAccessLevel.Owner
+                : facts.IsCollaborator
+                    ? AIConversationAccessLevel.Collaborator
+                    : AIConversationAccessLevel.Viewer;
+            conversation.WithAccessFor(userKey, access);
             conversation.HasActiveShares = e.HasActiveShares;
+
             return conversation;
         }).ToList(), result.total);
     }
@@ -122,9 +177,93 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
             // Archived conversations count too — they are still project-linked and would otherwise be
             // left with a dangling project reference.
             await db.Conversations.AsNoTracking()
-                .AnyAsync(c => c.UserKey == userKey && c.ProjectId == projectId, cancellationToken));
+                .AnyAsync(c => c.UserKey == userKey && c.ProjectId == projectId, cancellationToken)
+            && await db.IsProjectConversationOwnerAsync(projectId, userKey, userKey, cancellationToken));
         scope.Complete();
         return exists;
+    }
+
+    public async Task<bool> IsProjectConversationOwnerAsync(
+        Guid projectId,
+        Guid starterUserKey,
+        Guid userKey,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var isOwner = await scope.ExecuteWithContextAsync(async db =>
+            await db.IsProjectConversationOwnerAsync(projectId, starterUserKey, userKey, cancellationToken));
+        scope.Complete();
+        return isOwner;
+    }
+
+    public async Task<AIConversationAccessFacts?> GetAccessFactsAsync(
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken = default)
+    {
+        const int collaborative = (int)AIConversationShareScopeMode.Collaborative;
+
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var facts = await scope.ExecuteWithContextAsync(async db => await db.Conversations.AsNoTracking()
+            .Where(c => c.Id == conversationId)
+            .Select(c => new AIConversationAccessFacts(
+                db.Projects.Any(p => p.Id == c.ProjectId && p.UserKey == userKey),
+                db.ProjectShares.Any(s => s.ProjectId == c.ProjectId &&
+                    s.SharedWithUserKey == userKey && s.DateRevoked == null && s.ScopeMode == collaborative),
+                db.Projects.Any(p => p.Id == c.ProjectId && p.UserKey == c.UserKey) ||
+                db.ProjectShares.Any(s => s.ProjectId == c.ProjectId &&
+                    s.SharedWithUserKey == c.UserKey && s.DateRevoked == null && s.ScopeMode == collaborative),
+                db.ConversationShares.Any(s => s.ConversationId == c.Id &&
+                    s.SharedWithUserKey == userKey && s.DateRevoked == null && s.ScopeMode == collaborative)))
+            .FirstOrDefaultAsync(cancellationToken));
+        scope.Complete();
+        return facts;
+    }
+
+    public async Task<Guid?> GetLastUserMessageSenderAsync(Guid conversationId, CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var sender = await scope.ExecuteWithContextAsync(async db =>
+            await LastUserSenderAsync(db, conversationId, cancellationToken));
+        scope.Complete();
+        return sender;
+    }
+
+    // A row with no sender is the owner's.
+    private static async Task<Guid?> LastUserSenderAsync(
+        UmbracoAIConversationsDbContext db,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+        => await LastUserMessageAsync(db, conversationId, cancellationToken) is { } last
+            ? last.SenderUserKey ?? await db.Conversations.AsNoTracking()
+                .Where(c => c.Id == conversationId)
+                .Select(c => (Guid?)c.UserKey)
+                .FirstOrDefaultAsync(cancellationToken)
+            : null;
+
+    // Where the last turn starts: the last message a person sent. Approval answers share the user role, so
+    // the content tells them apart. The rows are read newest first, only as far as needed.
+    private static async Task<(int Sequence, Guid? SenderUserKey, string ContentText)?> LastUserMessageAsync(
+        UmbracoAIConversationsDbContext db,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var rows = db.Messages.AsNoTracking()
+            .Where(m => m.ConversationId == conversationId && m.Role == UserRole)
+            .OrderByDescending(m => m.Sequence)
+            .Select(m => new { m.Sequence, m.SenderUserKey, m.ContentText, m.ContentJson })
+            .AsAsyncEnumerable();
+
+        await foreach (var row in rows.WithCancellation(cancellationToken))
+        {
+            if (AIStoredMessageMapper.TryDeserialize(row.ContentJson) is not { } message
+                || AIStoredMessageMapper.IsFromUser(message))
+            {
+                return (row.Sequence, row.SenderUserKey, row.ContentText);
+            }
+        }
+
+        return null;
     }
 
     public async Task<AIConversation> CreateAsync(AIConversation conversation, CancellationToken cancellationToken = default)
@@ -138,6 +277,7 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         conversation.DateCreated = conversation.DateCreated == default ? now : conversation.DateCreated;
         conversation.DateModified = now;
         conversation.Version = conversation.Version <= 0 ? 1 : conversation.Version;
+        conversation.IsArchivedForEveryone = conversation.IsArchived;
 
         foreach (var resource in conversation.Resources)
         {
@@ -150,7 +290,23 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
+            if (conversation.ProjectId is { } projectId)
+            {
+                await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+                await EnsureProjectMemberAsync(db, projectId, conversation.UserKey, cancellationToken);
+            }
+
             db.Conversations.Add(_factory.BuildEntity(conversation));
+            if (conversation.IsPinned)
+            {
+                db.UserStates.Add(new AIConversationUserStateEntity
+                {
+                    ConversationId = conversation.Id,
+                    UserKey = conversation.UserKey,
+                    IsPinned = true,
+                });
+            }
+
             foreach (var resource in conversation.Resources)
             {
                 db.ConversationResources.Add(_factory.BuildResourceEntity(resource, conversation.Id));
@@ -163,12 +319,31 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         return conversation;
     }
 
-    public async Task UpdateAsync(AIConversation conversation, CancellationToken cancellationToken = default)
+    public async Task UpdateAsync(
+        AIConversation conversation,
+        Guid actingUserKey,
+        Action<AIConversation> reconcile,
+        CancellationToken cancellationToken = default)
     {
+        if (await SaveUpdateAsync(conversation, actingUserKey, reconcile, cancellationToken))
+        {
+            await _scopeProvider.CloseUnanswerableApprovalsAsync(conversation.Id, _logger);
+        }
+    }
+
+    // Whether the chat changed project, which can leave someone unable to answer in it.
+    private async Task<bool> SaveUpdateAsync(
+        AIConversation conversation,
+        Guid actingUserKey,
+        Action<AIConversation> reconcile,
+        CancellationToken cancellationToken)
+    {
+        var moved = false;
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+            await db.LockConversationAsync(conversation.Id, cancellationToken);
 
             var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == conversation.Id, cancellationToken);
             if (entity is null)
@@ -176,21 +351,135 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                 return 0;
             }
 
+            var moving = conversation.ProjectId != entity.ProjectId;
+            if (moving && entity.ProjectId is { } from && conversation.ProjectId is { } to)
+            {
+                // Both, in one order, so two chats swapping projects can't deadlock.
+                foreach (var projectToLock in new[] { from, to }.Order())
+                {
+                    await db.LockProjectAsync(projectToLock, cancellationToken);
+                }
+            }
+
+            // The caller's access was checked before this transaction; it can have changed since.
+            if (!await db.IsConversationOwnerAsync(entity.ProjectId, entity.UserKey, actingUserKey, cancellationToken))
+            {
+                throw new InvalidOperationException($"Conversation '{conversation.Id}' was not found for the acting user.");
+            }
+
+            // Only the starter takes a chat out of its project, not whoever is standing in for them.
+            if (moving && actingUserKey != entity.UserKey)
+            {
+                throw new AIConversationMoveForbiddenException(conversation.Id);
+            }
+
+            reconcile(await BuildStoredAsync(db, entity, cancellationToken));
+
+            if (conversation.ProjectId is { } projectId && projectId != entity.ProjectId)
+            {
+                await EnsureProjectMemberAsync(db, projectId, entity.UserKey, cancellationToken);
+            }
+
             entity.Title = conversation.Title;
             entity.ProjectId = conversation.ProjectId;
             entity.ProfileId = conversation.ProfileId;
             entity.AgentIdOrAlias = conversation.AgentIdOrAlias;
-            entity.ContextIds = _factory.BuildEntity(conversation).ContextIds;
-            entity.IsPinned = conversation.IsPinned;
-            entity.IsArchived = conversation.IsArchived;
-            entity.DateModified = DateTime.UtcNow;
-            entity.Version++;
+            entity.Contexts = AttachedContextsJson.Serialize(conversation.ContextIds, conversation.ContextAddedBy, entity.Contexts);
+
+            var state = await db.UserStates.FindAsync([conversation.Id, actingUserKey], cancellationToken);
+            var seenArchived = entity.IsArchived || state?.IsArchived == true;
+            bool? archivedForActingUser = null;
+            if (conversation.IsArchived != seenArchived)
+            {
+                entity.IsArchived = conversation.IsArchived;
+                archivedForActingUser = conversation.IsArchived ? null : false;
+            }
 
             await ReconcileResourcesAsync(db, conversation, cancellationToken);
+
+            // Asked before the acting user's own row is touched: that changes nothing others see.
+            if (db.ChangeTracker.HasChanges())
+            {
+                entity.DateModified = DateTime.UtcNow;
+                entity.Version++;
+            }
+
+            ApplyUserState(db, state, conversation.Id, actingUserKey, conversation.IsPinned, archivedForActingUser);
+            conversation.IsArchivedForEveryone = entity.IsArchived;
+            moved = moving;
 
             return await db.SaveChangesAsync(cancellationToken);
         });
         scope.Complete();
+        return moved;
+    }
+
+    public async Task<AIConversation?> UpdateAttachmentsAsync(
+        Guid id,
+        Guid actingUserKey,
+        Action<AIConversation, bool> apply,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var updated = await scope.ExecuteWithContextAsync(async db =>
+        {
+            await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+            await db.LockConversationAsync(id, cancellationToken);
+
+            var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+            if (entity is null)
+            {
+                return null;
+            }
+
+            // The caller's access was checked before this transaction; they can have been removed since.
+            var isOwner = await db.IsConversationOwnerAsync(entity.ProjectId, entity.UserKey, actingUserKey, cancellationToken);
+            if (!isOwner && !await db.IsCollaboratorAsync(id, entity.ProjectId, actingUserKey, cancellationToken))
+            {
+                return null;
+            }
+
+            var conversation = await BuildStoredAsync(db, entity, cancellationToken);
+            apply(conversation, isOwner);
+
+            entity.Contexts = AttachedContextsJson.Serialize(conversation.ContextIds, conversation.ContextAddedBy, entity.Contexts);
+            entity.DateModified = conversation.DateModified = DateTime.UtcNow;
+            entity.Version++;
+            conversation.Version = entity.Version;
+
+            await ReconcileResourcesAsync(db, conversation, cancellationToken);
+            await db.SaveChangesAsync(cancellationToken);
+            conversation.HasActiveShares = await db.ConversationShares
+                .AnyAsync(s => s.ConversationId == id && s.DateRevoked == null, cancellationToken);
+            return conversation;
+        });
+        scope.Complete();
+        return updated;
+    }
+
+    // The service checked this before the transaction; the user can have been removed, or the project
+    // deleted, since. Holding the project row also keeps a delete from missing this conversation.
+    private static async Task EnsureProjectMemberAsync(
+        UmbracoAIConversationsDbContext db,
+        Guid projectId,
+        Guid userKey,
+        CancellationToken cancellationToken)
+    {
+        if (!await db.IsProjectCollaboratorAsync(projectId, userKey, cancellationToken))
+        {
+            throw new AIProjectUnavailableException(projectId);
+        }
+    }
+
+    private async Task<AIConversation> BuildStoredAsync(
+        UmbracoAIConversationsDbContext db,
+        AIConversationEntity entity,
+        CancellationToken cancellationToken)
+    {
+        var resources = await db.ConversationResources.AsNoTracking()
+            .Where(r => r.ConversationId == entity.Id)
+            .ToListAsync(cancellationToken);
+        return _factory.BuildDomain(entity, resources);
     }
 
     /// <summary>
@@ -235,23 +524,146 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         }
     }
 
-    public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
+    public async Task<AIConversationUserState?> GetUserStateAsync(
+        Guid conversationId,
+        Guid userKey,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var state = await scope.ExecuteWithContextAsync(async db => await db.UserStates.AsNoTracking()
+            .Where(u => u.ConversationId == conversationId && u.UserKey == userKey)
+            .Select(u => new AIConversationUserState(u.IsPinned, u.IsArchived))
+            .FirstOrDefaultAsync(cancellationToken));
+        scope.Complete();
+        return state;
+    }
+
+    public async Task SetUserStateAsync(
+        Guid conversationId,
+        Guid userKey,
+        bool? isPinned = null,
+        bool? isArchived = null,
+        CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
-            await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+            await db.BeginWriteAsync<AIConversationUserStateEntity>(cancellationToken);
+            // Held until the commit, so two writes by one user can't both find no row and both add one.
+            await db.LockConversationAsync(conversationId, cancellationToken);
 
-            var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
-            if (entity is not null)
+            if (!await db.Conversations.AnyAsync(c => c.Id == conversationId, cancellationToken))
             {
-                db.Conversations.Remove(entity); // messages cascade-delete
-                return await db.SaveChangesAsync(cancellationToken);
+                return 0;
             }
 
-            return 0;
+            var state = await db.UserStates.FindAsync([conversationId, userKey], cancellationToken);
+            ApplyUserState(db, state, conversationId, userKey, isPinned, isArchived);
+            return await db.SaveChangesAsync(cancellationToken);
         });
         scope.Complete();
+    }
+
+    public async Task DeleteUserStatesAsync(Guid userKey, CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        await scope.ExecuteWithContextAsync(async db =>
+            await db.UserStates.Where(u => u.UserKey == userKey).ExecuteDeleteAsync(cancellationToken));
+        scope.Complete();
+    }
+
+    public async Task<bool> SetArchivedForEveryoneAsync(
+        Guid conversationId,
+        Guid actingUserKey,
+        bool isArchived,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var done = await scope.ExecuteWithContextAsync(async db =>
+        {
+            await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+            await db.LockConversationAsync(conversationId, cancellationToken);
+
+            var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == conversationId, cancellationToken);
+            if (entity is null
+                || !await db.IsConversationOwnerAsync(entity.ProjectId, entity.UserKey, actingUserKey, cancellationToken))
+            {
+                return false;
+            }
+
+            if (entity.IsArchived != isArchived)
+            {
+                entity.IsArchived = isArchived;
+                entity.DateModified = DateTime.UtcNow;
+                entity.Version++;
+            }
+
+            if (!isArchived)
+            {
+                var state = await db.UserStates.FindAsync([conversationId, actingUserKey], cancellationToken);
+                ApplyUserState(db, state, conversationId, actingUserKey, isPinned: null, isArchived: false);
+            }
+
+            await db.SaveChangesAsync(cancellationToken);
+            return true;
+        });
+        scope.Complete();
+        return done;
+    }
+
+    // Changes only what is given on the user's row, adding it when needed and dropping it when nothing is left.
+    private static void ApplyUserState(
+        UmbracoAIConversationsDbContext db,
+        AIConversationUserStateEntity? state,
+        Guid conversationId,
+        Guid userKey,
+        bool? isPinned,
+        bool? isArchived)
+    {
+        var pinned = isPinned ?? state?.IsPinned ?? false;
+        var archived = isArchived ?? state?.IsArchived ?? false;
+
+        if (!pinned && !archived)
+        {
+            if (state is not null)
+            {
+                db.UserStates.Remove(state);
+            }
+
+            return;
+        }
+
+        if (state is null)
+        {
+            state = new AIConversationUserStateEntity { ConversationId = conversationId, UserKey = userKey };
+            db.UserStates.Add(state);
+        }
+
+        state.IsPinned = pinned;
+        state.IsArchived = archived;
+    }
+
+    public async Task<bool> DeleteAsync(Guid id, Guid actingUserKey, CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var deleted = await scope.ExecuteWithContextAsync(async db =>
+        {
+            await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+            await db.LockConversationAsync(id, cancellationToken);
+
+            var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
+            if (entity is not null
+                && await db.IsConversationOwnerAsync(entity.ProjectId, entity.UserKey, actingUserKey, cancellationToken))
+            {
+                db.Conversations.Remove(entity); // messages cascade-delete
+                await db.SaveChangesAsync(cancellationToken);
+                return true;
+            }
+
+            return false;
+        });
+        scope.Complete();
+        return deleted;
     }
 
     public async Task<string?> GetSessionStateJsonAsync(Guid id, CancellationToken cancellationToken = default)
@@ -266,12 +678,14 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         return json;
     }
 
-    public async Task SetSessionStateJsonAsync(Guid id, string? sessionStateJson, CancellationToken cancellationToken = default)
+    public async Task UpdateSessionStateJsonAsync(Guid id, Func<string?, Guid, string?> update, CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIConversationEntity>(cancellationToken);
+            // Each sender replaces their own part of the one blob, so two saves must not read the same one.
+            await db.LockConversationAsync(id, cancellationToken);
 
             var entity = await db.Conversations.FirstOrDefaultAsync(e => e.Id == id, cancellationToken);
             if (entity is null)
@@ -279,7 +693,7 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                 return 0;
             }
 
-            entity.SessionStateJson = sessionStateJson;
+            entity.SessionStateJson = update(entity.SessionStateJson, entity.UserKey);
             return await db.SaveChangesAsync(cancellationToken);
         });
         scope.Complete();
@@ -302,11 +716,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
     public async Task<string?> GetLastUserMessageTextAsync(Guid conversationId, CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
-        var text = await scope.ExecuteWithContextAsync(async db => await db.Messages.AsNoTracking()
-            .Where(m => m.ConversationId == conversationId && m.Role == UserRole)
-            .OrderByDescending(m => m.Sequence)
-            .Select(m => m.ContentText)
-            .FirstOrDefaultAsync(cancellationToken));
+        var text = await scope.ExecuteWithContextAsync(async db =>
+            (await LastUserMessageAsync(db, conversationId, cancellationToken))?.ContentText);
         scope.Complete();
         return text;
     }
@@ -350,6 +761,12 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
             return;
         }
 
+        // Checked here so no path can save one: a user message with no sender reads as the owner's.
+        if (messages.Any(m => m.Role == UserRole && m.SenderUserKey is null))
+        {
+            throw new ArgumentException("A user message must have a sender.", nameof(messages));
+        }
+
         // Server-assigned sequence with retry-on-conflict (interrogation B1): a concurrent writer may
         // grab the same next sequence, tripping the unique (ConversationId, Sequence) index. Re-read the
         // max and retry so the streamed response is never lost.
@@ -361,6 +778,8 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                 await scope.ExecuteWithContextAsync(async db =>
                 {
                     await db.BeginWriteAsync<AIMessageEntity>(cancellationToken);
+                    // Before the inserts: their foreign key check also holds the row, which can deadlock a hand-over.
+                    await db.LockConversationAsync(conversationId, cancellationToken);
 
                     var maxSequence = await db.Messages
                         .Where(m => m.ConversationId == conversationId)
@@ -386,14 +805,39 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                     return await db.SaveChangesAsync(cancellationToken);
                 });
                 scope.Complete();
-                return;
+                break;
             }
             catch (DbUpdateException) when (attempt < MaxAppendRetries)
             {
                 // Concurrent writer claimed our sequence — loop to re-read max and retry.
             }
         }
+
+        // Whoever asked can have lost their place while the run was going.
+        if (messages.Any(m => m.ContentJson.Contains(AIToolApprovals.ContentMarker, StringComparison.Ordinal)))
+        {
+            await _scopeProvider.CloseUnanswerableApprovalsAsync(conversationId, _logger);
+        }
     }
+
+    public async Task<IReadOnlyCollection<string>> CloseApprovalRequestsAsync(
+        Guid conversationId,
+        IReadOnlyDictionary<string, AIToolApprovalClosure> closures,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var closed = await scope.ExecuteWithContextAsync(async db =>
+        {
+            await db.BeginWriteAsync<AIMessageEntity>(cancellationToken);
+            await db.LockConversationAsync(conversationId, cancellationToken);
+            return await db.CloseApprovalsAsync(conversationId, closures, cancellationToken);
+        });
+        scope.Complete();
+        return closed;
+    }
+
+    public Task CloseApprovalRequestsOfUserAsync(Guid userKey, CancellationToken cancellationToken = default)
+        => _scopeProvider.CloseApprovalsOfUserAsync(userKey, _logger);
 
     public async Task DeleteMessagesFromAsync(Guid conversationId, int fromSequence, CancellationToken cancellationToken = default)
     {
@@ -468,18 +912,37 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         scope.Complete();
     }
 
-    public async Task<int> DeleteMessagesAfterLastUserMessageAsync(Guid conversationId, CancellationToken cancellationToken = default)
+    public async Task<int> DeleteMessagesAfterLastUserMessageAsync(
+        Guid conversationId,
+        Guid actingUserKey,
+        CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var deleted = await scope.ExecuteWithContextAsync(async db =>
         {
             await db.BeginWriteAsync<AIMessageEntity>(cancellationToken);
+            await db.LockConversationAsync(conversationId, cancellationToken);
 
-            // Role is persisted as the M.E.AI ChatRole value, so the user turn is the literal "user".
-            var lastUserSequence = await db.Messages
-                .Where(m => m.ConversationId == conversationId && m.Role == UserRole)
-                .Select(m => (int?)m.Sequence)
-                .MaxAsync(cancellationToken);
+            // The caller's access was checked before this transaction; it can have changed since.
+            var chat = await db.Conversations.AsNoTracking()
+                .Where(c => c.Id == conversationId)
+                .Select(c => new { c.UserKey, c.ProjectId })
+                .FirstOrDefaultAsync(cancellationToken);
+            var isOwner = chat is not null
+                && await db.IsConversationOwnerAsync(chat.ProjectId, chat.UserKey, actingUserKey, cancellationToken);
+            if (chat is null
+                || (!isOwner && !await db.IsCollaboratorAsync(conversationId, chat.ProjectId, actingUserKey, cancellationToken)))
+            {
+                throw new InvalidOperationException($"Conversation '{conversationId}' was not found for the acting user.");
+            }
+
+            // A collaborator only redoes their own turn.
+            if (!isOwner && await LastUserSenderAsync(db, conversationId, cancellationToken) != actingUserKey)
+            {
+                throw new AIConversationTruncateForbiddenException(conversationId);
+            }
+
+            var lastUserSequence = (await LastUserMessageAsync(db, conversationId, cancellationToken))?.Sequence;
 
             if (lastUserSequence is null)
             {

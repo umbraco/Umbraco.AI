@@ -38,19 +38,26 @@ internal class AIConversationEntity
     public Guid? ProfileId { get; set; }
 
     /// <summary>
-    /// JSON-serialized array of referenced <c>AIContext</c> ids attached to this conversation only
-    /// (mirrors <c>AIProjectEntity.ContextIds</c>).
+    /// JSON array of the <c>AIContext</c> references attached to this conversation only, each with
+    /// who attached it. See <see cref="AttachedContextsJson"/>.
     /// </summary>
-    public string? ContextIds { get; set; }
+    public string? Contexts { get; set; }
 
     /// <summary>
-    /// Whether the conversation is pinned.
+    /// The backoffice user whose run holds this conversation's run lock, or null when no run is in
+    /// progress.
     /// </summary>
-    public bool IsPinned { get; set; }
+    public Guid? ActiveRunUserKey { get; set; }
 
     /// <summary>
-    /// Whether the conversation is archived.
+    /// Identifies the run holding the run lock, as one user can have two runs going (two tabs).
     /// </summary>
+    public Guid? ActiveRunLockId { get; set; }
+
+    /// <summary>When the running request last refreshed the run lock.</summary>
+    public DateTime? ActiveRunHeartbeatAt { get; set; }
+
+    /// <summary>Whether it is archived for everyone. One user's own archive is in the user state table.</summary>
     public bool IsArchived { get; set; }
 
     /// <summary>

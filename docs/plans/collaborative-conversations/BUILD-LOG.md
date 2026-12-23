@@ -7,11 +7,8 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 ## Carried forward from reviews
 
 - **From T1, for the PR:** undoing the migration on SQL Server cuts context lists longer than 4000 characters.
-- **From T2, for T10:** the member check costs more than the one extra query SPEC allows (a member's read of a
-  project chat also asks once whether they have the owner's controls).
 - **From T3 and T4:** code that needs both rows locks the conversation, then the project
   (T5 did the project side). The run lock (T7) only touches the conversation row.
-- **From T3, for T10 (decided, see SPEC R19):** a run checks the sender only; T25 checks everyone when they attach.
 - **From T3, for T16 and T19:** a member's save must send other people's resources back unchanged (position aside), and a new resource a member adds comes back with a new id, so reload from the response.
 - **From T3 and T7:** CI never runs `SqlServerAttachmentLockTests` or
   `SqlServerOwnershipLockTests` or `SqlServerRunLockTests` (opt-in, projects included). Set `UMBRACO_AI_TEST_SQLSERVER` and run them by hand when
@@ -41,30 +38,10 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   `filename`, type and MIME type are written by the client and not checked. Take the label from
   `IAIFileStore` (or drop the client's) before relaying. A snapshot is only sent when files are
   rewritten, so members can't learn sender names from it in general.
-- **From T8, for T10 and T16:** only user messages keep the client's AG-UI id. A streamed reply's
-  assistant and tool ids come from `AGUIEventEmitter`, the stored `ChatMessage.MessageId` from the
-  model response. Store the streamed ids, or match replies another way, or a streamed reply shows
-  twice after a refetch.
-- **From T6, for T10:** `AIResentTurnMerger` anchors only on the last user message, so if
-  another member posts between someone's frontend tool call and its result, the model can get the
-  call twice. The resume path still doesn't drop client-resent messages before the model.
-- **From T7, for T10 (run lock wiring):** start the heartbeat timer with
-  `ExecutionContext.SuppressFlow()` so it doesn't share the request's database scope, and stop and
-  await it before releasing. Release outside any open scope. When a take fails with no holder
-  (the run just ended or the chat was deleted), retry once, then 404 if the chat is gone, else
-  409 with a null `activeRunUserKey`. Release if a later setup step refuses or throws, or the
-  stream is never read. Decide what a run does when `HeartbeatAsync` returns false; one failed
-  database call shouldn't end the stream. The lock is internal and the stream controller is
-  public, so don't add it to a public constructor.
-- **From T7, for T10 (no task names it):** SPEC has `DELETE .../messages/after-last-user` answer
-  409 while a reply runs. Holding the run lock around the delete does it.
-- **From T8, for T10 (no task names it):** `DELETE .../messages/after-last-user` is for the owner
-  or the member who sent the last user message, 403 for anyone else, and 409 while a reply runs.
 - **From T8, for T15 and T18:** the current client lists a Viewer's chats but can't open them;
   they open through `shared-view`.
 - **From T8 (check):** `isArchived` is the owner's setting but is shown to members, and it hides
   the chat from their lists too.
-- **From T8, for T10:** `GetConversationForMemberAsync` also checks project access for internal callers that don't use the result (last user message text, last assistant agent id, the first read in attachment saves). SPEC allows the stream one extra query, so move the check to the callers that return the chat if the stream uses this path.
 - **From T8, to decide:** a pin stays on the chat through hand-over, so the new owner sees the old owner's pin. SPEC says nothing about it.
 - **From T8, for T22:** the invite email wasn't verified live: the demo site's mail pickup folder `umbraco/Data/TEMP/Emails` doesn't exist, so sends fail with `DirectoryNotFoundException`.
 - **From T9, small:** `PUT /projects/{id}` still answers 404 when a handler cancels the save;
@@ -89,10 +66,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   person has written in a chat, an unstamped memory call or failed result shows to nobody.
 - **From T29, for T16:** a hidden memory result is flagged `private: true` (empty text, empty id). The memory
   notes don't read the flag yet, so show it as "something was remembered" with no actions.
-- **From T29, for T10:** `ProjectRuntimeContextBuilder` marks the project's instructions and resources as the
-  sender's own content (`OwnContentResourceIds`) even when the sender doesn't own the project, so
-  memory's outside-content guard trusts them. A resume that names another sender's pending approval is
-  skipped, leaving that request unanswered for that run; decide whether to refuse it instead.
 - **From T29, for the PR:** the arguments of someone else's `remember` call are always blanked, even for a shared
   memory; its text still shows from the result, which is what the chat note reads. A save denied because another
   person wrote in the chat shows its original sender the "held for the owner" note.
@@ -111,6 +84,26 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   The agent's approval binder repairs calls that have arguments. Predates T29.
 - **From T29, for the PR:** `AIFileStore.StoreAsync` now throws for a thread id with a slash, a trailing dot or
   space, `:$`, or `~` plus a digit, and for `.` or `..`. It accepted them before; built-in clients use GUIDs.
+- **From T10, for T16:** streamed reply ids aren't saved. The client keeps the message ids it added for
+  each run and, on refetch, replaces that whole streamed tail with the fetched rows. Never match assistant
+  or tool messages by id; match user messages by `aguiMessageId`.
+- **From T10, for T17:** `stream-agui` and `after-last-user` now answer 409 while a reply runs, and 403 for
+  an approval that isn't the sender's or is no longer open. The client handles neither yet. Stop followed
+  at once by a resend can get 409 for a moment. Regenerate the client (T15) for the new status codes.
+- **From T10, for the PR:** another person's message auto-denies your pending approval, and the model is
+  told the browser was reloaded. Needs human sign-off, and better wording. Until T32, a stopped or failed
+  run keeps only the user message.
+- **From T10 (not scheduled):** `AIResentTurnMerger`'s resent-turn merge can no longer match in the
+  Workspace, so it and its tests can go. A tool-call `resume` entry for a call with no id and no stored
+  result keeps its `generated-` id (not our client's path). `AGUIMessageConverter`'s empty-id change has no
+  test in `Umbraco.AI.Agent`. Memory's outside-content guard doesn't count other members' earlier chat
+  text, and a new project owner inherits trust in text the old owner wrote.
+- **Found in T10, deserves its own issue (read in code, not reproduced):** the chat client's
+  `#mergeMessagesSnapshot` replaces its list with `MESSAGES_SNAPSHOT`, but a saved chat sends only new
+  messages, so attaching a file in a chat with history would clear earlier messages until reload.
+  A frontend tool called in that turn then sends nothing back and the run answers 400. Fix before release
+  (T16 or T17).
+- **From T10, for release:** the Workspace needs this `Umbraco.AI.Agent` (the converter change).
 
 ## Tasks
 
@@ -129,3 +122,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T23** `c513f4dc8` Workspace build 0 errors; unit 772 passed, 3 skipped; integration 125 passed, 78 skipped without SQL Server (no repository changed, opt-in tests not run); review PASS in 1 round; live two-user Management API smoke on SQLite PASS for Collaborator, Live Viewer, Snapshot Viewer, removed user and chat-only member on a chat and a project, plus held text hidden from the Live Viewer. A member's own chat turn is not exercised until T10.
 - **T27** `b9d81a8b7` Workspace build 0 errors; unit 808 passed, 3 skipped; integration 278 passed, none skipped, on a throwaway SQL Server container (removed after); review PASS in 2 rounds (round 1: name filter followed the request culture); pre-review check: one kept finding (opt-in SQL Server Assert.Ignore); two-user Management API smoke on the SQLite demo site PASS (715 checks: filters, orders, paging, stranger empty page, Collaborator share list, owner-only hasActiveShares, today's call). Not exercised: UI, live SQL Server site.
 - **T29** `7cb5f3270` Workspace and Agent solutions build with 0 errors; Workspace unit 910 passed, 3 skipped; integration 281 passed with SQL Server on a throwaway container after the last repository change, 164 passed and 117 skipped without it on the final code; Agent unit 983, integration 109 passed; format and pre-review checks clean (after that only a whitespace format fix in one test file); security review PASS after a rethink (3 FAILs in 5 rounds); two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS, 58 checks (memory text hidden from member and new owner, own kept, file opens, 404 after removal). Not exercised: a member's own turn (T10), a new owner's turn, project sharing, held memories and forget live, UI
+- **T10** `337e06118` Workspace and Agent solutions build with 0 errors; Workspace unit 980 passed, 3 skipped; integration 293 passed, none skipped, with SQL Server on a throwaway container (removed after); Agent unit 983, integration 109 passed; format and pre-review checks clean; security review PASS in 5 rounds (rounds 1 and 4 failed); two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS after one FAIL (collaborator and owner turns, 409 on a second send, disconnect frees the lock, Viewer and removed person 404, shared project, hand-over, truncate by role, forged request messages ignored, frontend tool and approval round trips, redo asks for approval again). Not exercised: UI, the 90 second stale lock, a never-shared user, a SQL Server site

@@ -1,6 +1,6 @@
 # Plan: Collaborative conversations
 
-Tasks run top to bottom, in the order listed (T23 to T31 were added later, so the numbers jump).
+Tasks run top to bottom, in the order listed (T23 to T32 were added later, so the numbers jump).
 A repository scope that reads before it writes starts with `BeginWriteAsync`
 (`DbContextWriteFirstExtensions`), or SQLite can lock. Paths are under `Umbraco.AI.Agent.Copilot.Workspace/src/` unless they
 start with another product. Every server task runs `dotnet build` and `dotnet test` on the
@@ -145,13 +145,23 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Umbraco.AI.Agent solution builds and its tests pass.
   depends-on: T23, T27
 
-- [ ] **T10** - **wire: run lock and member access into `stream-agui`.** story: S2 (1, 6), S4 (3,
+- [x] **T10** - **wire: run lock and member access into `stream-agui`.** story: S2 (1, 6), S4 (3,
   7). The stream controller resolves the chat through the access service, takes the run lock (409
   with `activeRunUserKey`/`activeRunUserName` when held), heartbeats every 30 seconds while
   streaming, and releases when the stream ends, fails or is cancelled.
   Acceptance: unit tests for 404/409 and release on completion and on cancel.
   Acceptance: one person's stored approvals and session state never apply to another sender's run.
   depends-on: T7, T8, T29
+
+- [ ] **T32** - story: S2 (1, 3). Keep what a stopped or failed run produced. A run takes no agent
+  or tool output from the request (T10), so a reply that is stopped, dropped or fails now loses its
+  partial text and its finished tool calls, private chats included. The server saves what it made
+  itself before releasing the run lock, with a token that isn't cancelled: the user message, the
+  text streamed so far, and finished calls with their results; unfinished calls get an "Aborted"
+  result. Never read any of it from the request. Before release and before T16.
+  Acceptance: unit tests for cancel, disconnect and mid-turn failure; the next run sees the
+  finished tool results.
+  depends-on: T10
 
 - [ ] **T30** - story: S10. Personal pins and archiving (SPEC R25, R26). A per-user row for a chat
   holds its pin and its "archived for me"; the chat's own archived flag means for everyone, and only
@@ -204,7 +214,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   message element with edit and delete; a way to apply AG-UI events from outside a run
   (`observeRun`).
   Acceptance: vitest for each component and `observeRun`; `npm run build:agent-ui`.
-  depends-on: none. parallel-group: A
+  depends-on: T32. parallel-group: A
 
 - [ ] **T17** - **wire: hub into the Workspace chat.** story: S3, S4. Hub context (one connection
   per tab), watch controller applying hub events to the open chat, typing signals, refetch on

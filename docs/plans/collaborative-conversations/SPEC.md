@@ -23,15 +23,20 @@ Messages are in
 
 **Changed: `POST /conversations/{id}/stream-agui`** now also for members. The request is still
 a standard AG-UI `RunAgentInput`; nothing is added to it. A queued message is sent here like
-any other when its turn comes.
+any other when its turn comes. From its messages a run accepts only new user messages, and results
+for the caller's own frontend tool calls that are still waiting for one; everything else is ignored.
 - **200** `text/event-stream`, AG-UI events as today, run as the caller. User messages in
   `MESSAGES_SNAPSHOT` carry the sender's name in AG-UI's `name` field.
-- **403** the caller can't use the chat's agent (agent user group limit)
+- **400** nothing to reply to: nothing in the request is accepted, and no turn is waiting for the
+  caller's reply. Nothing changes
+- **403** the caller can't use the chat's agent (agent user group limit), or `resume` answers an
+  approval that isn't an open request of theirs (not stored, another person's, or already answered)
 - **404** not the owner or a member
 - **409** `{ activeRunUserKey, activeRunUserName }` another reply is running
 
 **Changed: `DELETE /conversations/{id}/messages/after-last-user`** for the owner, or the member
-who sent the last user message. **403** for anyone else; **409** while a reply runs.
+who sent the last user message. **403** for anyone else; **409** while a reply runs. The last user
+message is the last one a person sent: approval requests and answers after it are deleted too.
 
 **Changed: `GET /conversations/{id}`** and the project equivalent add `contextAttributions`
 (`contextId`, `addedByUserKey`, `addedByName`) and, per resource, `addedByUserKey` and

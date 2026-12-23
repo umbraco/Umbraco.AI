@@ -35,4 +35,10 @@ internal enum AIConversationSaveChange
 
     /// <summary>Its contexts or resources changed.</summary>
     Attachments = 4,
+
+    /// <summary>It went into, out of or between projects, which changes who can open it.</summary>
+    Moved = 8,
+
+    /// <summary>It was archived or restored for everyone.</summary>
+    Archived = 16,
 }

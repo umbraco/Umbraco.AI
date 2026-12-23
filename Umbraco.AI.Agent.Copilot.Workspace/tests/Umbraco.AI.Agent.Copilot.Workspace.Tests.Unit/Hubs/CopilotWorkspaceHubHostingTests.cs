@@ -23,6 +23,7 @@ using OpenIddict.Validation.AspNetCore;
 using Shouldly;
 
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
+using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Configuration;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 using Umbraco.AI.Agent.Core.Memory;
@@ -53,6 +54,7 @@ public sealed class CopilotWorkspaceHubHostingTests : IAsyncLifetime
     private readonly CancellationTokenSource _timeout = new(TimeSpan.FromSeconds(30));
     private readonly List<WebSocket> _sockets = [];
     private WebApplication _app = null!;
+    private IServiceCollection _services = null!;
 
     private static string Path => CopilotWorkspaceHubRoutes.Path;
 
@@ -62,7 +64,7 @@ public sealed class CopilotWorkspaceHubHostingTests : IAsyncLifetime
         builder.WebHost.UseTestServer();
         builder.Logging.ClearProviders();
 
-        var services = builder.Services;
+        var services = _services = builder.Services;
         var umbraco = new Mock<IUmbracoBuilder>();
         umbraco.Setup(b => b.Services).Returns(services);
         umbraco.Setup(b => b.Config).Returns(new ConfigurationBuilder().Build());
@@ -279,6 +281,18 @@ public sealed class CopilotWorkspaceHubHostingTests : IAsyncLifetime
     public void RemovingSomeoneIsPublishedToTheHub()
         => _app.Services.GetServices<INotificationHandler<AIConversationMembersChangedNotification>>()
             .ShouldContain(h => h is CopilotWorkspaceHubListHandler);
+
+    [Fact]
+    public void MovesAndProjectSavesAreHeardByTheHub()
+    {
+        _app.Services.GetServices<INotificationHandler<AIProjectSavedNotification>>()
+            .ShouldContain(h => h is CopilotWorkspaceHubListHandler);
+
+        // Its dependencies aren't registered here, so the registration itself is read.
+        _services.ShouldContain(d =>
+            d.ServiceType == typeof(INotificationAsyncHandler<AIConversationSavingNotification>)
+            && d.ImplementationType == typeof(CopilotWorkspaceHubAudienceHandler));
+    }
 
     [Fact]
     public async Task ADisabledUserIsDisconnected()

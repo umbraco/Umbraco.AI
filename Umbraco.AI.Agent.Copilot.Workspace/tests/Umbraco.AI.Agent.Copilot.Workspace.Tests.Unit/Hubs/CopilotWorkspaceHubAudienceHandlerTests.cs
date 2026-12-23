@@ -15,7 +15,7 @@ using Mode = Umbraco.AI.Agent.Conversations.Core.Conversations.AIConversationSha
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Hubs;
 
-public class CopilotWorkspaceHubDeleteAudienceHandlerTests
+public class CopilotWorkspaceHubAudienceHandlerTests
 {
     private readonly Mock<IAIConversationService> _conversations = new();
     private readonly Mock<IAIConversationShareService> _conversationShares = new();
@@ -31,7 +31,7 @@ public class CopilotWorkspaceHubDeleteAudienceHandlerTests
     private readonly Guid _viewer = Guid.NewGuid();
     private readonly Guid _direct = Guid.NewGuid();
 
-    public CopilotWorkspaceHubDeleteAudienceHandlerTests()
+    public CopilotWorkspaceHubAudienceHandlerTests()
     {
         _connections.TryAdd("any", Guid.NewGuid(), () => { });
         _conversationShares
@@ -49,24 +49,24 @@ public class CopilotWorkspaceHubDeleteAudienceHandlerTests
             ]);
     }
 
-    private CopilotWorkspaceHubDeleteAudienceHandler Handler => new(
+    private CopilotWorkspaceHubAudienceHandler Handler => new(
         _connections,
         _conversations.Object,
         _conversationShares.Object,
         _projects.Object,
         _projectShares.Object,
-        NullLogger<CopilotWorkspaceHubDeleteAudienceHandler>.Instance);
+        NullLogger<CopilotWorkspaceHubAudienceHandler>.Instance);
 
     private void ChatIs(Guid? projectId)
         => _conversations
             .Setup(c => c.GetConversationForMemberAsync(_chat, It.IsAny<CancellationToken>()))
             .ReturnsAsync(new AIConversation { Id = _chat, UserKey = _starter, ProjectId = projectId });
 
-    private async Task<CopilotWorkspaceDeletedAudience?> ChatAudienceAsync()
+    private async Task<CopilotWorkspaceHubAudience?> ChatAudienceAsync()
     {
         var notification = new AIConversationDeletingNotification(_chat, new EventMessages());
         await Handler.HandleAsync(notification, CancellationToken.None);
-        return CopilotWorkspaceDeletedAudience.ReadFrom(notification.State);
+        return CopilotWorkspaceHubAudience.ReadFrom(notification.State);
     }
 
     [Fact]
@@ -99,9 +99,74 @@ public class CopilotWorkspaceHubDeleteAudienceHandlerTests
 
         await Handler.HandleAsync(notification, CancellationToken.None);
 
-        var audience = CopilotWorkspaceDeletedAudience.ReadFrom(notification.State)!;
+        var audience = CopilotWorkspaceHubAudience.ReadFrom(notification.State)!;
         audience.Members.ShouldBe([_owner, _collaborator], ignoreOrder: true);
         audience.Everyone.ShouldBe([_owner, _collaborator, _viewer], ignoreOrder: true);
+        notification.Cancel.ShouldBeFalse();
+    }
+
+    private async Task<CopilotWorkspaceHubAudience?> MoveAudienceAsync(Guid? from, Guid? to)
+    {
+        ChatIs(from);
+        var notification = new AIConversationSavingNotification(
+            new AIConversation { Id = _chat, UserKey = _starter, ProjectId = to }, new EventMessages())
+        {
+            Stored = new AIConversation { Id = _chat, UserKey = _starter, ProjectId = from },
+        };
+        await Handler.HandleAsync(notification, CancellationToken.None);
+        return CopilotWorkspaceHubAudience.ReadFrom(notification.State);
+    }
+
+    [Fact]
+    public async Task AMoveIntoAProjectNotesWhoCouldOpenTheChatBeforeIt()
+    {
+        var audience = await MoveAudienceAsync(null, _project);
+
+        audience!.Members.ShouldBe([_starter]);
+        audience.Everyone.ShouldBe([_starter, _direct], ignoreOrder: true);
+    }
+
+    [Fact]
+    public async Task AMoveOutOfAProjectNotesItsPeople()
+    {
+        var audience = await MoveAudienceAsync(_project, null);
+
+        audience!.Members.ShouldBe([_owner, _collaborator], ignoreOrder: true);
+        audience.Everyone.ShouldBe([_owner, _collaborator, _viewer, _direct], ignoreOrder: true);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ASaveThatDoesNotMoveTheChatReadsNothing(bool givesWhatWasStored)
+    {
+        var notification = new AIConversationSavingNotification(
+            new AIConversation { Id = _chat, ProjectId = _project }, new EventMessages())
+        {
+            Stored = givesWhatWasStored ? new AIConversation { Id = _chat, ProjectId = _project } : null,
+        };
+
+        await Handler.HandleAsync(notification, CancellationToken.None);
+
+        CopilotWorkspaceHubAudience.ReadFrom(notification.State).ShouldBeNull();
+        _conversationShares.Invocations.ShouldBeEmpty();
+        _projects.Invocations.ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AFailedReadDoesNotStopAMove()
+    {
+        _conversationShares
+            .Setup(s => s.GetConversationSharesAsync(_chat, It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new InvalidOperationException());
+        var notification = new AIConversationSavingNotification(
+            new AIConversation { Id = _chat, ProjectId = _project }, new EventMessages())
+        {
+            Stored = new AIConversation { Id = _chat },
+        };
+
+        await Handler.HandleAsync(notification, CancellationToken.None);
+
         notification.Cancel.ShouldBeFalse();
     }
 

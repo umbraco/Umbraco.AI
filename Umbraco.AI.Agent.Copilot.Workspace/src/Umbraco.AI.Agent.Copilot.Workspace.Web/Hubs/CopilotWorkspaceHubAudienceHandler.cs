@@ -6,25 +6,26 @@ using Umbraco.Cms.Core.Events;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 
-/// <summary>Who could open something that is about to be deleted.</summary>
+/// <summary>Who could open something before it is deleted, or a chat before it moves to another project.</summary>
 /// <param name="Members">Its owner and collaborators.</param>
 /// <param name="Everyone">Everyone who could open it, viewers included.</param>
-internal sealed record CopilotWorkspaceDeletedAudience(IReadOnlyList<Guid> Members, IReadOnlyList<Guid> Everyone)
+internal sealed record CopilotWorkspaceHubAudience(IReadOnlyList<Guid> Members, IReadOnlyList<Guid> Everyone)
 {
     private const string StateKey = "Umbraco.AI.CopilotWorkspace.HubAudience";
 
-    public static CopilotWorkspaceDeletedAudience? ReadFrom(IDictionary<string, object?> state)
-        => state.TryGetValue(StateKey, out var held) ? held as CopilotWorkspaceDeletedAudience : null;
+    public static CopilotWorkspaceHubAudience? ReadFrom(IDictionary<string, object?> state)
+        => state.TryGetValue(StateKey, out var held) ? held as CopilotWorkspaceHubAudience : null;
 
     public void WriteTo(IDictionary<string, object?> state) => state[StateKey] = this;
 }
 
 /// <summary>
-/// Notes who to tell about a delete before it happens: a deleted chat or project has no members to read. It
-/// never stops the delete.
+/// Notes who to tell before a change that takes access away: a deleted chat or project has no members to read,
+/// and a moved chat no longer says which project it was in. It never stops the change.
 /// </summary>
-internal sealed class CopilotWorkspaceHubDeleteAudienceHandler :
+internal sealed class CopilotWorkspaceHubAudienceHandler :
     INotificationAsyncHandler<AIConversationDeletingNotification>,
+    INotificationAsyncHandler<AIConversationSavingNotification>,
     INotificationAsyncHandler<AIProjectDeletingNotification>
 {
     private readonly CopilotWorkspaceHubConnections _connections;
@@ -32,15 +33,15 @@ internal sealed class CopilotWorkspaceHubDeleteAudienceHandler :
     private readonly IAIConversationShareService _conversationShares;
     private readonly IAIProjectService _projects;
     private readonly IAIProjectShareService _projectShares;
-    private readonly ILogger<CopilotWorkspaceHubDeleteAudienceHandler> _logger;
+    private readonly ILogger<CopilotWorkspaceHubAudienceHandler> _logger;
 
-    public CopilotWorkspaceHubDeleteAudienceHandler(
+    public CopilotWorkspaceHubAudienceHandler(
         CopilotWorkspaceHubConnections connections,
         IAIConversationService conversations,
         IAIConversationShareService conversationShares,
         IAIProjectService projects,
         IAIProjectShareService projectShares,
-        ILogger<CopilotWorkspaceHubDeleteAudienceHandler> logger)
+        ILogger<CopilotWorkspaceHubAudienceHandler> logger)
     {
         _connections = connections;
         _conversations = conversations;
@@ -61,34 +62,34 @@ internal sealed class CopilotWorkspaceHubDeleteAudienceHandler :
         try
         {
             if (await _conversations.GetConversationForMemberAsync(notification.EntityId, cancellationToken)
-                is not { } conversation)
+                is { } conversation)
             {
-                return;
+                await NoteChatAsync(conversation, notification.State, cancellationToken);
             }
-
-            var members = new HashSet<Guid>();
-            var everyone = new HashSet<Guid>();
-            foreach (var share in await _conversationShares.GetConversationSharesAsync(conversation.Id, cancellationToken))
-            {
-                Add(share.SharedWithUserKey, share.ScopeMode, members, everyone);
-            }
-
-            if (conversation.ProjectId is { } projectId)
-            {
-                // Its starter is in there only while they take part in the project.
-                await AddProjectAsync(projectId, members, everyone, cancellationToken);
-            }
-            else
-            {
-                members.Add(conversation.UserKey);
-                everyone.Add(conversation.UserKey);
-            }
-
-            new CopilotWorkspaceDeletedAudience([.. members], [.. everyone]).WriteTo(notification.State);
         }
         catch (Exception ex)
         {
             LogFailure(ex, notification.EntityId);
+        }
+    }
+
+    public async Task HandleAsync(AIConversationSavingNotification notification, CancellationToken cancellationToken)
+    {
+        // Only a move takes access away, so no other save pays for a read.
+        if (notification.Stored is not { } stored
+            || stored.ProjectId == notification.Entity.ProjectId
+            || _connections.GetUsers().Count == 0)
+        {
+            return;
+        }
+
+        try
+        {
+            await NoteChatAsync(stored, notification.State, cancellationToken);
+        }
+        catch (Exception ex)
+        {
+            LogFailure(ex, stored.Id);
         }
     }
 
@@ -104,7 +105,7 @@ internal sealed class CopilotWorkspaceHubDeleteAudienceHandler :
             var members = new HashSet<Guid>();
             var everyone = new HashSet<Guid>();
             await AddProjectAsync(notification.EntityId, members, everyone, cancellationToken);
-            new CopilotWorkspaceDeletedAudience([.. members], [.. everyone]).WriteTo(notification.State);
+            new CopilotWorkspaceHubAudience([.. members], [.. everyone]).WriteTo(notification.State);
         }
         catch (Exception ex)
         {
@@ -119,6 +120,32 @@ internal sealed class CopilotWorkspaceHubDeleteAudienceHandler :
         {
             members.Add(userKey);
         }
+    }
+
+    private async Task NoteChatAsync(
+        AIConversation conversation,
+        IDictionary<string, object?> state,
+        CancellationToken cancellationToken)
+    {
+        var members = new HashSet<Guid>();
+        var everyone = new HashSet<Guid>();
+        foreach (var share in await _conversationShares.GetConversationSharesAsync(conversation.Id, cancellationToken))
+        {
+            Add(share.SharedWithUserKey, share.ScopeMode, members, everyone);
+        }
+
+        if (conversation.ProjectId is { } projectId)
+        {
+            // Its starter is in there only while they take part in the project.
+            await AddProjectAsync(projectId, members, everyone, cancellationToken);
+        }
+        else
+        {
+            members.Add(conversation.UserKey);
+            everyone.Add(conversation.UserKey);
+        }
+
+        new CopilotWorkspaceHubAudience([.. members], [.. everyone]).WriteTo(state);
     }
 
     private async Task AddProjectAsync(
@@ -143,5 +170,5 @@ internal sealed class CopilotWorkspaceHubDeleteAudienceHandler :
     }
 
     private void LogFailure(Exception ex, Guid entityId)
-        => _logger.LogWarning(ex, "Couldn't read who to tell about the delete of {EntityId}", entityId);
+        => _logger.LogWarning(ex, "Couldn't read who to tell about a change to {EntityId}", entityId);
 }

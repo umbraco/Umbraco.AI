@@ -156,7 +156,7 @@ internal sealed class AIConversationService : IAIConversationService
         conversation.IsArchivedForEveryone = existing.IsArchivedForEveryone;
 
         var messages = new EventMessages();
-        var savingNotification = new AIConversationSavingNotification(conversation, messages);
+        var savingNotification = new AIConversationSavingNotification(conversation, messages) { Stored = existing };
         await _eventAggregator.PublishAsync(savingNotification, cancellationToken);
         if (savingNotification.Cancel)
         {
@@ -186,6 +186,16 @@ internal sealed class AIConversationService : IAIConversationService
         if (!AIAttachmentReconciler.AreSame(AttachmentsOf(existing), AttachmentsOf(conversation)))
         {
             change |= AIConversationSaveChange.Attachments;
+        }
+
+        if (conversation.ProjectId != existing.ProjectId)
+        {
+            change |= AIConversationSaveChange.Moved;
+        }
+
+        if (conversation.IsArchivedForEveryone != existing.IsArchivedForEveryone)
+        {
+            change |= AIConversationSaveChange.Archived;
         }
 
         await PublishSavedAsync(conversation, change, messages, savingNotification);
@@ -416,7 +426,7 @@ internal sealed class AIConversationService : IAIConversationService
 
         await WriteArchiveForEveryoneAsync(id, userKey, isArchived, cancellationToken);
 
-        await PublishSavedAsync(conversation, AIConversationSaveChange.None, messages, savingNotification);
+        await PublishSavedAsync(conversation, AIConversationSaveChange.Archived, messages, savingNotification);
     }
 
     // The write is committed by now, so this takes no cancellation token.

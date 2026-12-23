@@ -107,6 +107,125 @@ public class AIConversationServiceNotificationTests
         ((int)saved.Single().Change).ShouldBe(expected);
     }
 
+    [Theory]
+    [InlineData(true, false, (int)AIConversationSaveChange.Moved)]
+    [InlineData(false, true, (int)AIConversationSaveChange.Moved)]
+    [InlineData(true, true, (int)AIConversationSaveChange.Moved)]
+    public async Task UpdateConversationAsync_SaysItMovedAndGivesHandlersWhatWasStored(bool from, bool to, int expected)
+    {
+        var conversationId = Guid.NewGuid();
+        var access = new Mock<IAIConversationAccessService>();
+        access.Setup(a => a.GetProjectAccessAsync(It.IsAny<Guid>(), UserKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIConversationAccessLevel.Owner);
+        var (service, repository, aggregator, _) = BuildService(access.Object);
+        Guid? oldProject = from ? Guid.NewGuid() : null;
+        repository
+            .Setup(r => r.GetByIdAsync(conversationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new AIConversation
+            {
+                Id = conversationId,
+                UserKey = UserKey,
+                Title = "Plan",
+                ProjectId = oldProject,
+            });
+        repository
+            .Setup(r => r.IsProjectConversationOwnerAsync(
+                It.IsAny<Guid>(), UserKey, UserKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        AIConversation? stored = null;
+        aggregator
+            .Setup(x => x.PublishAsync(It.IsAny<AIConversationSavingNotification>(), It.IsAny<CancellationToken>()))
+            .Callback((AIConversationSavingNotification n, CancellationToken _) => stored = n.Stored)
+            .Returns(Task.CompletedTask);
+        var saved = SavedNotifications(aggregator);
+        var update = new AIConversation { Id = conversationId, Title = "Plan", ProjectId = to ? Guid.NewGuid() : null };
+
+        await service.UpdateConversationAsync(update);
+
+        ((int)saved.Single().Change).ShouldBe(expected);
+        stored.ShouldNotBeNull().ProjectId.ShouldBe(oldProject);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task UpdateConversationAsync_SaysItWasArchivedOrRestoredForEveryone(bool before, bool after)
+    {
+        var conversationId = Guid.NewGuid();
+        var (service, repository, aggregator, _) = BuildService();
+        repository
+            .Setup(r => r.GetByIdAsync(conversationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new AIConversation
+            {
+                Id = conversationId,
+                UserKey = UserKey,
+                IsArchived = before,
+                IsArchivedForEveryone = before,
+            });
+        var saved = SavedNotifications(aggregator);
+        var update = new AIConversation { Id = conversationId, IsArchived = after };
+        repository
+            .Setup(r => r.UpdateAsync(update, UserKey, It.IsAny<Action<AIConversation>>(), It.IsAny<CancellationToken>()))
+            .Callback(() => update.IsArchivedForEveryone = after)
+            .Returns(Task.CompletedTask);
+
+        await service.UpdateConversationAsync(update);
+
+        saved.Single().Change.ShouldBe(AIConversationSaveChange.Archived);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task SetConversationArchivedForEveryoneAsync_SaysSoOnlyWhenItChanged(bool wasArchived)
+    {
+        var conversationId = Guid.NewGuid();
+        var access = new Mock<IAIConversationAccessService>();
+        access.Setup(a => a.GetConversationAccessAsync(conversationId, UserKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIConversationAccessLevel.Owner);
+        var (service, repository, aggregator, _) = BuildService(access.Object);
+        repository
+            .Setup(r => r.GetByIdAsync(conversationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AIConversation
+            {
+                Id = conversationId,
+                UserKey = UserKey,
+                IsArchivedForEveryone = wasArchived,
+            });
+        repository
+            .Setup(r => r.SetArchivedForEveryoneAsync(conversationId, UserKey, true, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(true);
+        var saved = SavedNotifications(aggregator);
+
+        await service.SetConversationArchivedForEveryoneAsync(conversationId, true);
+
+        saved.Select(n => n.Change).ShouldBe(wasArchived ? [] : [AIConversationSaveChange.Archived]);
+    }
+
+    // Guard for R25 and R26: a pin or a "just me" archive is nobody else's business.
+    [Theory]
+    [InlineData("pin")]
+    [InlineData("archive for me")]
+    public async Task APersonalPinOrArchivePublishesNothing(string action)
+    {
+        var conversationId = Guid.NewGuid();
+        var access = new Mock<IAIConversationAccessService>();
+        access.Setup(a => a.GetConversationAccessAsync(conversationId, UserKey, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(AIConversationAccessLevel.Collaborator);
+        var (service, _, aggregator, _) = BuildService(access.Object);
+
+        if (action == "pin")
+        {
+            await service.SetConversationPinnedAsync(conversationId, true);
+        }
+        else
+        {
+            await service.SetConversationArchivedForMeAsync(conversationId, true);
+        }
+
+        aggregator.Invocations.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task CreateConversationAsync_WhenTheClientGoesAfterTheWrite_StillAnnouncesTheFirstSave()
     {
@@ -174,7 +293,8 @@ public class AIConversationServiceNotificationTests
         return saved;
     }
 
-    private static (AIConversationService Service, Mock<IAIConversationRepository> Repository, Mock<IEventAggregator> Aggregator, Mock<IAIFileStore> FileStore) BuildService()
+    private static (AIConversationService Service, Mock<IAIConversationRepository> Repository, Mock<IEventAggregator> Aggregator, Mock<IAIFileStore> FileStore) BuildService(
+        IAIConversationAccessService? access = null)
     {
         var repository = new Mock<IAIConversationRepository>();
         var fileStore = new Mock<IAIFileStore>();
@@ -187,7 +307,7 @@ public class AIConversationServiceNotificationTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationService(repository.Object, fileStore.Object, accessor.Object, aggregator.Object, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<IAIConversationAccessService>(), TestRedactor.Create(), TestAttachmentGuard.Unused(), TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
+        var service = new AIConversationService(repository.Object, fileStore.Object, accessor.Object, aggregator.Object, ResentTurnFixtures.Repairer(repository.Object), access ?? Mock.Of<IAIConversationAccessService>(), TestRedactor.Create(), TestAttachmentGuard.Unused(), TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
         return (service, repository, aggregator, fileStore);
     }
 }

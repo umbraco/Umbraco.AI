@@ -14,13 +14,15 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 /// <remarks>
 /// A change goes to the owner and collaborators. Who they could be is read once per change, after the change
 /// has gone through, and each is asked about again when it is sent. Viewers are only told that they lost access,
-/// or that their own access changed.
+/// or that their own access changed. Who lost or gained a chat that moved is told apart from the note
+/// <see cref="CopilotWorkspaceHubAudienceHandler"/> took before the move.
 /// </remarks>
 internal sealed class CopilotWorkspaceHubListHandler :
     INotificationHandler<AIConversationSavedNotification>,
     INotificationHandler<AIConversationShareCreatedNotification>,
     INotificationHandler<AIConversationMembersChangedNotification>,
     INotificationHandler<AIConversationDeletedNotification>,
+    INotificationHandler<AIProjectSavedNotification>,
     INotificationHandler<AIProjectShareCreatedNotification>,
     INotificationHandler<AIProjectMembersChangedNotification>,
     INotificationHandler<AIProjectDeletedNotification>
@@ -66,6 +68,16 @@ internal sealed class CopilotWorkspaceHubListHandler :
                 return;
             }
 
+            if (notification.Change.HasFlag(AIConversationSaveChange.Moved))
+            {
+                Moved(conversation.Id, conversation.ProjectId, CopilotWorkspaceHubAudience.ReadFrom(notification.State));
+            }
+
+            if (notification.Change.HasFlag(AIConversationSaveChange.Archived))
+            {
+                ConversationChanged(conversation.Id, CopilotWorkspaceListChanges.Archive, []);
+            }
+
             if (notification.Change.HasFlag(AIConversationSaveChange.Title))
             {
                 ConversationChanged(conversation.Id, CopilotWorkspaceListChanges.Title, []);
@@ -100,7 +112,7 @@ internal sealed class CopilotWorkspaceHubListHandler :
         {
             _members.Invalidate();
             _queues.Recheck(notification.EntityId);
-            if (CopilotWorkspaceDeletedAudience.ReadFrom(notification.State) is { } audience)
+            if (CopilotWorkspaceHubAudience.ReadFrom(notification.State) is { } audience)
             {
                 SendToAll(
                     audience.Members,
@@ -115,7 +127,7 @@ internal sealed class CopilotWorkspaceHubListHandler :
         => Guard(() =>
         {
             _members.Invalidate();
-            ProjectChanged(notification.Share.ProjectId, []);
+            ProjectChanged(notification.Share.ProjectId, CopilotWorkspaceListChanges.Members, []);
         });
 
     public void Handle(AIProjectMembersChangedNotification notification)
@@ -126,14 +138,28 @@ internal sealed class CopilotWorkspaceHubListHandler :
 
             // It doesn't say which chats are in the project, so every chat with a queue is checked.
             _queues.Recheck();
-            ProjectChanged(notification.ProjectId, notification.ChangedUserKeys);
+            ProjectChanged(notification.ProjectId, CopilotWorkspaceListChanges.Members, notification.ChangedUserKeys);
+        });
+
+    public void Handle(AIProjectSavedNotification notification)
+        => Guard(() =>
+        {
+            if (notification.Change.HasFlag(AIProjectSaveChange.Name))
+            {
+                ProjectChanged(notification.Entity.Id, CopilotWorkspaceListChanges.Title, []);
+            }
+
+            if (notification.Change.HasFlag(AIProjectSaveChange.Attachments))
+            {
+                ProjectChanged(notification.Entity.Id, CopilotWorkspaceListChanges.Attachments, []);
+            }
         });
 
     public void Handle(AIProjectDeletedNotification notification)
         => Guard(() =>
         {
             _members.Invalidate();
-            if (CopilotWorkspaceDeletedAudience.ReadFrom(notification.State) is { } audience)
+            if (CopilotWorkspaceHubAudience.ReadFrom(notification.State) is { } audience)
             {
                 SendToAll(
                     audience.Members,
@@ -166,9 +192,51 @@ internal sealed class CopilotWorkspaceHubListHandler :
             });
     }
 
-    private void ProjectChanged(Guid projectId, IReadOnlyList<Guid> changedUserKeys)
+    // Who had the chat before is only in the note. Without one, nobody can be told that they lost it.
+    private void Moved(Guid conversationId, Guid? projectId, CopilotWorkspaceHubAudience? before)
     {
-        var message = new CopilotWorkspaceProjectChangedMessage(projectId, CopilotWorkspaceListChanges.Members);
+        _members.Invalidate();
+        _queues.Recheck(conversationId);
+
+        var changed = new CopilotWorkspaceConversationChangedMessage(conversationId, CopilotWorkspaceListChanges.Project);
+        var removed = new CopilotWorkspaceAccessRemovedMessage(conversationId, null);
+
+        SendToAudience(
+            token => _access.GetChatAudienceAsync(conversationId, token),
+            before?.Everyone ?? [],
+            userKey =>
+            {
+                if (before?.Everyone.Contains(userKey) == true)
+                {
+                    _broadcaster.SendToUsers(
+                        [userKey],
+                        AccessRemovedMethod,
+                        async (key, token) => await _access.GetChatAccessAsync(conversationId, key, token)
+                            == AIConversationAccessLevel.None,
+                        (_, _) => Task.FromResult<object?>(removed));
+                }
+
+                if (before?.Members.Contains(userKey) == true)
+                {
+                    // One who can now only read it is told too: their access changed.
+                    _broadcaster.SendToUsers(
+                        [userKey],
+                        ConversationChangedMethod,
+                        async (key, token) => await _access.GetChatAccessAsync(conversationId, key, token)
+                            > AIConversationAccessLevel.None,
+                        (_, _) => Task.FromResult<object?>(changed),
+                        (conversationId, changed.Change));
+                }
+                else if (projectId is { } into)
+                {
+                    SendConversationAdded(userKey, into, conversationId);
+                }
+            });
+    }
+
+    private void ProjectChanged(Guid projectId, string change, IReadOnlyList<Guid> changedUserKeys)
+    {
+        var message = new CopilotWorkspaceProjectChangedMessage(projectId, change);
 
         SendToAudience(
             token => _access.GetProjectAudienceAsync(projectId, token),
@@ -190,15 +258,18 @@ internal sealed class CopilotWorkspaceHubListHandler :
         => SendToAudience(
             token => _access.GetProjectAudienceAsync(projectId, token),
             [],
-            userKey => _broadcaster.SendToUsers(
-                [userKey],
-                ProjectChangedMethod,
-                async (key, token) =>
-                    await _access.GetProjectAccessAsync(projectId, key, token) >= AIConversationAccessLevel.Collaborator,
-                async (key, token) => await _access.GetListedChatAsync(conversationId, projectId, key, token) is { } chat
-                    ? new CopilotWorkspaceProjectChangedMessage(
-                        projectId, CopilotWorkspaceListChanges.ConversationAdded, chat)
-                    : null));
+            userKey => SendConversationAdded(userKey, projectId, conversationId));
+
+    private void SendConversationAdded(Guid userKey, Guid projectId, Guid conversationId)
+        => _broadcaster.SendToUsers(
+            [userKey],
+            ProjectChangedMethod,
+            async (key, token) =>
+                await _access.GetProjectAccessAsync(projectId, key, token) >= AIConversationAccessLevel.Collaborator,
+            async (key, token) => await _access.GetListedChatAsync(conversationId, projectId, key, token) is { } chat
+                ? new CopilotWorkspaceProjectChangedMessage(
+                    projectId, CopilotWorkspaceListChanges.ConversationAdded, chat)
+                : null);
 
     // Calls send for each connected user among those read and those named, so nobody else is asked about or has
     // anything queued. Those named are told even when the read fails or no longer has them.

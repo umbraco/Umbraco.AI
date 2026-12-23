@@ -103,11 +103,13 @@ public static class UmbracoBuilderExtensions
         builder.AddNotificationHandler<AIConversationShareCreatedNotification, CopilotWorkspaceHubListHandler>();
         builder.AddNotificationHandler<AIConversationMembersChangedNotification, CopilotWorkspaceHubListHandler>();
         builder.AddNotificationHandler<AIConversationDeletedNotification, CopilotWorkspaceHubListHandler>();
+        builder.AddNotificationHandler<AIProjectSavedNotification, CopilotWorkspaceHubListHandler>();
         builder.AddNotificationHandler<AIProjectShareCreatedNotification, CopilotWorkspaceHubListHandler>();
         builder.AddNotificationHandler<AIProjectMembersChangedNotification, CopilotWorkspaceHubListHandler>();
         builder.AddNotificationHandler<AIProjectDeletedNotification, CopilotWorkspaceHubListHandler>();
-        builder.AddNotificationAsyncHandler<AIConversationDeletingNotification, CopilotWorkspaceHubDeleteAudienceHandler>();
-        builder.AddNotificationAsyncHandler<AIProjectDeletingNotification, CopilotWorkspaceHubDeleteAudienceHandler>();
+        builder.AddNotificationAsyncHandler<AIConversationDeletingNotification, CopilotWorkspaceHubAudienceHandler>();
+        builder.AddNotificationAsyncHandler<AIConversationSavingNotification, CopilotWorkspaceHubAudienceHandler>();
+        builder.AddNotificationAsyncHandler<AIProjectDeletingNotification, CopilotWorkspaceHubAudienceHandler>();
 
         builder.Services.AddSingleton<IAuthorizationHandler, CopilotWorkspaceHubOriginHandler>();
         builder.Services.AddAuthorizationBuilder()

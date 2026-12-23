@@ -260,6 +260,7 @@ public class CopilotWorkspaceHubListHandlerTests
     [Theory]
     [InlineData((int)AIConversationSaveChange.Title, "title")]
     [InlineData((int)AIConversationSaveChange.Attachments, "attachments")]
+    [InlineData((int)AIConversationSaveChange.Archived, "archive")]
     public async Task AChangedChatGoesToItsOwnerAndCollaboratorsOnly(int change, string expected)
     {
         Connected("owner", Level.Owner);
@@ -397,6 +398,7 @@ public class CopilotWorkspaceHubListHandlerTests
     [InlineData("project members")]
     [InlineData("conversation deleted")]
     [InlineData("project deleted")]
+    [InlineData("conversation moved")]
     public async Task ALossOfAccessIsSeenAtOnce(string change)
     {
         var user = Connected("member", Level.Collaborator);
@@ -413,6 +415,9 @@ public class CopilotWorkspaceHubListHandlerTests
                 break;
             case "conversation deleted":
                 _handler.Handle(new AIConversationDeletedNotification(_chat, new EventMessages()));
+                break;
+            case "conversation moved":
+                _handler.Handle(Saved(AIConversationSaveChange.Moved));
                 break;
             default:
                 _handler.Handle(new AIProjectDeletedNotification(_project, new EventMessages()));
@@ -493,12 +498,193 @@ public class CopilotWorkspaceHubListHandlerTests
         Got("owner", Conversation).Count.ShouldBeInRange(1, 2);
     }
 
+    // --- Move ---
+
+    // The chat is now in _project, or in none. Members and Everyone are who could open it before.
+    private AIConversationSavedNotification Moved(
+        bool intoProject,
+        IReadOnlyList<Guid> members,
+        IReadOnlyList<Guid> everyone)
+    {
+        _chatProject = intoProject ? _project : null;
+        var saving = new AIConversationSavingNotification(new AIConversation { Id = _chat }, new EventMessages());
+        new CopilotWorkspaceHubAudience(members, everyone).WriteTo(saving.State);
+        return Saved(AIConversationSaveChange.Moved, _chatProject).WithStateFrom(saving);
+    }
+
+    // What one connection was told, in any order.
+    private string[] Told(string connectionId)
+        => _sink.Sent
+            .Where(s => s.ConnectionId == connectionId)
+            .Select(s => s.Message switch
+            {
+                CopilotWorkspaceConversationChangedMessage m => $"{s.Method}:{m.Change}",
+                CopilotWorkspaceProjectChangedMessage m => $"{s.Method}:{m.Change}",
+                _ => s.Method,
+            })
+            .Order()
+            .ToArray();
+
+    [Fact]
+    public async Task AChatMovedIntoAProjectIsAddedForThoseWhoGainItAndNobodyElse()
+    {
+        var starter = Connected("starter", Level.Owner, Level.Collaborator);
+        var direct = Connected("direct", Level.Collaborator);
+        var both = Connected("both", Level.Collaborator, Level.Collaborator);
+        var directViewer = Connected("direct-viewer", Level.Viewer);
+        var owner = Connected("owner", Level.Collaborator, Level.Owner);
+        var member = Connected("member", Level.Collaborator, Level.Collaborator);
+        Connected("viewer", Level.Viewer, Level.Viewer);
+        Connected("stranger");
+        foreach (var user in new[] { starter, direct, both, directViewer, owner, member })
+        {
+            ListHas(user, Row(starter, Level.Collaborator));
+        }
+
+        _handler.Handle(Moved(true, [starter, direct, both], [starter, direct, both, directViewer]));
+        await SettleAsync();
+
+        Told("owner").ShouldBe(["projectChanged:conversationAdded"]);
+        Told("member").ShouldBe(["projectChanged:conversationAdded"]);
+        Told("starter").ShouldBe(["conversationChanged:project"]);
+        Told("direct").ShouldBe(["conversationChanged:project"]);
+        Told("both").ShouldBe(["conversationChanged:project"]);
+        Told("direct-viewer").ShouldBeEmpty();
+        Told("viewer").ShouldBeEmpty();
+        Told("stranger").ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AChatMovedOutOfAProjectIsRemovedFromThoseWhoLoseItAndADirectShareKeepsIt()
+    {
+        var starter = Connected("starter", Level.Owner);
+        var owner = Connected("owner", more: "owner-2");
+        var viewer = Connected("viewer");
+        var direct = Connected("direct", Level.Collaborator);
+        var lowered = Connected("lowered", Level.Viewer);
+        var directViewer = Connected("direct-viewer", Level.Viewer);
+        Connected("stranger");
+
+        _handler.Handle(Moved(
+            false, [starter, owner, direct, lowered], [starter, owner, direct, lowered, viewer, directViewer]));
+        await SettleAsync();
+
+        Receivers(Removed).ShouldBe(["owner", "owner-2", "viewer"]);
+        Got("owner", Removed).Single().ShouldBe(new CopilotWorkspaceAccessRemovedMessage(_chat, null));
+        Told("owner").ShouldBe(["accessRemoved"]);
+        Told("starter").ShouldBe(["conversationChanged:project"]);
+        Told("direct").ShouldBe(["conversationChanged:project"]);
+        Told("lowered").ShouldBe(["conversationChanged:project"]);
+        Told("direct-viewer").ShouldBeEmpty();
+        Told("stranger").ShouldBeEmpty();
+    }
+
+    // The old project's people are only known from the note taken before the move.
+    [Fact]
+    public async Task AChatMovedBetweenProjectsTellsBothSides()
+    {
+        var starter = Connected("starter", Level.Owner, Level.Collaborator);
+        var leaves = Connected("leaves");
+        var joins = Connected("joins", Level.Collaborator, Level.Collaborator);
+        var wasViewer = Connected("was-viewer", Level.Collaborator, Level.Collaborator);
+        ListHas(joins, Row(starter, Level.Collaborator));
+        ListHas(wasViewer, Row(starter, Level.Collaborator));
+
+        _handler.Handle(Moved(true, [starter, leaves], [starter, leaves, wasViewer]));
+        await SettleAsync();
+
+        Told("starter").ShouldBe(["conversationChanged:project"]);
+        Told("leaves").ShouldBe(["accessRemoved"]);
+        Told("joins").ShouldBe(["projectChanged:conversationAdded"]);
+        Told("was-viewer").ShouldBe(["projectChanged:conversationAdded"]);
+    }
+
+    [Fact]
+    public async Task AMoveDropsTheQueuedMessagesOfThoseWhoLostTheChat()
+    {
+        var loses = Connected("loses", Level.Collaborator);
+        var stays = Connected("stays", Level.Collaborator);
+        await QueueDuringARunAsync((loses, "loses"), (stays, "stays"));
+        _hub.Grant(_chat, loses, Level.None);
+
+        _handler.Handle(Moved(false, [loses, stays], [loses, stays]));
+        await SettleAsync();
+        _hub.Grant(_chat, loses, Level.Collaborator);
+
+        (await QueuedSendersAsync()).ShouldBe(["stays"]);
+    }
+
+    // The note couldn't be taken: who lost it isn't known, but the queue and the new members still are.
+    [Fact]
+    public async Task AMoveWithoutANoteStillAddsItAndDropsQueuedMessages()
+    {
+        var loses = Connected("loses", Level.Collaborator);
+        var joins = Connected("joins", Level.Collaborator, Level.Collaborator);
+        ListHas(joins, Row(joins, Level.Collaborator));
+        await QueueDuringARunAsync((loses, "loses"));
+        _hub.Grant(_chat, loses, Level.None);
+        var before = _sink.Sent.Count;
+
+        _handler.Handle(Saved(AIConversationSaveChange.Moved, _project));
+        await SettleAsync();
+        _hub.Grant(_chat, loses, Level.Collaborator);
+
+        _sink.Sent.Skip(before).Where(s => s.Method == Project).Select(s => s.ConnectionId).ShouldBe(["joins"]);
+        (await QueuedSendersAsync()).ShouldBeEmpty();
+    }
+
+    // --- A project's name and attachments ---
+
+    private AIProjectSavedNotification ProjectSaved(AIProjectSaveChange change)
+        => new(new AIProject { Id = _project, Name = "Project" }, new EventMessages()) { Change = change };
+
+    [Theory]
+    [InlineData((int)AIProjectSaveChange.Name, "title")]
+    [InlineData((int)AIProjectSaveChange.Attachments, "attachments")]
+    public async Task AChangedProjectGoesToItsOwnerAndCollaboratorsOnly(int change, string expected)
+    {
+        Connected("owner", project: Level.Owner);
+        Connected("member", project: Level.Collaborator);
+        Connected("viewer", project: Level.Viewer);
+        Connected("chat-only", Level.Collaborator);
+        Connected("stranger");
+
+        _handler.Handle(ProjectSaved((AIProjectSaveChange)change));
+        await SettleAsync();
+
+        Receivers(Project).ShouldBe(["member", "owner"]);
+        Got("member", Project).Single().ShouldBe(new CopilotWorkspaceProjectChangedMessage(_project, expected));
+        _sink.Sent.Count.ShouldBe(2);
+    }
+
+    [Fact]
+    public async Task ARenameWithNewAttachmentsSaysBoth()
+    {
+        Connected("owner", project: Level.Owner);
+
+        _handler.Handle(ProjectSaved(AIProjectSaveChange.Name | AIProjectSaveChange.Attachments));
+        await SettleAsync();
+
+        Told("owner").ShouldBe(["projectChanged:attachments", "projectChanged:title"]);
+    }
+
+    [Fact]
+    public async Task AProjectSaveThatChangesNothingShownSendsNothing()
+    {
+        Connected("owner", project: Level.Owner);
+
+        _handler.Handle(ProjectSaved(AIProjectSaveChange.None));
+        await SettleAsync();
+
+        _sink.Sent.ShouldBeEmpty();
+    }
+
     // --- Delete ---
 
     private AIConversationDeletedNotification ChatDeleted(IReadOnlyList<Guid> members, IReadOnlyList<Guid> everyone)
     {
         var deleting = new AIConversationDeletingNotification(_chat, new EventMessages());
-        new CopilotWorkspaceDeletedAudience(members, everyone).WriteTo(deleting.State);
+        new CopilotWorkspaceHubAudience(members, everyone).WriteTo(deleting.State);
         return new AIConversationDeletedNotification(_chat, new EventMessages()).WithStateFrom(deleting);
     }
 
@@ -526,7 +712,7 @@ public class CopilotWorkspaceHubListHandlerTests
         var viewer = Connected("viewer");
         Connected("stranger");
         var deleting = new AIProjectDeletingNotification(_project, new EventMessages());
-        new CopilotWorkspaceDeletedAudience([owner], [owner, viewer]).WriteTo(deleting.State);
+        new CopilotWorkspaceHubAudience([owner], [owner, viewer]).WriteTo(deleting.State);
 
         _handler.Handle(new AIProjectDeletedNotification(_project, new EventMessages()).WithStateFrom(deleting));
         await SettleAsync();

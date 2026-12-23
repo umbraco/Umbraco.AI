@@ -5,10 +5,12 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 /// <summary>What changed about a chat or a project, as the client reads it.</summary>
 internal static class CopilotWorkspaceListChanges
 {
+    public const string Archive = "archive";
     public const string Attachments = "attachments";
     public const string ConversationAdded = "conversationAdded";
     public const string Deleted = "deleted";
     public const string Members = "members";
+    public const string Project = "project";
     public const string Title = "title";
 }
 

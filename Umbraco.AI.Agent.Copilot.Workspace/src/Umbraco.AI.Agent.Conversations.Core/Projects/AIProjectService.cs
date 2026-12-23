@@ -135,7 +135,15 @@ internal sealed class AIProjectService : IAIProjectService
             cancellationToken);
         WithAccess(saved, AIConversationAccessLevel.Owner);
 
-        var savedNotification = new AIProjectSavedNotification(saved, messages).WithStateFrom(savingNotification);
+        // A new project has no members to tell.
+        var change = existing is null ? AIProjectSaveChange.None : AttachmentChange(AttachmentsOf(existing), saved);
+        if (existing is not null && !string.Equals(existing.Name, saved.Name, StringComparison.Ordinal))
+        {
+            change |= AIProjectSaveChange.Name;
+        }
+
+        var savedNotification =
+            new AIProjectSavedNotification(saved, messages) { Change = change }.WithStateFrom(savingNotification);
         await _eventAggregator.PublishAfterCommitAsync(_scopeProvider, savedNotification);
 
         return saved;
@@ -184,7 +192,9 @@ internal sealed class AIProjectService : IAIProjectService
             updated,
             updated.UserKey == userKey ? AIConversationAccessLevel.Owner : AIConversationAccessLevel.Collaborator);
 
-        var savedNotification = new AIProjectSavedNotification(updated, messages).WithStateFrom(savingNotification);
+        var savedNotification =
+            new AIProjectSavedNotification(updated, messages) { Change = AttachmentChange(before, updated) }
+                .WithStateFrom(savingNotification);
         await _eventAggregator.PublishAfterCommitAsync(_scopeProvider, savedNotification);
 
         return updated;
@@ -231,6 +241,11 @@ internal sealed class AIProjectService : IAIProjectService
         project.Access = access;
         return project;
     }
+
+    private static AIProjectSaveChange AttachmentChange(AIAttachmentSet before, AIProject saved)
+        => AIAttachmentReconciler.AreSame(before, AttachmentsOf(saved))
+            ? AIProjectSaveChange.None
+            : AIProjectSaveChange.Attachments;
 
     private static AIAttachmentSet AttachmentsOf(AIProject project)
         => new(project.ContextIds, project.ContextAddedBy, project.Resources);

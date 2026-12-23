@@ -6,14 +6,24 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
+- **From T34 (review, not scheduled):** two overlapping saves by the starter can announce the wrong move, because
+  `Moved` is worked out from a copy read before the write. A tab can then stay stale until reload, with up to 1
+  second of cached access. Fix: have the repository report the project it replaced.
+- **From T34, for T15 and T31:** `PUT conversations/{id}` without `isArchived` restores an archived chat, so a
+  client must always send it when it moves a chat.
+- **From T34, not checked live:** SQL Server, several tabs or reconnects, a project owner standing in, a queued
+  message surviving a move with a direct share, Snapshot shares and delete events.
 - **From T14, for T16 and T17:** `accessRemoved` with only a `projectId` doesn't mean every chat in the project is
-  gone (a direct share can keep one), so refetch. A member moved to Viewer gets one `members` change. No event is
-  sent for archive for everyone, an agent change, a project rename or project attachments (SPEC has no `change`
-  value). `conversationAdded` is sent when the chat is created, just before its first message is saved.
-- **From T14, not scheduled:** moving a chat into or out of a shared project tells nobody, and a queued message
-  from someone who lost access that way stays visible until the queue next changes. A failed audience read is
-  logged and not retried. `CopilotWorkspaceHubHostingTests.NegotiateWithoutTheSectionIsRefused` failed twice
-  under heavy load, cause unknown.
+  gone (a direct share can keep one), so refetch. A member moved to Viewer gets one `members` change. An agent
+  change sends no event. `conversationAdded` is sent when the chat is created, just before its first message is
+  saved.
+- **From T34, for T16 and T17:** `conversationChanged` can also be `archive` or `project`, and `projectChanged`
+  can also be `title` or `attachments`. On `project` the chat's project changed, so reload the lists of both.
+  `conversationAdded` can name a chat the tab already has (moved between projects, or a viewer made a
+  collaborator by the move), so add or replace by id.
+- **From T34, not scheduled:** a failed audience read is logged and not retried; if it fails before a move,
+  nobody gets `accessRemoved` for it (queued messages still go). Viewers who keep a moved chat get no event. A
+  project's description change sends no event.
 - **From T12, for T16 and T17:** a watcher gets no sender message, reasoning, state, step or messages
   snapshot events, so refetch on `runStarted` and `runFinished`. Drop the streamed reply on any `RUN_ERROR`
   (watchers get a generic error, never the guardrail code). `runFinished.failed` is true for a stopped or
@@ -208,3 +218,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T33** `1d1c10ac1` Workspace solution build 0 errors; unit 1284 passed, 3 skipped; integration 372 passed, none skipped, with SQL Server on a throwaway container (removed after); Agent unit 986, integration 109 passed (Agent unchanged after that run); format and pre-review checks clean; security review PASS in 3 rounds (rounds 1 and 2 failed: stuck chat with thinking, SQL Server deadlocks, hand-over of old requests, user erase), then PASS on two small follow-ups; two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS (member waits, owner chats, approve runs once, deny runs nothing, owner refused, own new message cancels, same action asked by both runs once, removed and re-added member refused, private chat approve and cancel); first smoke found the stand-in wording stopped another person asking for the same action, fixed and retested. Not exercised live: UI, watchers, SQL Server site, two approvals at once, several approvals in one reply, hand-over, redo, stopped or guardrail-blocked run
 - **T13** `02f12d4ec` Workspace solution build 0 errors; unit 1366 passed, 3 skipped; integration 214 passed, 158 skipped (opt-in SQL Server tests, no persistence change); format and pre-review checks clean; review PASS in 2 rounds (round 1: queued message lost when the run lock was still held); demo site smoke PASS over the real hub and stream-agui with two users on SQLite and Anthropic (turn hand-off, Watch mid-run, Unqueue, reconnect keeps place, dropped connection removed at 60 s, order, Viewer refused and downgrade drops the item, length and per-person limits, unanswered turn moves on at 15 s). Not exercised live: removal after 3 misses, per-chat and 50-per-person limits, the 409 retry, server restart, browser UI, SQL Server.
 - **T14** `3c76c881e` Workspace unit 1412 passed, 3 skipped; integration 376 passed with SQL Server (builder run); 2 review rounds, PASS; live smoke with two users over the hub and Management API passed, one Anthropic turn included
+- **T34** `d48e4a018` Workspace unit 1444 passed, 3 skipped; integration 216 passed, 160 skipped (opt-in SQL Server, not run: no repository change); format and pre-review checks clean; security review PASS in 1 round; two-user smoke over the real hub and Management API on the SQLite demo site PASS (9 areas: moves in, out and between projects, direct share surviving, queued message dropped with one Anthropic turn, archive and restore, personal pin and archive silent, rename, attachments, Viewers)

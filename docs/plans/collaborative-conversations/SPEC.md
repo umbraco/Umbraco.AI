@@ -107,10 +107,25 @@ aguiEvent({ conversationId, runId, seq, event })   // only to connections watchi
 runFinished({ conversationId, runId, failed })
 queueChanged({ conversationId, queue })            // the whole queue, oldest first
 yourTurn({ conversationId, itemId })               // only to the sender's connections
-conversationChanged({ conversationId, change })    // "attachments" | "members" | "title" | "deleted"
-projectChanged({ projectId, change, conversation? }) // "conversationAdded" | "members" | "deleted"
-accessRemoved({ conversationId?, projectId? })     // you were removed, or it was deleted
+conversationChanged({ conversationId, change })    // "archive" | "attachments" | "members" | "project" | "title" | "deleted"
+projectChanged({ projectId, change, conversation? }) // "attachments" | "conversationAdded" | "members" | "title" | "deleted"
+accessRemoved({ conversationId?, projectId? })     // you can no longer open it
 ```
+
+Events go to the owner and collaborators, checked when each is sent. A tab reads the chat or project
+again, and its lists.
+
+| `change` | Sent when |
+|----------|-----------|
+| `archive` | The chat is archived or restored for everyone. A personal archive or pin sends nothing to anyone |
+| `project` | The chat moved into, out of or between projects, and you could already write in it |
+| `title` | The chat or the project is renamed |
+| `attachments` | The chat's or the project's contexts or resources changed |
+
+A move sends one event per person: `conversationAdded` (with the new project's id) to those who can
+now write in the chat and couldn't before, `conversationChanged: project` to those who could already
+write in it and can still read it, and `accessRemoved` with the chat's id to those who can't open it
+any more. A direct share stays with the chat. An archived chat that moves is added to nobody's list.
 
 ## Rules
 
@@ -183,15 +198,18 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
   then stay as a member or leave too. With no collaborators, the owner can only delete. Stop
   sharing is a separate owner action: it removes everyone and the owner stays. For a chat in a
   project, the new owner must be a Collaborator on the project.
-- **R13** A chat started in a Collaborative project appears for every project member as soon as
-  its first message is saved (`projectChanged: conversationAdded`, with the chat's summary), with
-  no reload. Its owner is whoever started it. Project members can't leave one of its chats, only
-  the project.
+- **R13** A chat started in a Collaborative project appears for its owner and collaborators as
+  soon as it is created, just before its first message is saved (`projectChanged:
+  conversationAdded`, with the chat's summary), with no reload. A project Viewer gets no
+  `conversationAdded` and sees it the next time their list loads. Its owner is whoever started it.
+  Project members can't leave one of its chats, only the project.
 - **R14** Project instructions stay owner-only. Project contexts and resources follow R2.
 - **R15** A first-time Collaborative share sends the invite email. Changing an active share's
   access doesn't.
-- **R16** Live and Snapshot shares behave as today: read-only, no hub events except
-  `accessRemoved`.
+- **R16** Live and Snapshot shares, and project Viewers, are read-only and get no hub events except
+  `accessRemoved`. One exception: someone lowered from Collaborator to Viewer gets one `members`
+  event, so their tab reads it again. A move that leaves a collaborator able only to read sends
+  them one `project` event for the same reason.
 - **R17** Deleting a chat or project sends `accessRemoved` to every member.
 - **R18** Agent memory follows the role. A Collaborator reads and changes a shared chat's memory,
   and a Collaborative project's memory, the same as the owner. A Viewer with Live updates reads

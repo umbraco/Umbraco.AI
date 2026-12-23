@@ -262,3 +262,8 @@
 - **23-12-2026** A delete sends members both the deleted change and accessRemoved; Viewers get accessRemoved only (feature-build, task 14, agent)
 - **23-12-2026** Moving a chat into or out of a shared project sends no hub event in this task (feature-build, task 14, agent)
 - **23-12-2026** T34 added: chat moves, archive for everyone, project renames and project attachments also reach open tabs (feature-build, orchestrator, agent)
+- **23-12-2026** A move or an archive for everyone tells Viewers nothing new: no conversationAdded and no archive event (feature-build, task T34, agent)
+- **23-12-2026** New change values: conversationChanged archive and project; projectChanged reuses title and attachments; a project description or instructions change sends nothing (feature-build, task T34, agent)
+- **23-12-2026** A collaborator who keeps a moved chat gets conversationChanged project, including someone with only a direct share; no project id or name is sent. Replaces T14's note that a move sends no event (feature-build, task T34, agent)
+- **23-12-2026** If who could open a chat before a move can't be read, nobody gets accessRemoved; queued messages are still dropped and the save goes ahead (feature-build, task T34, agent)
+- **23-12-2026** An archived chat that moves is added to nobody's list (feature-build, task T34, agent)

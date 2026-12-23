@@ -6,7 +6,7 @@ namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models
 /// API response model for a conversation shared with the acting user, including its visible
 /// messages (<c>GET /conversations/{id}/shared-view</c>). Deliberately a separate shape from
 /// <see cref="ConversationResponseModel"/> rather than a reuse of it: sharing has no owner-only
-/// concepts (pinning, archiving, project membership, whether other shares exist), and needs the
+/// concepts (project membership, whether other shares exist), and needs the
 /// owner's display name, which the owner's own response model never does since a conversation
 /// never has to name its own owner to the owner.
 /// </summary>
@@ -50,4 +50,13 @@ public sealed class SharedConversationResponseModel
 
     /// <summary>Timestamp of the most recent message.</summary>
     public DateTime? LastMessageAt { get; set; }
+
+    /// <summary>Whether the acting user pinned the conversation. Pins are personal.</summary>
+    public bool IsPinned { get; set; }
+
+    /// <summary>Whether it is archived for everyone, or by the acting user for themselves.</summary>
+    public bool IsArchived { get; set; }
+
+    /// <summary>Whether it is archived for everyone, which only its owner can undo.</summary>
+    public bool IsArchivedForEveryone { get; set; }
 }

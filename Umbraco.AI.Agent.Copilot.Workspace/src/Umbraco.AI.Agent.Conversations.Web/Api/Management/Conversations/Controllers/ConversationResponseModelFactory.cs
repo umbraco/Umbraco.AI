@@ -56,10 +56,9 @@ internal static class ConversationResponseModelFactory
     {
         var model = umbracoMapper.Map<ConversationResponseModel>(conversation)!;
 
-        // Pinning and who it is shared with are the owner's, and a member of the chat alone isn't told its project.
+        // Who it is shared with is the owner's to see, and a member of the chat alone isn't told its project.
         if (conversation.Access != AIConversationAccessLevel.Owner)
         {
-            model.IsPinned = false;
             model.HasActiveShares = false;
         }
 

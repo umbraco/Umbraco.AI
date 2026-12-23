@@ -80,7 +80,9 @@ public interface IAIConversationService
 
     /// <summary>
     /// Updates one of the acting user's conversations (title, pin, archive, project, profile, agent,
-    /// attachments). Moving it to another project needs collaborator access to that project. Only its starter
+    /// attachments). The pin is the acting user's own. An unchanged <see cref="AIConversation.IsArchived"/>
+    /// keeps the archive as it is; newly set it archives for everyone, and cleared it restores for everyone and
+    /// for the acting user. Moving it to another project needs collaborator access to that project. Only its starter
     /// can change its project. Throws when it adds or repoints an attachment the acting user can't use.
     /// </summary>
     Task UpdateConversationAsync(AIConversation conversation, CancellationToken cancellationToken = default);
@@ -101,6 +103,43 @@ public interface IAIConversationService
         CancellationToken cancellationToken = default)
         => throw new NotSupportedException(
             $"{GetType().Name} does not implement {nameof(UpdateConversationAttachmentsAsync)}.");
+
+    /// <summary>
+    /// Pins or unpins a conversation for the acting user alone, who needs only to be able to read it. Nothing
+    /// anyone else sees changes. Throws <see cref="InvalidOperationException"/> when they can't read it.
+    /// </summary>
+    /// <remarks>
+    /// A default interface member so existing implementers keep compiling; the built-in service
+    /// overrides it.
+    /// </remarks>
+    Task SetConversationPinnedAsync(Guid id, bool isPinned, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException($"{GetType().Name} does not implement {nameof(SetConversationPinnedAsync)}.");
+
+    /// <summary>
+    /// Archives or restores a conversation for the acting user alone, who needs only to be able to read it.
+    /// Restoring doesn't undo an archive for everyone. Throws <see cref="InvalidOperationException"/> when they
+    /// can't read it.
+    /// </summary>
+    /// <remarks>
+    /// A default interface member so existing implementers keep compiling; the built-in service
+    /// overrides it.
+    /// </remarks>
+    Task SetConversationArchivedForMeAsync(Guid id, bool isArchived, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException(
+            $"{GetType().Name} does not implement {nameof(SetConversationArchivedForMeAsync)}.");
+
+    /// <summary>
+    /// Archives or restores a conversation for everyone, for whoever has the owner's controls on it. Restoring
+    /// also restores it for them. Throws <see cref="InvalidOperationException"/> when the acting user can't read
+    /// it, or can but doesn't have those controls.
+    /// </summary>
+    /// <remarks>
+    /// A default interface member so existing implementers keep compiling; the built-in service
+    /// overrides it.
+    /// </remarks>
+    Task SetConversationArchivedForEveryoneAsync(Guid id, bool isArchived, CancellationToken cancellationToken = default)
+        => throw new NotSupportedException(
+            $"{GetType().Name} does not implement {nameof(SetConversationArchivedForEveryoneAsync)}.");
 
     /// <summary>Deletes one of the acting user's conversations and purges its uploaded files.</summary>
     Task DeleteConversationAsync(Guid id, CancellationToken cancellationToken = default);

@@ -58,7 +58,8 @@ internal sealed class AIConversationService : IAIConversationService
         var conversation = await _repository.GetByIdAsync(id, cancellationToken);
         return conversation is not null
                && await _repository.IsOwnerAsync(conversation, userKey.Value, cancellationToken)
-            ? conversation.WithAccessFor(userKey.Value, AIConversationAccessLevel.Owner)
+            ? (await WithUserStateAsync(conversation, userKey.Value, cancellationToken))
+                .WithAccessFor(userKey.Value, AIConversationAccessLevel.Owner)
             : null;
     }
 
@@ -149,6 +150,7 @@ internal sealed class AIConversationService : IAIConversationService
         // acting user may be the project's owner standing in, so changes are recorded as theirs, not the starter's.
         var userKey = GetRequiredActingUserKey();
         conversation.UserKey = existing.UserKey;
+        conversation.IsArchivedForEveryone = existing.IsArchivedForEveryone;
 
         var messages = new EventMessages();
         var savingNotification = new AIConversationSavingNotification(conversation, messages);
@@ -218,6 +220,7 @@ internal sealed class AIConversationService : IAIConversationService
                 cancellationToken)
             ?? throw new InvalidOperationException($"Conversation '{id}' was not found for the acting user.");
         updated.WithAccessFor(userKey, access);
+        await WithUserStateAsync(updated, userKey, cancellationToken);
         if (access != AIConversationAccessLevel.Owner)
         {
             await HideProjectIfNoAccessAsync(updated, userKey, cancellationToken);
@@ -344,6 +347,83 @@ internal sealed class AIConversationService : IAIConversationService
         }
     }
 
+    public async Task SetConversationPinnedAsync(Guid id, bool isPinned, CancellationToken cancellationToken = default)
+    {
+        var userKey = await GetReaderOrThrowAsync(id, cancellationToken);
+        await _repository.SetUserStateAsync(id, userKey, isPinned: isPinned, cancellationToken: cancellationToken);
+    }
+
+    public async Task SetConversationArchivedForMeAsync(Guid id, bool isArchived, CancellationToken cancellationToken = default)
+    {
+        var userKey = await GetReaderOrThrowAsync(id, cancellationToken);
+        await _repository.SetUserStateAsync(id, userKey, isArchived: isArchived, cancellationToken: cancellationToken);
+    }
+
+    public async Task SetConversationArchivedForEveryoneAsync(
+        Guid id,
+        bool isArchived,
+        CancellationToken cancellationToken = default)
+    {
+        var userKey = await GetReaderOrThrowAsync(id, cancellationToken);
+        var conversation = await _repository.GetByIdAsync(id, cancellationToken) ?? throw NotFound(id);
+        if (!await _repository.IsOwnerAsync(conversation, userKey, cancellationToken))
+        {
+            throw new AIConversationArchiveForbiddenException(id);
+        }
+
+        await WithUserStateAsync(conversation, userKey, cancellationToken);
+        conversation.WithAccessFor(userKey, AIConversationAccessLevel.Owner);
+
+        // Nothing others see changes, so nobody is told.
+        if (conversation.IsArchivedForEveryone == isArchived)
+        {
+            await WriteArchiveForEveryoneAsync(id, userKey, isArchived, cancellationToken);
+            return;
+        }
+
+        conversation.IsArchived = conversation.IsArchivedForEveryone = isArchived;
+
+        var messages = new EventMessages();
+        var savingNotification = new AIConversationSavingNotification(conversation, messages);
+        await _eventAggregator.PublishAsync(savingNotification, cancellationToken);
+        if (savingNotification.Cancel)
+        {
+            throw new AIConversationSaveCancelledException(DescribeMessages(messages));
+        }
+
+        await WriteArchiveForEveryoneAsync(id, userKey, isArchived, cancellationToken);
+
+        var savedNotification = new AIConversationSavedNotification(conversation, messages).WithStateFrom(savingNotification);
+        await _eventAggregator.PublishAsync(savedNotification, cancellationToken);
+    }
+
+    // False when the acting user lost the owner's controls since the check above.
+    private async Task WriteArchiveForEveryoneAsync(Guid id, Guid userKey, bool isArchived, CancellationToken cancellationToken)
+    {
+        if (!await _repository.SetArchivedForEveryoneAsync(id, userKey, isArchived, cancellationToken))
+        {
+            throw NotFound(id);
+        }
+    }
+
+    // The acting user, who must be able to read the conversation in some way.
+    private async Task<Guid> GetReaderOrThrowAsync(Guid id, CancellationToken cancellationToken)
+    {
+        if (GetActingUserKeyOrNull() is not { } userKey
+            || await _accessService.GetConversationAccessAsync(id, userKey, cancellationToken) == AIConversationAccessLevel.None)
+        {
+            throw NotFound(id);
+        }
+
+        return userKey;
+    }
+
+    private async Task<AIConversation> WithUserStateAsync(
+        AIConversation conversation,
+        Guid userKey,
+        CancellationToken cancellationToken)
+        => conversation.WithUserState(await _repository.GetUserStateAsync(conversation.Id, userKey, cancellationToken));
+
     private async Task<AIConversation> GetOwnedOrThrowAsync(Guid id, CancellationToken cancellationToken)
     {
         var conversation = await GetConversationAsync(id, cancellationToken);
@@ -374,6 +454,7 @@ internal sealed class AIConversationService : IAIConversationService
             return default;
         }
 
+        await WithUserStateAsync(conversation, userKey.Value, cancellationToken);
         if (await _repository.IsOwnerAsync(conversation, userKey.Value, cancellationToken))
         {
             return (conversation.WithAccessFor(userKey.Value, AIConversationAccessLevel.Owner), true);

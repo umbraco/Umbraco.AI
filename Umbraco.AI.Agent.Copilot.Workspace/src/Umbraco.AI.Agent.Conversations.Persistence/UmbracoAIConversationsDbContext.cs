@@ -33,6 +33,9 @@ public class UmbracoAIConversationsDbContext : DbContext
     /// <summary>Project share grants table.</summary>
     internal DbSet<AIProjectShareEntity> ProjectShares { get; set; } = null!;
 
+    /// <summary>Each user's own pin and archive on a conversation.</summary>
+    internal DbSet<AIConversationUserStateEntity> UserStates { get; set; } = null!;
+
     /// <summary>
     /// Creates a new instance of the DbContext.
     /// </summary>
@@ -145,7 +148,6 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.Property(e => e.ProfileId).IsRequired(false);
             // No max length: a length limit here would cap how many contexts can be attached.
             entity.Property(e => e.Contexts);
-            entity.Property(e => e.IsPinned).IsRequired().HasDefaultValue(false);
             entity.Property(e => e.IsArchived).IsRequired().HasDefaultValue(false);
             entity.Property(e => e.DateCreated).IsRequired();
             entity.Property(e => e.DateModified).IsRequired();
@@ -245,6 +247,25 @@ public class UmbracoAIConversationsDbContext : DbContext
             entity.HasIndex(e => e.SharedWithUserKey);
 
             // Conversation delete cascades to its shares.
+            entity.HasOne<AIConversationEntity>()
+                .WithMany()
+                .HasForeignKey(e => e.ConversationId)
+                .OnDelete(DeleteBehavior.Cascade);
+        });
+
+        modelBuilder.Entity<AIConversationUserStateEntity>(entity =>
+        {
+            entity.ToTable("umbracoAIConversationsUserState");
+            // One row per conversation and user, which is also the seek every list makes.
+            entity.HasKey(e => new { e.ConversationId, e.UserKey });
+
+            entity.Property(e => e.IsPinned).IsRequired();
+            entity.Property(e => e.IsArchived).IsRequired();
+
+            // Backs the clean-up when a user is deleted.
+            entity.HasIndex(e => e.UserKey);
+
+            // Conversation delete cascades to everyone's row.
             entity.HasOne<AIConversationEntity>()
                 .WithMany()
                 .HasForeignKey(e => e.ConversationId)

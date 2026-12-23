@@ -58,11 +58,6 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                         .HasColumnType("bit")
                         .HasDefaultValue(false);
 
-                    b.Property<bool>("IsPinned")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("bit")
-                        .HasDefaultValue(false);
-
                     b.Property<DateTime?>("LastMessageAt")
                         .HasColumnType("datetime2");
 
@@ -179,6 +174,27 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                         .HasFilter("DateRevoked IS NULL");
 
                     b.ToTable("umbracoAIConversationsShare", (string)null);
+                });
+
+            modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Conversations.AIConversationUserStateEntity", b =>
+                {
+                    b.Property<Guid>("ConversationId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UserKey")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<bool>("IsArchived")
+                        .HasColumnType("bit");
+
+                    b.Property<bool>("IsPinned")
+                        .HasColumnType("bit");
+
+                    b.HasKey("ConversationId", "UserKey");
+
+                    b.HasIndex("UserKey");
+
+                    b.ToTable("umbracoAIConversationsUserState", (string)null);
                 });
 
             modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Conversations.AIMessageEntity", b =>
@@ -373,6 +389,15 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                 });
 
             modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Conversations.AIConversationShareEntity", b =>
+                {
+                    b.HasOne("Umbraco.AI.Agent.Conversations.Persistence.Conversations.AIConversationEntity", null)
+                        .WithMany()
+                        .HasForeignKey("ConversationId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+                });
+
+            modelBuilder.Entity("Umbraco.AI.Agent.Conversations.Persistence.Conversations.AIConversationUserStateEntity", b =>
                 {
                     b.HasOne("Umbraco.AI.Agent.Conversations.Persistence.Conversations.AIConversationEntity", null)
                         .WithMany()

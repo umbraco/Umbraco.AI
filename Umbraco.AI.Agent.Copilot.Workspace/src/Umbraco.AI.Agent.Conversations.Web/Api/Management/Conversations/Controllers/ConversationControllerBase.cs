@@ -50,6 +50,18 @@ public abstract class ConversationControllerBase : ConversationsManagementContro
     });
 
     /// <summary>
+    /// Returns a 403 Forbidden response for an archive or restore for everyone by someone who can only do it for
+    /// themselves.
+    /// </summary>
+    private protected IActionResult ConversationArchiveForbidden() => StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
+    {
+        Type = "Error",
+        Title = "Conversation can't be archived for everyone",
+        Detail = "Only the owner can archive or restore a conversation for everyone.",
+        Status = StatusCodes.Status403Forbidden,
+    });
+
+    /// <summary>
     /// Returns a 400 Bad Request response for a save naming a project the user can't use. The same answer
     /// covers a project that doesn't exist.
     /// </summary>

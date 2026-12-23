@@ -33,6 +33,7 @@ internal sealed class ConversationMapDefinition : IMapDefinition
         target.Resources = context.MapEnumerable<AIAttachedResource, ContextResourceModel>(source.Resources);
         target.IsPinned = source.IsPinned;
         target.IsArchived = source.IsArchived;
+        target.IsArchivedForEveryone = source.IsArchivedForEveryone;
         target.DateCreated = source.DateCreated;
         target.DateModified = source.DateModified;
         target.LastMessageAt = source.LastMessageAt;
@@ -61,7 +62,7 @@ internal sealed class ConversationMapDefinition : IMapDefinition
         target.DateCreated = source.DateCreated;
     }
 
-    // Umbraco.Code.MapAll -Id -UserKey -IsPinned -IsArchived -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy -Access -IsStandingIn -HidesProject
+    // Umbraco.Code.MapAll -Id -UserKey -IsPinned -IsArchived -IsArchivedForEveryone -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy -Access -IsStandingIn -HidesProject
     private static void MapFromCreate(CreateConversationRequestModel source, AIConversation target, MapperContext context)
     {
         target.ProjectId = source.ProjectId;
@@ -72,7 +73,7 @@ internal sealed class ConversationMapDefinition : IMapDefinition
         target.Resources = context.MapEnumerable<ContextResourceModel, AIAttachedResource>(source.Resources);
     }
 
-    // Umbraco.Code.MapAll -Id -UserKey -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy -Access -IsStandingIn -HidesProject
+    // Umbraco.Code.MapAll -Id -UserKey -IsArchivedForEveryone -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy -Access -IsStandingIn -HidesProject
     private static void MapFromUpdate(UpdateConversationRequestModel source, AIConversation target, MapperContext context)
     {
         target.Title = source.Title;

@@ -57,14 +57,7 @@ internal class AIConversationEntity
     /// <summary>When the running request last refreshed the run lock.</summary>
     public DateTime? ActiveRunHeartbeatAt { get; set; }
 
-    /// <summary>
-    /// Whether the conversation is pinned.
-    /// </summary>
-    public bool IsPinned { get; set; }
-
-    /// <summary>
-    /// Whether the conversation is archived.
-    /// </summary>
+    /// <summary>Whether it is archived for everyone. One user's own archive is in the user state table.</summary>
     public bool IsArchived { get; set; }
 
     /// <summary>

@@ -42,7 +42,7 @@ public class FindSharedConversationsTests
             },
         };
         shares
-            .Setup(r => r.GetSharedWithUserPagedAsync(RecipientKey, 0, 10, null, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetSharedWithUserPagedAsync(RecipientKey, 0, 10, null, false, It.IsAny<CancellationToken>()))
             .ReturnsAsync((expected, 1));
 
         var (items, total) = await service.GetSharedConversationsPagedAsync(0, 10);
@@ -68,7 +68,7 @@ public class FindSharedConversationsTests
         // actually what the caller receives.
         var (service, shares) = BuildService();
         shares
-            .Setup(r => r.GetSharedWithUserPagedAsync(RecipientKey, 0, 10, null, It.IsAny<CancellationToken>()))
+            .Setup(r => r.GetSharedWithUserPagedAsync(RecipientKey, 0, 10, null, false, It.IsAny<CancellationToken>()))
             .ReturnsAsync((Array.Empty<AISharedConversationSummary>(), 0));
 
         var (items, total) = await service.GetSharedConversationsPagedAsync(0, 10);
@@ -92,7 +92,7 @@ public class FindSharedConversationsTests
         total.ShouldBe(0);
         items.ShouldBeEmpty();
         shares.Verify(
-            r => r.GetSharedWithUserPagedAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<CancellationToken>()),
+            r => r.GetSharedWithUserPagedAsync(It.IsAny<Guid>(), It.IsAny<int>(), It.IsAny<int>(), It.IsAny<string?>(), It.IsAny<bool>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 

@@ -113,11 +113,69 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.SqlServer.Migrations
                 name: "IX_umbracoAIConversationsProjectShare_SharedWithUserKey",
                 table: "umbracoAIConversationsProjectShare",
                 column: "SharedWithUserKey");
+
+            migrationBuilder.CreateTable(
+                name: "umbracoAIConversationsUserState",
+                columns: table => new
+                {
+                    ConversationId = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    UserKey = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
+                    IsPinned = table.Column<bool>(type: "bit", nullable: false),
+                    IsArchived = table.Column<bool>(type: "bit", nullable: false)
+                },
+                constraints: table =>
+                {
+                    table.PrimaryKey("PK_umbracoAIConversationsUserState", x => new { x.ConversationId, x.UserKey });
+                    table.ForeignKey(
+                        name: "FK_umbracoAIConversationsUserState_umbracoAIConversationsConversation_ConversationId",
+                        column: x => x.ConversationId,
+                        principalTable: "umbracoAIConversationsConversation",
+                        principalColumn: "Id",
+                        onDelete: ReferentialAction.Cascade);
+                });
+
+            migrationBuilder.CreateIndex(
+                name: "IX_umbracoAIConversationsUserState_UserKey",
+                table: "umbracoAIConversationsUserState",
+                column: "UserKey");
+
+            // Pins become the owner's own. No chat could be handed over before this, so its owner is whoever started it.
+            migrationBuilder.Sql(
+                "INSERT INTO umbracoAIConversationsUserState (ConversationId, UserKey, IsPinned, IsArchived) " +
+                "SELECT Id, UserKey, 1, 0 FROM umbracoAIConversationsConversation WHERE IsPinned = 1;");
+
+            migrationBuilder.DropColumn(
+                name: "IsPinned",
+                table: "umbracoAIConversationsConversation");
         }
 
         /// <inheritdoc />
         protected override void Down(MigrationBuilder migrationBuilder)
         {
+            migrationBuilder.AddColumn<bool>(
+                name: "IsPinned",
+                table: "umbracoAIConversationsConversation",
+                type: "bit",
+                nullable: false,
+                defaultValue: false);
+
+            // The released schema has one owner's pin and one archived flag, so the owner's own are put back.
+            // Everyone else's are lost.
+            migrationBuilder.Sql(
+                "UPDATE umbracoAIConversationsConversation SET IsPinned = 1 WHERE EXISTS (" +
+                "SELECT 1 FROM umbracoAIConversationsUserState s " +
+                "WHERE s.ConversationId = umbracoAIConversationsConversation.Id " +
+                "AND s.UserKey = umbracoAIConversationsConversation.UserKey AND s.IsPinned = 1);");
+
+            migrationBuilder.Sql(
+                "UPDATE umbracoAIConversationsConversation SET IsArchived = 1 WHERE EXISTS (" +
+                "SELECT 1 FROM umbracoAIConversationsUserState s " +
+                "WHERE s.ConversationId = umbracoAIConversationsConversation.Id " +
+                "AND s.UserKey = umbracoAIConversationsConversation.UserKey AND s.IsArchived = 1);");
+
+            migrationBuilder.DropTable(
+                name: "umbracoAIConversationsUserState");
+
             migrationBuilder.DropTable(
                 name: "umbracoAIConversationsProjectShare");
 

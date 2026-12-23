@@ -18,7 +18,7 @@ public sealed class AIConversationListQuery
     /// </summary>
     public string? Filter { get; init; }
 
-    /// <summary>Whether to include archived conversations.</summary>
+    /// <summary>Whether to include conversations archived for everyone, or by the acting user for themselves.</summary>
     public bool IncludeArchived { get; init; }
 
     /// <summary>Only conversations the acting user started, or has been handed.</summary>

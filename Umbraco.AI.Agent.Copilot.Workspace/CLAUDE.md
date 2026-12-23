@@ -96,13 +96,29 @@ Root path: `/umbraco/ai/management/api` (shared OpenAPI document convention — 
 | `projectId`       | Only chats in this project                                                       |
 | `search`          | Title or message content                                                         |
 | `filter`          | Title only; `%`, `_` and the like are plain characters                           |
-| `includeArchived` | Include archived chats                                                           |
+| `includeArchived` | Include chats archived for everyone, or by the caller for themselves             |
 | `startedByMe`     | Only chats the caller started, or was handed                                     |
 | `orderBy`         | `lastActivity` (default), `name` or `created`                                    |
 | `orderDirection`  | `Ascending` or `Descending`; left out, A to Z by name and newest first otherwise |
 | `skip`, `take`    | Paging; ties end on the id, so pages never overlap                               |
 
 `GET /conversations/{id}/shares` is for the owner and collaborators; changing shares stays the owner's.
+
+### Pins and archiving
+
+Pins are each person's own. A chat can be archived for one person, or (by its owner) for everyone. Each row
+is in `umbracoAIConversationsUserState`; "archived for everyone" is the chat's `IsArchived`. A chat response's
+`isPinned` is the caller's, `isArchived` is either kind, and `isArchivedForEveryone` says it is the shared one.
+`shared-view` and `shared-with-me` carry the same three; `shared-with-me` takes `includeArchived`.
+
+| Method      | Endpoint                         | Who            | Description                                     |
+| ----------- | -------------------------------- | -------------- | ----------------------------------------------- |
+| PUT, DELETE | `/conversations/{id}/pin`        | Anyone reading | Pin or unpin for the caller                     |
+| PUT, DELETE | `/conversations/{id}/archive/me` | Anyone reading | Archive or restore for the caller               |
+| PUT, DELETE | `/conversations/{id}/archive`    | Owner (403)    | Archive or restore for everyone (and the owner) |
+
+`PUT /conversations/{id}` pins for the caller. Its `isArchived` is compared with what the caller sees: the
+same changes nothing, newly true archives for everyone, newly false restores for everyone and the caller.
 
 `stream-agui` is for the owner and collaborators, one reply at a time: 409 (with `activeRunUserKey` and
 `activeRunUserName`) while one runs. A run is all the sender's: their agents, tools, memory and approvals, so

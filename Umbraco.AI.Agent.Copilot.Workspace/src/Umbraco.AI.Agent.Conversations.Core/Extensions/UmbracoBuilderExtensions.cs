@@ -9,8 +9,10 @@ using Umbraco.AI.Agent.Core.FileStore;
 using Umbraco.AI.Core.Guardrails.Middleware;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Tools;
+using Umbraco.AI.Core.UserData;
 using Umbraco.AI.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
+using Umbraco.Cms.Core.Notifications;
 using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 using Umbraco.Extensions;
@@ -103,6 +105,10 @@ public static class UmbracoBuilderExtensions
 
         // Block deleting a project that still owns conversations (mirrors the connection/profile guard).
         builder.AddNotificationAsyncHandler<AIProjectDeletingNotification, AIProjectDeletingNotificationHandler>();
+
+        // A user's pins and own archives go when they do.
+        builder.AddNotificationAsyncHandler<UserDeletedNotification, AIUserDeletedConversationStateHandler>();
+        builder.AddNotificationAsyncHandler<AIUserDataErasingNotification, AIUserDataErasingConversationStateHandler>();
 
         return builder;
     }

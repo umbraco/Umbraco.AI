@@ -36,6 +36,9 @@ internal sealed class SharedConversationMapDefinition : IMapDefinition
         target.Title = source.Title;
         target.ScopeMode = source.ScopeMode.ToString();
         target.DateShared = source.DateShared;
+        target.IsPinned = source.IsPinned;
+        target.IsArchived = source.IsArchived;
+        target.IsArchivedForEveryone = source.IsArchivedForEveryone;
     }
 
     // Umbraco.Code.MapAll -OwnerDisplayName -Messages -Access
@@ -50,5 +53,8 @@ internal sealed class SharedConversationMapDefinition : IMapDefinition
         target.DateCreated = source.DateCreated;
         target.DateModified = source.DateModified;
         target.LastMessageAt = source.LastMessageAt;
+        target.IsPinned = source.IsPinned;
+        target.IsArchived = source.IsArchived;
+        target.IsArchivedForEveryone = source.IsArchivedForEveryone;
     }
 }

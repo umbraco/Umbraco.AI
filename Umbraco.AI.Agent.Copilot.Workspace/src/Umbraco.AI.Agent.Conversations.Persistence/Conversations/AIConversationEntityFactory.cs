@@ -45,8 +45,9 @@ internal sealed class AIConversationEntityFactory
                 .OrderBy(r => r.SortOrder)
                 .Select(BuildResourceDomain)
                 .ToList(),
-            IsPinned = entity.IsPinned,
+            // The acting user's own pin and archive are added by whoever reads for them.
             IsArchived = entity.IsArchived,
+            IsArchivedForEveryone = entity.IsArchived,
             DateCreated = entity.DateCreated,
             DateModified = entity.DateModified,
             LastMessageAt = entity.LastMessageAt,
@@ -63,7 +64,6 @@ internal sealed class AIConversationEntityFactory
         AgentIdOrAlias = domain.AgentIdOrAlias,
         ProfileId = domain.ProfileId,
         Contexts = AttachedContextsJson.Serialize(domain.ContextIds, domain.ContextAddedBy),
-        IsPinned = domain.IsPinned,
         IsArchived = domain.IsArchived,
         DateCreated = domain.DateCreated,
         DateModified = domain.DateModified,

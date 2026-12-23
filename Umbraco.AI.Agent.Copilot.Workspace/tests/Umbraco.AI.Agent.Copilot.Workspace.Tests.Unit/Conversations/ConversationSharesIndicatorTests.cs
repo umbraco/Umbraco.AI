@@ -1,13 +1,17 @@
 using Microsoft.Data.Sqlite;
 using Microsoft.EntityFrameworkCore;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Persistence;
 using Umbraco.AI.Agent.Conversations.Persistence.Conversations;
 using Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Fixtures;
 using Umbraco.AI.Core.Contexts.ResourceTypes;
 using Umbraco.AI.Core.EditableModels;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
@@ -125,8 +129,13 @@ public sealed class ConversationSharesIndicatorTests : IDisposable
         using (UmbracoAIConversationsDbContext db = CreateContext())
         {
             AIConversationEntity conversation = BuildConversation(conversationId);
-            conversation.IsPinned = true;
             db.Conversations.Add(conversation);
+            db.UserStates.Add(new AIConversationUserStateEntity
+            {
+                ConversationId = conversationId,
+                UserKey = OwnerKey,
+                IsPinned = true,
+            });
             db.ConversationShares.Add(BuildShare(conversationId, dateRevoked: null));
             await db.SaveChangesAsync();
         }

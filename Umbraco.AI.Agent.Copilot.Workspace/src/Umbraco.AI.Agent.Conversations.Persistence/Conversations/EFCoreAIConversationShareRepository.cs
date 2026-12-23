@@ -303,6 +303,7 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
         int skip,
         int take,
         string? search = null,
+        bool includeArchived = false,
         CancellationToken cancellationToken = default)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
@@ -315,6 +316,8 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
                 join conversation in db.Conversations.AsNoTracking()
                     on share.ConversationId equals conversation.Id
                 where share.SharedWithUserKey == viewerUserKey && share.DateRevoked == null
+                    && (includeArchived || (!conversation.IsArchived && !db.UserStates.Any(u =>
+                        u.ConversationId == conversation.Id && u.UserKey == viewerUserKey && u.IsArchived)))
                 select new AISharedConversationSummary
                 {
                     ConversationId = conversation.Id,
@@ -322,6 +325,11 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
                     OwnerUserKey = conversation.UserKey,
                     ScopeMode = (AIConversationShareScopeMode)share.ScopeMode,
                     DateShared = share.DateShared,
+                    IsPinned = db.UserStates.Any(u =>
+                        u.ConversationId == conversation.Id && u.UserKey == viewerUserKey && u.IsPinned),
+                    IsArchived = conversation.IsArchived || db.UserStates.Any(u =>
+                        u.ConversationId == conversation.Id && u.UserKey == viewerUserKey && u.IsArchived),
+                    IsArchivedForEveryone = conversation.IsArchived,
                 };
 
             // Title-only match (never message content) — matching message content would let a
@@ -337,6 +345,7 @@ internal sealed class EFCoreAIConversationShareRepository : IAIConversationShare
 
             var items = await query
                 .OrderByDescending(summary => summary.DateShared)
+                .ThenByDescending(summary => summary.ConversationId)
                 .Skip(skip)
                 .Take(take)
                 .ToListAsync(cancellationToken);

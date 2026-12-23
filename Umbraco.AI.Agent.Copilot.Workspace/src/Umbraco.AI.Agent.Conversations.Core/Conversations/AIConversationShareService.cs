@@ -124,6 +124,12 @@ internal sealed class AIConversationShareService : IAIConversationShareService
         conversation.WithAccessFor(
             oldOwnerKey,
             await _accessService.GetConversationAccessAsync(conversationId, oldOwnerKey, CancellationToken.None));
+        // Their own pin stays theirs, but is ignored once they have no access.
+        if (conversation.Access != AIConversationAccessLevel.None)
+        {
+            conversation.WithUserState(
+                await _conversationRepository.GetUserStateAsync(conversationId, oldOwnerKey, CancellationToken.None));
+        }
 
         await PublishMembersChangedAsync(conversationId, leave ? [oldOwnerKey] : []);
 

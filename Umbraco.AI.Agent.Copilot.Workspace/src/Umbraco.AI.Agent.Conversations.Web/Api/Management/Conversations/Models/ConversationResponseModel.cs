@@ -67,11 +67,17 @@ public sealed class ConversationResponseModel
     /// </summary>
     public bool IsStandingIn { get; set; }
 
-    /// <summary>Whether the conversation is pinned. Always false unless <see cref="Access"/> is <c>"Owner"</c>.</summary>
+    /// <summary>Whether the acting user pinned the conversation. Pins are personal.</summary>
     public bool IsPinned { get; set; }
 
-    /// <summary>Whether the conversation is archived.</summary>
+    /// <summary>
+    /// Whether the conversation is archived for the acting user: for everyone
+    /// (<see cref="IsArchivedForEveryone"/>) or only for them.
+    /// </summary>
     public bool IsArchived { get; set; }
+
+    /// <summary>Whether it is archived for everyone, which only an <c>"Owner"</c> can undo.</summary>
+    public bool IsArchivedForEveryone { get; set; }
 
     /// <summary>
     /// Whether at least one active (non-revoked) share exists for this conversation.

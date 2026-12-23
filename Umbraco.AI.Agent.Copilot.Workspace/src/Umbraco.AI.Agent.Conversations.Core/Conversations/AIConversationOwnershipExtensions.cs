@@ -22,6 +22,14 @@ internal static class AIConversationOwnershipExtensions
             ? repository.IsProjectConversationOwnerAsync(projectId, conversation.UserKey, userKey, cancellationToken)
             : Task.FromResult(conversation.UserKey == userKey);
 
+    /// <summary>Records on the conversation what the acting user pinned and archived for themselves.</summary>
+    public static AIConversation WithUserState(this AIConversation conversation, AIConversationUserState? state)
+    {
+        conversation.IsPinned = state?.IsPinned == true;
+        conversation.IsArchived = conversation.IsArchivedForEveryone || state?.IsArchived == true;
+        return conversation;
+    }
+
     /// <summary>Records on the conversation what <paramref name="userKey"/> can do with it.</summary>
     public static AIConversation WithAccessFor(
         this AIConversation conversation,

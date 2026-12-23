@@ -58,6 +58,12 @@ internal interface IAIConversationRepository
     /// conversation inside the write scope and may change <paramref name="conversation"/> or throw, so a
     /// rule about what is stored can't be overtaken by another write. Does nothing if it no longer exists.
     /// A move into a project is re-checked the same way as in <see cref="CreateAsync"/>.
+    /// <para>
+    /// <see cref="AIConversation.IsPinned"/> is the acting user's own pin. <see cref="AIConversation.IsArchived"/>
+    /// is compared with what they see now: the same changes nothing, newly archived archives for everyone, and
+    /// no longer archived restores it for everyone and for them. When only their own pin or archive changed,
+    /// the conversation's version and dates are left alone.
+    /// </para>
     /// </summary>
     Task UpdateAsync(
         AIConversation conversation,
@@ -76,6 +82,35 @@ internal interface IAIConversationRepository
         Guid id,
         Guid actingUserKey,
         Action<AIConversation, bool> apply,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Gets what the user pinned and archived for themselves on a conversation, or null.</summary>
+    Task<AIConversationUserState?> GetUserStateAsync(Guid conversationId, Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Pins or archives a conversation for one user, changing only what is given. The conversation itself, its
+    /// version and dates included, is left alone. Does nothing when it no longer exists. Access is the caller's
+    /// to check: a row for someone without access is ignored by every read.
+    /// </summary>
+    Task SetUserStateAsync(
+        Guid conversationId,
+        Guid userKey,
+        bool? isPinned = null,
+        bool? isArchived = null,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Removes everything a user pinned or archived for themselves.</summary>
+    Task DeleteUserStatesAsync(Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Archives or restores a conversation for everyone. Restoring also restores it for
+    /// <paramref name="actingUserKey"/> themselves. Returns false, changing nothing, when it no longer exists or
+    /// they don't have the owner's controls on it at the time of the write.
+    /// </summary>
+    Task<bool> SetArchivedForEveryoneAsync(
+        Guid conversationId,
+        Guid actingUserKey,
+        bool isArchived,
         CancellationToken cancellationToken = default);
 
     /// <summary>

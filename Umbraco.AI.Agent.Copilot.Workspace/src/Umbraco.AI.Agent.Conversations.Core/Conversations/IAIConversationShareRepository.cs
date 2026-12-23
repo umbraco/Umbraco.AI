@@ -115,5 +115,6 @@ internal interface IAIConversationShareRepository
         int skip,
         int take,
         string? search = null,
+        bool includeArchived = false,
         CancellationToken cancellationToken = default);
 }

@@ -169,7 +169,7 @@ public sealed class ConversationMemberEndpointTests : IAsyncLifetime
     // --- List ---
 
     [Fact]
-    public async Task AViewersRowSaysViewerAndHidesPinningAndSharing()
+    public async Task AViewersRowSaysViewerWithoutTheOwnersPinOrSharing()
     {
         await ShareChatAsync(Guid.NewGuid(), Mode.Live);
         await PinAsync();
@@ -179,10 +179,10 @@ public sealed class ConversationMemberEndpointTests : IAsyncLifetime
         (row.Access, row.IsPinned, row.HasActiveShares, row.IsStandingIn).ShouldBe(("Viewer", false, false, false));
     }
 
-    // --- What is only the owner's ---
+    // --- What is only one person's ---
 
     [Fact]
-    public async Task ACollaboratorsRowHidesPinningAndSharing()
+    public async Task ACollaboratorsRowHasNeitherTheOwnersPinNorSharing()
     {
         await ShareChatAsync(Guid.NewGuid(), Mode.Live);
         await PinAsync();
@@ -193,7 +193,7 @@ public sealed class ConversationMemberEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ACollaboratorGettingAChatIsNotToldItsPin()
+    public async Task ACollaboratorGettingAChatIsNotToldTheOwnersPin()
     {
         await PinAsync();
 
@@ -203,7 +203,7 @@ public sealed class ConversationMemberEndpointTests : IAsyncLifetime
     }
 
     [Fact]
-    public async Task ACollaboratorSavingAttachmentsIsNotToldItsPin()
+    public async Task ACollaboratorSavingAttachmentsIsNotToldTheOwnersPin()
     {
         await PinAsync();
 

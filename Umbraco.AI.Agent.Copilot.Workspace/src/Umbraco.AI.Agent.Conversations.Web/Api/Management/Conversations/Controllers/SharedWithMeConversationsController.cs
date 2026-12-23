@@ -1,6 +1,8 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.Cms.Api.Common.ViewModels.Pagination;
@@ -33,6 +35,16 @@ public class SharedWithMeConversationsController : ConversationControllerBase
         _umbracoMapper = umbracoMapper;
     }
 
+    /// <summary>Gets a paged list of conversations actively shared with the acting user.</summary>
+    [NonAction]
+    [Obsolete("Use GetSharedWithMeList. Will be removed in v21.")]
+    public Task<ActionResult<PagedViewModel<SharedConversationSummaryResponseModel>>> GetSharedWithMe(
+        string? search = null,
+        int skip = 0,
+        int take = 100,
+        CancellationToken cancellationToken = default)
+        => GetSharedWithMeList(search, skip, take, cancellationToken: cancellationToken);
+
     /// <summary>
     /// Gets a paged list of conversations actively shared with the acting user.
     /// </summary>
@@ -44,18 +56,24 @@ public class SharedWithMeConversationsController : ConversationControllerBase
     /// </param>
     /// <param name="skip">Number of items to skip.</param>
     /// <param name="take">Number of items to take.</param>
+    /// <param name="includeArchived">
+    /// Whether to include conversations archived for everyone, or by the acting user for themselves.
+    /// </param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>A paged list of shared conversation summaries.</returns>
     [HttpGet("shared-with-me")]
+    [ActionName("GetSharedWithMe")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(typeof(PagedViewModel<SharedConversationSummaryResponseModel>), StatusCodes.Status200OK)]
-    public async Task<ActionResult<PagedViewModel<SharedConversationSummaryResponseModel>>> GetSharedWithMe(
+    public async Task<ActionResult<PagedViewModel<SharedConversationSummaryResponseModel>>> GetSharedWithMeList(
         string? search = null,
         int skip = 0,
         int take = 100,
+        bool includeArchived = false,
         CancellationToken cancellationToken = default)
     {
-        var (items, total) = await _shareReadService.GetSharedConversationsPagedAsync(skip, take, search, cancellationToken);
+        var (items, total) = await _shareReadService.GetSharedConversationsPagedAsync(
+            skip, take, search, includeArchived, cancellationToken);
 
         return Ok(new PagedViewModel<SharedConversationSummaryResponseModel>
         {

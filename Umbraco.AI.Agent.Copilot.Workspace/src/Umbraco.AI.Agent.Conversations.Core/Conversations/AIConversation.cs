@@ -51,11 +51,22 @@ public sealed class AIConversation
     /// </summary>
     public IList<AIAttachedResource> Resources { get; set; } = [];
 
-    /// <summary>Whether the conversation is pinned.</summary>
+    /// <summary>
+    /// Whether the acting user pinned the conversation. Pins are personal: nobody else sees them.
+    /// </summary>
     public bool IsPinned { get; set; }
 
-    /// <summary>Whether the conversation is archived.</summary>
+    /// <summary>
+    /// Whether the conversation is archived for the acting user: for everyone
+    /// (<see cref="IsArchivedForEveryone"/>) or only for them.
+    /// </summary>
     public bool IsArchived { get; set; }
+
+    /// <summary>
+    /// Whether the conversation is archived for everyone, which only its owner can undo. Server-computed; never
+    /// taken from a caller.
+    /// </summary>
+    public bool IsArchivedForEveryone { get; set; }
 
     /// <summary>
     /// Whether at least one active (non-revoked) share exists for this conversation. Read-only and

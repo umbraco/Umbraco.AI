@@ -88,14 +88,24 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
         // taken while a memory was held can't leak it either.
         var visible = await _memoryTextRedactor.RedactAsync(bounded, viewerUserKey.Value, conversation.UserKey, cancellationToken);
         AIStoredSenders.FillOwner(visible, conversation.UserKey);
+        conversation.WithUserState(
+            await _conversationRepository.GetUserStateAsync(conversationId, viewerUserKey.Value, cancellationToken));
         return (conversation, visible, scopeMode);
     }
 
-    public async Task<(IReadOnlyList<AISharedConversationSummary> Items, int Total)> GetSharedConversationsPagedAsync(
+    public Task<(IReadOnlyList<AISharedConversationSummary> Items, int Total)> GetSharedConversationsPagedAsync(
         int skip,
         int take,
         string? search = null,
         CancellationToken cancellationToken = default)
+        => GetSharedConversationsPagedAsync(skip, take, search, false, cancellationToken);
+
+    public async Task<(IReadOnlyList<AISharedConversationSummary> Items, int Total)> GetSharedConversationsPagedAsync(
+        int skip,
+        int take,
+        string? search,
+        bool includeArchived,
+        CancellationToken cancellationToken)
     {
         var viewerUserKey = GetActingUserKeyOrNull();
         if (viewerUserKey is null)
@@ -103,7 +113,8 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
             return ([], 0);
         }
 
-        return await _shareRepository.GetSharedWithUserPagedAsync(viewerUserKey.Value, skip, take, search, cancellationToken);
+        return await _shareRepository.GetSharedWithUserPagedAsync(
+            viewerUserKey.Value, skip, take, search, includeArchived, cancellationToken);
     }
 
     /// <summary>

@@ -10,6 +10,8 @@ interface ForgetResult {
     status?: string;
     memory?: unknown;
     reason?: string;
+    /** Someone else's memory: the server says only that something happened. */
+    private?: boolean;
 }
 
 /** The note the `forget` tool leaves in the chat: "Forgot: ..." with Undo while the memory can still come back. */
@@ -22,6 +24,7 @@ export class UaiForgetToolElement extends UaiMemoryNoteBase {
     }
 
     protected override get toolMemory(): UaiMemoryToolMemory | undefined {
+        if (this.#result?.private) return undefined;
         return this.#result?.status === "forgotten" ? readToolMemory(this.#result.memory) : undefined;
     }
 
@@ -37,6 +40,10 @@ export class UaiForgetToolElement extends UaiMemoryNoteBase {
     protected override buildView(): UaiMemoryNoteView {
         const t = (key: string) => this.localize.term(key);
         const original = this.toolMemory;
+
+        if (this.#result?.private && this.#result.status === "forgotten") {
+            return { variant: "muted", icon: "icon-trash", label: t("uaiMemoryNote_privateForgot") };
+        }
 
         if (this.status === "error" && !this.#result?.status) {
             return { variant: "not-saved", icon: "icon-block", label: t("uaiMemoryNote_failed") };

@@ -467,3 +467,42 @@ describe("Feature: remember tool note", () => {
         });
     });
 });
+
+describe("A memory that is private to someone else", () => {
+    const hidden = { status: "saved", private: true, memory: { id: "0", text: "", spaceType: "user" } };
+
+    it("says only that something was remembered", async () => {
+        const note = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+        Object.assign(note, { status: "complete", result: hidden });
+        document.body.appendChild(note);
+        await note.updateComplete;
+
+        expect(note.shadowRoot!.textContent!.replace(/\s+/g, " ").trim()).toBe("Something was remembered.");
+        note.remove();
+    });
+
+    it("offers no actions and reads no memory", async () => {
+        repository.getById.mockClear();
+        const note = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+        Object.assign(note, { status: "complete", result: hidden });
+        document.body.appendChild(note);
+        await note.updateComplete;
+
+        expect([note.shadowRoot!.querySelectorAll("uui-button").length, repository.getById.mock.calls.length]).toEqual([
+            0, 0,
+        ]);
+        note.remove();
+    });
+});
+
+describe("A private memory that wasn't saved", () => {
+    it("says so, with no reason", async () => {
+        const note = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+        Object.assign(note, { status: "complete", result: { status: "not_saved", private: true } });
+        document.body.appendChild(note);
+        await note.updateComplete;
+
+        expect(note.shadowRoot!.textContent!.replace(/\s+/g, " ").trim()).toBe("Something wasn't remembered.");
+        note.remove();
+    });
+});

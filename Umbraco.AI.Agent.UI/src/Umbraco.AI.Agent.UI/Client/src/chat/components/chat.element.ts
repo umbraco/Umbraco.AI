@@ -10,7 +10,15 @@ import {
     createRef,
 } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
-import type { UaiChatMessage, UaiAgentState, UaiInputContent } from "../types/index.js";
+import type {
+    UaiChatMessage,
+    UaiAgentState,
+    UaiInputContent,
+    UaiApprovalAnswer,
+    UaiObservedReply,
+    UaiQueuedDraft,
+    UaiQueuedMessage,
+} from "../types/index.js";
 import { UAI_CHAT_CONTEXT, type UaiChatContextApi, type UaiStarterPromptEntry } from "../context.js";
 import type { PendingApproval } from "../services/hitl.context.js";
 import { isNearBottom } from "../utils/scroll.js";
@@ -65,6 +73,16 @@ export class UaiChatElement extends UmbLitElement {
     @state()
     private _starterPrompts: UaiStarterPromptEntry[] = [];
 
+    @state()
+    private _observedReply?: UaiObservedReply;
+
+    @state()
+    private _typingNames: string[] = [];
+
+    /** Undefined where the surface doesn't queue. */
+    @state()
+    private _queue?: UaiQueuedMessage[];
+
     /**
      * True only when the surface's context supplies both `starterPrompts$` and `sendStarterPrompt` --
      * both optional, so a surface supplying neither renders today's empty state unchanged.
@@ -108,6 +126,23 @@ export class UaiChatElement extends UmbLitElement {
                     this._starterPrompts = entries;
                 });
             }
+
+            if (context.observedReply$) {
+                this.observe(context.observedReply$, (reply) => {
+                    this._observedReply = reply;
+                });
+            }
+            if (context.typingNames$) {
+                this.observe(context.typingNames$, (names) => {
+                    this._typingNames = names;
+                });
+            }
+            if (context.queue$) {
+                this.observe(context.queue$, (queue) => {
+                    this._queue = queue;
+                    this.#scrollToBottom();
+                });
+            }
         });
     }
 
@@ -128,6 +163,30 @@ export class UaiChatElement extends UmbLitElement {
     #handleInterruptResponse(e: CustomEvent<string>) {
         const response = e.detail;
         this.#chatContext?.respondToHitl(response);
+    }
+
+    get #input() {
+        return this.shadowRoot?.querySelector("uai-chat-input") as
+            | (HTMLElement & { restoreDraft?: (draft: UaiQueuedDraft) => void })
+            | null
+            | undefined;
+    }
+
+    async #handleQueuedEdit(e: CustomEvent<string>) {
+        const draft = await this.#chatContext?.editQueuedMessage?.(e.detail);
+        if (!draft) return;
+        this.#input?.restoreDraft?.(draft);
+        this.focusComposer();
+    }
+
+    #handleQueuedDelete(e: CustomEvent<string>) {
+        this.#chatContext?.deleteQueuedMessage?.(e.detail);
+        // The button that had focus goes with the message.
+        this.focusComposer();
+    }
+
+    #handleApprovalRespond(e: CustomEvent<UaiApprovalAnswer[]>) {
+        this.#chatContext?.respondToApprovals?.(e.detail);
     }
 
     #handleCancel() {
@@ -175,8 +234,25 @@ export class UaiChatElement extends UmbLitElement {
         });
     }
 
+    /**
+     * The message the live approval card belongs under. A card outlives a reload of the messages, which
+     * gives them new ids, so it falls back to the message holding the call it asks about.
+     */
+    #liveApprovalMessageId(): string | undefined {
+        const approval = this._pendingApproval;
+        if (!approval) return undefined;
+        const { interrupt, targetMessageId } = approval;
+        if (targetMessageId && this._messages.some((msg) => msg.id === targetMessageId)) return targetMessageId;
+
+        const callId = interrupt.payload?.toolCallId;
+        const holder = this._messages.find((msg) => msg.toolCalls?.some((tc) => tc.id === callId));
+        return holder?.id ?? this.#getLastAssistantMessageId();
+    }
+
     #renderMessages() {
         const lastAssistantId = this.#getLastAssistantMessageId();
+        const liveApprovalMessageId = this.#liveApprovalMessageId();
+        const canAnswerApprovals = !!this.#chatContext?.respondToApprovals && !this._isRunning && !this._observedReply;
         const firstUserId = this._messages.find((msg) => msg.role === "user")?.id;
 
         return html`
@@ -187,32 +263,59 @@ export class UaiChatElement extends UmbLitElement {
                     <uai-chat-message
                         .message=${msg}
                         ?is-last-assistant-message=${msg.id === lastAssistantId}
-                        ?is-running=${this._isRunning}
+                        ?is-running=${this._isRunning || !!this._observedReply}
                         ?readonly=${this.readonly}
+                        .canAnswerApprovals=${canAnswerApprovals}
+                        .hasLiveApproval=${msg.id === liveApprovalMessageId}
                         @regenerate=${this.#handleRegenerate}
+                        @approval-respond=${this.#handleApprovalRespond}
                     ></uai-chat-message>
                     ${msg.id === firstUserId
                         ? html`<uai-disclosure-notice location="chat"></uai-disclosure-notice>`
                         : nothing}
-                    ${this.#renderInlineHitl(msg.id)}
+                    ${msg.id === liveApprovalMessageId ? this.#renderInlineHitl() : nothing}
                 `,
             )}
         `;
     }
 
-    #renderInlineHitl(messageId: string) {
-        const shouldRender =
-            this._pendingApproval &&
-            (this._pendingApproval.targetMessageId === messageId ||
-                (!this._pendingApproval.targetMessageId && messageId === this.#getLastAssistantMessageId()));
-
-        if (!shouldRender) return html``;
-
+    #renderInlineHitl() {
         return html`
             <uai-hitl-approval
                 .interrupt=${this._pendingApproval!.interrupt}
                 @respond=${this.#handleInterruptResponse}
             ></uai-hitl-approval>
+        `;
+    }
+
+    #renderQueue() {
+        return repeat(
+            this._queue ?? [],
+            (item) => item.id,
+            (item) =>
+                html`<uai-queued-message
+                    .item=${item}
+                    @queued-edit=${this.#handleQueuedEdit}
+                    @queued-delete=${this.#handleQueuedDelete}
+                ></uai-queued-message>`,
+        );
+    }
+
+    #renderActivity() {
+        const reply = this._observedReply;
+        return html`
+            <div class="observed-reply ${reply ? "active" : ""}" role="status">
+                ${reply
+                    ? html`<uui-loader-circle></uui-loader-circle>
+                          <span
+                              >${this.localize.term(
+                                  reply.isStreaming ? "uaiChat_replyingTo" : "uaiChat_replyRunning",
+                                  reply.userName,
+                              )}</span
+                          >`
+                    : nothing}
+            </div>
+            <uai-typing-indicator .names=${this._typingNames}></uai-typing-indicator>
         `;
     }
 
@@ -222,7 +325,7 @@ export class UaiChatElement extends UmbLitElement {
                 ? html`<uai-agent-status .state=${this._agentState} @cancel=${this.#handleCancel}></uai-agent-status>`
                 : ""}
             <uai-chat-input
-                ?disabled=${this._isRunning || !!this._pendingApproval}
+                ?disabled=${!this._queue && (this._isRunning || !!this._pendingApproval)}
                 placeholder=${this.placeholder ?? "Type a message..."}
                 @send=${this.#handleSendMessage}
             ></uai-chat-input>
@@ -239,7 +342,7 @@ export class UaiChatElement extends UmbLitElement {
             <div class="chat-container">
                 <div class="messages-area" ${ref(this.#messagesRef)} @scroll=${this.#handleMessagesScroll}>
                     <div class="content-column">
-                        ${this._messages.length === 0
+                        ${this._messages.length === 0 && !this._queue?.length
                             ? html`
                                   <div class="empty-state">
                                       <slot name="empty-state-message">
@@ -256,11 +359,12 @@ export class UaiChatElement extends UmbLitElement {
                                       </slot>
                                   </div>
                               `
-                            : this.#renderMessages()}
+                            : html`${this.#renderMessages()}${this.#renderQueue()}`}
                     </div>
                 </div>
 
                 <div class="content-column composer">
+                    ${this.#renderActivity()}
                     ${!this.ready ? nothing : this.readonly ? this.#renderReadonlyNotice() : this.#renderComposer()}
                 </div>
             </div>
@@ -352,6 +456,23 @@ export class UaiChatElement extends UmbLitElement {
             margin: 0;
             font-size: var(--uui-type-default-size);
             color: var(--uui-color-text-alt);
+        }
+
+        .observed-reply {
+            display: flex;
+            align-items: center;
+            gap: var(--uui-size-space-2);
+            padding: 0 var(--uui-size-space-5);
+            font-size: 0.75rem;
+            color: var(--uui-color-text-alt);
+        }
+
+        .observed-reply.active {
+            padding-bottom: var(--uui-size-space-2);
+        }
+
+        .observed-reply uui-loader-circle {
+            --uui-loader-circle-size: 14px;
         }
 
         .readonly-notice {

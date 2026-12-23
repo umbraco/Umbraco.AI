@@ -174,3 +174,18 @@ describe("Feature: forget tool note", () => {
         });
     });
 });
+
+describe("Forgetting a memory that is private to someone else", () => {
+    it("says only that something was forgotten, with no buttons", async () => {
+        const note = document.createElement("uai-forget-tool");
+        Object.assign(note, { status: "complete", result: { status: "forgotten", private: true } });
+        document.body.appendChild(note);
+        await (note as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+
+        expect([
+            note.shadowRoot!.textContent!.replace(/\s+/g, " ").trim(),
+            note.shadowRoot!.querySelectorAll("uui-button").length,
+        ]).toEqual(["Something was forgotten.", 0]);
+        note.remove();
+    });
+});

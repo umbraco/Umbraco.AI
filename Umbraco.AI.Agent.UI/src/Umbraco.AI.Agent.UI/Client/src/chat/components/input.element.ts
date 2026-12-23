@@ -14,14 +14,17 @@ import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTemporaryFileConfigRepository } from "@umbraco-cms/backoffice/temporary-file";
 import { UMB_NOTIFICATION_CONTEXT, type UmbNotificationContext } from "@umbraco-cms/backoffice/notification";
 import { UAI_CHAT_CONTEXT, type UaiChatContextApi } from "../context.js";
-import type { UaiAgentItem } from "../types/index.js";
+import type { UaiAgentItem, UaiQueuedDraft } from "../types/index.js";
 import { classifyContentKind, type UaiInputContent } from "../types/index.js";
 
 /** Maximum file size in bytes (default 10MB) */
 const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
+/** A file waiting to be sent: picked here, or a restored part that only refers to a stored file. */
 interface AttachmentInfo {
-    file: File;
+    name: string;
+    file?: File;
+    part?: UaiInputContent;
     previewUrl?: string;
 }
 
@@ -141,6 +144,27 @@ export class UaiChatInputElement extends UmbLitElement {
 
     #handleInput(e: Event) {
         this._value = (e.target as HTMLTextAreaElement).value;
+        if (this._value) this.#chatContext?.userTyping?.();
+    }
+
+    /**
+     * Puts a message back to be edited: its text above anything already typed, and its files ahead of
+     * those already waiting. A file sent by reference is kept as it is and sent again the same way.
+     */
+    restoreDraft(draft: UaiQueuedDraft): void {
+        this._value = [draft.text, this._value].filter(Boolean).join("\n");
+
+        const restored = (draft.contentParts ?? []).flatMap((part): AttachmentInfo[] => {
+            if (part.type === "text") return [];
+            const name = typeof part.metadata?.filename === "string" ? part.metadata.filename : "file";
+            if (part.source.type !== "data") return [{ name, part }];
+            const { value, mimeType } = part.source;
+            const bytes = Uint8Array.from(atob(value), (c) => c.charCodeAt(0));
+            const file = new File([bytes], name, { type: mimeType });
+            const previewUrl = mimeType.startsWith("image/") ? URL.createObjectURL(file) : undefined;
+            return [{ name, file, previewUrl }];
+        });
+        this._attachments = [...restored, ...this._attachments];
     }
 
     #handleTranscription(e: CustomEvent<{ text: string }>) {
@@ -228,7 +252,7 @@ export class UaiChatInputElement extends UmbLitElement {
             return;
         }
 
-        const attachment: AttachmentInfo = { file };
+        const attachment: AttachmentInfo = { name: file.name, file };
 
         // Create preview URL for images
         if (file.type.startsWith("image/")) {
@@ -298,6 +322,7 @@ export class UaiChatInputElement extends UmbLitElement {
         try {
             mediaParts = await Promise.all(
                 attachments.map(async (attachment) => {
+                    if (!attachment.file) return attachment.part!;
                     const base64 = await this.#readFileAsBase64(attachment.file);
                     const mimeType = attachment.file.type || "application/octet-stream";
                     const kind = classifyContentKind(mimeType);
@@ -358,7 +383,7 @@ export class UaiChatInputElement extends UmbLitElement {
                             // Image thumbnail
                             return html`
                                 <div class="attachment-item image-attachment">
-                                    <img src=${attachment.previewUrl} alt=${attachment.file.name} />
+                                    <img src=${attachment.previewUrl} alt=${attachment.name} />
                                     <button
                                         class="remove-btn"
                                         @click=${() => this.#removeAttachment(index)}
@@ -373,8 +398,10 @@ export class UaiChatInputElement extends UmbLitElement {
                         return html`
                             <div class="attachment-item doc-attachment">
                                 <uui-icon name="icon-document"></uui-icon>
-                                <span class="filename">${attachment.file.name}</span>
-                                <span class="filesize">${this.#formatFileSize(attachment.file.size)}</span>
+                                <span class="filename">${attachment.name}</span>
+                                ${attachment.file
+                                    ? html`<span class="filesize">${this.#formatFileSize(attachment.file.size)}</span>`
+                                    : nothing}
                                 <button class="remove-btn" @click=${() => this.#removeAttachment(index)} title="Remove">
                                     <uui-icon name="icon-wrong"></uui-icon>
                                 </button>

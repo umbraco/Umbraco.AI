@@ -1,7 +1,17 @@
 import { UmbContextToken } from "@umbraco-cms/backoffice/context-api";
 import type { UmbContextMinimal } from "@umbraco-cms/backoffice/context-api";
 import type { Observable } from "rxjs";
-import type { UaiChatMessage, UaiAgentState, UaiInterruptInfo, UaiAgentItem, UaiInputContent } from "./types/index.js";
+import type {
+    UaiChatMessage,
+    UaiAgentState,
+    UaiInterruptInfo,
+    UaiAgentItem,
+    UaiInputContent,
+    UaiApprovalAnswer,
+    UaiObservedReply,
+    UaiQueuedDraft,
+    UaiQueuedMessage,
+} from "./types/index.js";
 import type { PendingApproval } from "./services/hitl.context.js";
 import type { UaiToolRendererManager } from "./services/tool-renderer.manager.js";
 
@@ -98,6 +108,39 @@ export interface UaiChatContextApi extends UmbContextMinimal {
      * composer has already handed them over, so pass them on or they are lost.
      */
     sendStarterPrompt?(entry: UaiStarterPromptEntry, contentParts?: UaiInputContent[]): void;
+
+    // The members below are for a chat that several people take part in. All are optional.
+
+    /** Someone else's reply in progress, shown above the composer. */
+    observedReply$?: Observable<UaiObservedReply | undefined>;
+
+    /** Names of the other people typing now. */
+    typingNames$?: Observable<string[]>;
+
+    /** Called on every keystroke that leaves text in the composer, so the surface has to throttle it. */
+    userTyping?(): void;
+
+    /**
+     * Messages waiting for their turn. While it emits a list, even an empty one, the composer stays open
+     * during a run, and {@link sendUserMessage} is expected to queue what can't be sent yet. `undefined`
+     * behaves as without it.
+     */
+    queue$?: Observable<UaiQueuedMessage[] | undefined>;
+
+    /**
+     * Takes the user's own queued message out of the queue and hands it back to be edited. Returns
+     * `undefined` when it can't be, for example because its turn has started.
+     */
+    editQueuedMessage?(id: string): UaiQueuedDraft | undefined | Promise<UaiQueuedDraft | undefined>;
+
+    /** Removes the user's own queued message. */
+    deleteQueuedMessage?(id: string): void;
+
+    /**
+     * Answers tool calls that wait for this user and have no live approval card, such as after a reload.
+     * Without it such a call shows who it waits for and no buttons.
+     */
+    respondToApprovals?(answers: UaiApprovalAnswer[]): void;
 }
 
 /**

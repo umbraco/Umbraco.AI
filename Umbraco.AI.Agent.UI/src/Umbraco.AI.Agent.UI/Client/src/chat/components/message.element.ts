@@ -1,4 +1,4 @@
-import { customElement, property, state, css, html } from "@umbraco-cms/backoffice/external/lit";
+import { customElement, property, state, css, html, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { unsafeHTML, repeat } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { parseUaiFileUrl, resolveUaiFileObjectUrl } from "@umbraco-ai/agent";
@@ -9,7 +9,10 @@ import type {
     UaiInputContentSource,
     UaiInputContentDataSource,
     UaiInputContentUrlSource,
+    UaiApprovalAnswer,
+    UaiToolApproval,
 } from "../types/index.js";
+import type { UaiApprovalBaseConfig } from "./approval-base.element.js";
 
 /**
  * Chat message component.
@@ -29,6 +32,21 @@ export class UaiChatMessageElement extends UmbLitElement {
     /** Read-only mode (e.g. an archived conversation): suppresses the regenerate action. */
     @property({ type: Boolean, attribute: "readonly" })
     readonly = false;
+
+    /** Whether this user's waiting tool calls get approve and deny buttons here. */
+    @property({ attribute: false })
+    canAnswerApprovals = false;
+
+    /** A live approval card for this message is showing, and it has the buttons. */
+    @property({ attribute: false })
+    hasLiveApproval = false;
+
+    /** Answers chosen so far. Every waiting call of one reply is answered before any is sent. */
+    @state()
+    private _approvalAnswers: ReadonlyMap<string, boolean> = new Map();
+
+    /** Card settings by call id, kept so a render doesn't rebuild a card and lose what was typed in it. */
+    #approvalCards = new Map<string, { key: string; config: UaiApprovalBaseConfig }>();
 
     /**
      * Object URLs for stored files, keyed by their server URL. Stored files sit behind the
@@ -206,6 +224,112 @@ export class UaiChatMessageElement extends UmbLitElement {
         `;
     }
 
+    #isAnswerable(approval: UaiToolApproval): boolean {
+        return (
+            approval.status === "Waiting" &&
+            approval.isCurrentUser &&
+            this.canAnswerApprovals &&
+            !this.hasLiveApproval &&
+            !this.readonly
+        );
+    }
+
+    #answer(toolCallId: string, approved: boolean) {
+        this._approvalAnswers = new Map(this._approvalAnswers).set(toolCallId, approved);
+
+        const waiting = (this.message.toolApprovals ?? []).filter((a) => this.#isAnswerable(a));
+        if (!waiting.every((a) => this._approvalAnswers.has(a.toolCallId))) return;
+
+        const answers: UaiApprovalAnswer[] = waiting.map((a) => ({
+            toolCallId: a.toolCallId,
+            approved: this._approvalAnswers.get(a.toolCallId)!,
+        }));
+        this._approvalAnswers = new Map();
+        this.dispatchEvent(new CustomEvent("approval-respond", { detail: answers }));
+    }
+
+    #approvalText(approval: UaiToolApproval): string | undefined {
+        const { status, cancelReason, isCurrentUser } = approval;
+        const term = (key: string, ...args: unknown[]) => this.localize.term(key, ...args);
+        const name = approval.userName || term("uaiChat_approvalSomeone");
+
+        switch (status) {
+            case "Waiting":
+                if (isCurrentUser) return term("uaiChat_approvalWaitingForYou");
+                return approval.userName
+                    ? term("uaiChat_approvalWaitingFor", name)
+                    : term("uaiChat_approvalWaitingUnknown");
+            case "Denied":
+                return isCurrentUser ? term("uaiChat_approvalDeniedByYou") : term("uaiChat_approvalDeniedBy", name);
+            case "Cancelled":
+                if (cancelReason === "SameAction") return term("uaiChat_approvalCancelledSameAction");
+                if (cancelReason === "AccessChanged") return term("uaiChat_approvalCancelledAccessChanged");
+                if (cancelReason !== "NotAnswered") return term("uaiChat_approvalCancelled");
+                return isCurrentUser
+                    ? term("uaiChat_approvalCancelledNotAnsweredByYou")
+                    : term("uaiChat_approvalCancelledNotAnswered", name);
+            case "Unconfirmed":
+                return term("uaiChat_approvalUnconfirmed");
+            default:
+                return undefined;
+        }
+    }
+
+    #approvalCard(approval: UaiToolApproval, severalWait: boolean): UaiApprovalBaseConfig {
+        const call = this.message.toolCalls?.find((tc) => tc.id === approval.toolCallId);
+        const name = call?.name ?? approval.toolCallId;
+        const args = call?.arguments && call.arguments !== "{}" ? call.arguments : undefined;
+        const config = {
+            title: approval.title ?? name,
+            message: approval.message ?? args,
+            confirmPhrase: approval.confirmPhrase,
+            approveName: severalWait ? this.localize.term("uaiChat_approvalApproveTool", name) : undefined,
+            denyName: severalWait ? this.localize.term("uaiChat_approvalDenyTool", name) : undefined,
+        };
+
+        const key = JSON.stringify(config);
+        let card = this.#approvalCards.get(approval.toolCallId);
+        if (card?.key !== key) {
+            card = { key, config: { elementAlias: "Uai.AgentApprovalElement.Default", config } };
+            this.#approvalCards.set(approval.toolCallId, card);
+        }
+        return card.config;
+    }
+
+    #renderApproval(approval: UaiToolApproval) {
+        const text = this.#approvalText(approval);
+        if (!text) return nothing;
+
+        const answerable = this.#isAnswerable(approval);
+        const answered = answerable && this._approvalAnswers.has(approval.toolCallId);
+
+        const severalWait = (this.message.toolApprovals ?? []).filter((a) => this.#isAnswerable(a)).length > 1;
+
+        return html`<div class="approval">
+            <div class="approval-text">
+                <uui-icon name=${approval.status === "Waiting" ? "icon-time" : "icon-info"}></uui-icon>
+                <span>${answered ? this.localize.term("uaiChat_approvalAnswered") : text}</span>
+            </div>
+            ${answerable && !answered
+                ? html`<uai-approval-base
+                      .config=${this.#approvalCard(approval, severalWait)}
+                      .onResponse=${(response: unknown) =>
+                          this.#answer(approval.toolCallId, (response as { approved?: boolean }).approved === true)}
+                  ></uai-approval-base>`
+                : nothing}
+        </div>`;
+    }
+
+    #renderSender() {
+        const sender = this.message.sender;
+        if (this.message.role !== "user" || !sender || sender.isCurrentUser) return nothing;
+
+        return html`<div class="agent-attribution">
+            <uui-icon name="icon-user"></uui-icon>
+            ${sender.name}
+        </div>`;
+    }
+
     #renderActions() {
         if (this.message.role !== "assistant" || !this.message.content?.trim()) {
             return html``;
@@ -229,10 +353,14 @@ export class UaiChatMessageElement extends UmbLitElement {
             return html``;
         }
 
+        const fromAnother = this.message.role === "user" && this.message.sender?.isCurrentUser === false;
+
         return html`
-            <div class="message ${this.message.role}">
+            <div class="message ${this.message.role} ${fromAnother ? "other" : ""}">
                 <div class="message-content">
-                    ${this.#renderAgentAttribution()} ${this.#renderContent()} ${this.#renderToolCalls()}
+                    ${this.#renderSender()} ${this.#renderAgentAttribution()} ${this.#renderContent()}
+                    ${this.#renderToolCalls()}
+                    ${(this.message.toolApprovals ?? []).map((approval) => this.#renderApproval(approval))}
                     ${this.#renderActions()}
                 </div>
             </div>
@@ -272,6 +400,36 @@ export class UaiChatMessageElement extends UmbLitElement {
             border-radius: var(--uui-border-radius);
             display: inline-block;
             margin: 0;
+        }
+
+        .message.user.other .message-content p {
+            background: var(--uui-color-current);
+            color: var(--uui-color-current-contrast);
+        }
+
+        .approval {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            gap: var(--uui-size-space-2);
+            margin-top: var(--uui-size-space-2);
+            font-size: var(--uui-type-small-size);
+            color: var(--uui-color-text-alt);
+        }
+
+        .approval-text {
+            display: flex;
+            align-items: center;
+            gap: var(--uui-size-space-2);
+        }
+
+        .approval uai-approval-base {
+            padding: var(--uui-size-space-5);
+            background: var(--uai-chat-surface-alt, var(--uui-color-surface-alt));
+            border-radius: var(--uui-border-radius);
+            color: var(--uui-color-text);
+            font-size: var(--uui-type-default-size);
+            text-align: left;
         }
 
         .markdown-content {

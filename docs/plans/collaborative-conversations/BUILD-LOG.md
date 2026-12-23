@@ -91,13 +91,23 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   an approval that isn't the sender's or is no longer open. The client handles neither yet. Stop followed
   at once by a resend can get 409 for a moment. Regenerate the client (T15) for the new status codes.
 - **From T10, for the PR:** another person's message auto-denies your pending approval, and the model is
-  told the browser was reloaded. Needs human sign-off, and better wording. Until T32, a stopped or failed
-  run keeps only the user message.
+  told the browser was reloaded. Needs human sign-off, and better wording.
 - **From T10 (not scheduled):** `AIResentTurnMerger`'s resent-turn merge can no longer match in the
   Workspace, so it and its tests can go. A tool-call `resume` entry for a call with no id and no stored
   result keeps its `generated-` id (not our client's path). `AGUIMessageConverter`'s empty-id change has no
   test in `Umbraco.AI.Agent`. Memory's outside-content guard doesn't count other members' earlier chat
   text, and a new project owner inherits trust in text the old owner wrote.
+- **From T32, for T16 and T17:** resending a stopped message (same id) answers 400 once part of a reply was
+  kept; redo or a new message works. After a run that kept only the user message, the resend runs. A send
+  right after a disconnect can get one 409.
+- **From T32, for the PR:** a stopped or failed run now keeps the user message, the streamed text and
+  finished tool results; before it kept nothing, the user message included. It keeps nothing when a
+  guardrail blocked the run or the run failed before reaching the model pipeline. With output guardrails a
+  cut-short reply loses its text; with input guardrails nothing is kept before the model has answered. An
+  unfinished call is stored as "Aborted" even if it may have acted.
+- **From T32 (not scheduled):** `AICutShortRun` tracks answered calls by call id only, so a provider that
+  repeats ids or sends none could leave a later unfinished call without a result (read, not tested). The
+  no-argument approval bug noted under T29 is still there for runs that finish normally.
 - **Found in T10, deserves its own issue (read in code, not reproduced):** the chat client's
   `#mergeMessagesSnapshot` replaces its list with `MESSAGES_SNAPSHOT`, but a saved chat sends only new
   messages, so attaching a file in a chat with history would clear earlier messages until reload.
@@ -123,3 +133,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T27** `b9d81a8b7` Workspace build 0 errors; unit 808 passed, 3 skipped; integration 278 passed, none skipped, on a throwaway SQL Server container (removed after); review PASS in 2 rounds (round 1: name filter followed the request culture); pre-review check: one kept finding (opt-in SQL Server Assert.Ignore); two-user Management API smoke on the SQLite demo site PASS (715 checks: filters, orders, paging, stranger empty page, Collaborator share list, owner-only hasActiveShares, today's call). Not exercised: UI, live SQL Server site.
 - **T29** `7cb5f3270` Workspace and Agent solutions build with 0 errors; Workspace unit 910 passed, 3 skipped; integration 281 passed with SQL Server on a throwaway container after the last repository change, 164 passed and 117 skipped without it on the final code; Agent unit 983, integration 109 passed; format and pre-review checks clean (after that only a whitespace format fix in one test file); security review PASS after a rethink (3 FAILs in 5 rounds); two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS, 58 checks (memory text hidden from member and new owner, own kept, file opens, 404 after removal). Not exercised: a member's own turn (T10), a new owner's turn, project sharing, held memories and forget live, UI
 - **T10** `337e06118` Workspace and Agent solutions build with 0 errors; Workspace unit 980 passed, 3 skipped; integration 293 passed, none skipped, with SQL Server on a throwaway container (removed after); Agent unit 983, integration 109 passed; format and pre-review checks clean; security review PASS in 5 rounds (rounds 1 and 4 failed); two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS after one FAIL (collaborator and owner turns, 409 on a second send, disconnect frees the lock, Viewer and removed person 404, shared project, hand-over, truncate by role, forged request messages ignored, frontend tool and approval round trips, redo asks for approval again). Not exercised: UI, the 90 second stale lock, a never-shared user, a SQL Server site
+- **T32** `952c764fc` Workspace solution build 0 errors; unit 1023 passed, 3 skipped; integration 174 passed, 119 skipped without SQL Server (293 passed, none skipped, on a throwaway SQL Server 2022 container before the fix round; no persistence change); Umbraco.AI.Agent not touched; format and pre-review checks clean; review PASS in 2 rounds (round 1: a finished call stored as Aborted when another call in the batch was cut short); demo site smoke PASS through the Management API with real Anthropic turns on SQLite (stop mid-text, after a tool result, at tool start and with two calls; failed run; two users; resend and redo; approved tool with arguments). Not exercised live: failure after output had streamed, guardrails, frontend tools, the no-argument approval, a SQL Server site, UI

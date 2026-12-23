@@ -153,7 +153,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: one person's stored approvals and session state never apply to another sender's run.
   depends-on: T7, T8, T29
 
-- [ ] **T32** - story: S2 (1, 3). Keep what a stopped or failed run produced. A run takes no agent
+- [x] **T32** - story: S2 (1, 3). Keep what a stopped or failed run produced. A run takes no agent
   or tool output from the request (T10), so a reply that is stopped, dropped or fails now loses its
   partial text and its finished tool calls, private chats included. The server saves what it made
   itself before releasing the run lock, with a token that isn't cancelled: the user message, the

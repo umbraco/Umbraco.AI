@@ -122,8 +122,8 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T10, for T17:** `stream-agui` and `after-last-user` now answer 409 while a reply runs, and 403 for
   an approval that isn't the sender's or is no longer open. The client handles neither yet. Stop followed
   at once by a resend can get 409 for a moment. Regenerate the client (T15) for the new status codes.
-- **From T10, for the PR:** another person's message auto-denies your pending approval, and the model is
-  told the browser was reloaded. Needs human sign-off, and better wording.
+- **From T10, for T33:** another person's message auto-denies your pending approval, and the model is
+  told the browser was reloaded. The user chose to keep the request open instead (R27).
 - **From T10 (not scheduled):** `AIResentTurnMerger`'s resent-turn merge can no longer match in the
   Workspace, so it and its tests can go. A tool-call `resume` entry for a call with no id and no stored
   result keeps its `generated-` id (not our client's path). `AGUIMessageConverter`'s empty-id change has no

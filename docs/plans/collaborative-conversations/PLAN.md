@@ -1,6 +1,6 @@
 # Plan: Collaborative conversations
 
-Tasks run top to bottom, in the order listed (T23 to T32 were added later, so the numbers jump).
+Tasks run top to bottom, in the order listed (T23 to T33 were added later, so the numbers jump).
 A repository scope that reads before it writes starts with `BeginWriteAsync`
 (`DbContextWriteFirstExtensions`), or SQLite can lock. Paths are under `Umbraco.AI.Agent.Copilot.Workspace/src/` unless they
 start with another product. Every server task runs `dotnet build` and `dotnet test` on the
@@ -189,11 +189,22 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   and a failing send doesn't stop the run.
   depends-on: T10, T11
 
+- [ ] **T33** - story: S4. Keep a waiting approval open when somebody else posts (SPEC R27). Test
+  first: a throwaway program with the real agent, function invoker and history provider, then real
+  Anthropic, showing that a colleague's turn works while a request waits, that approving afterwards
+  runs the action once with a history the model accepts, and what happens when the model asks for the
+  same action again. If it fails, stop and build the fallback in R27 instead. Server only: the
+  waiting and cancelled states the chat shows are part of T16 and T17.
+  Acceptance: unit and integration tests for approve, deny, the sender's own new message, several
+  colleagues' turns in between, a second request for the same action, lost access, hand-over, redo
+  and a stopped run while a request waits; private chats unchanged.
+  depends-on: T12
+
 - [ ] **T13** - story: S4 (1, 2, 3, 4, 6). Hub queue: `Queue` and `Unqueue`, an in-memory queue
   per chat, `queueChanged` to members, `yourTurn` to the oldest connected sender when a run ends,
   items dropped when their connection closes. `Watch` returns the active run and the queue.
   Acceptance: unit tests for order, turn hand-off, disconnect and rebuild after `Queue` again.
-  depends-on: T12
+  depends-on: T12, T33
 
 - [ ] **T14** - story: S3, S6 (1, 2, 3), S7 (3). List changes: `conversationChanged`,
   `projectChanged` (with `conversationAdded` on a shared project chat's first save, from
@@ -212,7 +223,8 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
 - [ ] **T16** - story: S2 (5), S3 (2, 4), S4 (1, 5). Chat library (`Umbraco.AI.Agent.UI`):
   optional `sender` on messages with name and the other-person pink; typing indicator; queued
   message element with edit and delete; a way to apply AG-UI events from outside a run
-  (`observeRun`).
+  (`observeRun`). A waiting approval shows who it waits for, with buttons only for that person, and
+  a cancelled one says why (R27).
   Acceptance: vitest for each component and `observeRun`; `npm run build:agent-ui`.
   depends-on: T32. parallel-group: A
 

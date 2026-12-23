@@ -238,3 +238,4 @@
 - **23-12-2026** Only the owner and Collaborators can Watch or send and receive typing; Live and Snapshot viewers, project Viewers included, are refused (SPEC R16) (feature-build, task 11, agent)
 - **23-12-2026** Typing goes only to other users' connections watching the chat, at most once a second per user; one watched chat per connection and at most 30 connections per user, not in SPEC (feature-build, task 11, agent)
 - **23-12-2026** A hub connection closes when its access token expires and all of a user's connections close on sign-out; no Origin check, as in the CMS hubs, to be confirmed by a person before T12 (feature-build, task 11, agent)
+- **23-12-2026** A waiting approval stays open when somebody else posts (R27, T33), proven by a small test first; if that fails, it is cancelled and the chat says why (user). Replaces the T10 auto-deny for other people's messages

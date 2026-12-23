@@ -150,6 +150,12 @@ accessRemoved({ conversationId?, projectId? })     // you were removed, or it wa
   everyone: it sits in everyone's Archived, and only its owner can restore it for all. The project's
   owner standing in (R21) has the owner's choice. Chats archived before this feature count as
   archived for everyone.
+- **R27** A waiting approval stays open when somebody else posts. They get their answer, and the
+  request stays in the chat marked as waiting for the person who asked. Only that person can approve
+  or deny it, and nothing runs until they do. If they send a new message instead of answering, it is
+  cancelled, as in private chats. If they lose access to the chat it can't be approved any more. The
+  model is told the action is still waiting, and one approval never runs an action twice. If the T33
+  test shows this can't work, somebody else's message cancels the request and the chat says why.
 - **R19** Nobody can attach something they can't use themselves, the owner included, in a private
   or shared chat or project: **403**. Only new or repointed items are checked, so a chat with older
   attachments still saves. A member may attach content the owner can't open; it reaches the AI only

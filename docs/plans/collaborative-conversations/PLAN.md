@@ -226,7 +226,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
 
 ## Frontend
 
-- [ ] **T15** - story: all. Regenerate the Workspace OpenAPI client for the new endpoints and
+- [x] **T15** - story: all. Regenerate the Workspace OpenAPI client for the new endpoints and
   fields.
   Acceptance: `npm run build:copilot-workspace` passes against the new client.
   depends-on: T9, T10

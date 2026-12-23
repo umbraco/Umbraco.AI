@@ -6,6 +6,15 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
+- **From T15, for T28:** the chat list now includes other people's chats in shared projects. The sidebar's pin
+  still uses the owner-only update, so it answers 404 for them (use the `pin` endpoints), and they count toward the
+  200-row list. Shared with me now sends `includeArchived: true`, so it also lists chats the recipient archived
+  for themselves.
+- **From T15, for T17 and T31:** the open chat saves its whole in-memory copy, so a change made elsewhere (archive,
+  resources) can be undone by the next agent or context edit until the chat refetches.
+- **From T15, for release:** sidebar pin, rename, move and archive removed a chat's direct resources, because the
+  list returns none and the row was written back. The bug is in released v18 (v17 and v19 not checked). Fixed on
+  this branch.
 - **From T34 (review, not scheduled):** two overlapping saves by the starter can announce the wrong move, because
   `Moved` is worked out from a copy read before the write. A tab can then stay stale until reload, with up to 1
   second of cached access. Fix: have the repository report the project it replaced.
@@ -219,3 +228,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T13** `02f12d4ec` Workspace solution build 0 errors; unit 1366 passed, 3 skipped; integration 214 passed, 158 skipped (opt-in SQL Server tests, no persistence change); format and pre-review checks clean; review PASS in 2 rounds (round 1: queued message lost when the run lock was still held); demo site smoke PASS over the real hub and stream-agui with two users on SQLite and Anthropic (turn hand-off, Watch mid-run, Unqueue, reconnect keeps place, dropped connection removed at 60 s, order, Viewer refused and downgrade drops the item, length and per-person limits, unanswered turn moves on at 15 s). Not exercised live: removal after 3 misses, per-chat and 50-per-person limits, the 409 retry, server restart, browser UI, SQL Server.
 - **T14** `3c76c881e` Workspace unit 1412 passed, 3 skipped; integration 376 passed with SQL Server (builder run); 2 review rounds, PASS; live smoke with two users over the hub and Management API passed, one Anthropic turn included
 - **T34** `d48e4a018` Workspace unit 1444 passed, 3 skipped; integration 216 passed, 160 skipped (opt-in SQL Server, not run: no repository change); format and pre-review checks clean; security review PASS in 1 round; two-user smoke over the real hub and Management API on the SQLite demo site PASS (9 areas: moves in, out and between projects, direct share surviving, queued message dropped with one Anthropic turn, archive and restore, personal pin and archive silent, rename, attachments, Viewers)
+- **T15** `bf0fc36a9` build:copilot-workspace passed; copilot-workspace vitest 160/160; opus review PASS in 1 round (regenerated client identical to a second generator run); browser smoke on the demo site PASS: list, private chat with reload, rename, archive/restore, project move, pin, resources kept after sidebar actions, snapshot share and stop, delete. Not covered: changes from a second tab or user, Live shares, SQL Server

@@ -267,3 +267,5 @@
 - **23-12-2026** A collaborator who keeps a moved chat gets conversationChanged project, including someone with only a direct share; no project id or name is sent. Replaces T14's note that a move sends no event (feature-build, task T34, agent)
 - **23-12-2026** If who could open a chat before a move can't be read, nobody gets accessRemoved; queued messages are still dropped and the save goes ahead (feature-build, task T34, agent)
 - **23-12-2026** An archived chat that moves is added to nobody's list (feature-build, task T34, agent)
+- **23-12-2026** Sidebar pin, rename, move and archive now read the chat by id before writing, because the list row has no resources and writing it back removed them (feature-build, task 15, agent)
+- **23-12-2026** Shared with me sends includeArchived: true now, ahead of T31, to keep today's list (feature-build, task 15, agent)

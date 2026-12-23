@@ -175,7 +175,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
 
 ## Hub
 
-- [ ] **T11** - story: S3 (1, 2). `CopilotWorkspaceHub` (`Watch`, `Unwatch`, `Typing`), its
+- [x] **T11** - story: S3 (1, 2). `CopilotWorkspaceHub` (`Watch`, `Unwatch`, `Typing`), its
   connection map, and routes mapped through an `UmbracoPipelineFilter`, with the backoffice
   bearer token and section policy. Every method re-checks access.
   Acceptance: unit tests for the connection map and access checks; hub registered in DI.

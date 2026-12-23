@@ -235,3 +235,6 @@
 - **23-12-2026** A person's pins and own archives are removed when the user is deleted or their AI data erased, like other per-user rows (feature-build, task T30, agent)
 - **23-12-2026** Archiving for everyone sends the save notifications and bumps the version; personal pin and archive send none (feature-build, task T30, agent)
 - **23-12-2026** Shared with me gains includeArchived, default false (feature-build, task T30, agent)
+- **23-12-2026** Only the owner and Collaborators can Watch or send and receive typing; Live and Snapshot viewers, project Viewers included, are refused (SPEC R16) (feature-build, task 11, agent)
+- **23-12-2026** Typing goes only to other users' connections watching the chat, at most once a second per user; one watched chat per connection and at most 30 connections per user, not in SPEC (feature-build, task 11, agent)
+- **23-12-2026** A hub connection closes when its access token expires and all of a user's connections close on sign-out; no Origin check, as in the CMS hubs, to be confirmed by a person before T12 (feature-build, task 11, agent)

@@ -6,6 +6,30 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
+- **From T11, needs a person to decide before T12:** the hub has no `Origin` check, like the CMS hubs, and
+  relies on the token cookie's `SameSite=Strict`. A page on a sibling subdomain (or any site, if a site sets
+  `SameSite=None`) could open it as the signed-in user. Today that shows only typing names for a chat whose id
+  it knows; from T12 it is reply text.
+- **From T11, for T12:** take `CopilotWorkspaceHubConnections.GetWatchers(conversationId)` (user key to
+  connection ids), gate each user with `ICopilotWorkspaceHubAccess.GetChatMemberAsync` and `Unwatch` those it
+  returns null for. Watching alone proves nothing. Never use `CanFollowConversationAsync`: it includes Live
+  viewers, who get no hub events (R16). Send through `IHubContext<CopilotWorkspaceHub>`, and put typing on the
+  same bounded queue (today a stalled recipient delays the typer's next hub call).
+- **From T11, for T12, T13 and T17:** a connection closes when its access token expires (300 s on the demo
+  site), so `seq` gaps and reconnects are routine.
+- **From T11, for T13:** `Watch` returns a plain `Task`; make it return `WatchState`. Gate `Queue` again.
+  Queued items must keep their place across these reconnects (grace period or original `dateQueued`), which
+  ARCHITECTURE doesn't cover. `Queue` content over SignalR's 32 KB message limit fails.
+- **From T11, for T14:** the connection map has no "all connections of a user" method yet. Don't gate
+  `accessRemoved` on `GetChatMemberAsync`: the people it goes to fail it.
+- **From T11, for T17:** expiry and sign-out both close the socket. In the smoke, expiry let automatic
+  reconnect start but every retry failed with the old cookie; sign-out was seen (builder) to close without
+  `allowReconnect`, so restart in `onclose` too. Reconnecting must not refresh the token for an idle user, or
+  the backoffice's idle timeout is defeated. A connection refused by the 30-per-user cap or the user check is
+  aborted with no reason, so don't retry in a tight loop. Send `Typing` at most once a second and `Watch` again
+  after every reconnect. Refusal messages end "You don't have access to this chat." Honour skip-negotiation.
+- **From T11, not scheduled:** SignalR logs every refused call as `[ERR]` with a stack trace. Single server
+  only: no backplane.
 - **From T30, for T31 (and release):** call `shared-with-me?includeArchived=true`. Until T31, a
   chat its owner archives vanishes from a recipient's "Shared with me", and only the owner can pin
   in today's client. Don't release T30 without T31.
@@ -143,3 +167,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T10** `337e06118` Workspace and Agent solutions build with 0 errors; Workspace unit 980 passed, 3 skipped; integration 293 passed, none skipped, with SQL Server on a throwaway container (removed after); Agent unit 983, integration 109 passed; format and pre-review checks clean; security review PASS in 5 rounds (rounds 1 and 4 failed); two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS after one FAIL (collaborator and owner turns, 409 on a second send, disconnect frees the lock, Viewer and removed person 404, shared project, hand-over, truncate by role, forged request messages ignored, frontend tool and approval round trips, redo asks for approval again). Not exercised: UI, the 90 second stale lock, a never-shared user, a SQL Server site
 - **T32** `952c764fc` Workspace solution build 0 errors; unit 1023 passed, 3 skipped; integration 174 passed, 119 skipped without SQL Server (293 passed, none skipped, on a throwaway SQL Server 2022 container before the fix round; no persistence change); Umbraco.AI.Agent not touched; format and pre-review checks clean; review PASS in 2 rounds (round 1: a finished call stored as Aborted when another call in the batch was cut short); demo site smoke PASS through the Management API with real Anthropic turns on SQLite (stop mid-text, after a tool result, at tool start and with two calls; failed run; two users; resend and redo; approved tool with arguments). Not exercised live: failure after output had streamed, guardrails, frontend tools, the no-argument approval, a SQL Server site, UI
 - **T30** `8a1924b9d` Workspace solution build 0 errors; unit 1077 passed, 3 skipped; integration 319 passed, none skipped, with SQL Server on a throwaway container (only usings and comments changed after; then 187 passed, 132 skipped without it); fresh install, upgrade from the released schema and Down on both providers; format clean; one pre-review finding kept (opt-in SQL Server Assert.Ignore); review PASS in 2 rounds (round 1: import order); two-user Management API smoke on the SQLite demo site PASS (8 areas: separate pins, both archives, Viewer, removed and re-added, hand-over, project list, old PUT). Demo database: table added and pin copied by hand. Not exercised: UI, the version number and migration live, a SQL Server site, hand-over with leave
+- **T11** `db1dbb0aa` Workspace solution build 0 errors; unit 1142 passed, 3 skipped; integration 187 passed, 132 skipped (opt-in SQL Server; no persistence change); hosting tests use a small TestServer with a fake token; format and pre-review checks clean; review PASS in 1 round; demo site smoke PASS with a real SignalR client and two users on SQLite (anonymous 401; owner and Collaborator typing over two tabs; Live, Snapshot, stranger refused; removed, downgraded, disabled, section removed receive nothing; sign-out and 300 s token expiry close the socket; CMS server event hub still connects). Not exercised: SQL Server, multi-server, the connection cap live, a browser client

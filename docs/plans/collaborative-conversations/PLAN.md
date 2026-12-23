@@ -201,7 +201,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   change only in the order and wording of a cancelled request (see the T33 notes in BUILD-LOG).
   depends-on: T12
 
-- [ ] **T13** - story: S4 (1, 2, 3, 4, 6). Hub queue: `Queue` and `Unqueue`, an in-memory queue
+- [x] **T13** - story: S4 (1, 2, 3, 4, 6). Hub queue: `Queue` and `Unqueue`, an in-memory queue
   per chat, `queueChanged` to members, `yourTurn` to the oldest connected sender when a run ends,
   items dropped when their connection closes. `Watch` returns the active run and the queue.
   Acceptance: unit tests for order, turn hand-off, disconnect and rebuild after `Queue` again.

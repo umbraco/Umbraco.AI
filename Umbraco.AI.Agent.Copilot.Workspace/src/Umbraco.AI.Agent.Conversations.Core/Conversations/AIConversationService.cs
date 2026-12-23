@@ -285,6 +285,7 @@ internal sealed class AIConversationService : IAIConversationService
         // too: after a hand-over the chat holds other people's memory text.
         var rows = await _memoryTextRedactor.RedactAsync(history.Rows, userKey, conversation.UserKey, cancellationToken);
         AIStoredSenders.FillOwner(rows, conversation.UserKey);
+        AIToolApprovals.Describe(rows, conversation.UserKey);
         return (rows.Skip(skip).Take(take).ToList(), rows.Count);
     }
 

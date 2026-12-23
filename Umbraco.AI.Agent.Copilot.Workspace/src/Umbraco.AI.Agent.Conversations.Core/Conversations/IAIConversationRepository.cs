@@ -169,6 +169,18 @@ internal interface IAIConversationRepository
     Task AddMessagesAsync(Guid conversationId, IReadOnlyList<AIMessage> messages, CancellationToken cancellationToken = default);
 
     /// <summary>
+    /// Marks approval requests of a conversation closed, by request id. A request already closed keeps its mark.
+    /// Returns the ids that were still open.
+    /// </summary>
+    Task<IReadOnlyCollection<string>> CloseApprovalRequestsAsync(
+        Guid conversationId,
+        IReadOnlyDictionary<string, AIToolApprovalClosure> closures,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Closes every open approval request a user is waiting to answer, in any conversation.</summary>
+    Task CloseApprovalRequestsOfUserAsync(Guid userKey, CancellationToken cancellationToken = default);
+
+    /// <summary>
     /// Deletes all messages at or after <paramref name="fromSequence"/> — used to reconcile a
     /// regenerate/edit (the server-owned <c>onTruncate</c> path).
     /// </summary>

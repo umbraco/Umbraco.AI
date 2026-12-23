@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
@@ -13,10 +15,13 @@ namespace Umbraco.AI.Agent.Conversations.Persistence.Projects;
 internal sealed class EFCoreAIProjectShareRepository : IAIProjectShareRepository
 {
     private readonly IEFCoreScopeProvider<UmbracoAIConversationsDbContext> _scopeProvider;
+    private readonly ILogger<EFCoreAIProjectShareRepository> _logger;
 
-    public EFCoreAIProjectShareRepository(IEFCoreScopeProvider<UmbracoAIConversationsDbContext> scopeProvider)
+    public EFCoreAIProjectShareRepository(IEFCoreScopeProvider<UmbracoAIConversationsDbContext> scopeProvider,
+        ILogger<EFCoreAIProjectShareRepository>? logger = null)
     {
         _scopeProvider = scopeProvider;
+        _logger = logger ?? NullLogger<EFCoreAIProjectShareRepository>.Instance;
     }
 
     public async Task<AIProjectShare?> GetActiveShareAsync(
@@ -39,6 +44,19 @@ internal sealed class EFCoreAIProjectShareRepository : IAIProjectShareRepository
     public async Task<(AIProjectShare Share, bool WasCreated)?> SaveAsync(
         AIProjectShare share,
         CancellationToken cancellationToken = default)
+    {
+        var result = await SaveCoreAsync(share, cancellationToken);
+        if (result is { WasCreated: false })
+        {
+            await _scopeProvider.CloseUnanswerableApprovalsInProjectAsync(share.ProjectId, _logger);
+        }
+
+        return result;
+    }
+
+    private async Task<(AIProjectShare Share, bool WasCreated)?> SaveCoreAsync(
+        AIProjectShare share,
+        CancellationToken cancellationToken)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
@@ -129,6 +147,21 @@ internal sealed class EFCoreAIProjectShareRepository : IAIProjectShareRepository
         Guid userKey,
         CancellationToken cancellationToken = default)
     {
+        var result = await RevokeCoreAsync(projectId, ownerUserKey, userKey, cancellationToken);
+        if (result)
+        {
+            await _scopeProvider.CloseUnanswerableApprovalsInProjectAsync(projectId, _logger);
+        }
+
+        return result;
+    }
+
+    private async Task<bool> RevokeCoreAsync(
+        Guid projectId,
+        Guid ownerUserKey,
+        Guid userKey,
+        CancellationToken cancellationToken)
+    {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var revoked = await scope.ExecuteWithContextAsync(async db =>
         {
@@ -155,6 +188,20 @@ internal sealed class EFCoreAIProjectShareRepository : IAIProjectShareRepository
         Guid projectId,
         Guid userKey,
         CancellationToken cancellationToken = default)
+    {
+        var result = await LeaveCoreAsync(projectId, userKey, cancellationToken);
+        if (result == AIConversationLeaveResult.Left)
+        {
+            await _scopeProvider.CloseUnanswerableApprovalsInProjectAsync(projectId, _logger);
+        }
+
+        return result;
+    }
+
+    private async Task<AIConversationLeaveResult> LeaveCoreAsync(
+        Guid projectId,
+        Guid userKey,
+        CancellationToken cancellationToken)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
@@ -183,6 +230,20 @@ internal sealed class EFCoreAIProjectShareRepository : IAIProjectShareRepository
         Guid ownerUserKey,
         CancellationToken cancellationToken = default)
     {
+        var result = await RevokeAllCoreAsync(projectId, ownerUserKey, cancellationToken);
+        if (result is { Count: > 0 })
+        {
+            await _scopeProvider.CloseUnanswerableApprovalsInProjectAsync(projectId, _logger);
+        }
+
+        return result;
+    }
+
+    private async Task<IReadOnlyList<Guid>?> RevokeAllCoreAsync(
+        Guid projectId,
+        Guid ownerUserKey,
+        CancellationToken cancellationToken)
+    {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>
         {
@@ -210,6 +271,22 @@ internal sealed class EFCoreAIProjectShareRepository : IAIProjectShareRepository
         Guid newOwnerUserKey,
         bool leave,
         CancellationToken cancellationToken = default)
+    {
+        var result = await TransferOwnerCoreAsync(projectId, currentOwnerUserKey, newOwnerUserKey, leave, cancellationToken);
+        if (result == AIConversationTransferResult.Transferred)
+        {
+            await _scopeProvider.CloseUnanswerableApprovalsInProjectAsync(projectId, _logger);
+        }
+
+        return result;
+    }
+
+    private async Task<AIConversationTransferResult> TransferOwnerCoreAsync(
+        Guid projectId,
+        Guid currentOwnerUserKey,
+        Guid newOwnerUserKey,
+        bool leave,
+        CancellationToken cancellationToken)
     {
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         var result = await scope.ExecuteWithContextAsync(async db =>

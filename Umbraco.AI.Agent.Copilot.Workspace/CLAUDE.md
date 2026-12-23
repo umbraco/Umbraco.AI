@@ -125,6 +125,14 @@ same changes nothing, newly true archives for everyone, newly false restores for
 answering someone else's approval is 403. `messages/after-last-user` is for the owner, or the collaborator who
 sent the last user message (403 otherwise, 409 while a reply runs).
 
+A tool call waiting for approval stays open while others post. Only the asker's own new message (or answering
+only some of one reply's calls) cancels it. The model gets a stand-in "still waiting" result for it, which is
+never stored or sent. A request is closed for good, by a mark on the stored request, when its approved tool
+starts (written before it runs), when it is denied, when the same action starts elsewhere, or when its asker can no longer send.
+For the last, commit the change first and then close (`DbContextApprovalExtensions`), one chat per
+transaction: closing inside the change deadlocks on a busy SQL Server.
+`messages` and Live/Collaborative shared reads list each message's `toolApprovals`; snapshots don't.
+
 **Projects** (`/v1/projects`):
 
 | Method | Endpoint         | Description       |

@@ -234,17 +234,16 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         // threadId, so pin it to the route id rather than trusting the client value (#748).
         request.ThreadId = id.ToString();
 
-        // Only the sender's own open approvals can be answered. Another person's, or one a later run already
-        // denied, would leave the model an unanswered or a repeated tool call.
+        // Only the sender's own open approvals can be answered. Another person's isn't theirs, and a closed one
+        // would repeat a tool call, or run an action a second time.
         var approvalCallIds = ApprovalCallIds(request);
-        if (approvalCallIds.Count > 0
-            && await _historyProvider.IsAnyApprovalClosedToSenderAsync(id, approvalCallIds, cancellationToken))
+        if (await _historyProvider.FindApprovalRefusalAsync(id, approvalCallIds, cancellationToken) is { } refusal)
         {
             return (null, Results.Problem(new ProblemDetails
             {
                 Type = "Error",
                 Title = "Approval not available",
-                Detail = "This approval is no longer waiting for you.",
+                Detail = refusal,
                 Status = StatusCodes.Status403Forbidden,
             }));
         }
@@ -266,6 +265,10 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
                 Status = StatusCodes.Status400BadRequest,
             }));
         }
+
+        // The sender moves on from their own waiting approvals when they send a new message. Answering only some
+        // of a reply's calls moves on from the rest of that reply. Nothing else cancels one.
+        var sentMessage = request.Messages?.Any(m => m.Role == AGUIMessageRole.User) == true;
 
         // Tool metadata travels inline via AGUITool.Metadata per AG-UI spec — computed once and reused
         // both for the (possible) auto-selection input and the eventual run.
@@ -335,12 +338,11 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             ResolveApprovalToolCalls = async (callIds, ct) =>
                 await _historyProvider.GetApprovalToolCallsAsync(id, callIds, ct),
 
-            // A refresh/reload before Approve/Deny leaves a dangling approval request in persisted
-            // history — recover it so a subsequent non-resume turn can auto-deny it instead of bricking
-            // the conversation on FICC's unresolved-approval check. That includes one another person left:
-            // their approval is never applied, only refused.
-            ResolveDanglingApprovalRequests = async ct =>
-                await _historyProvider.GetDanglingApprovalRequestsAsync(id, ct),
+            // The sender's own requests this run leaves unanswered are denied ahead of what they sent, so the
+            // model sees them settled. Everyone else's stay open.
+            ResolveDanglingApprovalRequests = async ct => sentMessage
+                ? await _historyProvider.GetDanglingApprovalRequestsAsync(id, ct)
+                : await _historyProvider.GetUnansweredInSameReplyAsync(id, approvalCallIds, ct),
 
             // A fresh AgentSession is created per HTTP request (below), but session-scoped decorators
             // (e.g. tool-approval-response binding) record their own state directly on the session

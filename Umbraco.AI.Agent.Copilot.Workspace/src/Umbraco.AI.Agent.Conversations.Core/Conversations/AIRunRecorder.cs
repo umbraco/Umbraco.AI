@@ -24,6 +24,12 @@ internal sealed class AIRunRecorder
 
     internal AIRecordedRun? Run { get; private set; }
 
+    /// <summary>Whether the run still holds the chat's lock; set once the run is bound to a conversation.</summary>
+    internal Func<CancellationToken, Task<bool>>? HoldsLock { get; set; }
+
+    /// <summary>What to do before a tool that needs approval runs; set once the history is read.</summary>
+    internal Func<FunctionCallContent, CancellationToken, Task>? ToolStarting { get; set; }
+
     internal IReadOnlyList<ChatResponseUpdate> Updates => _updates;
 
     /// <summary>

@@ -51,6 +51,12 @@ public sealed class AIMessage
     /// <summary>Optional output token count.</summary>
     public int? OutputTokens { get; set; }
 
+    /// <summary>
+    /// Where each tool call this message asked approval for stands. Filled when a chat is read for a member or
+    /// a live viewer, never stored.
+    /// </summary>
+    public IReadOnlyList<AIToolApproval> ToolApprovals { get; internal set; } = [];
+
     /// <summary>Creation timestamp.</summary>
     public DateTime DateCreated { get; set; }
 }

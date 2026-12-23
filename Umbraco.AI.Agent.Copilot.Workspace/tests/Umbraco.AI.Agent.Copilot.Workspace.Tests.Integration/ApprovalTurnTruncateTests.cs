@@ -105,6 +105,16 @@ internal sealed class ApprovalTurnTruncateTests : UmbracoIntegrationTest
             new AIMemoryTextRedactor(Mock.Of<IAIMemoryService>(), new AIMemorySpaceResolverCollection(() => [])));
 
         _chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner, Title = "Chat" })).Id;
+        // Only someone who can send to the chat can have a request waiting in it.
+        var shares = new EFCoreAIConversationShareRepository(
+            GetRequiredService<IEFCoreScopeProvider<UmbracoAIConversationsDbContext>>());
+        await shares.SaveAsync(new AIConversationShare
+        {
+            ConversationId = _chat,
+            SharedByUserKey = _owner,
+            SharedWithUserKey = _member,
+            ScopeMode = AIConversationShareScopeMode.Collaborative,
+        });
     }
 
     [Test]

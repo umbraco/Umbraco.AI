@@ -262,8 +262,29 @@ public class ConversationChatHistoryProviderTests
             return repository;
         }
 
-        private static ConversationChatHistoryProvider CreateProvider(Mock<IAIConversationRepository> repository)
-            => new(repository.Object, Mock.Of<IAIFileStore>(), Mock.Of<IAIRuntimeContextAccessor>(), NullLogger<ConversationChatHistoryProvider>.Instance, ResentTurnFixtures.Repairer(repository.Object), Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(), Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
+        private static ConversationChatHistoryProvider CreateProvider(
+            Mock<IAIConversationRepository> repository, Guid? signedIn = null)
+        {
+            // Nothing says who asked, so a request is the chat owner's: with no chat stored, Guid.Empty.
+            var user = new Mock<Umbraco.Cms.Core.Models.Membership.IUser>();
+            user.Setup(x => x.Key).Returns(signedIn ?? Guid.Empty);
+            var security = new Mock<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>();
+            security.Setup(x => x.BackOfficeSecurity!.CurrentUser).Returns(user.Object);
+
+            return new(repository.Object, Mock.Of<IAIFileStore>(), Mock.Of<IAIRuntimeContextAccessor>(), NullLogger<ConversationChatHistoryProvider>.Instance, ResentTurnFixtures.Repairer(repository.Object), security.Object, Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
+        }
+
+        [Fact]
+        public async Task GetDanglingApprovalRequestsAsync_AnotherPersonsRequest_IsNotReturned()
+        {
+            var request = new ToolApprovalRequestContent("req-1", new FunctionCallContent("call-1", "delete_umbraco_content"));
+            var provider = CreateProvider(
+                RepositoryReturning(new ChatMessage(ChatRole.Assistant, [request])), signedIn: Guid.NewGuid());
+
+            var dangling = await provider.GetDanglingApprovalRequestsAsync(ConversationId);
+
+            dangling.ShouldBeEmpty();
+        }
 
         [Fact]
         public async Task GetDanglingApprovalRequestsAsync_RequestWithNoResponse_IsReturned()

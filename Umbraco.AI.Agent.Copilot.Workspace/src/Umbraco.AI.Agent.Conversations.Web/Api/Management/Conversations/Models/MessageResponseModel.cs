@@ -44,6 +44,9 @@ public sealed class MessageResponseModel
     /// </summary>
     public string? AguiMessageId { get; set; }
 
+    /// <summary>The tool calls this message asked approval for. Empty on a snapshot read.</summary>
+    public IReadOnlyList<ToolApprovalResponseModel> ToolApprovals { get; set; } = [];
+
     /// <summary>Creation timestamp.</summary>
     public DateTime DateCreated { get; set; }
 }

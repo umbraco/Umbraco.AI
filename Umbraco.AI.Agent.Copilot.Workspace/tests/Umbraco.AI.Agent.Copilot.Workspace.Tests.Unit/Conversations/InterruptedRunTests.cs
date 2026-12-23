@@ -481,6 +481,10 @@ public class InterruptedRunTests
         {
             _repository.Setup(r => r.GetByIdAsync(ChatId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(new AIConversation { Id = ChatId, UserKey = Owner });
+            // Every request a run closes here is still open.
+            _repository.Setup(r => r.CloseApprovalRequestsAsync(ChatId, It.IsAny<IReadOnlyDictionary<string, AIToolApprovalClosure>>(), It.IsAny<CancellationToken>()))
+                .ReturnsAsync((Guid _, IReadOnlyDictionary<string, AIToolApprovalClosure> closures, CancellationToken _) =>
+                    closures.Keys.ToList());
             _repository.Setup(r => r.GetMessagesAsync(ChatId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(() => _rows.ToList());
             _repository.Setup(r => r.AddMessagesAsync(ChatId, It.IsAny<IReadOnlyList<AIMessage>>(), It.IsAny<CancellationToken>()))

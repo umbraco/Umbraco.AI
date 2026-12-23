@@ -60,6 +60,15 @@ internal sealed class ConversationMapDefinition : IMapDefinition
             ? AIStoredMessageMapper.TryDeserialize(source.ContentJson)?.MessageId
             : null;
         target.DateCreated = source.DateCreated;
+        target.ToolApprovals = source.ToolApprovals
+            .Select(a => new ToolApprovalResponseModel
+            {
+                ToolCallId = a.ToolCallId,
+                Status = a.Status.ToString(),
+                CancelReason = a.CancelReason?.ToString(),
+                UserKey = a.UserKey,
+            })
+            .ToList();
     }
 
     // Umbraco.Code.MapAll -Id -UserKey -IsPinned -IsArchived -IsArchivedForEveryone -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy -Access -IsStandingIn -HidesProject

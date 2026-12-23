@@ -84,6 +84,53 @@ public class AIAgentServiceExecutionTests
     }
 
     [Fact]
+    public async Task RunAgentAsync_WithAnUnansweredApprovalInHistory_DeniesItAheadOfTheNewMessage()
+    {
+        // Arrange
+        var agent = CreateAgent(TestAgentId);
+        var repositoryMock = new Mock<IAIAgentRepository>();
+        repositoryMock.Setup(x => x.GetByIdAsync(TestAgentId, It.IsAny<CancellationToken>())).ReturnsAsync(agent);
+
+        List<ChatMessage> sent = [];
+        var chatClientMock = new Mock<IChatClient>();
+        chatClientMock
+            .Setup(x => x.GetResponseAsync(It.IsAny<IEnumerable<ChatMessage>>(), It.IsAny<ChatOptions?>(), It.IsAny<CancellationToken>()))
+            .Callback<IEnumerable<ChatMessage>, ChatOptions?, CancellationToken>((messages, _, _) => sent = messages.ToList())
+            .ReturnsAsync(new ChatResponse(new ChatMessage(ChatRole.Assistant, "ok")));
+
+        var agentFactoryMock = new Mock<IAIAgentFactory>();
+        agentFactoryMock
+            .Setup(x => x.CreateAgentAsync(
+                agent,
+                It.IsAny<ChatHistoryProvider>(),
+                It.IsAny<IEnumerable<AIRequestContextItem>?>(),
+                It.IsAny<IEnumerable<AITool>?>(),
+                It.IsAny<IReadOnlyDictionary<string, object?>?>(),
+                It.IsAny<AIApprovalPolicy>(),
+                It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new ChatClientAgent(chatClientMock.Object, new ChatClientAgentOptions { UseProvidedChatClientAsIs = true }));
+
+        var service = CreateService(repositoryMock.Object, agentFactoryMock.Object, Mock.Of<IEventAggregator>());
+        var dangling = new ToolApprovalRequestContent("req-1", new FunctionCallContent("call-1", "delete_umbraco_content"));
+        var history = new AIConversationHistoryBinding(new InMemoryChatHistoryProvider(), Guid.NewGuid(), _ => { })
+        {
+            ResolveDanglingApprovalRequests = _ => new ValueTask<IReadOnlyList<ToolApprovalRequestContent>>([dangling]),
+        };
+
+        // Act
+        await service.RunAgentAsync(
+            TestAgentId,
+            [new ChatMessage(ChatRole.User, "Hello")],
+            new AIAgentExecutionOptions { ConversationHistory = history },
+            CancellationToken.None);
+
+        // Assert
+        var contents = sent.SelectMany(m => m.Contents).ToList();
+        contents.FindIndex(c => c is ToolApprovalResponseContent)
+            .ShouldBeInRange(0, contents.FindIndex(c => c is TextContent { Text: "Hello" }) - 1);
+    }
+
+    [Fact]
     public async Task StreamAgentAGUIAsync_StreamEndsInRunError_PublishesFailedExecutedNotification()
     {
         // Arrange

@@ -88,6 +88,17 @@ internal sealed class AIConversationShareReadService : IAIConversationShareReadS
         // taken while a memory was held can't leak it either.
         var visible = await _memoryTextRedactor.RedactAsync(bounded, viewerUserKey.Value, conversation.UserKey, cancellationToken);
         AIStoredSenders.FillOwner(visible, conversation.UserKey);
+
+        // A snapshot is the chat as it was, and where a request stands is news since then.
+        if (scopeMode == AIConversationShareScopeMode.Snapshot)
+        {
+            visible = AIToolApprovals.WithoutClosures(visible);
+        }
+        else
+        {
+            AIToolApprovals.Describe(visible, conversation.UserKey);
+        }
+
         conversation.WithUserState(
             await _conversationRepository.GetUserStateAsync(conversationId, viewerUserKey.Value, cancellationToken));
         return (conversation, visible, scopeMode);

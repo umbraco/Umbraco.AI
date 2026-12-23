@@ -149,7 +149,8 @@ internal static class DbContextMembershipExtensions
         return await db.HasProjectCollaboratorAsync(projectId, userKey, cancellationToken);
     }
 
-    private static async Task<bool> HasProjectCollaboratorAsync(
+    /// <summary><see cref="IsProjectCollaboratorAsync"/> without the lock: for reads.</summary>
+    internal static async Task<bool> HasProjectCollaboratorAsync(
         this UmbracoAIConversationsDbContext db,
         Guid projectId,
         Guid userKey,

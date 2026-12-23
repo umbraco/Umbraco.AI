@@ -599,6 +599,37 @@ internal sealed class SqlServerOwnershipLockTests
 
     // A move holds the project it leaves as well as the one it joins, so two moves in opposite directions
     // take them in the same order.
+    // Saving a reply that asks for approval checks the asker can still send, which takes the project's lock.
+    // A removal at the same moment holds that lock and reads the chat's messages.
+    [Test]
+    public async Task SavingAReplyThatAsks_AgainstItsAskerBeingRemoved([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        var chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner, ProjectId = _project })).Id;
+        var request = new ToolApprovalRequestContent("r1", new FunctionCallContent("c1", "delete_page"));
+        var reply = new ChatMessage(ChatRole.Assistant, [request]);
+        AIRunSender.Stamp([reply], _member);
+        using var hasRead = new ManualResetEventSlim();
+        using var mayGoOn = new ManualResetEventSlim();
+        _commands = new PauseAfterRead("ORDER BY", hasRead, mayGoOn);
+
+        var save = Task.Run(() => _conversations.AddMessagesAsync(chat,
+        [
+            new AIMessage { Id = Guid.NewGuid(), Role = "assistant", ContentJson = AIStoredMessageMapper.Serialize(reply) },
+        ]));
+        hasRead.Wait(TimeSpan.FromSeconds(30)).ShouldBeTrue();
+        var removal = Task.Run(() => _projectShares.RevokeAsync(_project, _owner, _member));
+        SpinWait.SpinUntil(() => removal.IsCompleted || BlockedCount() > 0, TimeSpan.FromSeconds(30));
+        mayGoOn.Set();
+
+        await save;
+        (await removal).ShouldBeTrue();
+
+        var stored = AIStoredMessageMapper.TryDeserialize((await _conversations.GetMessagesAsync(chat)).Single().ContentJson)!;
+        AIToolApprovals.ClosureOf(stored.Contents.OfType<ToolApprovalRequestContent>().Single())
+            .ShouldBe(AIToolApprovalClosure.AccessChanged);
+    }
+
     [Test]
     public async Task TwoChatsSwappingProjectsDoNotDeadlock([Values] bool readCommittedSnapshot)
     {
@@ -704,6 +735,233 @@ internal sealed class SqlServerOwnershipLockTests
 
         await hold.CommitAsync();
         return (await firstTask, await secondTask);
+    }
+
+    public enum Holder
+    {
+        ASaveThatAsks,
+        AChatHandOver,
+        AMoveOutOfTheProject,
+    }
+
+    // Each takes the chat's lock and then the project's. A removal from the project, closing the requests
+    // already waiting there, must take them in that order too.
+    [Test]
+    public async Task RemovingAProjectMember_WhileAChatThereIsHeld(
+        [Values] Holder holder,
+        [Values] bool readCommittedSnapshot,
+        [Values] bool manyChats)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        if (manyChats)
+        {
+            await AddManyChatsAsync();
+        }
+
+        var chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner, ProjectId = _project })).Id;
+        await _conversations.AddMessagesAsync(chat, [Asking("waiting", _member)]);
+        using var hasLocked = new ManualResetEventSlim();
+        using var mayGoOn = new ManualResetEventSlim();
+        _commands = new PauseAfterWrite("[umbracoAIConversationsConversation]", hasLocked, mayGoOn);
+
+        async Task HoldAsync()
+        {
+            switch (holder)
+            {
+                case Holder.ASaveThatAsks:
+                    await _conversations.AddMessagesAsync(chat, [Asking("new", _third)]);
+                    break;
+                case Holder.AChatHandOver:
+                    (await _shares.TransferOwnerAsync(chat, _owner, _third, leave: false)).ShouldBe(Result.Transferred);
+                    break;
+                default:
+                    var moving = (await _conversations.GetByIdAsync(chat))!;
+                    moving.ProjectId = null;
+                    await _conversations.UpdateAsync(moving, _owner, _ => { });
+                    break;
+            }
+        }
+
+        var held = Task.Run(HoldAsync);
+        hasLocked.Wait(TimeSpan.FromSeconds(30)).ShouldBeTrue();
+        var removal = Task.Run(() => _projectShares.RevokeAsync(_project, _owner, _member));
+        SpinWait.SpinUntil(() => removal.IsCompleted || BlockedCount() > 0, TimeSpan.FromSeconds(30));
+        mayGoOn.Set();
+
+        await held;
+        (await removal).ShouldBeTrue();
+
+        var requests = (await _conversations.GetMessagesAsync(chat))
+            .SelectMany(m => AIStoredMessageMapper.TryDeserialize(m.ContentJson)!.Contents)
+            .OfType<ToolApprovalRequestContent>()
+            .ToList();
+        AIToolApprovals.ClosureOf(requests.Single(r => r.RequestId == "waiting"))
+            .ShouldBe(AIToolApprovalClosure.AccessChanged);
+    }
+
+    [Test]
+    public async Task AChatMovedIntoTheProjectDuringARemoval_HasItsRequestCancelled(
+        [Values] bool readCommittedSnapshot,
+        [Values] bool manyChats,
+        [Values] bool moveFirst)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        if (manyChats)
+        {
+            await AddManyChatsAsync();
+        }
+
+        var other = (await _projects.SaveAsync(new AIProject { Name = "Q", UserKey = _owner }, _ => { })).Id;
+        await _projectShares.SaveAsync(new AIProjectShare
+        {
+            ProjectId = other,
+            SharedWithUserKey = _member,
+            SharedByUserKey = _owner,
+            ScopeMode = AIConversationShareScopeMode.Collaborative,
+        });
+        var chat = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner, ProjectId = other })).Id;
+        await _conversations.AddMessagesAsync(chat, [Asking("waiting", _member)]);
+
+        async Task<bool> MoveAsync()
+        {
+            var moving = (await _conversations.GetByIdAsync(chat))!;
+            moving.ProjectId = _project;
+            await _conversations.UpdateAsync(moving, _owner, _ => { });
+            return true;
+        }
+
+        Task<bool> RemoveAsync() => _projectShares.RevokeAsync(_project, _owner, _member);
+
+        await (moveFirst
+            ? OverlapOnProjectAsync(MoveAsync, RemoveAsync)
+            : OverlapOnProjectAsync(RemoveAsync, MoveAsync));
+
+        (await ClosureAsync(chat, "waiting")).ShouldBe(AIToolApprovalClosure.AccessChanged);
+    }
+
+    // Neither save may read the other's uncommitted rows while it still holds its own.
+    [Test]
+    public async Task AsksSavedAtOnceInUnrelatedChats_AreBothKept([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        var first = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner })).Id;
+        var second = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner })).Id;
+        for (var i = 0; i < 10; i++)
+        {
+            var older = (await _conversations.CreateAsync(new AIConversation { UserKey = _owner })).Id;
+            await _conversations.AddMessagesAsync(older,
+            [
+                new AIMessage { Role = "assistant", ContentJson = "{}" },
+                new AIMessage { Role = "assistant", ContentJson = "{}" },
+            ]);
+        }
+
+        using var bothReading = new CountdownEvent(2);
+        _commands = new MeetAtRead("SELECT DISTINCT", bothReading);
+
+        await Task.WhenAll(
+            Task.Run(() => _conversations.AddMessagesAsync(first, [Asking("x", _owner)])),
+            Task.Run(() => _conversations.AddMessagesAsync(second, [Asking("y", _owner)])));
+
+        bothReading.IsSet.ShouldBeTrue();
+        (await _conversations.GetMessagesAsync(first)).Count.ShouldBe(1);
+        (await _conversations.GetMessagesAsync(second)).Count.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task ErasingAUserWhileTheirTurnIsRedone_CancelsWithoutFailing([Values] bool readCommittedSnapshot)
+    {
+        await ArrangeAsync(readCommittedSnapshot);
+        await _conversations.AddMessagesAsync(_chat,
+        [
+            new AIMessage
+            {
+                Role = "user",
+                SenderUserKey = _owner,
+                ContentJson = AIStoredMessageMapper.Serialize(new ChatMessage(ChatRole.User, "delete it")),
+            },
+            Asking("waiting", _member),
+        ]);
+        using var hasRead = new ManualResetEventSlim();
+        using var mayGoOn = new ManualResetEventSlim();
+        _commands = new PauseAfterRead("ORDER BY", hasRead, mayGoOn);
+
+        var erase = Task.Run(() => _conversations.CloseApprovalRequestsOfUserAsync(_member));
+        hasRead.Wait(TimeSpan.FromSeconds(30)).ShouldBeTrue();
+        var redo = Task.Run(() => _conversations.DeleteMessagesAfterLastUserMessageAsync(_chat, _owner));
+        SpinWait.SpinUntil(() => redo.IsCompleted || BlockedCount() > 0, TimeSpan.FromSeconds(30));
+        mayGoOn.Set();
+
+        await Task.WhenAll(erase, redo);
+    }
+
+    private async Task<AIToolApprovalClosure?> ClosureAsync(Guid chat, string requestId)
+        => AIToolApprovals.ClosureOf((await _conversations.GetMessagesAsync(chat))
+            .SelectMany(m => AIStoredMessageMapper.TryDeserialize(m.ContentJson)!.Contents)
+            .OfType<ToolApprovalRequestContent>()
+            .Single(r => r.RequestId == requestId));
+
+    // Enough chats that a lookup by project or chat is a seek, as on a site that has been in use.
+    private Task AddManyChatsAsync()
+        => ExecuteAsync(
+            _connectionString,
+            $"SELECT * INTO #t FROM umbracoAIConversationsConversation WHERE Id = '{_chat}'; " +
+            "WITH n AS (SELECT TOP 20000 ROW_NUMBER() OVER (ORDER BY a.object_id) i FROM sys.all_objects a " +
+            "CROSS JOIN sys.all_objects b) SELECT t.*, n.i INTO #u FROM #t t CROSS JOIN n; " +
+            "UPDATE #u SET Id = NEWID(); ALTER TABLE #u DROP COLUMN i; " +
+            "INSERT INTO umbracoAIConversationsConversation SELECT * FROM #u; " +
+            "UPDATE STATISTICS umbracoAIConversationsConversation;");
+
+    // Holds the first two queries whose SQL starts this way until both have got there.
+    private sealed class MeetAtRead(string sql, CountdownEvent both) : DbCommandInterceptor
+    {
+        public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
+            DbCommand command,
+            CommandEventData eventData,
+            InterceptionResult<DbDataReader> result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!both.IsSet && command.CommandText.StartsWith(sql, StringComparison.Ordinal))
+            {
+                both.Signal();
+                both.Wait(TimeSpan.FromSeconds(20), cancellationToken);
+            }
+
+            return ValueTask.FromResult(result);
+        }
+    }
+
+    private static AIMessage Asking(string requestId, Guid asker)
+    {
+        var request = new ToolApprovalRequestContent(requestId, new FunctionCallContent("c-" + requestId, "delete_page"));
+        var reply = new ChatMessage(ChatRole.Assistant, [request]);
+        AIRunSender.Stamp([reply], asker);
+        return new AIMessage
+        {
+            Id = Guid.NewGuid(),
+            Role = "assistant",
+            ContentJson = AIStoredMessageMapper.Serialize(reply),
+        };
+    }
+
+    // Holds the first statement that writes to the given table, once it has run.
+    private sealed class PauseAfterWrite(string table, ManualResetEventSlim hasWritten, ManualResetEventSlim mayGoOn)
+        : DbCommandInterceptor
+    {
+        public override ValueTask<int> NonQueryExecutedAsync(
+            DbCommand command,
+            CommandExecutedEventData eventData,
+            int result,
+            CancellationToken cancellationToken = default)
+        {
+            if (!hasWritten.IsSet && command.CommandText.Contains(table))
+            {
+                hasWritten.Set();
+                mayGoOn.Wait(TimeSpan.FromSeconds(30), cancellationToken);
+            }
+
+            return ValueTask.FromResult(result);
+        }
     }
 
     private async Task ArrangeAsync(bool readCommittedSnapshot)

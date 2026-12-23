@@ -110,6 +110,7 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
     internal void RecordRun(AgentSession session, AIConversationRun run)
     {
         var recorder = run.Recorder;
+        recorder.HoldsLock = run.HoldsLockAsync;
         recorder.Save = cancellationToken => SaveCutShortRunAsync(recorder, cancellationToken);
         _recorders.AddOrUpdate(session, recorder);
     }
@@ -277,112 +278,118 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         }
 
         var wanted = callIds.ToHashSet(StringComparer.Ordinal);
-        var ownerUserKey = (await _repository.GetByIdAsync(conversationId, cancellationToken))?.UserKey;
-        var rows = await _repository.GetMessagesAsync(conversationId, cancellationToken);
-        var answered = new HashSet<string>(StringComparer.Ordinal);
-        Guid? lastUserSender = null;
-
-        foreach (var (row, message) in AIStoredMessageMapper.DeserializeReadable(rows))
+        foreach (var approval in await ReadApprovalsAsync(conversationId, cancellationToken))
         {
-            if (AIStoredMessageMapper.IsFromUser(message))
+            if (approval.IsOpen && approval.AskerUserKey == sender && wanted.Contains(approval.Request.ToolCall.CallId))
             {
-                lastUserSender = rows[row].SenderUserKey ?? ownerUserKey;
+                result[approval.Request.ToolCall.CallId] = approval.Request;
             }
-
-            foreach (var content in message.Contents)
-            {
-                if (content is ToolApprovalRequestContent request
-                    && wanted.Contains(request.ToolCall.CallId)
-                    && (AIRunSender.Of(request) ?? lastUserSender) == sender)
-                {
-                    result[request.ToolCall.CallId] = request;
-                }
-                else if (content is ToolApprovalResponseContent response)
-                {
-                    answered.Add(response.RequestId);
-                }
-            }
-        }
-
-        foreach (var (callId, request) in result.Where(r => answered.Contains(r.Value.RequestId)).ToList())
-        {
-            result.Remove(callId);
         }
 
         return result;
     }
 
+    private async Task<List<AIStoredApproval>> ReadApprovalsAsync(Guid conversationId, CancellationToken cancellationToken)
+    {
+        var ownerUserKey = (await _repository.GetByIdAsync(conversationId, cancellationToken))?.UserKey ?? Guid.Empty;
+        var rows = await _repository.GetMessagesAsync(conversationId, cancellationToken);
+        return AIToolApprovals.Read(rows, AIStoredMessageMapper.DeserializeReadable(rows), ownerUserKey);
+    }
+
     /// <summary>
-    /// Whether any of <paramref name="callIds"/> isn't an open approval request the signed-in user can answer:
-    /// it isn't stored, it is another person's, or it has been answered.
+    /// The signed-in user's open requests in the same stored reply as one of <paramref name="callIds"/>. A run
+    /// that answers only some of a reply's calls denies these, and nothing from another reply.
     /// </summary>
-    internal async Task<bool> IsAnyApprovalClosedToSenderAsync(
+    internal async Task<IReadOnlyList<ToolApprovalRequestContent>> GetUnansweredInSameReplyAsync(
+        Guid conversationId,
+        IReadOnlyCollection<string> callIds,
+        CancellationToken cancellationToken = default)
+    {
+        var own = await GetDanglingApprovalRequestsAsync(conversationId, cancellationToken);
+        if (own.Count == 0)
+        {
+            return own;
+        }
+
+        var replies = (await ReadApprovalsAsync(conversationId, cancellationToken))
+            .GroupBy(a => a.Row)
+            .Where(reply => reply.Any(a => callIds.Contains(a.Request.ToolCall.CallId)))
+            .SelectMany(reply => reply.Select(a => a.Request.RequestId))
+            .ToHashSet(StringComparer.Ordinal);
+
+        return own.Where(r => replies.Contains(r.RequestId)).ToList();
+    }
+
+    /// <summary>
+    /// Why one of <paramref name="callIds"/> isn't an open approval request the signed-in user can answer (it
+    /// isn't stored, it is another person's, or it is closed), in words for them, or null when they all are.
+    /// </summary>
+    internal async Task<string?> FindApprovalRefusalAsync(
         Guid conversationId,
         IReadOnlyCollection<string> callIds,
         CancellationToken cancellationToken = default)
     {
         if (callIds.Count == 0)
         {
-            return false;
+            return null;
         }
 
         var open = await GetApprovalToolCallsAsync(conversationId, callIds, cancellationToken);
-        return callIds.Any(id => !open.ContainsKey(id));
+        var refused = callIds.Where(id => !open.ContainsKey(id)).ToHashSet(StringComparer.Ordinal);
+        if (refused.Count == 0)
+        {
+            return null;
+        }
+
+        // Only their own request's reason is theirs to hear.
+        var closure = (await ReadApprovalsAsync(conversationId, cancellationToken))
+            .Where(a => a.AskerUserKey == ActingUserKey && refused.Contains(a.Request.ToolCall.CallId))
+            .Select(a => a.Closure)
+            .LastOrDefault(c => c is not null);
+
+        return closure switch
+        {
+            AIToolApprovalClosure.SameAction =>
+                "The same action has already been started since you were asked, so it wasn't run again.",
+            AIToolApprovalClosure.Started => "This action was already approved.",
+            AIToolApprovalClosure.Denied => "This request was already denied.",
+            AIToolApprovalClosure.AccessChanged =>
+                "This request was cancelled when your part in the chat changed.",
+            _ => "This approval is no longer waiting for you.",
+        };
     }
 
     /// <summary>
-    /// Finds any <see cref="ToolApprovalRequestContent"/> in the conversation's persisted history that
-    /// has no matching <see cref="ToolApprovalResponseContent"/> anywhere in that same history (matched
-    /// by <see cref="ToolApprovalRequestContent.RequestId"/>) — i.e. an approval interrupt that was left
-    /// pending when the browser was closed or reloaded before Approve/Deny was clicked.
+    /// Finds the signed-in user's own <see cref="ToolApprovalRequestContent"/>s in the conversation's persisted
+    /// history that are still open: no matching <see cref="ToolApprovalResponseContent"/> (matched by
+    /// <see cref="ToolApprovalRequestContent.RequestId"/>) and not closed since. Another person's request is
+    /// theirs to answer, so it is never returned.
     /// </summary>
     /// <remarks>
-    /// MAF's base <c>ChatHistoryProvider.InvokingCoreAsync</c> unconditionally concatenates
-    /// <see cref="ProvideChatHistoryAsync"/>'s full result ahead of every run, resume or not. If a
-    /// dangling request like this reaches <c>FunctionInvokingChatClient</c> on a plain, non-resume turn,
-    /// it throws ("...that have no matching ToolApprovalResponseContent") because nothing in that
-    /// combined list resolves it — bricking every subsequent turn in the conversation. The caller uses
-    /// this to synthesize a deny for each one before starting a non-resume run (see
-    /// <c>AGUIStreamingService.StreamCoreAsync</c>'s <c>staleApprovalRequests</c> handling).
+    /// A run in which the user moves on without answering denies each one, ahead of what they sent, so the
+    /// model sees it settled. A request left open reaches the model as a call that is still waiting (see
+    /// <see cref="ProvideChatHistoryAsync"/>), so it never reaches <c>FunctionInvokingChatClient</c>
+    /// unanswered, which would throw.
     /// </remarks>
     public async Task<IReadOnlyList<ToolApprovalRequestContent>> GetDanglingApprovalRequestsAsync(
         Guid conversationId, CancellationToken cancellationToken = default)
     {
-        if (conversationId == Guid.Empty)
+        if (conversationId == Guid.Empty || ActingUserKey is not { } sender)
         {
             return [];
         }
 
-        // Each becomes a denial in the signed-in user's run, whoever asked, so it is redacted for them first.
+        // Each becomes a denial in the signed-in user's run, so it is redacted for them first.
         var rows = await _repository.GetMessagesAsync(conversationId, cancellationToken);
+        var ownerUserKey = (await _repository.GetByIdAsync(conversationId, cancellationToken))?.UserKey ?? Guid.Empty;
         if (AIMemoryTextRedactor.MayHoldMemoryText(rows))
         {
-            var ownerUserKey = (await _repository.GetByIdAsync(conversationId, cancellationToken))?.UserKey ?? Guid.Empty;
-            rows = await _memoryTextRedactor.RedactAsync(
-                rows, ActingUserKey ?? Guid.Empty, ownerUserKey, cancellationToken);
+            rows = await _memoryTextRedactor.RedactAsync(rows, sender, ownerUserKey, cancellationToken);
         }
 
-        var messages = DeserializeRows(rows);
-
-        var requests = new Dictionary<string, ToolApprovalRequestContent>(StringComparer.Ordinal);
-        var respondedRequestIds = new HashSet<string>(StringComparer.Ordinal);
-
-        foreach (var content in messages.SelectMany(m => m.Contents ?? []))
-        {
-            switch (content)
-            {
-                case ToolApprovalRequestContent request:
-                    requests[request.RequestId] = request;
-                    break;
-                case ToolApprovalResponseContent response:
-                    respondedRequestIds.Add(response.RequestId);
-                    break;
-            }
-        }
-
-        return requests
-            .Where(kvp => !respondedRequestIds.Contains(kvp.Key))
-            .Select(kvp => kvp.Value)
+        return AIToolApprovals.Read(rows, AIStoredMessageMapper.DeserializeReadable(rows), ownerUserKey)
+            .Where(a => a.IsOpen && a.AskerUserKey == sender)
+            .Select(a => a.Request)
             .ToList();
     }
 
@@ -543,7 +550,8 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
             return [];
         }
 
-        if (_recorders.TryGetValue(context.Session!, out var recorder))
+        _recorders.TryGetValue(context.Session!, out var recorder);
+        if (recorder is not null)
         {
             recorder.Start(new AIRecordedRun(
                 context.Agent,
@@ -557,11 +565,27 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
 
         // Repair first so the model never sees an old chat's repeated turn; the repairer hands back the rows it loaded.
         var history = await _repeatedTurnRepairer.RepairRepeatedTurnsAsync(conversationId, cancellationToken);
+
+        if (recorder is not null)
+        {
+            // From the stored arguments, before any are blanked, so the same action is recognised.
+            var approvals = new AIRunApprovals(
+                history.Readable.Select(r => r.Message).ToList(), context.RequestMessages.ToList());
+            if (approvals.Denials.Count > 0)
+            {
+                await _repository.CloseApprovalRequestsAsync(conversationId, approvals.Denials, cancellationToken);
+            }
+
+            recorder.ToolStarting = (call, token) => CloseApprovalsAsync(conversationId, recorder, approvals, call, token);
+        }
+
         var messages = await ReadableByAsync(conversationId, history, state.SenderUserKey, cancellationToken);
         if (state.TurnToContinue is { } turn)
         {
             messages = MoveTurnToEnd(messages, turn);
         }
+
+        messages = AIToolApprovals.ToModelHistory(messages, context.RequestMessages);
 
         var rehydrated = new List<ChatMessage>(messages.Count);
         foreach (var chatMessage in messages)
@@ -570,6 +594,34 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
         }
 
         return rehydrated;
+    }
+
+    // Written before the tool runs, so it holds however the run ends. Throwing keeps the tool from running.
+    private async Task CloseApprovalsAsync(
+        Guid conversationId,
+        AIRunRecorder recorder,
+        AIRunApprovals approvals,
+        FunctionCallContent call,
+        CancellationToken cancellationToken)
+    {
+        var closures = approvals.ClosedBy(call);
+        if (closures.Count == 0)
+        {
+            return;
+        }
+
+        if (recorder.HoldsLock is { } holdsLock && !await holdsLock(cancellationToken))
+        {
+            throw new InvalidOperationException(
+                $"The run no longer holds conversation '{conversationId}', so the approved tool was not run.");
+        }
+
+        var closed = await _repository.CloseApprovalRequestsAsync(conversationId, closures, cancellationToken);
+        if (closures.Any(c => c.Value == AIToolApprovalClosure.Started && !closed.Contains(c.Key)))
+        {
+            throw new InvalidOperationException(
+                $"The approval in conversation '{conversationId}' is no longer open, so the tool was not run.");
+        }
     }
 
     // Only for the model: the stored order stays, as snapshot shares are cut off by it.

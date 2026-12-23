@@ -50,6 +50,12 @@ internal sealed class AIRunRecorderChatMiddleware : IAIChatMiddleware
             object? result;
             try
             {
+                if (recorder?.ToolStarting is { } starting
+                    && context.Function.GetService<ApprovalRequiredAIFunction>() is not null)
+                {
+                    await starting(context.CallContent, cancellationToken);
+                }
+
                 result = await invoke(context, cancellationToken);
             }
             catch (Exception ex) when (recorder is not null && !cancellationToken.IsCancellationRequested)

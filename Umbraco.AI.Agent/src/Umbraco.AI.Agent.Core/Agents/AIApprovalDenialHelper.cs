@@ -16,6 +16,11 @@ namespace Umbraco.AI.Agent.Core.Agents;
 internal static class AIApprovalDenialHelper
 {
     /// <summary>
+    /// How the reason of every denial the server adds starts, which tells it from a person's own.
+    /// </summary>
+    public const string AutoDeniedPrefix = "Auto-denied";
+
+    /// <summary>
     /// Appends a denial for each request in <paramref name="staleRequests"/> to <paramref name="chatMessages"/>
     /// and logs one line per denial.
     /// </summary>

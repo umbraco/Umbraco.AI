@@ -300,18 +300,20 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
             }
         }
 
-        // Auto-deny any approval request left dangling by an earlier reload that abandoned it before
-        // Approve/Deny was clicked. The caller has already excluded anything this request's own Resume
-        // entries cover, so what's left here genuinely has no response anywhere — left in place, MAF's
-        // bound ChatHistoryProvider would concatenate it into every future turn and
-        // FunctionInvokingChatClient would throw on it every time.
+        // Deny each approval request left unanswered that this run moves on from: left in place, MAF's bound
+        // ChatHistoryProvider would concatenate it into every future turn and FunctionInvokingChatClient would
+        // throw on it every time. The caller has already excluded anything this request's own Resume entries
+        // cover. The denial goes first, so the model reads it before the new message and answers the message.
         if (staleApprovalRequests is { Count: > 0 })
         {
+            var denials = new List<ChatMessage>();
             AIApprovalDenialHelper.AppendDenials(
-                chatMessages,
+                denials,
                 staleApprovalRequests,
-                "Auto-denied: the browser was reloaded before this action was approved or denied.",
+                AIApprovalDenialHelper.AutoDeniedPrefix + ": this action was neither approved nor denied before the " +
+                "conversation moved on, so it was not carried out.",
                 _logger);
+            chatMessages.InsertRange(0, denials);
         }
 
         _logger.LogDebug(

@@ -68,6 +68,10 @@ internal sealed class AIConversationRun
     public AIConversationRunHeartbeat KeepAlive()
         => new(_conversationId, _lockId, _runLock, _heartbeatInterval, _logger);
 
+    /// <summary>Whether the run still holds the lock. Also refreshes it.</summary>
+    public Task<bool> HoldsLockAsync(CancellationToken cancellationToken = default)
+        => _runLock.HeartbeatAsync(_conversationId, _lockId, cancellationToken);
+
     /// <summary>
     /// Saves what a cut short run produced, then frees the lock. Safe to call more than once: every call
     /// completes when the lock is free. A failure is logged: the lock then goes stale by itself.

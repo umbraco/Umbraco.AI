@@ -1,4 +1,6 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
@@ -19,12 +21,16 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
     private readonly IEFCoreScopeProvider<UmbracoAIConversationsDbContext> _scopeProvider;
     private readonly AIConversationEntityFactory _factory;
 
+    private readonly ILogger<EFCoreAIConversationRepository> _logger;
+
     public EFCoreAIConversationRepository(
         IEFCoreScopeProvider<UmbracoAIConversationsDbContext> scopeProvider,
-        AIConversationEntityFactory factory)
+        AIConversationEntityFactory factory,
+        ILogger<EFCoreAIConversationRepository>? logger = null)
     {
         _scopeProvider = scopeProvider;
         _factory = factory;
+        _logger = logger ?? NullLogger<EFCoreAIConversationRepository>.Instance;
     }
 
     // --- Conversations ---
@@ -314,6 +320,20 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         Action<AIConversation> reconcile,
         CancellationToken cancellationToken = default)
     {
+        if (await SaveUpdateAsync(conversation, actingUserKey, reconcile, cancellationToken))
+        {
+            await _scopeProvider.CloseUnanswerableApprovalsAsync(conversation.Id, _logger);
+        }
+    }
+
+    // Whether the chat changed project, which can leave someone unable to answer in it.
+    private async Task<bool> SaveUpdateAsync(
+        AIConversation conversation,
+        Guid actingUserKey,
+        Action<AIConversation> reconcile,
+        CancellationToken cancellationToken)
+    {
+        var moved = false;
         using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
         await scope.ExecuteWithContextAsync(async db =>
         {
@@ -381,10 +401,12 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
 
             ApplyUserState(db, state, conversation.Id, actingUserKey, conversation.IsPinned, archivedForActingUser);
             conversation.IsArchivedForEveryone = entity.IsArchived;
+            moved = moving;
 
             return await db.SaveChangesAsync(cancellationToken);
         });
         scope.Complete();
+        return moved;
     }
 
     public async Task<AIConversation?> UpdateAttachmentsAsync(
@@ -778,14 +800,39 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
                     return await db.SaveChangesAsync(cancellationToken);
                 });
                 scope.Complete();
-                return;
+                break;
             }
             catch (DbUpdateException) when (attempt < MaxAppendRetries)
             {
                 // Concurrent writer claimed our sequence — loop to re-read max and retry.
             }
         }
+
+        // Whoever asked can have lost their place while the run was going.
+        if (messages.Any(m => m.ContentJson.Contains(AIToolApprovals.ContentMarker, StringComparison.Ordinal)))
+        {
+            await _scopeProvider.CloseUnanswerableApprovalsAsync(conversationId, _logger);
+        }
     }
+
+    public async Task<IReadOnlyCollection<string>> CloseApprovalRequestsAsync(
+        Guid conversationId,
+        IReadOnlyDictionary<string, AIToolApprovalClosure> closures,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var closed = await scope.ExecuteWithContextAsync(async db =>
+        {
+            await db.BeginWriteAsync<AIMessageEntity>(cancellationToken);
+            await db.LockConversationAsync(conversationId, cancellationToken);
+            return await db.CloseApprovalsAsync(conversationId, closures, cancellationToken);
+        });
+        scope.Complete();
+        return closed;
+    }
+
+    public Task CloseApprovalRequestsOfUserAsync(Guid userKey, CancellationToken cancellationToken = default)
+        => _scopeProvider.CloseApprovalsOfUserAsync(userKey, _logger);
 
     public async Task DeleteMessagesFromAsync(Guid conversationId, int fromSequence, CancellationToken cancellationToken = default)
     {

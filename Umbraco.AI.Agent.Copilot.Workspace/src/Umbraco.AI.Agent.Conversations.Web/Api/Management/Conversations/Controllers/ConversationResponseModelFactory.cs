@@ -39,11 +39,18 @@ internal static class ConversationResponseModelFactory
         IReadOnlyList<AIMessage> messages)
     {
         var models = umbracoMapper.MapEnumerable<AIMessage, MessageResponseModel>(messages).ToList();
-        var names = await AIUserNames.ResolveAsync(userService, models.Select(m => m.SenderUserKey).OfType<Guid>());
+        var names = await AIUserNames.ResolveAsync(
+            userService,
+            models.Select(m => m.SenderUserKey).OfType<Guid>()
+                .Concat(models.SelectMany(m => m.ToolApprovals).Select(a => a.UserKey)));
 
         foreach (var model in models)
         {
             model.SenderName = model.SenderUserKey is { } sender ? names[sender] : null;
+            foreach (var approval in model.ToolApprovals)
+            {
+                approval.UserName = names[approval.UserKey];
+            }
         }
 
         return models;

@@ -96,11 +96,12 @@ internal interface IAIConversationRepository
     Task DeleteMessagesFromAsync(Guid conversationId, int fromSequence, CancellationToken cancellationToken = default);
 
     /// <summary>
-    /// Deletes everything after the conversation's last user message — the trailing assistant/tool block
-    /// of the most recent turn — and returns how many messages were removed. This is the regenerate
-    /// truncation: the cutoff is derived server-side because the client cannot address stored rows (its
-    /// display projection drops tool/system messages, and messages created live in a run carry
-    /// client-side ids that were never persisted). A conversation with no user message is left untouched.
+    /// Deletes everything after the last message a person sent — the trailing assistant/tool block of the most
+    /// recent turn, with any approval request and its answer (stored in the user role too) — and returns how
+    /// many messages were removed. This is the regenerate truncation: the cutoff is derived server-side because
+    /// the client cannot address stored rows (its display projection drops tool/system messages, and messages
+    /// created live in a run carry client-side ids that were never persisted). A conversation with no message
+    /// from a person is left untouched.
     /// </summary>
     Task<int> DeleteMessagesAfterLastUserMessageAsync(Guid conversationId, CancellationToken cancellationToken = default);
 

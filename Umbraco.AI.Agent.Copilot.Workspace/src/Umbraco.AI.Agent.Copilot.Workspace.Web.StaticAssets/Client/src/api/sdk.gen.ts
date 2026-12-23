@@ -2,7 +2,7 @@
 
 import type { Client, Options as Options2, TDataShape } from './client';
 import { client } from './client.gen';
-import type { Create2Data, Create2Errors, Create2Responses, CreateData, CreateErrors, CreateResponses, Delete2Data, Delete2Errors, Delete2Responses, DeleteData, DeleteErrors, DeleteResponses, GetAll2Data, GetAll2Errors, GetAll2Responses, GetAllData, GetAllErrors, GetAllResponses, GetById2Data, GetById2Errors, GetById2Responses, GetByIdData, GetByIdErrors, GetByIdResponses, GetMessagesData, GetMessagesErrors, GetMessagesResponses, GetSharedViewData, GetSharedViewErrors, GetSharedViewResponses, GetSharedWithMeData, GetSharedWithMeErrors, GetSharedWithMeResponses, GetSharesData, GetSharesErrors, GetSharesResponses, RevokeData, RevokeErrors, RevokeResponses, ShareData, ShareErrors, ShareResponses, StreamAgentAGUIData, StreamAgentAGUIErrors, StreamAgentAGUIResponse, StreamAgentAGUIResponses, TruncateAfterLastUserMessageData, TruncateAfterLastUserMessageErrors, TruncateAfterLastUserMessageResponses, Update2Data, Update2Errors, Update2Responses, UpdateData, UpdateErrors, UpdateResponses } from './types.gen';
+import type { ArchiveForEveryoneData, ArchiveForEveryoneErrors, ArchiveForEveryoneResponses, ArchiveForMeData, ArchiveForMeErrors, ArchiveForMeResponses, Create2Data, Create2Errors, Create2Responses, CreateData, CreateErrors, CreateResponses, Delete2Data, Delete2Errors, Delete2Responses, DeleteData, DeleteErrors, DeleteResponses, GetAll2Data, GetAll2Errors, GetAll2Responses, GetAllData, GetAllErrors, GetAllResponses, GetById2Data, GetById2Errors, GetById2Responses, GetByIdData, GetByIdErrors, GetByIdResponses, GetMessagesData, GetMessagesErrors, GetMessagesResponses, GetSharedViewData, GetSharedViewErrors, GetSharedViewResponses, GetSharedWithMe2Data, GetSharedWithMe2Errors, GetSharedWithMe2Responses, GetSharedWithMeData, GetSharedWithMeErrors, GetSharedWithMeResponses, GetShares2Data, GetShares2Errors, GetShares2Responses, GetSharesData, GetSharesErrors, GetSharesResponses, Leave2Data, Leave2Errors, Leave2Responses, LeaveData, LeaveErrors, LeaveResponses, PinData, PinErrors, PinResponses, RestoreForEveryoneData, RestoreForEveryoneErrors, RestoreForEveryoneResponses, RestoreForMeData, RestoreForMeErrors, RestoreForMeResponses, Revoke2Data, Revoke2Errors, Revoke2Responses, RevokeData, RevokeErrors, RevokeResponses, Share2Data, Share2Errors, Share2Responses, ShareData, ShareErrors, ShareResponses, StopSharing2Data, StopSharing2Errors, StopSharing2Responses, StopSharingData, StopSharingErrors, StopSharingResponses, StreamAgentAGUIData, StreamAgentAGUIErrors, StreamAgentAGUIResponse, StreamAgentAGUIResponses, TransferOwner2Data, TransferOwner2Errors, TransferOwner2Responses, TransferOwnerData, TransferOwnerErrors, TransferOwnerResponses, TruncateAfterLastUserMessageData, TruncateAfterLastUserMessageErrors, TruncateAfterLastUserMessageResponses, UnpinData, UnpinErrors, UnpinResponses, Update2Data, Update2Errors, Update2Responses, UpdateAttachments2Data, UpdateAttachments2Errors, UpdateAttachments2Responses, UpdateAttachmentsData, UpdateAttachmentsErrors, UpdateAttachmentsResponses, UpdateData, UpdateErrors, UpdateResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -67,6 +67,50 @@ export class ConversationsService {
         });
     }
     
+    public static restoreForEveryone<ThrowOnError extends boolean = false>(options: Options<RestoreForEveryoneData, ThrowOnError>) {
+        return (options.client ?? client).delete<RestoreForEveryoneResponses, RestoreForEveryoneErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/conversations/{id}/archive',
+            ...options
+        });
+    }
+    
+    public static archiveForEveryone<ThrowOnError extends boolean = false>(options: Options<ArchiveForEveryoneData, ThrowOnError>) {
+        return (options.client ?? client).put<ArchiveForEveryoneResponses, ArchiveForEveryoneErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/conversations/{id}/archive',
+            ...options
+        });
+    }
+    
+    public static restoreForMe<ThrowOnError extends boolean = false>(options: Options<RestoreForMeData, ThrowOnError>) {
+        return (options.client ?? client).delete<RestoreForMeResponses, RestoreForMeErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/conversations/{id}/archive/me',
+            ...options
+        });
+    }
+    
+    public static archiveForMe<ThrowOnError extends boolean = false>(options: Options<ArchiveForMeData, ThrowOnError>) {
+        return (options.client ?? client).put<ArchiveForMeResponses, ArchiveForMeErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/conversations/{id}/archive/me',
+            ...options
+        });
+    }
+    
+    public static updateAttachments<ThrowOnError extends boolean = false>(options: Options<UpdateAttachmentsData, ThrowOnError>) {
+        return (options.client ?? client).put<UpdateAttachmentsResponses, UpdateAttachmentsErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/conversations/{id}/attachments',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
     public static getMessages<ThrowOnError extends boolean = false>(options: Options<GetMessagesData, ThrowOnError>) {
         return (options.client ?? client).get<GetMessagesResponses, GetMessagesErrors, ThrowOnError>({
             security: [{ scheme: 'bearer', type: 'http' }],
@@ -83,10 +127,46 @@ export class ConversationsService {
         });
     }
     
+    public static transferOwner<ThrowOnError extends boolean = false>(options: Options<TransferOwnerData, ThrowOnError>) {
+        return (options.client ?? client).put<TransferOwnerResponses, TransferOwnerErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/conversations/{id}/owner',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    public static unpin<ThrowOnError extends boolean = false>(options: Options<UnpinData, ThrowOnError>) {
+        return (options.client ?? client).delete<UnpinResponses, UnpinErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/conversations/{id}/pin',
+            ...options
+        });
+    }
+    
+    public static pin<ThrowOnError extends boolean = false>(options: Options<PinData, ThrowOnError>) {
+        return (options.client ?? client).put<PinResponses, PinErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/conversations/{id}/pin',
+            ...options
+        });
+    }
+    
     public static getSharedView<ThrowOnError extends boolean = false>(options: Options<GetSharedViewData, ThrowOnError>) {
         return (options.client ?? client).get<GetSharedViewResponses, GetSharedViewErrors, ThrowOnError>({
             security: [{ scheme: 'bearer', type: 'http' }],
             url: '/umbraco/ai/management/api/v1/conversations/{id}/shared-view',
+            ...options
+        });
+    }
+    
+    public static stopSharing<ThrowOnError extends boolean = false>(options: Options<StopSharingData, ThrowOnError>) {
+        return (options.client ?? client).delete<StopSharingResponses, StopSharingErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/conversations/{id}/shares',
             ...options
         });
     }
@@ -115,6 +195,14 @@ export class ConversationsService {
         return (options.client ?? client).delete<RevokeResponses, RevokeErrors, ThrowOnError>({
             security: [{ scheme: 'bearer', type: 'http' }],
             url: '/umbraco/ai/management/api/v1/conversations/{id}/shares/{userKey}',
+            ...options
+        });
+    }
+    
+    public static leave<ThrowOnError extends boolean = false>(options: Options<LeaveData, ThrowOnError>) {
+        return (options.client ?? client).delete<LeaveResponses, LeaveErrors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/conversations/{id}/shares/me',
             ...options
         });
     }
@@ -174,6 +262,82 @@ export class ProjectsService {
                 'Content-Type': 'application/json',
                 ...options.headers
             }
+        });
+    }
+    
+    public static updateAttachments<ThrowOnError extends boolean = false>(options: Options<UpdateAttachments2Data, ThrowOnError>) {
+        return (options.client ?? client).put<UpdateAttachments2Responses, UpdateAttachments2Errors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/projects/{id}/attachments',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    public static transferOwner<ThrowOnError extends boolean = false>(options: Options<TransferOwner2Data, ThrowOnError>) {
+        return (options.client ?? client).put<TransferOwner2Responses, TransferOwner2Errors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/projects/{id}/owner',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    public static stopSharing<ThrowOnError extends boolean = false>(options: Options<StopSharing2Data, ThrowOnError>) {
+        return (options.client ?? client).delete<StopSharing2Responses, StopSharing2Errors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/projects/{id}/shares',
+            ...options
+        });
+    }
+    
+    public static getShares<ThrowOnError extends boolean = false>(options: Options<GetShares2Data, ThrowOnError>) {
+        return (options.client ?? client).get<GetShares2Responses, GetShares2Errors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/projects/{id}/shares',
+            ...options
+        });
+    }
+    
+    public static share<ThrowOnError extends boolean = false>(options: Options<Share2Data, ThrowOnError>) {
+        return (options.client ?? client).post<Share2Responses, Share2Errors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/projects/{id}/shares',
+            ...options,
+            headers: {
+                'Content-Type': 'application/json',
+                ...options.headers
+            }
+        });
+    }
+    
+    public static revoke<ThrowOnError extends boolean = false>(options: Options<Revoke2Data, ThrowOnError>) {
+        return (options.client ?? client).delete<Revoke2Responses, Revoke2Errors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/projects/{id}/shares/{userKey}',
+            ...options
+        });
+    }
+    
+    public static leave<ThrowOnError extends boolean = false>(options: Options<Leave2Data, ThrowOnError>) {
+        return (options.client ?? client).delete<Leave2Responses, Leave2Errors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/projects/{id}/shares/me',
+            ...options
+        });
+    }
+    
+    public static getSharedWithMe<ThrowOnError extends boolean = false>(options?: Options<GetSharedWithMe2Data, ThrowOnError>) {
+        return (options?.client ?? client).get<GetSharedWithMe2Responses, GetSharedWithMe2Errors, ThrowOnError>({
+            security: [{ scheme: 'bearer', type: 'http' }],
+            url: '/umbraco/ai/management/api/v1/projects/shared-with-me',
+            ...options
         });
     }
 }

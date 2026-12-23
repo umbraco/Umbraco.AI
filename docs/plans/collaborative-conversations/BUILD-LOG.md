@@ -6,6 +6,17 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
+- **From T30, for T31 (and release):** call `shared-with-me?includeArchived=true`. Until T31, a
+  chat its owner archives vanishes from a recipient's "Shared with me", and only the owner can pin
+  in today's client. Don't release T30 without T31.
+- **From T30, a follow-up (older than T30):** on SQL Server the chat list scans the chat table
+  when no chat is in any project (`DbContextMembershipExtensions.cs:109`; adding
+  `ProjectId != null` to that id set is untested).
+- **From T30, local databases:** the Collaboration migration was amended in place again, so a
+  database that had already run it needs the `UserState` table added by hand (done on the demo
+  site, 23-12-2026).
+- **From T30, small:** the first old-style `PUT` on an upgraded chat with contexts still bumps the
+  version once, because the contexts column is rewritten from its old format.
 - **From T1, for the PR:** undoing the migration on SQL Server cuts context lists longer than 4000 characters.
 - **From T3 and T4:** code that needs both rows locks the conversation, then the project
   (T5 did the project side). The run lock (T7) only touches the conversation row.
@@ -40,9 +51,6 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   rewritten, so members can't learn sender names from it in general.
 - **From T8, for T15 and T18:** the current client lists a Viewer's chats but can't open them;
   they open through `shared-view`.
-- **From T8 (check):** `isArchived` is the owner's setting but is shown to members, and it hides
-  the chat from their lists too.
-- **From T8, to decide:** a pin stays on the chat through hand-over, so the new owner sees the old owner's pin. SPEC says nothing about it.
 - **From T8, for T22:** the invite email wasn't verified live: the demo site's mail pickup folder `umbraco/Data/TEMP/Emails` doesn't exist, so sends fail with `DirectoryNotFoundException`.
 - **From T9, small:** `PUT /projects/{id}` still answers 404 when a handler cancels the save;
   `AIProjectSaveCancelledException` can now answer 400.
@@ -134,3 +142,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T29** `7cb5f3270` Workspace and Agent solutions build with 0 errors; Workspace unit 910 passed, 3 skipped; integration 281 passed with SQL Server on a throwaway container after the last repository change, 164 passed and 117 skipped without it on the final code; Agent unit 983, integration 109 passed; format and pre-review checks clean (after that only a whitespace format fix in one test file); security review PASS after a rethink (3 FAILs in 5 rounds); two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS, 58 checks (memory text hidden from member and new owner, own kept, file opens, 404 after removal). Not exercised: a member's own turn (T10), a new owner's turn, project sharing, held memories and forget live, UI
 - **T10** `337e06118` Workspace and Agent solutions build with 0 errors; Workspace unit 980 passed, 3 skipped; integration 293 passed, none skipped, with SQL Server on a throwaway container (removed after); Agent unit 983, integration 109 passed; format and pre-review checks clean; security review PASS in 5 rounds (rounds 1 and 4 failed); two-user Management API smoke with real Anthropic turns on the SQLite demo site PASS after one FAIL (collaborator and owner turns, 409 on a second send, disconnect frees the lock, Viewer and removed person 404, shared project, hand-over, truncate by role, forged request messages ignored, frontend tool and approval round trips, redo asks for approval again). Not exercised: UI, the 90 second stale lock, a never-shared user, a SQL Server site
 - **T32** `952c764fc` Workspace solution build 0 errors; unit 1023 passed, 3 skipped; integration 174 passed, 119 skipped without SQL Server (293 passed, none skipped, on a throwaway SQL Server 2022 container before the fix round; no persistence change); Umbraco.AI.Agent not touched; format and pre-review checks clean; review PASS in 2 rounds (round 1: a finished call stored as Aborted when another call in the batch was cut short); demo site smoke PASS through the Management API with real Anthropic turns on SQLite (stop mid-text, after a tool result, at tool start and with two calls; failed run; two users; resend and redo; approved tool with arguments). Not exercised live: failure after output had streamed, guardrails, frontend tools, the no-argument approval, a SQL Server site, UI
+- **T30** `8a1924b9d` Workspace solution build 0 errors; unit 1077 passed, 3 skipped; integration 319 passed, none skipped, with SQL Server on a throwaway container (only usings and comments changed after; then 187 passed, 132 skipped without it); fresh install, upgrade from the released schema and Down on both providers; format clean; one pre-review finding kept (opt-in SQL Server Assert.Ignore); review PASS in 2 rounds (round 1: import order); two-user Management API smoke on the SQLite demo site PASS (8 areas: separate pins, both archives, Viewer, removed and re-added, hand-over, project list, old PUT). Demo database: table added and pin copied by hand. Not exercised: UI, the version number and migration live, a SQL Server site, hand-over with leave

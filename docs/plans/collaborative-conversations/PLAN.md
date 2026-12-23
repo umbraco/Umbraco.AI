@@ -163,7 +163,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   finished tool results.
   depends-on: T10
 
-- [ ] **T30** - story: S10. Personal pins and archiving (SPEC R25, R26). A per-user row for a chat
+- [x] **T30** - story: S10. Personal pins and archiving (SPEC R25, R26). A per-user row for a chat
   holds its pin and its "archived for me"; the chat's own archived flag means for everyone, and only
   its owner sets it. The Collaboration migrations add the table and copy each existing pin to its
   chat's owner. Lists, filters and responses use the caller's own pin and either kind of archive;

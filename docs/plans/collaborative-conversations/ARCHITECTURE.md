@@ -255,7 +255,8 @@ chat library's new parts only when it opts in).
 ![Tables this feature changes](./diagrams/data-model.svg)
 
 One migration, `UmbracoAIConversations_Collaboration`, for SQL Server and SQLite. Tables are
-`umbracoAIConversations<Name>`; the one new table is `ProjectShare`. All new columns allow nulls,
+`umbracoAIConversations<Name>`; the new tables are `ProjectShare` and `UserState` (a person's own
+pin and archive of a chat; existing pins move to it, and `Conversation.IsPinned` is dropped). All new columns allow nulls,
 so existing rows need no backfill: a missing sender or contributor means the owner. The
 `ContextIds` column on `Conversation` and `Project` is renamed to `Contexts` and widened to
 unlimited length (`nvarchar(max)` on SQL Server; SQLite has no length limit); only the JSON

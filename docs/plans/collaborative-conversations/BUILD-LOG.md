@@ -146,6 +146,18 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   A frontend tool called in that turn then sends nothing back and the run answers 400. Fix before release
   (T16 or T17).
 - **From T10, for release:** the Workspace needs this `Umbraco.AI.Agent` (the converter change).
+- **For T33 (test done 23-12-2026: keeping the request open works, on fake and real Anthropic runs):**
+  1. `ConversationChatHistoryProvider.ProvideChatHistoryAsync`: for the model only, turn each unanswered
+     request into its call plus a "still waiting for <name>" result. Never store it.
+  2. `GetDanglingApprovalRequestsAsync`: return only the sender's own requests.
+  3. `AGUIStreamingService.StreamCoreAsync`: put a cancelled request's denial before the new message, with
+     honest wording. In private chats too: today the model ignored the new message and asked again.
+  4. The model asked for the same action again in the colleague's run. When approving, if the same tool and
+     arguments already ran since the request, don't run it again; answer with that reason. Check it under
+     the run lock.
+  5. With thinking on, approving late once gave an empty reply; dropping the thought or moving that turn last fixed it.
+  6. Still to test: a guardrail-blocked run after the tool ran (the request could stay open and run again),
+     redo, stopped runs, lost access, memory redaction, several calls in one reply, a real database.
 
 ## Tasks
 

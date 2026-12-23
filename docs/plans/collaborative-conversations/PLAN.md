@@ -197,7 +197,8 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   waiting and cancelled states the chat shows are part of T16 and T17.
   Acceptance: unit and integration tests for approve, deny, the sender's own new message, several
   colleagues' turns in between, a second request for the same action, lost access, hand-over, redo
-  and a stopped run while a request waits; private chats unchanged.
+  and a stopped run while a request waits; private chats
+  change only in the order and wording of a cancelled request (see the T33 notes in BUILD-LOG).
   depends-on: T12
 
 - [ ] **T13** - story: S4 (1, 2, 3, 4, 6). Hub queue: `Queue` and `Unqueue`, an in-memory queue

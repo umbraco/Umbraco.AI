@@ -9,11 +9,13 @@ namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 /// <param name="ConversationGone">There is no run because the conversation no longer exists.</param>
 /// <param name="HolderUserKey">The user whose reply is running, when known.</param>
 /// <param name="HolderUserName">Their name, when known.</param>
+/// <param name="SenderUserKey">The user whose run was refused.</param>
 internal sealed record AIConversationRunStart(
     AIConversationRun? Run,
     bool ConversationGone = false,
     Guid? HolderUserKey = null,
-    string? HolderUserName = null);
+    string? HolderUserName = null,
+    Guid SenderUserKey = default);
 
 /// <summary>
 /// One run's hold on a conversation's run lock. Release it when the run is over, however it ends.
@@ -28,6 +30,7 @@ internal sealed class AIConversationRun
     private readonly ILogger _logger;
     private readonly Lock _releaseGate = new();
     private Task? _release;
+    private Action? _released;
 
     internal AIConversationRun(
         Guid conversationId,
@@ -73,6 +76,12 @@ internal sealed class AIConversationRun
         => _runLock.HeartbeatAsync(_conversationId, _lockId, cancellationToken);
 
     /// <summary>
+    /// Calls <paramref name="released"/> once the run has let its lock go, however it ended. Also when the lock
+    /// could not be released, and so goes stale by itself. Register it before the run is released.
+    /// </summary>
+    public void OnReleased(Action released) => _released += released;
+
+    /// <summary>
     /// Saves what a cut short run produced, then frees the lock. Safe to call more than once: every call
     /// completes when the lock is free. A failure is logged: the lock then goes stale by itself.
     /// </summary>
@@ -95,6 +104,15 @@ internal sealed class AIConversationRun
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Conversation {ConversationId}: the run lock could not be released.", _conversationId);
+        }
+
+        try
+        {
+            _released?.Invoke();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "Conversation {ConversationId}: the end of a run could not be passed on.", _conversationId);
         }
     }
 

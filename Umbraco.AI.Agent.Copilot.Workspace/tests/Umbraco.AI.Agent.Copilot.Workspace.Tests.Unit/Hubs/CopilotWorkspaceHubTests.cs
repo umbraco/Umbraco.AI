@@ -65,7 +65,7 @@ public class CopilotWorkspaceHubTests
                 .BuildServiceProvider()
                 .GetRequiredService<IServiceScopeFactory>());
 
-        return new CopilotWorkspaceHub(_connections, access, _throttle, _relay.Broadcaster)
+        return new CopilotWorkspaceHub(_connections, access, _throttle, _relay.Broadcaster, _relay.Queues)
         {
             Context = context.Object,
         };

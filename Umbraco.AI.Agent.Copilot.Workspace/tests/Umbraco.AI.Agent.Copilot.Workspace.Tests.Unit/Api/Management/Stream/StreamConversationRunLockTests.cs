@@ -374,6 +374,138 @@ public class StreamConversationRunLockTests
         (await harness.StreamAsync(resumes: "new")).ShouldBeOfType<AGUIEventStreamResult>();
     }
 
+    // The queue: a message waiting behind a run gets its turn however the run ends.
+
+    [Theory]
+    [InlineData("finishes")]
+    [InlineData("fails")]
+    [InlineData("disconnects")]
+    [InlineData("is refused")]
+    [InlineData("throws during setup")]
+    public async Task TheNextQueuedMessageGetsItsTurn_OnceTheLockIsFree_HoweverTheRunEnds(string ending)
+    {
+        using var request = new CancellationTokenSource();
+        var harness = new Harness { User = Member, AgentRefused = ending == "is refused" };
+        harness.Events = ending switch
+        {
+            "fails" => _ => Failing(),
+            "disconnects" => Endless,
+            "throws during setup" => _ => throw new InvalidOperationException("boom"),
+            _ => harness.Events,
+        };
+        harness.Watched();
+        var waiting = harness.QueuedByAnother();
+        var freeAtTurn = new List<bool>();
+        harness.Relay.Sink.OnSend = method =>
+        {
+            if (method == "yourTurn")
+            {
+                freeAtTurn.Add(harness.Lock.Released == 1);
+            }
+        };
+
+        await Record.ExceptionAsync(async () =>
+        {
+            var result = await harness.StreamAsync(request.Token);
+            if (result is AGUIEventStreamResult)
+            {
+                await ReadAsync(
+                    result,
+                    _ =>
+                    {
+                        if (ending == "disconnects")
+                        {
+                            request.Cancel();
+                        }
+                    },
+                    request.Token);
+            }
+        });
+
+        (await harness.TurnsAsync()).ShouldBe([waiting]);
+        freeAtTurn.ShouldBe([true]);
+    }
+
+    [Fact]
+    public async Task AStreamThatIsNeverRead_GivesTheNextTurnWhenTheResponseEnds()
+    {
+        var response = new CompletingResponseFeature();
+        var harness = new Harness { User = Member, Response = response };
+        harness.Watched();
+        var waiting = harness.QueuedByAnother();
+        await harness.StreamAsync();
+
+        await response.CompleteAsync();
+
+        (await harness.TurnsAsync()).ShouldBe([waiting]);
+    }
+
+    // The server restarted during a run: the lock is held until it goes stale, and the queue knows of no run.
+    [Fact]
+    public async Task AQueuedMessageRefusedWhileAnUnknownRunHoldsTheLock_KeepsItsPlaceUntilTheLockGoesStale()
+    {
+        var harness = new Harness();
+        harness.User = harness.AddMember();
+        harness.Lock.HeldBy = Owner;
+        var queued = Guid.NewGuid();
+        harness.Queued(harness.User, queued);
+
+        var result = await harness.SendOnEveryTurnAsync(queued, 7, () => harness.Lock.HeldBy = null);
+
+        result.ShouldBeOfType<AGUIEventStreamResult>();
+        (await harness.TurnsAsync()).ShouldBe(Enumerable.Repeat(queued, 8));
+        (await harness.QueueAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task AQueuedMessageBehindALockThatCouldNotBeReleased_GetsItsTurnOnceItGoesStale()
+    {
+        var harness = new Harness { User = Member };
+        harness.Lock.ReleaseFails = true;
+        var queued = harness.QueuedByAnother();
+        var sender = harness.QueuedSender;
+        await ReadAsync(await harness.StreamAsync());
+        harness.User = sender;
+
+        var result = await harness.SendOnEveryTurnAsync(
+            queued,
+            7,
+            () =>
+            {
+                harness.Lock.HeldBy = null;
+                harness.Lock.ReleaseFails = false;
+            });
+
+        result.ShouldBeOfType<AGUIEventStreamResult>();
+        (await harness.TurnsAsync()).ShouldBe(Enumerable.Repeat(queued, 8));
+        (await harness.QueueAsync()).ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task WhileAReplyStreams_WatchReportsItAsTheSendersRun()
+    {
+        var harness = new Harness { User = Member };
+        var during = new List<Guid?>();
+
+        await ReadAsync(await harness.StreamAsync(), _ => during.Add(harness.ActiveRunSender()));
+
+        during.ShouldContain(Member);
+    }
+
+    [Fact]
+    public async Task ARequestCarryingTheSendersQueuedMessage_TakesItOutOfTheQueue()
+    {
+        var harness = new Harness();
+        harness.User = harness.AddMember();
+        var queued = Guid.NewGuid();
+        harness.QueuedBy(harness.User, queued);
+
+        await harness.SendAsync(
+            [new AGUIMessage { Id = queued.ToString(), Role = AGUIMessageRole.User, Content = "Hello" }]);
+
+        (await harness.QueueAsync()).ShouldBeEmpty();
+    }
+
     private static readonly (string, bool?)[] StartedAndSucceeded =
         [("runStarted", null), ("aguiEvent", null), ("aguiEvent", null), ("runFinished", false)];
 
@@ -574,6 +706,8 @@ public class StreamConversationRunLockTests
 
         public bool RefusesWithoutHolder { get; set; }
 
+        public bool ReleaseFails { get; set; }
+
         public Action? OnTake { get; set; }
 
         public Action? OnHeartbeat { get; set; }
@@ -629,6 +763,11 @@ public class StreamConversationRunLockTests
 
         public Task ReleaseAsync(Guid conversationId, Guid lockId)
         {
+            if (ReleaseFails)
+            {
+                return Task.FromException(new TimeoutException("database busy"));
+            }
+
             if (lockId == _lockId)
             {
                 HeldBy = null;
@@ -767,7 +906,7 @@ public class StreamConversationRunLockTests
         private readonly List<AIMessage> _rows = [];
         private StreamConversationAGUIController? _controller;
 
-        public Guid User { get; init; }
+        public Guid User { get; set; }
 
         public bool Exists { get; set; } = true;
 
@@ -796,6 +935,73 @@ public class StreamConversationRunLockTests
                 .Select(s => (s.Method, (s.Message as CopilotWorkspaceRunFinishedMessage)?.Failed))
                 .ToList();
         }
+
+        /// <summary>Queues a message for a sender watching the chat, behind a run that is still going.</summary>
+        public void QueuedBy(Guid sender, Guid itemId)
+        {
+            _relay.Queues.Start(_conversationId, Guid.NewGuid(), []);
+            _relay.Watching(_conversationId, sender, "next");
+            _relay.Queues.Add(_conversationId, sender, "Sam Okafor", "next", new(itemId, "Me next"));
+        }
+
+        /// <summary>Queues a message where the queue knows of no run, whoever holds the lock.</summary>
+        public void Queued(Guid sender, Guid itemId)
+        {
+            _relay.Watching(_conversationId, sender, "next");
+            _relay.Queues.Add(_conversationId, sender, "Sam Okafor", "next", new(itemId, "Me next"));
+        }
+
+        /// <summary>
+        /// The sender's tab answering each turn with a send that finds the lock held, until the lock is free.
+        /// </summary>
+        public async Task<IResult> SendOnEveryTurnAsync(Guid itemId, int refusals, Action freeTheLock)
+        {
+            var message = new AGUIMessage { Id = itemId.ToString(), Role = AGUIMessageRole.User, Content = "Me next" };
+            for (var i = 0; i < refusals; i++)
+            {
+                await TurnsAsync();
+                StatusOf(await SendAsync([message])).ShouldBe(StatusCodes.Status409Conflict);
+                _relay.Clock.Advance(CopilotWorkspaceQueues.TurnWindow);
+            }
+
+            await TurnsAsync();
+            freeTheLock();
+            return await SendAsync([message]);
+        }
+
+        public Guid QueuedSender { get; private set; }
+
+        public Guid QueuedByAnother()
+        {
+            var itemId = Guid.NewGuid();
+            QueuedSender = AddMember();
+            QueuedBy(QueuedSender, itemId);
+            return itemId;
+        }
+
+        /// <summary>A user the queue knows as someone who may send to the chat.</summary>
+        public Guid AddMember()
+        {
+            var key = _relay.Hub.AddUser("Sam Okafor");
+            _relay.Hub.Grant(_conversationId, key, AIConversationAccessLevel.Collaborator);
+            return key;
+        }
+
+        /// <summary>The queued messages that have been given their turn.</summary>
+        public async Task<List<Guid>> TurnsAsync()
+        {
+            await _relay.Queues.WhenIdleAsync();
+            await _relay.IdleAsync();
+            return _relay.Sink.Sent.Select(s => s.Message).OfType<CopilotWorkspaceYourTurnMessage>()
+                .Select(m => m.ItemId)
+                .ToList();
+        }
+
+        public Guid? ActiveRunSender()
+            => _relay.Queues.GetStateAsync(_conversationId, default).GetAwaiter().GetResult().ActiveRun?.SenderUserKey;
+
+        public async Task<IReadOnlyList<CopilotWorkspaceQueuedMessage>> QueueAsync()
+            => (await _relay.Queues.GetStateAsync(_conversationId, default)).Queue;
 
         public Mock<IAIConversationRepository> Repository { get; } = new();
 
@@ -911,7 +1117,7 @@ public class StreamConversationRunLockTests
                 .ReturnsAsync(() => _rows);
 
             var user = new Mock<IUser>();
-            user.Setup(x => x.Key).Returns(User);
+            user.Setup(x => x.Key).Returns(() => User);
             var accessor = new Mock<IBackOfficeSecurityAccessor>();
             accessor.Setup(x => x.BackOfficeSecurity!.CurrentUser).Returns(user.Object);
 

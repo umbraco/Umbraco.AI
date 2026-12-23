@@ -188,13 +188,23 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         var start = await _runs.TryStartAsync(id, cancellationToken);
         if (start.Run is not { } run)
         {
-            return start.ConversationGone ? ConversationNotFound() : ReplyAlreadyRunning(start);
+            if (start.ConversationGone)
+            {
+                return ConversationNotFound();
+            }
+
+            _relay.RunRefused(id, start.SenderUserKey, SentMessageIds(request));
+            return ReplyAlreadyRunning(start);
         }
 
         // Every way out but a stream that takes the lock over must free it.
         var streaming = false;
         try
         {
+            // Held until the lock is free, when the next queued message gets its turn.
+            var queued = _relay.BeginRun(id, run.UserKey, SentMessageIds(request));
+            run.OnReleased(queued.End);
+
             // Setup can be slow (agent selection may ask a model), so the lock is kept from here.
             await using var heartbeat = run.KeepAlive();
 
@@ -209,7 +219,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             streaming = true;
             // Outside the lock's wrapper, so other members hear the run has finished once it is saved and free.
             return new AGUIEventStreamResult(_relay.RelayAsync(
-                id, run.UserKey, ConversationRunStream.HoldAsync(run, events!, cancellationToken)));
+                queued, ConversationRunStream.HoldAsync(run, events!, cancellationToken)));
         }
         finally
         {
@@ -406,6 +416,14 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         problem.Extensions["activeRunUserName"] = start.HolderUserName;
         return Results.Problem(problem);
     }
+
+    // The ids of the user messages sent with this request: a queued one among them has had its turn.
+    private static List<Guid> SentMessageIds(AGUIRunRequest request)
+        => (request.Messages ?? [])
+            .Where(m => m.Role == AGUIMessageRole.User)
+            .Select(m => Guid.TryParse(m.Id, out var id) ? id : Guid.Empty)
+            .Where(id => id != Guid.Empty)
+            .ToList();
 
     // The tool calls this request's resume entries approve or deny.
     private static List<string> ApprovalCallIds(AGUIRunRequest request)

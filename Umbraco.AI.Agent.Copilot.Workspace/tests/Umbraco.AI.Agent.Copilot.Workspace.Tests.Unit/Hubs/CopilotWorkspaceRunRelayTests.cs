@@ -66,7 +66,7 @@ public class CopilotWorkspaceRunRelayTests
     }
 
     private IAsyncEnumerable<IAGUIEvent> Relay(IAsyncEnumerable<IAGUIEvent> events)
-        => _f.Relay.RelayAsync(_chat, _sender, events);
+        => _f.Relay.RelayAsync(_f.Relay.BeginRun(_chat, _sender, []), events);
 
     private async Task<List<IAGUIEvent>> RunAsync(params IAGUIEvent[] events)
     {

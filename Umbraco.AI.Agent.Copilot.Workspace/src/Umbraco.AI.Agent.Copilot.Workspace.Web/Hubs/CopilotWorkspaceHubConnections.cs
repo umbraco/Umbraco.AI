@@ -46,19 +46,64 @@ internal sealed class CopilotWorkspaceHubConnections
         removed?.Outbox.Close();
     }
 
+    /// <summary>Whether the connection is here.</summary>
+    public bool IsOpen(string connectionId)
+    {
+        lock (_lock)
+        {
+            return _connections.ContainsKey(connectionId);
+        }
+    }
+
     /// <summary>
     /// Queues a send to a connection without waiting for it; see <see cref="CopilotWorkspaceHubOutbox.TryPost"/>.
-    /// Does nothing for a connection that isn't here.
+    /// Does nothing for a connection that isn't here, or while a send with the same <paramref name="latestKey"/>
+    /// is still waiting to start.
     /// </summary>
-    public void Post(string connectionId, Func<CancellationToken, Task> send, int bytes, bool keep = false)
+    public void Post(
+        string connectionId,
+        Func<CancellationToken, Task> send,
+        int bytes,
+        bool keep = false,
+        object? latestKey = null)
     {
         Connection? connection;
         lock (_lock)
         {
-            _connections.TryGetValue(connectionId, out connection);
+            if (!_connections.TryGetValue(connectionId, out connection)
+                || (latestKey is not null && !connection.Waiting.Add(latestKey)))
+            {
+                return;
+            }
         }
 
-        connection?.Outbox.TryPost(send, bytes, keep);
+        if (latestKey is null)
+        {
+            connection.Outbox.TryPost(send, bytes, keep);
+            return;
+        }
+
+        var posted = connection.Outbox.TryPost(
+            cancellationToken =>
+            {
+                StopWaiting(connection, latestKey);
+                return send(cancellationToken);
+            },
+            bytes,
+            keep);
+
+        if (!posted)
+        {
+            StopWaiting(connection, latestKey);
+        }
+    }
+
+    private void StopWaiting(Connection connection, object latestKey)
+    {
+        lock (_lock)
+        {
+            connection.Waiting.Remove(latestKey);
+        }
     }
 
     /// <summary>Completes when everything queued so far for the open connections has been sent or dropped.</summary>
@@ -154,5 +199,8 @@ internal sealed class CopilotWorkspaceHubConnections
         public CopilotWorkspaceHubOutbox Outbox { get; } = outbox;
 
         public Guid? Watching { get; set; }
+
+        // The keys of the latest-only sends not yet started.
+        public HashSet<object> Waiting { get; } = [];
     }
 }

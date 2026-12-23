@@ -50,13 +50,18 @@ internal sealed class CopilotWorkspaceHubBroadcaster
     /// <param name="keep">
     /// Whether it must not be lost, to a full queue or to access that can't be decided for a moment.
     /// </param>
+    /// <param name="onlyLatest">
+    /// Whether one still waiting for the same recipient makes this one unneeded. Only for a message built
+    /// when it is sent, so the waiting one is up to date.
+    /// </param>
     public void Send(
         IReadOnlyList<CopilotWorkspaceHubRecipient> recipients,
         Guid conversationId,
         string method,
         Func<Guid, CancellationToken, Task<object>> message,
         int bytes,
-        bool keep = false)
+        bool keep = false,
+        bool onlyLatest = false)
     {
         foreach (var recipient in recipients)
         {
@@ -77,7 +82,8 @@ internal sealed class CopilotWorkspaceHubBroadcaster
                         method, await message(recipient.UserKey, cancellationToken), cancellationToken);
                 },
                 bytes,
-                keep);
+                keep,
+                onlyLatest ? (conversationId, method) : null);
         }
     }
 

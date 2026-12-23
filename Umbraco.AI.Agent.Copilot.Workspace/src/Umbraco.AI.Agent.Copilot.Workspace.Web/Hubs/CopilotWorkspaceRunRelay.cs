@@ -29,34 +29,49 @@ public sealed class CopilotWorkspaceRunRelay
     private readonly AIMemoryTextRedactor _redactor;
     private readonly IUserService _userService;
     private readonly ILogger<CopilotWorkspaceRunRelay> _logger;
+    private readonly CopilotWorkspaceQueues _queues;
 
     internal CopilotWorkspaceRunRelay(
         CopilotWorkspaceHubBroadcaster broadcaster,
         AIMemoryTextRedactor redactor,
         IUserService userService,
-        ILogger<CopilotWorkspaceRunRelay> logger)
+        ILogger<CopilotWorkspaceRunRelay> logger,
+        CopilotWorkspaceQueues queues)
     {
         _broadcaster = broadcaster;
         _redactor = redactor;
         _userService = userService;
         _logger = logger;
+        _queues = queues;
     }
+
+    /// <summary>
+    /// Records a run that has just taken the chat's lock; see <see cref="CopilotWorkspaceQueues.Start"/>. End it
+    /// once the lock is free.
+    /// </summary>
+    internal CopilotWorkspaceQueuedRun BeginRun(
+        Guid conversationId,
+        Guid senderUserKey,
+        IReadOnlyCollection<Guid> messageIds)
+        => _queues.Start(conversationId, senderUserKey, messageIds);
+
+    /// <summary>Records a send refused because the lock was held; see <see cref="CopilotWorkspaceQueues.Refused"/>.</summary>
+    internal void RunRefused(Guid conversationId, Guid senderUserKey, IReadOnlyCollection<Guid> messageIds)
+        => _queues.Refused(conversationId, senderUserKey, messageIds);
 
     /// <summary>
     /// Passes <paramref name="events"/> on unchanged, sending other members <c>runStarted</c>, a safe copy of
     /// each event, and <c>runFinished</c> once, however the stream ends. A stream nobody reads sends nothing.
     /// </summary>
-    /// <param name="conversationId">The chat.</param>
-    /// <param name="senderUserKey">Whose run it is; their own connections get nothing.</param>
+    /// <param name="run">From <see cref="BeginRun"/>. Its sender's own connections get nothing.</param>
     /// <param name="events">The run's events, which must end only after the run is saved and its lock is free.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     internal async IAsyncEnumerable<IAGUIEvent> RelayAsync(
-        Guid conversationId,
-        Guid senderUserKey,
+        CopilotWorkspaceQueuedRun run,
         IAsyncEnumerable<IAGUIEvent> events,
         [EnumeratorCancellation] CancellationToken cancellationToken = default)
     {
-        var runId = Guid.NewGuid().ToString();
+        var (conversationId, senderUserKey, runId) = (run.ConversationId, run.SenderUserKey, run.RunId);
         var live = new CopilotWorkspaceLiveRun(runId);
         var state = new RelayState();
         var finished = false;
@@ -64,6 +79,7 @@ public sealed class CopilotWorkspaceRunRelay
         // Looked up when a send first needs it, never on the sender's stream.
         var senderName = new Lazy<Task<string>>(() => GetSenderNameAsync(senderUserKey));
 
+        run.Show();
         SendRunStarted(conversationId, runId, senderUserKey, senderName);
 
         try

@@ -1,0 +1,30 @@
+namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
+
+/// <summary>A message to queue, as a tab sends it. Who sent it and when is decided here, not by the client.</summary>
+/// <param name="Id">The id the tab will send the message with, as its AG-UI message id.</param>
+/// <param name="Content">The message text.</param>
+internal sealed record CopilotWorkspaceQueueItem(Guid Id, string? Content);
+
+/// <summary>A message waiting for its turn.</summary>
+internal sealed record CopilotWorkspaceQueuedMessage(
+    Guid Id,
+    Guid SenderUserKey,
+    string SenderName,
+    string Content,
+    DateTimeOffset DateQueued);
+
+/// <summary>The reply running in a chat.</summary>
+internal sealed record CopilotWorkspaceActiveRun(string RunId, Guid SenderUserKey, string SenderName);
+
+/// <summary>What a tab needs to know about a chat when it starts watching it.</summary>
+internal sealed record CopilotWorkspaceWatchState(
+    CopilotWorkspaceActiveRun? ActiveRun,
+    IReadOnlyList<CopilotWorkspaceQueuedMessage> Queue);
+
+/// <summary>The whole queue of a chat, oldest first.</summary>
+internal sealed record CopilotWorkspaceQueueChangedMessage(
+    Guid ConversationId,
+    IReadOnlyList<CopilotWorkspaceQueuedMessage> Queue);
+
+/// <summary>The queued message's turn has come: the tab holding it sends it now.</summary>
+internal sealed record CopilotWorkspaceYourTurnMessage(Guid ConversationId, Guid ItemId);

@@ -69,7 +69,9 @@ public static class UmbracoBuilderExtensions
     private static void AddCopilotWorkspaceHub(this IUmbracoBuilder builder)
     {
         // The CMS adds SignalR itself; this is for a site that doesn't. Calling it twice is harmless.
-        builder.Services.AddSignalR();
+        // A queued message of the longest allowed text must fit, however its characters are escaped.
+        builder.Services.AddSignalR()
+            .AddHubOptions<CopilotWorkspaceHub>(options => options.MaximumReceiveMessageSize = 128 * 1024);
 
         builder.Services.AddSingleton<CopilotWorkspaceHubConnections>();
         builder.Services.AddSingleton<ICopilotWorkspaceHubAccess, CopilotWorkspaceHubAccess>();
@@ -81,11 +83,20 @@ public static class UmbracoBuilderExtensions
             sp.GetRequiredService<ICopilotWorkspaceHubAccess>(),
             sp.GetService<TimeProvider>() ?? TimeProvider.System));
         builder.Services.AddSingleton<CopilotWorkspaceHubBroadcaster>();
+        builder.Services.AddSingleton(sp => new CopilotWorkspaceQueues(
+            sp.GetRequiredService<CopilotWorkspaceHubConnections>(),
+            sp.GetRequiredService<ICopilotWorkspaceHubAccess>(),
+            sp.GetRequiredService<CopilotWorkspaceHubMembers>(),
+            sp.GetRequiredService<CopilotWorkspaceHubBroadcaster>(),
+            sp.GetRequiredService<IUserService>(),
+            sp.GetService<TimeProvider>() ?? TimeProvider.System,
+            sp.GetRequiredService<ILogger<CopilotWorkspaceQueues>>()));
         builder.Services.AddSingleton(sp => new CopilotWorkspaceRunRelay(
             sp.GetRequiredService<CopilotWorkspaceHubBroadcaster>(),
             sp.GetRequiredService<AIMemoryTextRedactor>(),
             sp.GetRequiredService<IUserService>(),
-            sp.GetRequiredService<ILogger<CopilotWorkspaceRunRelay>>()));
+            sp.GetRequiredService<ILogger<CopilotWorkspaceRunRelay>>(),
+            sp.GetRequiredService<CopilotWorkspaceQueues>()));
         builder.AddNotificationHandler<AIConversationMembersChangedNotification, CopilotWorkspaceHubMembershipHandler>();
         builder.AddNotificationHandler<AIProjectMembersChangedNotification, CopilotWorkspaceHubMembershipHandler>();
         builder.AddNotificationHandler<AIConversationDeletedNotification, CopilotWorkspaceHubMembershipHandler>();

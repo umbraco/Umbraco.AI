@@ -160,6 +160,42 @@ public sealed class CopilotWorkspaceHubHostingTests : IAsyncLifetime
     private CopilotWorkspaceHubConnections Connections
         => _app.Services.GetRequiredService<CopilotWorkspaceHubConnections>();
 
+    // Control characters are what JSON escapes longest: six bytes each.
+    [Fact]
+    public async Task AQueuedMessageOfTheLongestTextFits_HoweverItIsEscaped()
+    {
+        var client = await ConnectAsync(Member().ToString());
+
+        var completion = await client.CompleteAsync(
+            "Queue", _chat, new { id = Guid.NewGuid(), content = new string('\u0001', 16_000) });
+
+        completion.TryGetProperty("error", out _).ShouldBeFalse();
+    }
+
+    [Fact]
+    public async Task AMessageFarOverTheLimitClosesTheConnection()
+    {
+        var client = await ConnectAsync(Member().ToString());
+
+        var completion = await client.CompleteAsync(
+            "Queue", _chat, new { id = Guid.NewGuid(), content = new string('a', 140_000) });
+
+        completion.GetProperty("type").GetInt32().ShouldBe(7);
+    }
+
+    [Fact]
+    public async Task WatchReturnsTheStateOfTheChat_AndIgnoresWhatAClientSaysAboutTheSender()
+    {
+        var member = Member();
+        var client = await ConnectAsync(member.ToString());
+        await client.CompleteAsync(
+            "Queue", _chat, new { id = Guid.NewGuid(), content = "Hello", senderUserKey = Guid.NewGuid(), senderName = "Mallory" });
+
+        var state = (await client.CompleteAsync("Watch", _chat)).GetProperty("result");
+
+        state.GetProperty("queue")[0].GetProperty("senderUserKey").GetGuid().ShouldBe(member);
+    }
+
     [Fact]
     public async Task NegotiateWithoutAUserIsRefused()
         => (await NegotiateAsync(null)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
@@ -341,14 +377,23 @@ public sealed class CopilotWorkspaceHubHostingTests : IAsyncLifetime
                     }
                 }
 
+                // A large message comes in several parts.
+                using var received = new MemoryStream();
                 var buffer = new byte[8192];
-                var result = await socket.ReceiveAsync(buffer, cancellationToken);
-                if (result.MessageType == WebSocketMessageType.Close)
+                WebSocketReceiveResult result;
+                do
                 {
-                    return JsonDocument.Parse("""{"type":7}""").RootElement;
-                }
+                    result = await socket.ReceiveAsync(new ArraySegment<byte>(buffer), cancellationToken);
+                    if (result.MessageType == WebSocketMessageType.Close)
+                    {
+                        return JsonDocument.Parse("""{"type":7}""").RootElement;
+                    }
 
-                foreach (var record in Encoding.UTF8.GetString(buffer, 0, result.Count)
+                    received.Write(buffer, 0, result.Count);
+                }
+                while (!result.EndOfMessage);
+
+                foreach (var record in Encoding.UTF8.GetString(received.ToArray())
                              .Split(RecordSeparator, StringSplitOptions.RemoveEmptyEntries))
                 {
                     _records.Enqueue(record);
@@ -375,6 +420,22 @@ public sealed class CopilotWorkspaceHubHostingTests : IAsyncLifetime
             catch (Exception ex) when (ex is WebSocketException or IOException)
             {
                 return true;
+            }
+        }
+
+        // The completion of an invocation, past anything the server pushes first.
+        public async Task<JsonElement> CompleteAsync(string target, params object[] arguments)
+        {
+            var id = (++_invocations).ToString();
+            await SendAsync(new { type = 1, invocationId = id, target, arguments });
+            while (true)
+            {
+                var message = await ReceiveAsync();
+                var type = message.GetProperty("type").GetInt32();
+                if (type == 7 || (type == 3 && message.GetProperty("invocationId").GetString() == id))
+                {
+                    return message;
+                }
             }
         }
 

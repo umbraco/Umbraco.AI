@@ -89,10 +89,13 @@ public sealed class AIConversationRunCoordinator
         if (result.HolderUserKey is not { } holder)
         {
             return new AIConversationRunStart(
-                null, ConversationGone: await _repository.GetByIdAsync(id, cancellationToken) is null);
+                null,
+                ConversationGone: await _repository.GetByIdAsync(id, cancellationToken) is null,
+                SenderUserKey: userKey);
         }
 
         var names = await AIUserNames.ResolveAsync(_userService, [holder]);
-        return new AIConversationRunStart(null, HolderUserKey: holder, HolderUserName: names.GetValueOrDefault(holder));
+        return new AIConversationRunStart(
+            null, HolderUserKey: holder, HolderUserName: names.GetValueOrDefault(holder), SenderUserKey: userKey);
     }
 }

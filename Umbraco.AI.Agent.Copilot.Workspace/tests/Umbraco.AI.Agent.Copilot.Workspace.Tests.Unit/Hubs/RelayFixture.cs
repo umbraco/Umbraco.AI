@@ -28,11 +28,20 @@ internal sealed class RelayFixture
 
         Members = new CopilotWorkspaceHubMembers(access, Clock);
         Broadcaster = new CopilotWorkspaceHubBroadcaster(Connections, Members, Sink.Context);
+        Queues = new CopilotWorkspaceQueues(
+            Connections,
+            access,
+            Members,
+            Broadcaster,
+            Hub.Users.Object,
+            Clock,
+            NullLogger<CopilotWorkspaceQueues>.Instance);
         Relay = new CopilotWorkspaceRunRelay(
             Broadcaster,
             TestRedactor.Create(Memories.Object),
             Hub.Users.Object,
-            RelayLog);
+            RelayLog,
+            Queues);
     }
 
     public CountingLogger RelayLog { get; } = new();
@@ -51,6 +60,8 @@ internal sealed class RelayFixture
     public CopilotWorkspaceHubMembers Members { get; }
 
     public CopilotWorkspaceHubBroadcaster Broadcaster { get; }
+
+    public CopilotWorkspaceQueues Queues { get; }
 
     public CopilotWorkspaceRunRelay Relay { get; }
 
@@ -97,13 +108,101 @@ internal sealed class CountingLogger : ILogger<CopilotWorkspaceRunRelay>
     }
 }
 
+// Time moves only when a test says so, firing the timers that come due on the calling thread.
 internal sealed class ManualClock : TimeProvider
 {
+    private readonly Lock _lock = new();
+    private readonly List<ManualTimer> _timers = [];
     private long _timestamp;
 
     public override long TimestampFrequency => TimeSpan.TicksPerSecond;
 
     public override long GetTimestamp() => _timestamp;
 
-    public void Advance(TimeSpan by) => _timestamp += by.Ticks;
+    public override DateTimeOffset GetUtcNow() => DateTimeOffset.UnixEpoch.AddTicks(_timestamp);
+
+    public bool FailTimerDispose { get; set; }
+
+    public int ActiveTimers
+    {
+        get
+        {
+            lock (_lock)
+            {
+                return _timers.Count;
+            }
+        }
+    }
+
+    public override ITimer CreateTimer(TimerCallback callback, object? state, TimeSpan dueTime, TimeSpan period)
+    {
+        var timer = new ManualTimer(this, callback, state);
+        timer.Change(dueTime, period);
+        return timer;
+    }
+
+    public void Advance(TimeSpan by)
+    {
+        var target = _timestamp + by.Ticks;
+        while (true)
+        {
+            ManualTimer? due;
+            lock (_lock)
+            {
+                due = _timers.Where(t => t.Due <= target).MinBy(t => t.Due);
+                if (due is null)
+                {
+                    break;
+                }
+
+                _timers.Remove(due);
+                _timestamp = due.Due;
+            }
+
+            due.Fire();
+        }
+
+        _timestamp = target;
+    }
+
+    private sealed class ManualTimer(ManualClock clock, TimerCallback callback, object? state) : ITimer
+    {
+        public long Due { get; private set; }
+
+        public void Fire() => callback(state);
+
+        public bool Change(TimeSpan dueTime, TimeSpan period)
+        {
+            lock (clock._lock)
+            {
+                clock._timers.Remove(this);
+                if (dueTime != Timeout.InfiniteTimeSpan)
+                {
+                    Due = clock._timestamp + dueTime.Ticks;
+                    clock._timers.Add(this);
+                }
+            }
+
+            return true;
+        }
+
+        public void Dispose()
+        {
+            if (clock.FailTimerDispose)
+            {
+                throw new InvalidOperationException("boom");
+            }
+
+            lock (clock._lock)
+            {
+                clock._timers.Remove(this);
+            }
+        }
+
+        public ValueTask DisposeAsync()
+        {
+            Dispose();
+            return ValueTask.CompletedTask;
+        }
+    }
 }

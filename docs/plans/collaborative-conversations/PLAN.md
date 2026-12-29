@@ -247,7 +247,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   `npm run build:copilot-workspace`.
   depends-on: T33, T16
 
-- [ ] **T17** - **wire: hub into the Workspace chat.** story: S3, S4. Hub context (one connection
+- [x] **T17** - **wire: hub into the Workspace chat.** story: S3, S4. Hub context (one connection
   per tab), watch controller applying hub events to the open chat, typing signals, refetch on
   `runFinished`, `seq` gap and reconnect; queue controller sending on 409 to `Queue`, running on
   `yourTurn`, edit and delete.

@@ -115,6 +115,7 @@ export class UaiCopilotWorkspaceProjectWorkspaceEditorElement extends UmbFormCon
                         label=${this.localize.term("uaiCopilotWorkspace_projectNameLabel")}
                         placeholder=${this.localize.term("uaiCopilotWorkspace_projectNamePlaceholder")}
                         required
+                        ?readonly=${(this._model.access ?? "Owner") !== "Owner"}
                         maxlength="255"
                         ${umbBindToValidation(this, "$.name", this._model.name)}
                     ></uui-input>

@@ -80,6 +80,10 @@ export class UaiSharePickerModalElement extends UmbModalBaseElement<UaiSharePick
         this._updates = updates;
     }
 
+    get #isProject(): boolean {
+        return this.data?.kind === "project";
+    }
+
     get #offersUpdates(): boolean {
         return this.data?.viewerUpdates ?? true;
     }
@@ -141,7 +145,9 @@ export class UaiSharePickerModalElement extends UmbModalBaseElement<UaiSharePick
         return this.#renderSelect(
             "role",
             "uaiCopilotWorkspace_shareRoleLabel",
-            `uaiCopilotWorkspace_shareRole${this._role}Help`,
+            this.#isProject && this._role === "Viewer"
+                ? "uaiCopilotWorkspace_shareRoleViewerHelpProject"
+                : `uaiCopilotWorkspace_shareRole${this._role}Help`,
             this._role,
             [
                 ["Collaborator", "uaiCopilotWorkspace_shareRoleCollaboratorOption"],
@@ -211,11 +217,25 @@ export class UaiSharePickerModalElement extends UmbModalBaseElement<UaiSharePick
                     </umb-property-layout>
 
                     ${this.#renderRole()} ${this.#renderUpdates()}
+                    ${this.#isProject
+                        ? html`
+                              <div class="disclosure-banner" id="project-notice">
+                                  <uui-icon name="icon-alert"></uui-icon>
+                                  <span>${this.localize.term("uaiCopilotWorkspace_shareProjectNotice")}</span>
+                              </div>
+                          `
+                        : nothing}
                     ${this.data?.hasAttachments
                         ? html`
                               <div class="disclosure-banner">
                                   <uui-icon name="icon-alert"></uui-icon>
-                                  <span>${this.localize.term("uaiCopilotWorkspace_shareDisclosureBanner")}</span>
+                                  <span
+                                      >${this.localize.term(
+                                          this.#isProject
+                                              ? "uaiCopilotWorkspace_shareDisclosureBannerProject"
+                                              : "uaiCopilotWorkspace_shareDisclosureBanner",
+                                      )}</span
+                                  >
                               </div>
                           `
                         : nothing}

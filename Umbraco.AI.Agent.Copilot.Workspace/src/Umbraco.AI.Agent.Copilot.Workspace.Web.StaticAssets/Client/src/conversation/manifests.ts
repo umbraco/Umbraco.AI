@@ -1,6 +1,7 @@
 import {
     UAI_CONVERSATION_ENTITY_TYPE,
     UAI_CONVERSATION_SHARED_FLAG,
+    UAI_PROJECT_ENTITY_TYPE,
     UAI_CONVERSATION_SHARED_WITH_ME_FLAG,
 } from "../constants.js";
 import {
@@ -14,6 +15,8 @@ import { UAI_SHARE_PICKER_MODAL_ALIAS } from "./modal/share-picker-modal.token.j
 import { UAI_CONVERSATION_LEAVE_CONDITION } from "../share/leave/leave.conditions.js";
 
 const forConversation = { forEntityTypes: [UAI_CONVERSATION_ENTITY_TYPE] };
+// The shared signs go on project rows too.
+const forSharedRows = { forEntityTypes: [UAI_CONVERSATION_ENTITY_TYPE, UAI_PROJECT_ENTITY_TYPE] };
 
 /** A reference to the shared conversation-state condition, gating an action by the given flag/polarity. */
 const stateCondition = (match: UaiConversationStateMatch) => ({ alias: UAI_CONVERSATION_STATE_CONDITION, match });
@@ -66,7 +69,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         alias: "Uai.CopilotWorkspace.EntitySign.Conversation.IsShared",
         name: "Is Shared Conversation Entity Sign",
         weight: 1000,
-        ...forConversation,
+        ...forSharedRows,
         forEntityFlags: [UAI_CONVERSATION_SHARED_FLAG],
         meta: {
             iconName: "icon-share",
@@ -80,7 +83,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         alias: "Uai.CopilotWorkspace.EntitySign.SharedWithMe",
         name: "Shared With Me Entity Sign",
         weight: 1000,
-        ...forConversation,
+        ...forSharedRows,
         forEntityFlags: [UAI_CONVERSATION_SHARED_WITH_ME_FLAG],
         api: () => import("./shared-with-me-sign.api.js"),
         // The static meta.label is unused once the api's reactive `label` observable resolves (the bundle

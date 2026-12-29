@@ -1,9 +1,14 @@
-import type { ContextResourceModel, ProjectRequestModel, ProjectResponseModel } from "../api/types.gen.js";
+import type {
+    ContextResourceModel,
+    ProjectRequestModel,
+    ProjectResponseModel,
+    ProjectShareResponseModel,
+} from "../api/types.gen.js";
 import type { ContextAttributionResponseModel } from "../api/types.gen.js";
 import { uaiToResourceRequest, type UaiAttachedResource } from "../attachments/attachments.helpers.js";
 import { UAI_PROJECT_ENTITY_TYPE } from "../constants.js";
 
-export type { ContextResourceModel, ProjectRequestModel, ProjectResponseModel };
+export type { ContextResourceModel, ProjectRequestModel, ProjectResponseModel, ProjectShareResponseModel };
 
 /** All-zero GUID used as the `unique` for an unsaved (scaffolded) project. */
 export const UAI_EMPTY_GUID = "00000000-0000-0000-0000-000000000000";
@@ -25,6 +30,7 @@ export interface UaiProjectDetailModel {
     /** `"Owner"`, `"Collaborator"` or `"Viewer"`. Undefined until saved. */
     access?: string;
     ownerName?: string;
+    hasActiveShares?: boolean;
     dateCreated?: string;
     dateModified?: string;
 }
@@ -42,6 +48,7 @@ export function toProjectDetailModel(project: ProjectResponseModel): UaiProjectD
         contextAttributions: [...(project.contextAttributions ?? [])],
         access: project.access,
         ownerName: project.ownerName,
+        hasActiveShares: project.hasActiveShares,
         dateCreated: project.dateCreated,
         dateModified: project.dateModified,
     };

@@ -1,6 +1,8 @@
 import { UmbSubmitWorkspaceAction, UMB_WORKSPACE_CONDITION_ALIAS } from "@umbraco-cms/backoffice/workspace";
 import { UAI_PROJECT_MEMORY_VIEW_ALIAS, UAI_PROJECT_WORKSPACE_ALIAS } from "../../constants.js";
 
+import { UAI_PROJECT_ACCESS_CONDITION } from "../../share/leave/leave.conditions.js";
+
 const workspaceCondition = { alias: UMB_WORKSPACE_CONDITION_ALIAS, match: UAI_PROJECT_WORKSPACE_ALIAS };
 
 /**
@@ -48,6 +50,7 @@ export const projectWorkspaceManifests: UmbExtensionManifest[] = [
         name: "Save Project Workspace Action",
         api: UmbSubmitWorkspaceAction,
         meta: { label: "#buttons_save", look: "primary", color: "positive" },
-        conditions: [workspaceCondition],
+        // A viewer has nothing to save.
+        conditions: [workspaceCondition, { alias: UAI_PROJECT_ACCESS_CONDITION, match: "writer" }],
     },
 ];

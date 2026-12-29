@@ -9,6 +9,7 @@ import { UMB_ENTITY_CONTEXT } from "@umbraco-cms/backoffice/entity";
 import { mergeObservables } from "@umbraco-cms/backoffice/observable-api";
 import { UAI_CONVERSATION_ENTITY_CONTEXT } from "../../conversation/entity/conversation-entity.context.js";
 import { UaiProjectRepository } from "../../project/repository/project.repository.js";
+import { UAI_EMPTY_GUID } from "../../project/types.js";
 import { UaiAccessChangedController } from "./access-changed.controller.js";
 import { uaiResolveConversationLeave, uaiResolveProjectLeave, type UaiKnownConversation } from "./leave.flows.js";
 
@@ -87,6 +88,12 @@ export class UaiProjectAccessCondition
         let id: string | undefined;
         const ask = async (cause?: object) => {
             if (!id) return;
+            // A project that isn't saved yet is its creator's, and there is nothing to read.
+            if (id === UAI_EMPTY_GUID) {
+                asked++;
+                this.permitted = this.config.match !== "leave";
+                return;
+            }
             const request = ++asked;
             const permitted = await this.#isPermitted(id, cause);
             if (request === asked) this.permitted = permitted;

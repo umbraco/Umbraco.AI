@@ -219,3 +219,17 @@ describe("when who has access changes after the first answer", () => {
         await vi.waitFor(() => expect(condition.permitted).toBe(true));
     });
 });
+
+describe("UaiProjectAccessCondition for a project that isn't saved yet", () => {
+    it("permits its creator to write, without asking the server", async () => {
+        const node = host();
+        const entity = new UmbEntityContext(node);
+        entity.setEntityType(UAI_PROJECT_ENTITY_TYPE);
+        entity.setUnique("00000000-0000-0000-0000-000000000000");
+
+        const condition = new UaiProjectAccessCondition(node, args({ match: "writer" }));
+
+        await vi.waitFor(() => expect(condition.permitted).toBe(true));
+        expect(getProject).not.toHaveBeenCalled();
+    });
+});

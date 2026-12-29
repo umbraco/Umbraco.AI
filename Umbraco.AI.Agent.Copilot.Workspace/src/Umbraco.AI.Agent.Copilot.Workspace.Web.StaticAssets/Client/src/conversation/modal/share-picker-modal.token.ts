@@ -20,6 +20,8 @@ export interface UaiSharePickerModalData {
      * resolve a fallback (e.g. the "Untitled conversation" term) before passing this in — the modal
      * treats it as a plain, already-displayable string. */
     title: string;
+    /** A project says it shows every chat in it, and words its warnings for a project. Default "chat". */
+    kind?: "chat" | "project";
     /**
      * Whether the conversation has any contexts/resources attached — gates the disclosure banner
      * (ARCHITECTURE.md decision 2). Callers compute this with `uaiShareHasAttachments()` from the

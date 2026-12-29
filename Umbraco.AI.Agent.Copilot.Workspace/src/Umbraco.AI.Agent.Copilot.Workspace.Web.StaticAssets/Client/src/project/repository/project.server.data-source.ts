@@ -2,7 +2,11 @@ import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { tryExecute } from "@umbraco-cms/backoffice/resources";
 import { ProjectsService } from "../../api/sdk.gen.js";
 import { copilotWorkspaceClientReady } from "../../app.js";
-import type { ProjectAttachmentsRequestModel, ProjectRequestModel } from "../../api/types.gen.js";
+import type {
+    ProjectAttachmentsRequestModel,
+    ProjectRequestModel,
+    ShareProjectRequestModel,
+} from "../../api/types.gen.js";
 
 /**
  * Server data source for projects, wrapping the generated `ProjectsService`. Each call awaits
@@ -28,6 +32,26 @@ export class UaiProjectServerDataSource {
     async getShares(id: string) {
         await copilotWorkspaceClientReady;
         return tryExecute(this.#host, ProjectsService.getShares({ path: { id } }));
+    }
+
+    async share(id: string, request: ShareProjectRequestModel) {
+        await copilotWorkspaceClientReady;
+        return tryExecute(this.#host, ProjectsService.share({ path: { id }, body: request }));
+    }
+
+    async revokeShare(id: string, userKey: string) {
+        await copilotWorkspaceClientReady;
+        return tryExecute(this.#host, ProjectsService.revoke({ path: { id, userKey } }));
+    }
+
+    async stopSharing(id: string) {
+        await copilotWorkspaceClientReady;
+        return tryExecute(this.#host, ProjectsService.stopSharing({ path: { id } }));
+    }
+
+    async getSharedWithMe(skip?: number, take?: number) {
+        await copilotWorkspaceClientReady;
+        return tryExecute(this.#host, ProjectsService.getSharedWithMe({ query: { skip, take } }));
     }
 
     async leave(id: string) {

@@ -5,6 +5,10 @@ export interface UaiSidebarProject {
     projectId: string;
     name: string;
     conversations: ConversationResponseModel[];
+    /** Set for the user's own project once anyone is on it. */
+    hasActiveShares?: boolean;
+    /** The owner's name, for a project shared with the user. */
+    sharedByOwner?: string;
 }
 
 /**

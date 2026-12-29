@@ -123,6 +123,34 @@ describe("UaiHubConnection", () => {
         expect(starts()).toBe(1);
     });
 
+    // The Copilot Workspace sidebar was left while the user was idle: activity elsewhere must not reconnect.
+    it("stays closed on activity when nothing needs it any more", async () => {
+        allowed = false;
+        connection.want();
+        needed = false;
+        allowed = true;
+
+        connection.wake();
+        await vi.advanceTimersByTimeAsync(600000);
+
+        expect(starts()).toBe(0);
+    });
+
+    it("waits for the user, then reconnects, while something still needs it", async () => {
+        connection.want();
+        await vi.advanceTimersByTimeAsync(20000);
+        allowed = false;
+        transports[0].close!();
+        await vi.advanceTimersByTimeAsync(600000);
+        const idle = starts();
+        allowed = true;
+
+        connection.wake();
+        await vi.advanceTimersByTimeAsync(0);
+
+        expect([idle, starts()]).toEqual([1, 2]);
+    });
+
     it("rejects calls while closed", async () => {
         await expect(connection.invoke("Watch", "c")).rejects.toThrow();
     });

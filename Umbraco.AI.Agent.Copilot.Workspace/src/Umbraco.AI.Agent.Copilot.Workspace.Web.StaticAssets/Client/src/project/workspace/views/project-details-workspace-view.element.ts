@@ -1,11 +1,12 @@
-import { css, html, customElement, state } from "@umbraco-cms/backoffice/external/lit";
+import { css, html, customElement, nothing, state } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbTextStyles } from "@umbraco-cms/backoffice/style";
 import type { UUIInputElement, UUITextareaElement } from "@umbraco-cms/backoffice/external/uui";
 import { UaiPartialUpdateCommand } from "@umbraco-ai/core";
 import type { UaiContextPickerElement } from "@umbraco-ai/core";
 import { UAI_PROJECT_WORKSPACE_CONTEXT } from "../project-workspace.context-token.js";
-import type { UaiProjectDetailModel } from "../../types.js";
+import { UAI_EMPTY_GUID, type UaiProjectDetailModel } from "../../types.js";
+import "../project-shared-with.element.js";
 import { UMB_CURRENT_USER_CONTEXT } from "@umbraco-cms/backoffice/current-user";
 import {
     uaiAttachmentAddedBy,
@@ -79,11 +80,15 @@ export class UaiCopilotWorkspaceProjectDetailsViewElement extends UmbLitElement 
 
     render() {
         if (!this._model) return html`<uui-loader></uui-loader>`;
-        return html`
+        // Only the owner changes what the project is; collaborators still attach things to it.
+        const isOwner = (this._model.access ?? "Owner") === "Owner";
+        const isSaved = this._model.unique !== UAI_EMPTY_GUID;
+        return html`<div id="columns" class=${isSaved ? "shared" : ""}>
             <uui-box headline=${this.localize.term("uaiCopilotWorkspace_projectDetailsHeadline")}>
                 <umb-property-layout label=${this.localize.term("uaiCopilotWorkspace_projectDescriptionLabel")}>
                     <div slot="editor">
                         <uui-input
+                            ?readonly=${!isOwner}
                             .value=${this._model.description ?? ""}
                             @input=${(e: InputEvent) =>
                                 this.#update(
@@ -100,6 +105,7 @@ export class UaiCopilotWorkspaceProjectDetailsViewElement extends UmbLitElement 
                 >
                     <div slot="editor">
                         <uui-textarea
+                            ?readonly=${!isOwner}
                             .value=${this._model.instructions ?? ""}
                             rows="6"
                             @input=${(e: InputEvent) =>
@@ -147,7 +153,10 @@ export class UaiCopilotWorkspaceProjectDetailsViewElement extends UmbLitElement 
                     </div>
                 </umb-property-layout>
             </uui-box>
-        `;
+            ${isSaved
+                ? html`<uai-copilot-workspace-project-shared-with></uai-copilot-workspace-project-shared-with>`
+                : nothing}
+        </div>`;
     }
 
     static styles = [
@@ -156,6 +165,22 @@ export class UaiCopilotWorkspaceProjectDetailsViewElement extends UmbLitElement 
             :host {
                 display: block;
                 padding: var(--uui-size-layout-1);
+                container-type: inline-size;
+            }
+            /* As core's user group editor: the members box in a column of its own, below on a narrow screen. */
+            #columns {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                gap: var(--uui-size-layout-1);
+                align-items: start;
+            }
+            #columns.shared {
+                grid-template-columns: minmax(0, 1fr) 350px;
+            }
+            @container (max-width: 800px) {
+                #columns.shared {
+                    grid-template-columns: minmax(0, 1fr);
+                }
             }
             uui-box {
                 --uui-box-default-padding: 0 var(--uui-size-space-5);

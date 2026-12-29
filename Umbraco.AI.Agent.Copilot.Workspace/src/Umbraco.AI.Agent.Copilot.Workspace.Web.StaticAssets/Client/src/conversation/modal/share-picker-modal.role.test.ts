@@ -150,3 +150,32 @@ describe("Feature: choosing a role in the share picker", () => {
         });
     });
 });
+
+describe("Feature: sharing a project", () => {
+    const banner = (modal: Element) => modal.shadowRoot!.querySelector("#project-notice")?.textContent?.trim();
+
+    it("warns that the person will see every chat", async () => {
+        const modal = await openPicker({ kind: "project", viewerUpdates: false });
+
+        expect(banner(modal)).toContain("They'll see every chat in this project, including existing ones");
+    });
+
+    it("gives no such warning for a chat", async () => {
+        expect(banner(await openPicker())).toBeUndefined();
+    });
+
+    it("says a project's attachments are what they will see", async () => {
+        const modal = await openPicker({ kind: "project", hasAttachments: true });
+
+        expect(modal.shadowRoot!.textContent).toContain("referenced in this project");
+    });
+
+    it("describes a viewer of a project", async () => {
+        const modal = await openPicker({ kind: "project", viewerUpdates: false });
+
+        await choose(modal, "role", "Viewer");
+
+        const role = modal.shadowRoot!.querySelector("#role")!.closest("umb-property-layout")!;
+        expect(role.getAttribute("description")).toContain("and its chats");
+    });
+});

@@ -55,7 +55,7 @@ export class UaiHubConnection implements UaiWorkspaceHub {
 
     /** The user is active or the session was renewed: an attempt held back can go now. */
     wake(): void {
-        if (this.#waiting && this.#options.canConnect()) this.want();
+        if (this.#waiting && this.#options.isNeeded() && this.#options.canConnect()) this.want();
     }
 
     async invoke<T = void>(method: string, ...args: unknown[]): Promise<T> {

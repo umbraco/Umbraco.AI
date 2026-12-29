@@ -62,11 +62,15 @@ export function uaiBuildShareValue(
 /**
  * The lang key for the share picker's memory warning, or undefined when there is no memory to warn about.
  * Anyone who reads the chat sees replies shaped by its memory (and its project's). A Collaborator can also
- * change the chat's own memory; a share on one chat never reaches its project's.
+ * change the chat's own memory; a share on one chat never reaches its project's. A project share gives the
+ * memory list itself: read by everyone added, changed by a Collaborator.
  */
-export function uaiShareMemoryWarningKey(hasMemory: boolean, canChangeChatMemory = false): string | undefined {
+export function uaiShareMemoryWarningKey(hasMemory: boolean, canChange = false, isProject = false): string | undefined {
     if (!hasMemory) return undefined;
-    return canChangeChatMemory
-        ? "uaiCopilotWorkspace_shareMemoryCollaboratorWarning"
-        : "uaiCopilotWorkspace_shareMemoryWarning";
+    if (isProject) {
+        return canChange
+            ? "uaiCopilotWorkspace_shareProjectMemoryCollaboratorWarning"
+            : "uaiCopilotWorkspace_shareProjectMemoryViewerWarning";
+    }
+    return canChange ? "uaiCopilotWorkspace_shareMemoryCollaboratorWarning" : "uaiCopilotWorkspace_shareMemoryWarning";
 }

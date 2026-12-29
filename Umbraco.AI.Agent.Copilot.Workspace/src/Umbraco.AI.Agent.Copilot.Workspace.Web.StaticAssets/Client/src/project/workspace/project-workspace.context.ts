@@ -153,6 +153,8 @@ export class UaiProjectWorkspaceContext extends UmbSubmittableWorkspaceContextBa
             instructions: pick("instructions"),
             ...(uaiCanAddAttachments(server.access) ? uaiMergeAttachments(before, current, server) : {}),
         });
+        // Which memories show, and which can be changed, follows the role.
+        if (server.access !== before.access) void this.memory.load(id);
     }
 
     #lost(id: string): void {

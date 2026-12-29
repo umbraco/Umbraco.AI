@@ -128,6 +128,10 @@ export default {
             "The person you share with will see everything referenced in this conversation, including pages or files they might not otherwise have permission to open.",
         shareMemoryWarning: "This chat has memory. The person you share with will see replies shaped by your memory.",
         shareMemoryCollaboratorWarning: "This chat has memory. The person you share with can see it and change it.",
+        shareProjectMemoryViewerWarning:
+            "This project has memory. The person you share with can see it, and will see replies shaped by it.",
+        shareProjectMemoryCollaboratorWarning:
+            "This project has memory. The person you share with can see it and change it.",
         shareSubmit: "Share",
 
         // Read-only (archived or shared) conversation
@@ -195,7 +199,7 @@ export default {
         contextMemoryHeading: "Memory",
         contextMemoryInfoLabel: "About memory",
         contextMemoryInfo:
-            "Facts saved in this shared chat. Everyone it's shared with sees replies that use them. Only the chat owner can change them.",
+            "Facts saved in this shared chat. Everyone it's shared with sees replies that use them. The owner and collaborators can change them.",
         contextMemoryThisChat: "this chat",
         contextNoMemory: "Nothing remembered in this chat yet",
 

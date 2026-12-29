@@ -9,6 +9,7 @@ const requestById = vi.fn();
 const create = vi.fn();
 const update = vi.fn();
 const updateAttachments = vi.fn();
+const loadMemory = vi.fn();
 vi.mock("../repository/project.repository.js", () => ({
     UaiProjectRepository: class {
         requestById = (...args: unknown[]) => requestById(...args);
@@ -19,7 +20,10 @@ vi.mock("../repository/project.repository.js", () => ({
 }));
 vi.mock("./project-memory.manager.js", () => ({
     UaiProjectMemoryManager: class {
-        load = () => Promise.resolve();
+        load = (id: string) => {
+            loadMemory(id);
+            return Promise.resolve();
+        };
         clear = () => {};
     },
 }));
@@ -357,5 +361,26 @@ describe("Feature: the open project changes for someone else", () => {
         await read();
 
         expect([during, context.getData()!.name]).toEqual([0, "Renamed"]);
+    });
+});
+
+describe("Feature: the project's memory follows the reader's role", () => {
+    it("is read again when the role changes while the project is open", async () => {
+        const context = await open("Collaborator");
+        loadMemory.mockClear();
+        requestById.mockResolvedValue(project({ access: "Viewer" }));
+
+        await context.refresh();
+
+        expect(loadMemory.mock.calls).toEqual([[ID]]);
+    });
+
+    it("isn't read again when the role stays", async () => {
+        const context = await open("Collaborator");
+        loadMemory.mockClear();
+
+        await context.refresh();
+
+        expect(loadMemory).not.toHaveBeenCalled();
     });
 });

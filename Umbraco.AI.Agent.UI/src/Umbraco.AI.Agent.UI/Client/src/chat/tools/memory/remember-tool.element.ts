@@ -32,8 +32,16 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
         return this.result && typeof this.result === "object" ? (this.result as RememberResult) : undefined;
     }
 
+    /**
+     * A held memory's text is sent empty to someone who can't change it. Reading it would answer 404, which
+     * must not show as removed.
+     */
+    get #isHiddenHeld(): boolean {
+        return this.#result?.status === "held" && readToolMemory(this.#result.memory)?.text === "";
+    }
+
     protected override get toolMemory(): UaiMemoryToolMemory | undefined {
-        if (this.#result?.private) return undefined;
+        if (this.#result?.private || this.#isHiddenHeld) return undefined;
         const status = this.#result?.status;
         return status === "saved" || status === "held" ? readToolMemory(this.#result?.memory) : undefined;
     }
@@ -100,6 +108,10 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
             return { variant: "muted", icon: "icon-bookmark", label: t("uaiMemoryNote_working") };
         }
 
+        if (this.#isHiddenHeld) {
+            return { variant: "muted", icon: "icon-alert", label: t("uaiMemoryNote_heldForOwner") };
+        }
+
         if (result.status === "not_saved" || !original) {
             const reason = this.notSavedReason(
                 result.reasonCode ?? (result.reason === "secret" ? "secret" : undefined),
@@ -133,10 +145,12 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
                 label: t("uaiMemoryNote_held"),
                 text: memory.text,
                 detail: this.holdReasonText(memory.holdReason),
-                buttons: [
-                    { label: t("uaiMemoryNote_keep"), onClick: () => this.#keep() },
-                    { label: t("general_discard"), onClick: () => this.#remove("discarded") },
-                ],
+                buttons: this.canChange
+                    ? [
+                          { label: t("uaiMemoryNote_keep"), onClick: () => this.#keep() },
+                          { label: t("general_discard"), onClick: () => this.#remove("discarded") },
+                      ]
+                    : [],
             };
         }
 
@@ -165,7 +179,14 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
         }
         buttons.push(this.undoButton(() => this.#remove("removed")));
 
-        return { variant: "default", icon: "icon-bookmark", label, text: memory.text, extras, buttons };
+        return {
+            variant: "default",
+            icon: "icon-bookmark",
+            label,
+            text: memory.text,
+            extras,
+            buttons: this.canChange ? buttons : [],
+        };
     }
 }
 

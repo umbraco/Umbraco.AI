@@ -69,7 +69,7 @@ export class UaiForgetToolElement extends UaiMemoryNoteBase {
         }
 
         // Once the memory has moved on, Undo can't bring it back.
-        const canRestore = !this._memory || this._memory.status.toLowerCase() === "forgotten";
+        const canRestore = this.canChange && (!this._memory || this._memory.status.toLowerCase() === "forgotten");
         return {
             variant: "muted",
             icon: "icon-trash",

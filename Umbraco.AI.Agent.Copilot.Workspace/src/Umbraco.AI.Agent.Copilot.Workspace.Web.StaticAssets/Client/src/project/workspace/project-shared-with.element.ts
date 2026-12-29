@@ -18,6 +18,7 @@ import {
 } from "../../conversation/modal/share-picker-modal.helpers.js";
 import {
     uaiMakeOwnerErrorKey,
+    uaiShareHasMemory,
     uaiSortShares,
 } from "../../conversation/workspace/conversation-context-panel.helpers.js";
 import { UAI_PROJECT_ENTITY_TYPE } from "../../constants.js";
@@ -40,6 +41,8 @@ export class UaiCopilotWorkspaceProjectSharedWithElement extends UmbLitElement {
     /** The newest read wins. */
     #readToken = 0;
     #hubConnected?: boolean;
+    /** Whether the project holds memories, for the share picker's warning. */
+    #hasMemory = false;
     /** The project the open share picker was set up for, so a submit always shares that one. */
     #pickerProjectId?: string;
 
@@ -63,6 +66,7 @@ export class UaiCopilotWorkspaceProjectSharedWithElement extends UmbLitElement {
                         title: model.name,
                         viewerUpdates: false,
                         hasAttachments: uaiShareHasAttachments(model.contextIds, model.resources),
+                        hasMemory: this.#hasMemory,
                         currentShares: this._shares,
                         excludedUserKeys: this._currentUserKey ? [this._currentUserKey] : [],
                     },
@@ -79,6 +83,11 @@ export class UaiCopilotWorkspaceProjectSharedWithElement extends UmbLitElement {
         });
         this.consumeContext(UAI_PROJECT_WORKSPACE_CONTEXT, (context) => {
             this.observe(context?.model, (model) => this.#onModel(model), "uaiProjectShareModel");
+            this.observe(
+                context?.memory.memories,
+                (memories) => (this.#hasMemory = uaiShareHasMemory(memories, false)),
+                "uaiProjectShareMemory",
+            );
         });
         this.consumeContext(UAI_COPILOT_WORKSPACE_HUB_CONTEXT, (hub) => {
             this.observe(hub?.connection.events$, (event) => this.#onHubEvent(event), "uaiProjectShareEvents");

@@ -12,6 +12,16 @@ const repository = vi.hoisted(() => ({
     stopSharing: vi.fn(),
     makeOwner: vi.fn(),
 }));
+const pickerSetups = vi.hoisted(() => [] as Array<() => { data: Record<string, unknown> } | false>);
+vi.mock("@umbraco-cms/backoffice/router", async (importOriginal) => ({
+    ...(await importOriginal<typeof import("@umbraco-cms/backoffice/router")>()),
+    UmbModalRouteRegistrationController: class {
+        addAdditionalPath = () => this;
+        onSetup = (setup: (typeof pickerSetups)[number]) => (pickerSetups.push(setup), this);
+        onSubmit = () => this;
+        observeRouteBuilder = () => this;
+    },
+}));
 vi.mock("../../repository/project.repository.js", () => ({
     UaiProjectRepository: class {
         constructor() {
@@ -45,6 +55,7 @@ class Host extends UmbControllerHostElementMixin(HTMLElement) {}
 customElements.define("uai-test-sharing-host", Host);
 
 let hub: FakeHub;
+let memories: UmbObjectState<object[]>;
 
 async function open(access: string, overrides: object = {}) {
     const host = document.createElement("uai-test-sharing-host") as Host;
@@ -53,8 +64,10 @@ async function open(access: string, overrides: object = {}) {
     hub = new FakeHub();
     const provide = (token: unknown, value: object) =>
         new UmbContextProviderController(host, token as never, { ...value, getHostElement: () => host } as never);
+    memories = new UmbObjectState<object[]>([]);
     provide(UAI_PROJECT_WORKSPACE_CONTEXT, {
         model: state.asObservable(),
+        memory: { memories: memories.asObservable() },
         getEntityType: () => "uai:copilot-workspace-project",
     });
     provide(UAI_COPILOT_WORKSPACE_HUB_CONTEXT, { connection: hub });
@@ -173,5 +186,22 @@ describe("Feature: the project's Shared with box", () => {
         hub.events.next({ type: "projectChanged", projectId: ID, change: "members" });
 
         expect(repository.getShares).toHaveBeenCalledWith(ID);
+    });
+});
+
+describe("Feature: what the project's share picker is told about memory", () => {
+    const told = () => (pickerSetups.at(-1)!() as { data: Record<string, unknown> }).data.hasMemory;
+
+    it("says the project has memory", async () => {
+        await open("Owner");
+        memories.setValue([{ id: "m1" }]);
+
+        expect(told()).toBe(true);
+    });
+
+    it("says it has none", async () => {
+        await open("Owner");
+
+        expect(told()).toBe(false);
     });
 });

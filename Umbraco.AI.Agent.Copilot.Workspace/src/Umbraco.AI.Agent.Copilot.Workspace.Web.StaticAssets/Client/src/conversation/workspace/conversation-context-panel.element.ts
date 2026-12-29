@@ -115,6 +115,8 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
     #ownerLeaveContext?: typeof UAI_OWNER_LEAVE_CONTEXT.TYPE;
     #notificationContext?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
     #memoryConversationId?: string;
+    /** The role the memories were read with; rows say what that role may change. */
+    #memoryAccess?: string;
     #memoryProjectId?: string | null;
     #memoryRequestToken = 0;
     #projectMemoryRequestToken = 0;
@@ -240,13 +242,18 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
     #onHubConnected(connected?: boolean) {
         const reconnected = this.#hubConnected === false && connected === true;
         this.#hubConnected = connected;
-        if (reconnected && this.#sharesConversationId) void this.#fetchShares(this.#sharesConversationId);
+        if (!reconnected) return;
+        if (this.#sharesConversationId) void this.#fetchShares(this.#sharesConversationId);
+        if (this.#memoryConversationId) void this.#fetchMemory(this.#memoryConversationId);
     }
 
     #onHubEvent(event?: UaiHubEvent) {
         if (event?.type !== "conversationChanged" || event.change !== "members") return;
         const id = this.#sharesConversationId;
         if (id && uaiSameKey(event.conversationId, id)) void this.#fetchShares(id);
+        // A share can change without changing the role (Live to Snapshot), so the server is asked again.
+        const memoryId = this.#memoryConversationId;
+        if (memoryId && uaiSameKey(event.conversationId, memoryId)) void this.#fetchMemory(memoryId);
     }
 
     async #fetchShares(id: string) {
@@ -257,18 +264,27 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         if (data) this._shares = uaiSortShares(data); // a failed read says nothing about who is on it
     }
 
-    /** Fetches the chat's memories (and, for the owner, its project's) when the open chat or its project changes. */
+    /**
+     * Fetches the chat's memories (and, for the owner, its project's) when the open chat, the user's role on it
+     * or its project changes.
+     */
     #syncMemory(conversation?: UaiConversationDetailModel) {
         const id = conversation?.id;
-        const projectId = conversation && !conversation.isShared ? conversation.projectId : null;
-        if (id === this.#memoryConversationId && projectId === this.#memoryProjectId) return;
-        const idChanged = id !== this.#memoryConversationId;
+        const access = conversation?.access;
+        // Only the owner can share, so only they need to know about project memory: someone with just this
+        // chat must never be sent the project's list.
+        const isOwner = !conversation?.isShared && (access ?? "Owner") === "Owner";
+        const projectId = isOwner ? conversation?.projectId : null;
+        const chatChanged = id !== this.#memoryConversationId || access !== this.#memoryAccess;
+        if (!chatChanged && projectId === this.#memoryProjectId) return;
         this.#memoryConversationId = id;
+        this.#memoryAccess = access;
         this.#memoryProjectId = projectId;
-        if (idChanged) this._memories = undefined;
+        // Dropped at once: the old rows may hold more than the new role may see or change.
+        if (chatChanged) this._memories = undefined;
         this.#projectHasMemory = false;
         if (!id) return;
-        if (idChanged) void this.#fetchMemory(id);
+        if (chatChanged) void this.#fetchMemory(id);
         if (projectId) void this.#fetchProjectMemory(projectId);
     }
 
@@ -276,7 +292,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         const token = ++this.#memoryRequestToken;
         const { data } = await this.#memoryRepository.getBySpace(UAI_CONVERSATION_MEMORY_SPACE_TYPE, id);
         if (token !== this.#memoryRequestToken || id !== this.#memoryConversationId) return; // superseded
-        this._memories = data; // an error (404 for a Snapshot or revoked recipient) leaves it hidden
+        this._memories = data; // an error (404 for a Snapshot or revoked recipient) hides it
     }
 
     async #fetchProjectMemory(projectId: string) {
@@ -652,13 +668,13 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         this._memories = this._memories?.filter((m) => m.id !== memory.id);
     }
 
-    // One one-line row per memory. The owner gets Edit and Delete; a recipient's rows are readonly. Memory
-    // text is user data, so it only ever goes into attribute bindings, never localized or HTML.
+    // One one-line row per memory. The owner and collaborators get the actions, on the rows the server says they
+    // can change; a Viewer's rows are readonly. Memory text is user data, so it only ever goes into attribute bindings, never localized or HTML.
     #renderMemory() {
         const memories = uaiSortHeldFirst(this._memories ?? []);
         if (memories.length === 0) return this.#renderEmpty("uaiCopilotWorkspace_contextNoMemory");
         const deletedUser = this.localize.term("uaiMemory_deletedUser");
-        const isOwner = !this._conversation?.isShared;
+        const mayChange = !this._conversation?.isShared && this._conversation?.access !== "Viewer";
         return html`
             <uui-ref-list class="memory-list">
                 ${repeat(
@@ -668,14 +684,14 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                         <uui-ref-node
                             class=${[
                                 "memory-row",
-                                isOwner && memory.canEdit ? "has-actions" : "",
+                                mayChange && memory.canEdit ? "has-actions" : "",
                                 uaiIsHeld(memory) ? "is-held" : "",
                             ]
                                 .filter(Boolean)
                                 .join(" ")}
                             title=${memory.text}
                             detail=${uaiMemoryRowDetail(memory, deletedUser, formatMemoryDate)}
-                            ?readonly=${!isOwner}
+                            ?readonly=${!mayChange}
                         >
                             <uui-icon slot="icon" name="icon-bookmark"></uui-icon>
                             <span slot="name" class="memory-text">${memory.text}</span>
@@ -689,7 +705,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                                       ${this.localize.term("uaiMemory_statusHeld")}
                                   </uui-tag>`
                                 : nothing}
-                            ${isOwner && memory.canEdit ? this.#renderMemoryActions(memory) : nothing}
+                            ${mayChange && memory.canEdit ? this.#renderMemoryActions(memory) : nothing}
                         </uui-ref-node>
                     `,
                 )}
@@ -854,7 +870,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             /* uui-ref-node doesn't cut its name, and inside it a nowrap line sizes to its full width (flex items
                and fit-content never go below min-content), so a percentage can't cap it. The row is a size
                container instead and the text is capped from the row's width minus what sits beside it (icon,
-               padding, and the action bar when the owner has one): one line, ellipsis, full text in the title. */
+               padding, and the action bar when the row has one): one line, ellipsis, full text in the title. */
             .memory-row {
                 container-type: inline-size;
                 --memory-reserve: 4rem;

@@ -175,7 +175,9 @@ export class UaiSharePickerModalElement extends UmbModalBaseElement<UaiSharePick
     #renderMemoryWarning() {
         const key = uaiShareMemoryWarningKey(
             this.data?.hasMemory ?? false,
-            this._role === "Collaborator" && (this.data?.hasChatMemory ?? false),
+            this._role === "Collaborator" &&
+                ((this.#isProject ? this.data?.hasMemory : this.data?.hasChatMemory) ?? false),
+            this.#isProject,
         );
         if (!key) return nothing;
         return html`

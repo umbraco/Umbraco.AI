@@ -93,17 +93,29 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
     @state() protected _gone = false;
 
     #refreshedFor?: string;
+    /** The server's last word on whether the memory can be changed; undefined until it has given one. */
+    #canEdit?: boolean;
+    /** The newest read; an older one that answers late is ignored. */
+    #readToken = 0;
     /** Set once this note has been seen not complete: it is being saved live, not reopened from history. */
     #sawIncomplete = false;
 
     protected abstract readonly toolMemory: UaiMemoryToolMemory | undefined;
     protected abstract buildView(): UaiMemoryNoteView;
 
+    override willUpdate(changed: Map<string, unknown>) {
+        super.willUpdate(changed);
+        // The chat turning read-only, or back, can mean the user's role changed. What the old role was told is
+        // dropped before anything renders.
+        if (changed.get("readonly") !== undefined) this.#canEdit = undefined;
+    }
+
     override updated(changed: Map<string, unknown>) {
         super.updated(changed);
         if (this.status !== "complete") this.#sawIncomplete = true;
         // A note mounted from history (or just completed) reads the memory's state now, not at save time.
         const id = this.toolMemory?.id;
+        if (changed.get("readonly") !== undefined && id && id === this.#refreshedFor) void this.#refresh(id);
         if (changed.has("result") && id && id !== this.#refreshedFor) {
             this.#refreshedFor = id;
             void this.#refresh(id);
@@ -112,9 +124,23 @@ export abstract class UaiMemoryNoteBase extends UmbLitElement implements UaiAgen
         }
     }
 
+    /**
+     * Whether to offer the actions that change the memory. The server's answer to the newest read decides, as an
+     * archived chat is read-only yet its memory can still be changed. Until there is one, a read-only chat offers
+     * nothing. A button's response never decides it, as it may answer after the role has changed.
+     */
+    protected get canChange(): boolean {
+        return this.#canEdit ?? !this.readonly;
+    }
+
     async #refresh(id: string) {
+        const token = ++this.#readToken;
         const { data, error } = await this.repository.getById(id);
+        if (token !== this.#readToken) return;
         if (data) {
+            this.#canEdit = data.canEdit;
+            // The memory itself may be the same as before, which alone wouldn't render again.
+            this.requestUpdate();
             this._memory = data;
             this._gone = false;
         } else if (isMemoryNotFound(error)) {

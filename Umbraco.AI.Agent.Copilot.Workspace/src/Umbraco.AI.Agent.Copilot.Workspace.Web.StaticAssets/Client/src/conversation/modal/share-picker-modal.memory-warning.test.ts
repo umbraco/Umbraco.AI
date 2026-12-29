@@ -4,6 +4,7 @@ import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registr
 import { umbLocalizationRegistry } from "@umbraco-cms/backoffice/localization";
 import { UmbControllerHostElementMixin } from "@umbraco-cms/backoffice/controller-api";
 import { manifests as localizations } from "../../lang/manifests.js";
+import { UmbChangeEvent } from "@umbraco-cms/backoffice/event";
 import { uaiShareMemoryWarningKey } from "./share-picker-modal.helpers.js";
 import { uaiShareHasMemory } from "../workspace/conversation-context-panel.helpers.js";
 import "./share-picker-modal.element.js";
@@ -61,5 +62,31 @@ describe("Feature: share warning mentions memory", () => {
         it("counts them", () => {
             expect(uaiShareHasMemory([{} as never], false)).toBe(true);
         });
+    });
+});
+
+describe("Feature: the warning when sharing a project with memory", () => {
+    const pick = async (modal: UaiSharePickerModalElement, role: string) => {
+        const select = modal.shadowRoot!.querySelector("#role") as HTMLElement & { value: string };
+        select.value = role;
+        select.dispatchEvent(new UmbChangeEvent());
+        await modal.updateComplete;
+    };
+    const open = () => openPicker({ kind: "project", viewerUpdates: false, hasMemory: true });
+
+    it("says a viewer can see it and will see replies shaped by it", async () => {
+        expect(warning(await open())).toBe(
+            "This project has memory. The person you share with can see it, and will see replies shaped by it.",
+        );
+    });
+
+    it("says a collaborator can see it and change it", async () => {
+        const modal = await open();
+        await pick(modal, "Collaborator");
+        expect(warning(modal)).toBe("This project has memory. The person you share with can see it and change it.");
+    });
+
+    it("says nothing for a project with no memory", async () => {
+        expect(warning(await openPicker({ kind: "project", hasMemory: false }))).toBeUndefined();
     });
 });

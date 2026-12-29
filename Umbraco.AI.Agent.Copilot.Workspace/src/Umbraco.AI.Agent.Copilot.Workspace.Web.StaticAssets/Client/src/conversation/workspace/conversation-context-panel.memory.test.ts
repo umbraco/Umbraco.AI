@@ -50,6 +50,8 @@ vi.mock("../repository/conversation.repository.js", () => ({
 import "./conversation-context-panel.element.js";
 import { UAI_CONVERSATION_WORKSPACE_CONTEXT } from "./conversation-workspace.context.js";
 import type { UaiConversationDetailModel } from "../types.js";
+import { UAI_COPILOT_WORKSPACE_HUB_CONTEXT } from "../../hub/copilot-workspace-hub.context.js";
+import { FakeHub } from "../../hub/fake-hub.js";
 
 const CHAT = "22222222-2222-2222-2222-222222222222";
 
@@ -100,12 +102,22 @@ const received = (): UaiConversationDetailModel => ({
 class Host extends UmbControllerHostElementMixin(HTMLElement) {}
 customElements.define("uai-test-context-panel-host", Host);
 
+/** The open chat of the last mount, to change it while the panel is up, and the hub the panel listens to. */
+let chat: UmbBasicState<UaiConversationDetailModel | undefined>;
+let hub: FakeHub;
+
 async function mount(conversation: UaiConversationDetailModel) {
     const host = document.createElement("uai-test-context-panel-host") as Host;
     document.body.appendChild(host);
+    chat = new UmbBasicState<UaiConversationDetailModel | undefined>(conversation);
+    hub = new FakeHub();
+    new UmbContextProviderController(host, UAI_COPILOT_WORKSPACE_HUB_CONTEXT, {
+        connection: hub,
+        getHostElement: () => host,
+    } as never);
     const store = {
         getHostElement: () => host,
-        conversation$: new UmbBasicState<UaiConversationDetailModel | undefined>(conversation).asObservable(),
+        conversation$: chat.asObservable(),
         project$: new UmbBasicState(undefined).asObservable(),
         isResolved$: new UmbBasicState(true).asObservable(),
     };
@@ -398,6 +410,127 @@ describe("Feature: shared chat memory section", () => {
             expect(rule).toMatch(/max-width:\s*calc\(100cqw/);
             expect(rule).toMatch(
                 /white-space:\s*nowrap[\s\S]*text-overflow:\s*ellipsis|text-overflow:\s*ellipsis[\s\S]*white-space:\s*nowrap/,
+            );
+        });
+    });
+});
+
+const member = (overrides: Partial<UaiConversationDetailModel> = {}): UaiConversationDetailModel => ({
+    ...owned(),
+    access: "Collaborator",
+    startedByName: "Anna Holm",
+    ...overrides,
+});
+const viewer = (): UaiConversationDetailModel => ({ ...received(), access: "Viewer" });
+
+const actions = (panel: Element) =>
+    [...(memorySection(panel)?.querySelectorAll("uui-action-bar uui-button") ?? [])].map(
+        (b) => b.getAttribute("label")?.split(":")[0],
+    );
+const listed = () => [
+    memory({ text: "Active one" }),
+    memory({ text: "Held one", status: "Held", holdReason: "personal-in-shared" }),
+];
+const spacesAsked = () => getBySpace.mock.calls.map((c) => c[0]);
+const PROJECT = "33333333-3333-3333-3333-333333333333";
+
+describe("Feature: a member's memory section follows their role", () => {
+    describe("Scenario: a collaborator opens the chat", () => {
+        it("offers the owner's actions", async () => {
+            getBySpace.mockResolvedValue({ data: listed() });
+            const panel = await mount(member());
+            expect(actions(panel)).toEqual(["Keep", "Discard", "Edit", "Delete"]);
+        });
+    });
+
+    describe("Scenario: a Live viewer opens the chat", () => {
+        it("lists the same memories with no actions", async () => {
+            getBySpace.mockResolvedValue({ data: [memory({ canEdit: false })] });
+            const panel = await mount(viewer());
+            expect([rows(panel).length, actions(panel)]).toEqual([1, []]);
+        });
+    });
+
+    describe("Scenario: the server says a row can't be changed", () => {
+        it("offers a collaborator no actions on it", async () => {
+            getBySpace.mockResolvedValue({ data: [memory({ canEdit: false })] });
+            const panel = await mount(member());
+            expect(actions(panel)).toEqual([]);
+        });
+    });
+
+    describe("Scenario: a collaborator is lowered to Viewer while the chat is open", () => {
+        it("reads the memory again and drops the actions and held rows", async () => {
+            getBySpace.mockResolvedValueOnce({ data: listed() });
+            const panel = await mount(member());
+            getBySpace.mockResolvedValue({ data: [memory({ text: "Active one", canEdit: false })] });
+
+            chat.setValue(viewer());
+
+            await vi.waitFor(() => expect([rows(panel).length, actions(panel)]).toEqual([1, []]));
+        });
+
+        it("drops the old rows at once, before the new list answers", async () => {
+            getBySpace.mockResolvedValueOnce({ data: listed() });
+            const panel = await mount(member());
+            getBySpace.mockReturnValue(new Promise(() => {}));
+
+            chat.setValue(viewer());
+
+            await vi.waitFor(() => expect(headings(panel)).not.toContain("Memory"));
+        });
+    });
+
+    describe("Scenario: a Viewer's share is changed without changing their role", () => {
+        it("reads the memory again, and hides the section when the server says no", async () => {
+            getBySpace.mockResolvedValueOnce({ data: [memory({ canEdit: false })] });
+            const panel = await mount(viewer());
+            getBySpace.mockResolvedValue({ error: new Error("404") });
+
+            hub.events.next({ type: "conversationChanged", conversationId: CHAT, change: "members" });
+
+            await vi.waitFor(() => expect(headings(panel)).not.toContain("Memory"));
+        });
+    });
+
+    describe("Scenario: a chat in a project, opened by a collaborator", () => {
+        it("never asks for the project's memory", async () => {
+            getBySpace.mockResolvedValue({ data: [] });
+            await mount(member({ projectId: PROJECT }));
+            expect(spacesAsked()).toEqual(["conversation"]);
+        });
+    });
+
+    describe("Scenario: the owner's chat in a project", () => {
+        it("asks for the project's memory, for the share warning", async () => {
+            getBySpace.mockResolvedValue({ data: [] });
+            await mount({ ...owned(), access: "Owner", projectId: PROJECT });
+            expect(spacesAsked()).toEqual(["conversation", "project"]);
+        });
+    });
+
+    describe("Scenario: a chat archived for everyone, opened by a collaborator", () => {
+        const archived = () => member({ isArchived: true, isArchivedForEveryone: true, readonly: true });
+
+        it("keeps the list readable, with the actions the server still allows", async () => {
+            getBySpace.mockResolvedValue({ data: [memory()] });
+            const panel = await mount(archived());
+            expect([rows(panel).length, actions(panel)]).toEqual([1, ["Edit", "Delete"]]);
+        });
+
+        it("keeps the empty section too", async () => {
+            getBySpace.mockResolvedValue({ data: [] });
+            const panel = await mount(archived());
+            expect(headings(panel)).toContain("Memory");
+        });
+    });
+
+    describe("Scenario: the tooltip", () => {
+        it("says the owner and collaborators can change them", async () => {
+            getBySpace.mockResolvedValue({ data: [memory()] });
+            const panel = await mount(member());
+            expect(memorySection(panel)!.querySelector("summary uui-icon.info")!.getAttribute("title")).toContain(
+                "The owner and collaborators can change them.",
             );
         });
     });

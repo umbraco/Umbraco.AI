@@ -53,9 +53,12 @@ export function uaiRemoveShare(
 /**
  * Whether the panel shows the Memory section. `memories` is undefined until the fetch succeeded, so a 404
  * (a Snapshot or revoked recipient) or a failure keeps it hidden. A recipient with a Live share sees it as
- * soon as the server allows the read. A chat in a project never shows it (project chats use the project's
- * memory, on the project's own tab). An owner sees it once the chat is shared, or while the chat still
- * holds memories from an earlier share (memory only ever lands in a chat's own space after a share).
+ * soon as the server allows the read. A chat with a `projectId` never shows it (project chats use the project's
+ * memory, on the project's own tab). A shared view, and a member with no access to the project, get no
+ * `projectId`, so they do see it for a project chat: the chat's own space. A collaborator's chat is shared by definition, so they keep the section
+ * when the chat is archived, when the shares aren't listed. An owner sees it once the chat is shared, or while
+ * the chat still holds memories from an earlier share (memory only ever lands in a chat's own space after a
+ * share).
  */
 export function uaiShowMemorySection(
     conversation: UaiConversationDetailModel | undefined,
@@ -63,7 +66,7 @@ export function uaiShowMemorySection(
     memories: UaiMemoryModel[] | undefined,
 ): boolean {
     if (!conversation?.id || !memories || conversation.projectId) return false;
-    if (conversation.isShared) return true;
+    if (conversation.isShared || conversation.access === "Collaborator") return true;
     return shares.length > 0 || memories.length > 0;
 }
 

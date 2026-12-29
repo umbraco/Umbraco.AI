@@ -189,3 +189,60 @@ describe("Forgetting a memory that is private to someone else", () => {
         note.remove();
     });
 });
+
+describe("Who a forgot note offers Undo to", () => {
+    const result = { status: "forgotten", memory: forgotten };
+    const mountNote = async (readonly: boolean) => {
+        const note = document.createElement("uai-forget-tool") as UaiForgetToolElement;
+        Object.assign(note, { status: "complete", result, readonly });
+        document.body.appendChild(note);
+        await note.updateComplete;
+        await repository.getById.mock.results[0].value;
+        await note.updateComplete;
+        await vi.waitFor(() => expect(text(note)).not.toMatch(/uaiMemoryNote_|buttons_/));
+        return note;
+    };
+
+    it.each([
+        ["a Viewer, in a read-only chat", true, false, []],
+        ["a Collaborator", false, true, ["Undo"]],
+        ["the owner, in their own chat or the sidebar", false, true, ["Undo"]],
+        ["someone who can change it, in an archived chat", true, true, ["Undo"]],
+        ["someone the server says can't, in a chat that isn't read-only", false, false, []],
+    ])("%s", async (_who, readonly, canEdit, expected) => {
+        repository.getById.mockResolvedValue({ data: { ...stored("Forgotten"), canEdit } });
+
+        expect(buttonLabels(await mountNote(readonly))).toEqual(expected);
+    });
+
+    it("never a read-only Viewer whose read failed", async () => {
+        repository.getById.mockResolvedValue({ error: { status: 500 } });
+
+        expect(buttonLabels(await mountNote(true))).toEqual([]);
+    });
+});
+
+describe("A Collaborator lowered to Viewer while a forgot note is on screen", () => {
+    const lowered = async (next: Promise<unknown>) => {
+        repository.getById.mockResolvedValue({ data: { ...stored("Forgotten"), canEdit: true } });
+        await render({ status: "forgotten", memory: forgotten });
+        repository.getById.mockReturnValue(next);
+        el.readonly = true;
+        await el.updateComplete;
+    };
+
+    it("offers no Undo while the new read is pending", async () => {
+        await lowered(new Promise(() => {}));
+
+        expect(buttonLabels(el)).toEqual([]);
+    });
+
+    it("offers no Undo when the new read fails", async () => {
+        const failed = Promise.resolve({ error: { status: 500 } });
+        await lowered(failed);
+        await failed;
+        await el.updateComplete;
+
+        expect(buttonLabels(el)).toEqual([]);
+    });
+});

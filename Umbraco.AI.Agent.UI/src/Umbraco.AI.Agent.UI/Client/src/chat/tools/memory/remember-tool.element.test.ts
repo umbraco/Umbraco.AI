@@ -506,3 +506,150 @@ describe("A private memory that wasn't saved", () => {
         note.remove();
     });
 });
+
+describe("A held memory whose text is hidden, in a chat that isn't read-only", () => {
+    // What a member who can't change the memory's space is sent, such as someone on one chat of a project.
+    const hidden = { status: "held", memory: { id: "m1", text: "", spaceType: "project", spaceKey: "p1" } };
+
+    beforeEach(async () => {
+        repository.getById.mockResolvedValue({ error: { status: 404 } });
+        el = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+        Object.assign(el, { status: "complete", result: hidden });
+        document.body.appendChild(el);
+        await el.updateComplete;
+        // Let a read of the memory, if one is made, answer.
+        await repository.getById.mock.results[0]?.value;
+        await el.updateComplete;
+        await vi.waitFor(() => expect(text(el)).not.toMatch(/uaiMemoryNote_/));
+    });
+
+    it("says it is held for the owner, not that it was removed", () => {
+        expect(text(el).trim()).toBe("A note is held for the owner to check.");
+    });
+
+    it("offers no actions, from the start", async () => {
+        repository.getById.mockReturnValue(new Promise(() => {}));
+        const note = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+        Object.assign(note, { status: "complete", result: hidden });
+        document.body.appendChild(note);
+        await note.updateComplete;
+
+        expect(buttonLabels(note)).toEqual([]);
+    });
+
+    it("doesn't read the memory", () => {
+        expect(repository.getById).not.toHaveBeenCalled();
+    });
+});
+
+describe("Who a saved note offers Move and Undo to", () => {
+    const saved = { status: "saved", memory: baseMemory, moveTarget };
+    const owners = ["Move to project", "Undo"];
+
+    it.each([
+        ["a Viewer, in a read-only chat", true, false, []],
+        ["a Collaborator", false, true, owners],
+        ["the owner, in their own chat or the sidebar", false, true, owners],
+        ["someone who can change it, in an archived chat", true, true, owners],
+        ["someone the server says can't, in a chat that isn't read-only", false, false, []],
+    ])("%s", async (_who, readonly, canEdit, expected) => {
+        repository.getById.mockResolvedValue({ data: stored({ canEdit }) });
+        await render(saved, {}, readonly);
+
+        expect(buttonLabels(el)).toEqual(expected);
+    });
+
+    it("nobody in a read-only chat, until the server has answered", async () => {
+        repository.getById.mockReturnValue(new Promise(() => {}));
+        const note = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+        Object.assign(note, { status: "complete", result: saved, readonly: true });
+        document.body.appendChild(note);
+        await note.updateComplete;
+
+        expect(buttonLabels(note)).toEqual([]);
+    });
+
+    it("no longer someone lowered to Viewer while the note is on screen", async () => {
+        repository.getById.mockResolvedValue({ data: stored({ canEdit: true }) });
+        await render(saved);
+        repository.getById.mockResolvedValue({ data: stored({ canEdit: false }) });
+
+        el.readonly = true;
+
+        await vi.waitFor(() => expect(buttonLabels(el)).toEqual([]));
+    });
+});
+
+describe("A Collaborator lowered to Viewer while a note is on screen", () => {
+    const saved = { status: "saved", memory: baseMemory, moveTarget };
+    const editable = { data: stored({ canEdit: true }) };
+    const deferred = () => {
+        let resolve!: (value: unknown) => void;
+        const promise = new Promise((r) => (resolve = r));
+        return { promise, resolve };
+    };
+    const lower = async () => {
+        el.readonly = true;
+        await el.updateComplete;
+    };
+    const settle = async (promise: unknown) => {
+        await promise;
+        await el.updateComplete;
+    };
+
+    it("offers nothing while the new read is pending", async () => {
+        repository.getById.mockResolvedValue(editable);
+        await render(saved);
+        repository.getById.mockReturnValue(new Promise(() => {}));
+
+        await lower();
+
+        expect(buttonLabels(el)).toEqual([]);
+    });
+
+    it("offers nothing when the new read fails", async () => {
+        repository.getById.mockResolvedValue(editable);
+        await render(saved);
+        const failed = Promise.resolve({ error: { status: 500 } });
+        repository.getById.mockReturnValue(failed);
+
+        await lower();
+        await settle(failed);
+
+        expect(buttonLabels(el)).toEqual([]);
+    });
+
+    it("ignores a first read that answers after the second", async () => {
+        const first = deferred();
+        repository.getById.mockReturnValueOnce(first.promise);
+        repository.getById.mockResolvedValue({ data: stored({ canEdit: false }) });
+        el = document.createElement("uai-remember-tool") as UaiRememberToolElement;
+        Object.assign(el, { status: "complete", result: saved });
+        document.body.appendChild(el);
+        await el.updateComplete;
+
+        await lower();
+        await settle(repository.getById.mock.results[1].value);
+        first.resolve(editable);
+        await settle(first.promise);
+
+        expect(buttonLabels(el)).toEqual([]);
+    });
+
+    it("offers nothing when a Keep answers after the change", async () => {
+        const held = { status: "held", memory: baseMemory };
+        repository.getById.mockResolvedValue({ data: stored({ canEdit: true, status: "Held" }) });
+        await render(held);
+        const keep = deferred();
+        repository.keep.mockReturnValue(keep.promise);
+        el.shadowRoot!.querySelector('uui-button[label^="Keep"]')!.dispatchEvent(new Event("click"));
+        repository.getById.mockReturnValue(new Promise(() => {}));
+
+        await lower();
+        keep.resolve({ data: stored({ canEdit: true }) });
+        await settle(keep.promise);
+        await el.updateComplete;
+
+        expect(buttonLabels(el)).toEqual([]);
+    });
+});

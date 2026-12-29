@@ -280,13 +280,22 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: vitest for the sidebar handler; build passes.
   depends-on: T17, T18, T20
 
-- [ ] **T28** - story: S9. Chats tab and "Load more". The project editor's Chats tab on the core
+- [x] **T28** - story: S9. Chats tab and "Load more". The project editor's Chats tab on the core
   collection, and a project in the sidebar that loads its own chats when expanded, 10 at a time
   with core's load more button (SPEC "Project chats", R23). Live updates keep the order steady while
   the pointer or focus is in the list. Pinned and recent keep working when a project isn't expanded.
   Acceptance: vitest for paging, de-duplication, the open chat staying visible and the steady order;
   build passes.
   depends-on: T21, T27
+
+- [ ] **T36** - story: S4. Hold your own waiting message while the AI is asking you to approve
+  something. Today it goes out when the reply pauses, which cancels the request before you can answer.
+  While a request to you is open, your queued messages in that chat don't get a turn and don't count
+  as missed; other people's do, even from behind. Once you approve or deny, that reply finishes, then
+  your message takes its place. A message you type and send after seeing the request still cancels it.
+  Acceptance: unit tests for the held turn (yours held, others go, released on approve, deny and
+  cancel, no missed turn counted) and vitest for the waiting text; builds pass.
+  depends-on: T13, T17, T33
 
 - [ ] **T31** - story: S10. Pin and archive in the backoffice (SPEC R25, R26). Members and Viewers get
   Pin and Archive. The owner of a shared chat gets a dialog, "Archive this chat for just you, or for

@@ -6,13 +6,28 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
+- **From T28's smoke, for T31 (bugs, project Viewers without a direct share):** starter prompts show under the
+  read-only banner on an empty chat, and clicking one shows the message as sent, then an error. The context
+  panel offers "Leave conversation", but Leave answers 404. The server refuses both.
+- **From T28's smoke, for later smokes:** `t2.member@example.com` is in Administrators, so no two-user smoke
+  so far covers a user with fewer CMS permissions.
 - **From T21, for T24:** the project share picker has no memory warning, and the Memory tab isn't re-read on a
   role change.
+- **From T28, needs a change on the server:** a project Viewer's open chat doesn't show in the sidebar when it
+  isn't among the loaded rows (R23): the shared view has no `projectId`, and Viewers get 404 on the by-id read. It did not
+  reproduce in the two-user smoke with 61 chats, so it may need more than 200.
+- **From T28, for T31:** the row menus still offer Pin to owners only; the calls now use the `pin` endpoints.
+- **From T28, follow-ups (not scheduled):** a colleague's post sends no list event, so the new order shows at
+  the next list read. Other people's project chats use up the 200-row list, so older pins and loose chats can
+  drop out of Pinned and Recent (needs a server query). A pinned project chat pushed past 200 while the list is
+  held can show in Pinned and its project until release. The Chats tab re-reads all pages up to the current one
+  on every refresh. Its "Show" menu stays open after a choice. Not checked live: hub reconnect, Retry
+  after a failed load, live updates for a Viewer, more than 200 chats, dark mode.
 - **From T21, for T28:** a project chat that is also shared directly with you shows under the project and
   under "Shared with me".
 - **From T21, needs a decision:** a member's chat rows inside a shared project carry no shared sign (only the
   project row does). In a project chat, the person who started it sees "Not shared with anyone yet." and
-  Choose, though project members can read it. A non-super owner can't pick the super admin in the hand-over
+  Choose, though project members can read it (wording done in T28). A non-super owner can't pick the super admin in the hand-over
   picker (CMS hides that user), so Leave is stuck if they are the only collaborator; Make owner works.
 - **From T21, follow-ups (not scheduled):** a failed access read after a save or members change hides Save
   until the next change or reload. A removed Viewer with a project chat open isn't told. A newly added Viewer
@@ -326,3 +341,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T19** `5fa1bff57` vitest 483/483 and copilot-workspace build pass; 4 review rounds (1 FAIL, PASS, 1 FAIL on the empty-menu fix, PASS). Two-user UI smoke PASS: member leave, owner hand-over with and without staying, Delete when no collaborators, project leave by URL, no Leave on project chats, then empty menu and keyboard re-check. Not checked: dialog/picker cancel, real touch device, live new-owner screen for a project hand-over, dark mode, narrow widths. Screenshots: screenshots/leave-owner-menu-{before,after}.png (Recent row menu), leave-member-menu-{before,after}.png (Shared with me row menu), leave-member-panel-{before,after}.png (chat, Context panel), leave-owner-dialog-after.png and leave-member-dialog-after.png (row menu, Leave)
 - **T20** `57e92d7f9` core vitest 416, copilot-workspace 536, agent-ui 161, copilot 53; builds of all five frontends and prettier pass; Workspace attachment unit tests 166 passed (no C# changed); pre-review checks clean; review PASS in 2 rounds (round 1: a non-403 save failure dropped edits, a refused new chat lost the typed message, an edit during a save could drop another person's item); two-user browser smoke on the demo site (SQLite, no AI calls) PASS: add and remove as member, server 403 on removing another's item, Added by after reload, refusal message with rollback and working next save, live update of an open chat. Not checked: a real permission refusal, Viewer, editing a resource, dark mode, SQL Server. Screenshots (Copilot, Shared with me, the chat, Context panel; projects by URL, Details): context-panel-attachments-before.png, context-panel-attachments-after.png, attachment-refused-after.png, project-editor-attachments-before.png, project-editor-attachments-after.png
 - **T21** `8e9d4dece` copilot-workspace vitest 594 passed, build, tsc and prettier pass (client only, no .NET change or run); review PASS in 1 round; two-user browser smoke on the demo site (SQLite, Anthropic) PASS on all 13 items: share with warning, shared project live in the member's sidebar, live chat both ways, new chats both ways, read-only editor with attachments saving, role change, Make owner and back, Remove, Stop sharing, member Leave, owner leave dialog, no hub connection outside the Workspace, narrow and dark layout. Not checked: hub disconnect and reconnect, a Viewer's composer, removal while in a project chat, SQL Server. Screenshots (Copilot, Projects, a project, Details): docs/plans/collaborative-conversations/screenshots/project-editor-sharing-before.png and -after.png, project-editor-member.png (as member), project-share-warning.png (Choose, pick a person), project-sidebar-before.png, -after.png and -member.png, project-leave-member-dialog.png (member, project menu, Leave), project-share-live.gif (member's sidebar)
+- **T28** `f4b7c91e4` copilot-workspace vitest 678 passed, build and prettier pass (client only, no .NET change or run); review PASS after 1 failed round, and re-reviewed after the smoke fixes; admin browser smoke found 2 held-list bugs, fixed and re-checked; two-user browser smoke PASS: Load more to the end, Chats tab paging, search and sort, held order both directions, pin, member removed live, Viewer list, idle past token expiry. Not checked: hub reconnect, Retry after a failed load, more than 200 chats, dark mode, SQL Server. Screenshots (Copilot, Projects, expand a project; project, Chats tab; a project chat, Context panel): screenshots/project-chats-sidebar-before.png and -after.png, project-chats-editor-before.png and -after.png, project-chats-tab-after.png, project-chats-steady.gif, chat-share-box-before.png and -after.png

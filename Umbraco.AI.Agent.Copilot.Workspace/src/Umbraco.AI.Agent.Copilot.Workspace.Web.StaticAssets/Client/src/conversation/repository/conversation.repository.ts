@@ -16,8 +16,8 @@ import type {
  * Repository for conversation collection + mutation operations used by the
  * Copilot Workspace section sidebar. The management API's update endpoint takes
  * the full conversation state, so the single-field helpers (`setPinned`, etc.)
- * rebuild the whole {@link UpdateConversationRequestModel} from a known-current
- * entity to avoid clobbering unrelated fields.
+ * read the chat first and rebuild the whole {@link UpdateConversationRequestModel}
+ * from it to avoid clobbering unrelated fields.
  */
 export class UaiConversationRepository extends UmbRepositoryBase {
     #source: UaiConversationServerDataSource;
@@ -75,19 +75,29 @@ export class UaiConversationRepository extends UmbRepositoryBase {
     }
 
     setPinned(conversation: ConversationResponseModel, isPinned: boolean) {
-        return this.update(conversation.id, { ...toUpdateModel(conversation), isPinned });
+        return this.#updateSaved(conversation.id, { isPinned });
     }
 
     setArchived(conversation: ConversationResponseModel, isArchived: boolean) {
-        return this.update(conversation.id, { ...toUpdateModel(conversation), isArchived });
+        return this.#updateSaved(conversation.id, { isArchived });
     }
 
     rename(conversation: ConversationResponseModel, title: string) {
-        return this.update(conversation.id, { ...toUpdateModel(conversation), title });
+        return this.#updateSaved(conversation.id, { title });
     }
 
     moveToProject(conversation: ConversationResponseModel, projectId: string | null) {
-        return this.update(conversation.id, { ...toUpdateModel(conversation), projectId });
+        return this.#updateSaved(conversation.id, { projectId });
+    }
+
+    /**
+     * Changes fields on the chat as the server has it now. A list row has no resources and can be out of
+     * date, so writing one back would remove resources or restore an archived chat.
+     */
+    async #updateSaved(id: string, patch: Partial<UpdateConversationRequestModel>) {
+        const { data, error } = await this.#source.getById(id);
+        if (!data) return { error };
+        return this.update(id, { ...toUpdateModel(data), ...patch });
     }
 
     /**

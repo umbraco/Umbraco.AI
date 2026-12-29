@@ -33,9 +33,9 @@ public class CloudflareProviderTests
         }
 
         [Fact]
-        public void ExposesTheChatAndExtractionCapabilities()
+        public void ExposesTheChatEmbeddingAndExtractionCapabilities()
         {
-            _provider.GetCapabilities().Select(c => c.Kind).ShouldBe([AICapability.Chat, AICapability.Extraction], ignoreOrder: true);
+            _provider.GetCapabilities().Select(c => c.Kind).ShouldBe([AICapability.Chat, AICapability.Embedding, AICapability.Extraction], ignoreOrder: true);
         }
     }
 

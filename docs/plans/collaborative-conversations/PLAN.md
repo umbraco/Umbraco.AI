@@ -312,7 +312,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
 
 ## Email
 
-- [ ] **T22** - story: S8. Collaborative wording in the existing share email; a project share
+- [x] **T22** - story: S8. Collaborative wording in the existing share email; a project share
   email handler for `AIProjectShareCreatedNotification`.
   Acceptance: unit tests for both templates.
   depends-on: T5

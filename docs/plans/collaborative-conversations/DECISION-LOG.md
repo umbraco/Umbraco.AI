@@ -323,3 +323,6 @@
 - **29-12-2026** The project share picker warns about memory, worded for Viewer and for Collaborator (feature-build, task T24, agent)
 - **29-12-2026** A chat memory note offers Move, Undo, Keep and Discard by the memory's own edit right; before that is known, a read-only chat offers nothing (feature-build, task T24, agent)
 - **29-12-2026** The open project Memory tab is read again on a role change only, not on every project change (feature-build, task T24, agent)
+- **29-12-2026** Project Viewers get an email too (S8.2), worded as read-only; only Collaborators are told they are invited to collaborate (feature-build, task 22, agent)
+- **29-12-2026** Someone removed and added again gets a new email, as it is a new share; changing a role or handing over sends none (feature-build, task 22, agent)
+- **29-12-2026** Share emails keep the existing handler's behaviour for skipped recipients, failed sends, language (English) and settings (none) (feature-build, task 22, agent)

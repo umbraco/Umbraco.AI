@@ -304,7 +304,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: vitest for when the dialog shows and what each choice sends; build passes.
   depends-on: T28, T30
 
-- [ ] **T24** - story: S2, S7. Memory for members in the backoffice. Collaborators get the owner's
+- [x] **T24** - story: S2, S7. Memory for members in the backoffice. Collaborators get the owner's
   memory actions in the chat's Memory section and the project's Memory tab; Viewers see the same
   list with no actions (SPEC R18).
   Acceptance: vitest for both views by role; build passes.

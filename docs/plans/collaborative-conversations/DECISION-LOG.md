@@ -319,3 +319,7 @@
 - **29-12-2026** Chats archived for everyone carry an icon with the tooltip "Archived for everyone"; a member whose own archive also applies gets no Restore until the owner restores; the owner's Restore also ends their own archive (feature-build, task T31, agent)
 - **29-12-2026** Leave is offered only where there is a direct share to leave, found by paging the lists; with project read access the wording says they can still read it (feature-build, task T31, agent)
 - **29-12-2026** The open chat reads the server's pin and archive before saving, and sends nothing if that read fails (feature-build, task T31, agent)
+- **29-12-2026** A Collaborator keeps memory actions on an archived chat, as the server still allows it and the owner keeps them (feature-build, task T24, agent)
+- **29-12-2026** The project share picker warns about memory, worded for Viewer and for Collaborator (feature-build, task T24, agent)
+- **29-12-2026** A chat memory note offers Move, Undo, Keep and Discard by the memory's own edit right; before that is known, a read-only chat offers nothing (feature-build, task T24, agent)
+- **29-12-2026** The open project Memory tab is read again on a role change only, not on every project change (feature-build, task T24, agent)

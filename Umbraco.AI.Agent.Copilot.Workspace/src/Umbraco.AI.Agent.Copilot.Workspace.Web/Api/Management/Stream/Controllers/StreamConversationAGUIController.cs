@@ -219,7 +219,9 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             streaming = true;
             // Outside the lock's wrapper, so other members hear the run has finished once it is saved and free.
             return new AGUIEventStreamResult(_relay.RelayAsync(
-                queued, ConversationRunStream.HoldAsync(run, events!, cancellationToken)));
+                queued,
+                ConversationRunStream.HoldAsync(run, events!, cancellationToken),
+                sentMessages: () => CopilotWorkspaceSentMessages.Of(run.Recorder)));
         }
         finally
         {

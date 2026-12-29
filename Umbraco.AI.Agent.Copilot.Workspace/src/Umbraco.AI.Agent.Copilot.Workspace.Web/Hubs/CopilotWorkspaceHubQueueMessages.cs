@@ -14,7 +14,11 @@ internal sealed record CopilotWorkspaceQueuedMessage(
     DateTimeOffset DateQueued);
 
 /// <summary>The reply running in a chat.</summary>
-internal sealed record CopilotWorkspaceActiveRun(string RunId, Guid SenderUserKey, string SenderName);
+internal sealed record CopilotWorkspaceActiveRun(
+    string RunId,
+    Guid SenderUserKey,
+    string SenderName,
+    IReadOnlyList<CopilotWorkspaceSentMessage>? Messages = null);
 
 /// <summary>What a tab needs to know about a chat when it starts watching it.</summary>
 internal sealed record CopilotWorkspaceWatchState(

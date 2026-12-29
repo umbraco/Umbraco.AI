@@ -53,6 +53,9 @@ export class UaiChatInputElement extends UmbLitElement {
     private _selectedAgentId = "";
 
     @state()
+    private _isAgentReadonly = false;
+
+    @state()
     private _attachments: AttachmentInfo[] = [];
 
     @state()
@@ -83,6 +86,11 @@ export class UaiChatInputElement extends UmbLitElement {
                 this.#chatContext = context;
                 this.observe(context.agents, (agents) => (this._agents = agents));
                 this.observe(context.selectedAgent, (agent) => (this._selectedAgentId = agent?.id ?? ""));
+                this.observe(
+                    context.agentReadonly$,
+                    (readonly) => (this._isAgentReadonly = !!readonly),
+                    "agentReadonly",
+                );
             }
         });
         this.consumeContext(UMB_NOTIFICATION_CONTEXT, (context) => {
@@ -450,6 +458,7 @@ export class UaiChatInputElement extends UmbLitElement {
                                           class="agent-select"
                                           .value=${this._selectedAgentId}
                                           .options=${this.#getAgentOptions()}
+                                          ?disabled=${this._isAgentReadonly}
                                           @change=${this.#handleAgentChange}
                                       ></uui-select>
                                   `}

@@ -1,4 +1,4 @@
-import { customElement, property, state, css, html } from "@umbraco-cms/backoffice/external/lit";
+import { customElement, property, state, css, html, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbLocalizationController } from "@umbraco-cms/backoffice/localization-api";
 import type { UUIInputElement, UUIInputEvent } from "@umbraco-cms/backoffice/external/uui";
@@ -88,15 +88,17 @@ export class UaiAgentApprovalDefaultElement extends UmbLitElement implements Uai
                   `
                 : ""}
             <div class="actions ${title || message || confirmPhrase ? "" : "no-content-above"}">
-                <uui-button
-                    look="primary"
-                    color="positive"
-                    label=${approveName}
-                    ?disabled=${approveDisabled}
-                    @click=${this.#handleApprove}
-                >
-                    ${approveLabel}
-                </uui-button>
+                ${this.config.denyOnly === true
+                    ? nothing
+                    : html`<uui-button
+                          look="primary"
+                          color="positive"
+                          label=${approveName}
+                          ?disabled=${approveDisabled}
+                          @click=${this.#handleApprove}
+                      >
+                          ${approveLabel}
+                      </uui-button>`}
                 <uui-button look="primary" label=${denyName} @click=${this.#handleDeny}> ${denyLabel} </uui-button>
             </div>
         `;

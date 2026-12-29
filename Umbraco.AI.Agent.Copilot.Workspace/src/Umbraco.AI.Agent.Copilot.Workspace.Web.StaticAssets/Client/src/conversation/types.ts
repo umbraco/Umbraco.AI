@@ -68,6 +68,10 @@ export interface UaiConversationDetailModel {
      * model the workspace store already exposes, instead of each needing its own fetch/plumbing.
      */
     ownerDisplayName?: string;
+    /** `"Owner"`, `"Collaborator"` or `"Viewer"`. Undefined for a draft. */
+    access?: string;
+    /** True when the chat itself is shared with somebody. */
+    hasActiveShares?: boolean;
 }
 
 /** An unsaved conversation; an optional project pre-attaches it. */
@@ -100,6 +104,8 @@ export function toConversationDetailModel(conversation: ConversationResponseMode
         isArchived: conversation.isArchived,
         isShared: false,
         readonly: conversation.isArchived,
+        access: conversation.access,
+        hasActiveShares: conversation.hasActiveShares,
     };
 }
 
@@ -124,6 +130,7 @@ export function toSharedConversationDetailModel(
         isArchived: false,
         isShared: true,
         readonly: true,
+        access: "Viewer",
         ownerDisplayName: conversation.ownerDisplayName,
     };
 }
@@ -133,9 +140,7 @@ export function toSharedConversationDetailModel(
  * persisted by the same request that creates the conversation — nothing has to survive the navigation to
  * the real conversation, which remounts the workspace and discards its store.
  */
-export function toCreateConversationRequestModel(
-    model: UaiConversationDetailModel,
-): CreateConversationRequestModel {
+export function toCreateConversationRequestModel(model: UaiConversationDetailModel): CreateConversationRequestModel {
     return {
         projectId: model.projectId,
         title: model.title?.trim() || null,
@@ -147,9 +152,7 @@ export function toCreateConversationRequestModel(
 }
 
 /** Maps the detail model into the update body (the API takes the whole mutable state). */
-export function toUpdateConversationRequestModel(
-    model: UaiConversationDetailModel,
-): UpdateConversationRequestModel {
+export function toUpdateConversationRequestModel(model: UaiConversationDetailModel): UpdateConversationRequestModel {
     return {
         title: model.title?.trim() || null,
         projectId: model.projectId,

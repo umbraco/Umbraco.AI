@@ -45,6 +45,10 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
 
     /** In-flight own writes; the action-bus reload skips while >0 so we don't refetch our own edits. */
     #selfWrites = 0;
+    /** Every own write so far, to tell that one happened while a refresh was reading. */
+    #writeCount = 0;
+    /** A change arrived while an own write was in flight. */
+    #refreshPending = false;
     /** True while {@link commitDraft}'s create is in flight, so a second commit can't double-create. */
     #committing = false;
 
@@ -73,9 +77,13 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
         // Reflect an external change to the open conversation (e.g. archive/move from its menu ⋯ actions)
         // so every consumer updates in place. One subscription for the whole workspace. Own writes are
         // skipped (they already updated the state optimistically and dispatched the event for the menu).
-        new UaiConversationUpdatedController(this, () => this.#model.getValue()?.id, () => {
-            if (this.#selfWrites === 0) void this.#reload();
-        });
+        new UaiConversationUpdatedController(
+            this,
+            () => this.#model.getValue()?.id,
+            () => {
+                if (this.#selfWrites === 0) void this.#reload();
+            },
+        );
     }
 
     isDraft(): boolean {
@@ -128,6 +136,45 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
             const model = this.#model.getValue();
             if (model && !model.id) this.#model.setValue({ ...model, projectId: null });
         }
+    }
+
+    /**
+     * Reads the open conversation again after someone else changed it, without the loading state. The open
+     * chat saves its whole copy, so a stale one would undo their change.
+     *
+     * @returns False when the user can no longer read it.
+     */
+    async refresh(): Promise<boolean> {
+        const id = this.#model.getValue()?.id;
+        if (!id) return true;
+        if (this.#selfWrites > 0) {
+            this.#refreshPending = true;
+            return true;
+        }
+
+        const token = ++this.#requestToken;
+        const writes = this.#writeCount;
+        const silent = { disableNotifications: true };
+        const owned = await this.#conversationRepository.requestById(id, silent);
+        if (token !== this.#requestToken) return true;
+        if (writes !== this.#writeCount) return this.refresh();
+        if (owned.data) {
+            this.#model.setValue(toConversationDetailModel(owned.data));
+            await this.#loadProject(owned.data.projectId ?? undefined, token);
+            return true;
+        }
+
+        const shared = await this.#conversationRepository.requestSharedView(id, silent);
+        if (token !== this.#requestToken) return true;
+        if (writes !== this.#writeCount) return this.refresh();
+        if (shared.data) {
+            this.#model.setValue(toSharedConversationDetailModel(shared.data));
+            this.#project.setValue(undefined);
+            return true;
+        }
+
+        // Only a definite "not found" counts; a failed request says nothing about access.
+        return !(isNotFound(owned.error) && isNotFound(shared.error));
     }
 
     async #reload(conversationId?: string): Promise<void> {
@@ -193,11 +240,14 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
         // Persisting dispatches an UPDATED event (so the menu refreshes); count it as our own so our own
         // action-bus subscriber doesn't treat it as an external change and refetch what we just wrote.
         this.#selfWrites++;
-        void this.#conversationRepository
-            .update(next.id, toUpdateConversationRequestModel(next))
-            .finally(() => {
-                this.#selfWrites = Math.max(0, this.#selfWrites - 1);
-            });
+        this.#writeCount++;
+        void this.#conversationRepository.update(next.id, toUpdateConversationRequestModel(next)).finally(() => {
+            this.#selfWrites = Math.max(0, this.#selfWrites - 1);
+            if (this.#selfWrites === 0 && this.#refreshPending) {
+                this.#refreshPending = false;
+                void this.refresh();
+            }
+        });
     }
 
     /**
@@ -228,6 +278,11 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
             this.#committing = false;
         }
     }
+}
+
+function isNotFound(error: unknown): boolean {
+    const failed = error as { status?: number; problemDetails?: { status?: number } } | undefined;
+    return (failed?.problemDetails?.status ?? failed?.status) === 404;
 }
 
 export const UAI_CONVERSATION_WORKSPACE_CONTEXT = new UmbContextToken<UaiConversationWorkspaceContext>(

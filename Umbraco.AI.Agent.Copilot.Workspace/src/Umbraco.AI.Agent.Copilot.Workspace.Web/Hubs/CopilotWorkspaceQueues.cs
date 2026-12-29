@@ -281,6 +281,17 @@ internal sealed class CopilotWorkspaceQueues
         }
     }
 
+    public void Sent(CopilotWorkspaceQueuedRun run, IReadOnlyList<CopilotWorkspaceSentMessage> messages)
+    {
+        lock (_lock)
+        {
+            if (_chats.TryGetValue(run.ConversationId, out var chat) && chat.Run?.RunId == run.RunId)
+            {
+                chat.Run = chat.Run with { Messages = messages };
+            }
+        }
+    }
+
     public void End(CopilotWorkspaceQueuedRun run)
     {
         lock (_lock)
@@ -314,7 +325,7 @@ internal sealed class CopilotWorkspaceQueues
 
         var sender = await _userService.GetAsync(run.UserKey);
         return new CopilotWorkspaceWatchState(
-            new CopilotWorkspaceActiveRun(run.RunId, run.UserKey, sender?.Name ?? string.Empty), queue);
+            new CopilotWorkspaceActiveRun(run.RunId, run.UserKey, sender?.Name ?? string.Empty, run.Messages), queue);
     }
 
     /// <summary>Completes when no access is being checked and no turn is being worked out.</summary>
@@ -702,7 +713,11 @@ internal sealed class CopilotWorkspaceQueues
     private static IDisposable? SuppressFlow()
         => ExecutionContext.IsFlowSuppressed() ? null : ExecutionContext.SuppressFlow();
 
-    private sealed record Run(string RunId, Guid UserKey, bool IsShown = false);
+    private sealed record Run(
+        string RunId,
+        Guid UserKey,
+        bool IsShown = false,
+        IReadOnlyList<CopilotWorkspaceSentMessage>? Messages = null);
 
     private sealed class Turn(Item item)
     {

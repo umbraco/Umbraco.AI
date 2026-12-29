@@ -111,6 +111,9 @@ export interface UaiChatContextApi extends UmbContextMinimal {
 
     // The members below are for a chat that several people take part in. All are optional.
 
+    /** True while the user may see the chat's agent but not change it. */
+    agentReadonly$?: Observable<boolean>;
+
     /** Someone else's reply in progress, shown above the composer. */
     observedReply$?: Observable<UaiObservedReply | undefined>;
 

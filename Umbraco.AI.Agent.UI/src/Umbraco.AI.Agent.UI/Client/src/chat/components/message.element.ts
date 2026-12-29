@@ -279,9 +279,14 @@ export class UaiChatMessageElement extends UmbLitElement {
         const call = this.message.toolCalls?.find((tc) => tc.id === approval.toolCallId);
         const name = call?.name ?? approval.toolCallId;
         const args = call?.arguments && call.arguments !== "{}" ? call.arguments : undefined;
+        // Without the request's own title nobody knows whether it wanted a typed phrase, so it can only be denied.
+        const denyOnly = !approval.title;
         const config = {
+            denyOnly,
             title: approval.title ?? name,
-            message: approval.message ?? args,
+            message: denyOnly
+                ? [args, this.localize.term("uaiChat_approvalDenyOnly")].filter(Boolean).join(" ")
+                : (approval.message ?? args),
             confirmPhrase: approval.confirmPhrase,
             approveName: severalWait ? this.localize.term("uaiChat_approvalApproveTool", name) : undefined,
             denyName: severalWait ? this.localize.term("uaiChat_approvalDenyTool", name) : undefined,

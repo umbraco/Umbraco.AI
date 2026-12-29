@@ -220,6 +220,28 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   or `Watch`. Drop it from the members-changed handler.
 - **From T13, not checked live:** removal after 3 missed turns, the 50 per chat and 50 per person limits, the 409
   retry and a server restart (unit tests only, except the restart itself).
+- **From T17, for T18 and T20:** a member's context and resource edits in the side panel still use the
+  owner-only `PUT` and fail; T20 must use `PUT …/attachments`. A member also sees the "Choose" button that
+  should be the owner's (T18). The share picker doesn't offer Collaborative yet, so the T17 smoke shared
+  through the API.
+- **From T17, for T21:** `accessRemoved` with only a `projectId` doesn't reload "Shared with me".
+- **From T17, needs a decision:** a removed Viewer with the chat open isn't told (Viewers don't connect,
+  though R16 says they get `accessRemoved`). A member who leaves a chat untouched past token expiry gets no
+  live updates until they move the pointer, focus the window or return to the tab. A message queued during
+  your own run cancels your approval card before you can answer it. A stopped request can be answered on the
+  next person's turn, under their identity. While the model is still thinking, watchers don't yet see the
+  question (it is relayed with the first output, so a guardrail-blocked message is never shown).
+- **From T17, follow-ups (not scheduled):** send the expected last user message id with the truncate call and
+  answer 409 if it differs (today a colleague's whole send and reply landing between the client's read and
+  its delete would be removed). Stored images show to others, and on reopen, as a file chip only. The live
+  `userMessage` text has no length cap. Add a test that a redacted message reaches members redacted. Ignore a
+  `pointermove` that didn't move. Private chats get their own events echoed back. A failed message kept in the
+  thread could cross chats if the chat context were reused (not reachable today). The model sometimes says it
+  had not called a tool that it had, after an approval that others posted around.
+- **From T17, older than this branch:** a `stream-agui` call that can't connect retries forever with no error
+  (`serverSentEvents.gen.ts` has no retry limit unless one is set), in private chats too. From code reading
+  only: regenerate after a send that never reached the server removes the previous answer on released lines;
+  check v17 and v19.
 
 ## Tasks
 

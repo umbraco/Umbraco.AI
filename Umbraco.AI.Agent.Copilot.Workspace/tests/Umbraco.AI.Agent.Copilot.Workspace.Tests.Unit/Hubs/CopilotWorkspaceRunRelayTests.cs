@@ -1,10 +1,13 @@
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 
+using Microsoft.Extensions.AI;
+
 using Moq;
 
 using Shouldly;
 
+using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.AGUI.Events;
@@ -104,6 +107,119 @@ public class CopilotWorkspaceRunRelayTests
             .ShouldBe(["RUN_STARTED", "TEXT_MESSAGE_CHUNK", "TEXT_MESSAGE_CHUNK", "RUN_FINISHED"]);
     }
 
+    private static readonly CopilotWorkspaceSentMessage Sent = new("u1", "hello", ["notes.pdf"]);
+
+    // The sender's message is known from the first piece of the answer.
+    private IAsyncEnumerable<IAGUIEvent> RelayWithMessage(bool answered, params IAGUIEvent[] events)
+    {
+        var output = false;
+
+        async IAsyncEnumerable<IAGUIEvent> Answer()
+        {
+            await foreach (var evt in Stream(events))
+            {
+                output |= answered && evt is TextMessageChunkEvent;
+                yield return evt;
+            }
+        }
+
+        return _f.Relay.RelayAsync(
+            _f.Relay.BeginRun(_chat, _sender, []), Answer(), sentMessages: () => output ? [Sent] : null);
+    }
+
+    [Fact]
+    public async Task TheSendersMessageReachesAWatcher_OnceWithTheFirstOfTheAnswer()
+    {
+        _f.Watcher(_chat, "other");
+
+        await foreach (var _ in RelayWithMessage(true, Started(), Chunk("a"), Chunk("b"), Finished()))
+        {
+        }
+
+        await _f.IdleAsync();
+
+        var sent = _f.Sink.To("other");
+        sent.Select(m => m.GetType()).ShouldBe(
+        [
+            typeof(CopilotWorkspaceRunStartedMessage),
+            typeof(CopilotWorkspaceAGUIEventMessage),
+            typeof(CopilotWorkspaceUserMessage),
+            typeof(CopilotWorkspaceAGUIEventMessage),
+            typeof(CopilotWorkspaceAGUIEventMessage),
+            typeof(CopilotWorkspaceAGUIEventMessage),
+            typeof(CopilotWorkspaceRunFinishedMessage),
+        ]);
+        var message = sent.OfType<CopilotWorkspaceUserMessage>().Single();
+        (message.MessageId, message.Text, message.SenderUserKey, message.SenderName)
+            .ShouldBe(("u1", "hello", _sender, "Sam Okafor"));
+        message.AttachmentNames.ShouldBe(["notes.pdf"]);
+    }
+
+    [Fact]
+    public async Task TheSendersMessageIsNotSent_WhenTheModelNeverAnswers()
+    {
+        _f.Watcher(_chat, "other");
+
+        await foreach (var _ in RelayWithMessage(false, Started(), Finished()))
+        {
+        }
+
+        await _f.IdleAsync();
+
+        _f.Sink.To("other").OfType<CopilotWorkspaceUserMessage>().ShouldBeEmpty();
+    }
+
+    [Fact]
+    public async Task ATabThatWatchesMidRun_IsGivenTheSendersMessage()
+    {
+        CopilotWorkspaceWatchState? state = null;
+
+        await foreach (var evt in RelayWithMessage(true, Started(), Chunk("a"), Finished()))
+        {
+            if (evt is TextMessageChunkEvent)
+            {
+                state = await _f.Queues.GetStateAsync(_chat, CancellationToken.None);
+            }
+        }
+
+        state!.ActiveRun!.Messages.ShouldBe([Sent]);
+    }
+
+    [Fact]
+    public void NothingIsReadFromARun_UntilTheModelHasAnswered()
+    {
+        var recorder = new AIRunRecorder();
+        recorder.Start(new AIRecordedRun(
+            new Moq.Mock<Microsoft.Agents.AI.AIAgent>().Object,
+            null,
+            _chat,
+            _sender,
+            null,
+            [new ChatMessage(ChatRole.User, "hello") { MessageId = "u1" }]));
+
+        var before = CopilotWorkspaceSentMessages.Of(recorder);
+        recorder.Add(new ChatResponseUpdate(ChatRole.Assistant, "hi"));
+
+        before.ShouldBeNull();
+        CopilotWorkspaceSentMessages.Of(recorder).ShouldHaveSingleItem().Text.ShouldBe("hello");
+    }
+
+    [Fact]
+    public void OnlyMessagesThePersonWroteAreSent_WithTheNamesOfTheirFiles()
+    {
+        var withFile = new ChatMessage(ChatRole.User, [new TextContent("look"), new DataContent(new byte[] { 1 }, "text/plain") { Name = "a.txt" }])
+        {
+            MessageId = "u1",
+        };
+        var approval = new ChatMessage(ChatRole.User, []) { MessageId = "u2" };
+        var toolResult = new ChatMessage(ChatRole.Tool, [new FunctionResultContent("c", "secret")]) { MessageId = "t1" };
+
+        var sent = CopilotWorkspaceSentMessages.From([withFile, approval, toolResult]).ShouldHaveSingleItem();
+
+        (sent.MessageId, sent.Text).ShouldBe(("u1", "look"));
+        sent.AttachmentNames.ShouldBe(["a.txt"]);
+    }
+
     [Fact]
     public async Task EveryMessageOfARunCarriesOneRunId()
     {
@@ -141,14 +257,22 @@ public class CopilotWorkspaceRunRelayTests
     }
 
     [Fact]
-    public async Task TheSenderAViewerAndSomeoneElsewhereGetNothing()
+    public async Task TheSendersOtherTabsGetTheRun()
+    {
+        await RunAsync(Started(), Finished());
+
+        _f.Sink.Sent.Select(sent => sent.ConnectionId).Distinct().ShouldBe(["sender-tab"]);
+    }
+
+    [Fact]
+    public async Task AViewerAndSomeoneElsewhereGetNothing()
     {
         _f.Watcher(_chat, "viewer", Level.Viewer);
         _f.Watcher(Guid.NewGuid(), "elsewhere");
 
         await RunAsync(Started(), Finished());
 
-        _f.Sink.Sent.ShouldBeEmpty();
+        _f.Sink.Sent.Select(sent => sent.ConnectionId).Distinct().ShouldBe(["sender-tab"]);
         _f.Connections.GetWatchers(_chat).Values.SelectMany(v => v).ShouldBe(["sender-tab"]);
     }
 
@@ -325,6 +449,7 @@ public class CopilotWorkspaceRunRelayTests
     [Fact]
     public async Task AccessIsNotReadForEveryEvent()
     {
+        _f.Connections.Unwatch("sender-tab", _chat);
         _f.Watcher(_chat, "other");
 
         await RunAsync(Enumerable.Range(0, 100).Select(_ => (IAGUIEvent)Chunk("a")).ToArray());
@@ -501,7 +626,7 @@ public class CopilotWorkspaceRunRelayTests
 
         await RunAsync(Chunk("a"));
 
-        _f.Sink.Sent.ShouldBeEmpty();
+        _f.Sink.To("other").ShouldBeEmpty();
         _f.Connections.GetWatchers(_chat).ContainsKey(other).ShouldBeTrue();
     }
 
@@ -519,7 +644,7 @@ public class CopilotWorkspaceRunRelayTests
 
         await RunAsync(Chunk("a"));
 
-        _f.Sink.Sent.ShouldBeEmpty();
+        _f.Sink.To("other").ShouldBeEmpty();
         _f.Connections.GetWatchers(_chat).ContainsKey(other).ShouldBeTrue();
     }
 
@@ -538,6 +663,7 @@ public class CopilotWorkspaceRunRelayTests
     [Fact]
     public async Task ASenderNameThatCannotBeReadCostsNobodyRunStarted()
     {
+        _f.Connections.Unwatch("sender-tab", _chat);
         _f.Watcher(_chat, "other");
         var senderReads = 0;
         var sender = _f.Hub.User(_sender);

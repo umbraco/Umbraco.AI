@@ -19,5 +19,21 @@ internal sealed record CopilotWorkspaceAGUIEventMessage(
     int Seq,
     JsonElement Event);
 
+/// <summary>A message the reply's sender sent with it, as others see it until they can read the saved one.</summary>
+internal sealed record CopilotWorkspaceSentMessage(
+    string MessageId,
+    string Text,
+    IReadOnlyList<string> AttachmentNames);
+
+/// <summary>Sent once the model has started to answer, so a message stopped before that is never shown.</summary>
+internal sealed record CopilotWorkspaceUserMessage(
+    Guid ConversationId,
+    string RunId,
+    Guid SenderUserKey,
+    string SenderName,
+    string MessageId,
+    string Text,
+    IReadOnlyList<string> AttachmentNames);
+
 /// <summary>Another member's reply has ended, and what it saved can be read.</summary>
 internal sealed record CopilotWorkspaceRunFinishedMessage(Guid ConversationId, string RunId, bool Failed);

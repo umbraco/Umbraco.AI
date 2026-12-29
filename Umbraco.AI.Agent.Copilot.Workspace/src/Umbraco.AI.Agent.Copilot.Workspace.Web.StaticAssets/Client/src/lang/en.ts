@@ -128,5 +128,17 @@ export default {
             "Facts saved in this shared chat. Everyone it's shared with sees replies that use them. Only the chat owner can change them.",
         contextMemoryThisChat: "this chat",
         contextNoMemory: "Nothing remembered in this chat yet",
+
+        // Shared chats
+        accessRemoved: "You no longer have access",
+        queueRefused: "Your message couldn't be queued. %0% It's still under the chat for you to edit or delete.",
+        queueTooLong: "Your message is too long to queue. It's still under the chat for you to edit or delete.",
+        queueSendFailed: "Your queued message couldn't be sent. It's still under the chat for you to edit or delete.",
+        queueReplyFailed: "Your queued message was sent, but the reply to it failed.",
+        queueLost: "Your queued message wasn't sent, because you can no longer send to that chat.",
+        replyRunning: "Another reply is running. Send your message again when it has finished.",
+        approvalClosed: "That approval is no longer open.",
+        firstMessageWaiting: "This chat couldn't be loaded. Your message is sent when it loads, so stay on this chat.",
+        firstMessageLost: "Your first message wasn't sent, because you left the chat before it loaded.",
     },
 } satisfies UmbLocalizationDictionary;

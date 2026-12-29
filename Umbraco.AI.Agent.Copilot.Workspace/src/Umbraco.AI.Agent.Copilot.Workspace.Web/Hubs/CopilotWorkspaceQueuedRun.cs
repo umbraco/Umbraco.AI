@@ -19,6 +19,9 @@ internal sealed class CopilotWorkspaceQueuedRun(
     /// </summary>
     public void Show() => queues.Show(this);
 
+    /// <summary>Lets <c>Watch</c> report what the sender sent; see <see cref="CopilotWorkspaceSentMessages"/>.</summary>
+    public void Sent(IReadOnlyList<CopilotWorkspaceSentMessage> messages) => queues.Sent(this, messages);
+
     /// <summary>Gives the next queued message its turn. Call it once the run's lock is free.</summary>
     public void End() => queues.End(this);
 }

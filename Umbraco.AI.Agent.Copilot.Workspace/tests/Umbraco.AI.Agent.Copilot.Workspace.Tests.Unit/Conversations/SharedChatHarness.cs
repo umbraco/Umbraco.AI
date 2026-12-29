@@ -128,6 +128,8 @@ internal sealed class SharedChatHarness
     /// <summary>Everything sent to clients, as one text.</summary>
     public string Wire { get; private set; } = string.Empty;
 
+    public RelayFixture Relay => _relay;
+
     public IReadOnlyList<AIMessage> Rows => _rows;
 
     public IAIConversationRepository Repository => _repository.Object;

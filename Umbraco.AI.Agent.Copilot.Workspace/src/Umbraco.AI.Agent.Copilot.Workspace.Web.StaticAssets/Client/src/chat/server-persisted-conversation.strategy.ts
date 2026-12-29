@@ -21,6 +21,8 @@ export class UaiServerPersistedConversationStrategy implements UaiConversationSt
     #repository: UaiConversationRepository;
     /** Current agent-id -> display-name lookup, consulted at {@link loadInitial} time (see ctor doc). */
     #getAgentNames: () => ReadonlyMap<string, string>;
+    #getCurrentUserKey: () => string | undefined;
+    #onRequest: () => void;
     #conversationId?: string;
     #persisted = 0;
     /**
@@ -45,9 +47,12 @@ export class UaiServerPersistedConversationStrategy implements UaiConversationSt
     constructor(
         repository: UaiConversationRepository,
         getAgentNames: () => ReadonlyMap<string, string> = () => new Map(),
+        options: { getCurrentUserKey?: () => string | undefined; onRequest?: () => void } = {},
     ) {
         this.#repository = repository;
         this.#getAgentNames = getAgentNames;
+        this.#getCurrentUserKey = options.getCurrentUserKey ?? (() => undefined);
+        this.#onRequest = options.onRequest ?? (() => {});
     }
 
     /** Binds the strategy to a conversation. Resets the persisted boundary (reset on each open). */
@@ -65,6 +70,7 @@ export class UaiServerPersistedConversationStrategy implements UaiConversationSt
                 if (!id) {
                     throw new Error("No conversation is bound to the Copilot Workspace chat.");
                 }
+                this.#onRequest();
                 // The two packages' generated AGUIRunRequestModel types are structurally identical
                 // but nominally distinct — bridge with a cast (same pattern as configureAiClient).
                 const result = await StreamService.streamAgentAGUI({
@@ -86,7 +92,7 @@ export class UaiServerPersistedConversationStrategy implements UaiConversationSt
             this.#loaded = true;
             return [];
         }
-        const { data } = await this.#repository.requestMessages(id);
+        const { data, error } = await this.#repository.requestMessages(id);
         let items = data?.items;
         if (!items) {
             // Not owned by the acting user — the owner's lookup 404s indistinguishably whether `id` is
@@ -97,7 +103,13 @@ export class UaiServerPersistedConversationStrategy implements UaiConversationSt
             const shared = await this.#repository.requestSharedView(id);
             items = shared.data?.messages;
         }
-        const messages = toDisplayMessages(items ?? [], this.#getAgentNames());
+        // Thrown before anything changes: an empty list here would blank the chat on a reload.
+        if (!items) {
+            throw error instanceof Error ? error : new Error("The chat's messages couldn't be loaded.");
+        }
+        const messages = toDisplayMessages(items, this.#getAgentNames(), {
+            currentUserKey: this.#getCurrentUserKey(),
+        });
         this.#persisted = messages.length;
         this.#loaded = true;
         return messages;

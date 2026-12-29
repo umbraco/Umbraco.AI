@@ -89,6 +89,7 @@ describe("A tool approval on a message", () => {
             status: "Waiting",
             userName: "Priya Shah",
             isCurrentUser: false,
+            title: "Publish",
             ...a,
         })),
     });
@@ -130,8 +131,14 @@ describe("A tool approval on a message", () => {
         expect(cardText(el)).toMatch(/Publish Home.*Publishes Home\./);
     });
 
+    it("only offers deny when the request's title is unknown", async () => {
+        const el = await render(message({ isCurrentUser: true, title: undefined }));
+
+        expect(buttons(el).map((b) => b.getAttribute("label"))).toEqual(["Deny"]);
+    });
+
     it("falls back to the tool and its arguments", async () => {
-        const m = message({ isCurrentUser: true });
+        const m = message({ isCurrentUser: true, title: undefined });
         m.toolCalls![0].arguments = '{"id":"home"}';
 
         const el = await render(m);
@@ -451,5 +458,24 @@ describe("The chat", () => {
             .dispatchEvent(new CustomEvent("queued-delete", { detail: "q1" }));
 
         expect(deleteQueuedMessage).toHaveBeenCalledWith("q1");
+    });
+});
+
+describe("The agent picker", () => {
+    const picker = async (overrides: Partial<UaiChatContextApi>) => {
+        const { composer } = await mountChat({
+            agents: of([{ id: "a1", name: "Writer", alias: "writer" }]),
+            ...overrides,
+        });
+        await vi.waitFor(() => expect(root(composer()).querySelector(".agent-select")).not.toBeNull());
+        return root(composer()).querySelector(".agent-select")!;
+    };
+
+    it("is read-only when the surface says so", async () => {
+        expect((await picker({ agentReadonly$: of(true) })).hasAttribute("disabled")).toBe(true);
+    });
+
+    it("stays open without the flag", async () => {
+        expect((await picker({})).hasAttribute("disabled")).toBe(false);
     });
 });

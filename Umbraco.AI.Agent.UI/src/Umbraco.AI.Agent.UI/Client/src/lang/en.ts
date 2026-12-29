@@ -23,6 +23,8 @@ export default {
         approvalWaitingForYou: "Waiting for your approval",
         approvalWaitingUnknown: "Waiting for approval",
         approvalAnswered: "Answer noted",
+        approvalDenyOnly:
+            "The details of this request couldn't be read, so it can't be approved here. Deny it, or ask again.",
         approvalDeniedBy: "%0% denied this.",
         approvalDeniedByYou: "You denied this.",
         approvalCancelledNotAnswered: "Cancelled. %0% didn't answer it.",

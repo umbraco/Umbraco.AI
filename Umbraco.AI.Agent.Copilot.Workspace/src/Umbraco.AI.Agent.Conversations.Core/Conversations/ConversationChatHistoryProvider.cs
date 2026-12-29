@@ -41,6 +41,8 @@ namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 /// </remarks>
 public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
 {
+    private const string AttachmentNamePropertyKey = "filename";
+
     /// <summary>Placeholder shown in place of an attachment the file store no longer has.</summary>
     internal const string MissingAttachmentPlaceholder = "[Attachment no longer available]";
 
@@ -995,12 +997,19 @@ public sealed class ConversationChatHistoryProvider : ChatHistoryProvider
                 : null;
             fileId ??= await _fileStore.StoreAsync(conversationId.ToString(), data.Data.ToArray(), data.MediaType, data.Name, cancellationToken);
 
+            var properties = new AdditionalPropertiesDictionary
+            {
+                [AIFileContentMarker.FileIdPropertyKey] = fileId
+            };
+            if (!string.IsNullOrEmpty(data.Name))
+            {
+                // For a reader of the stored chat, who has no file to take the name from.
+                properties[AttachmentNamePropertyKey] = data.Name;
+            }
+
             stripped[i] = new UriContent(new Uri($"urn:umbraco-ai-agent-file:{fileId}"), data.MediaType)
             {
-                AdditionalProperties = new AdditionalPropertiesDictionary
-                {
-                    [AIFileContentMarker.FileIdPropertyKey] = fileId
-                }
+                AdditionalProperties = properties
             };
         }
 

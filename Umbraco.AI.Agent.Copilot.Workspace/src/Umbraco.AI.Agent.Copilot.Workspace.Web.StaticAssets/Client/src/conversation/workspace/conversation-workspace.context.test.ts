@@ -11,8 +11,10 @@ import { firstValueFrom } from "@umbraco-cms/backoffice/external/rxjs";
 // Stub at the real boundary: the repository the store delegates to.
 const requestById = vi.fn();
 const requestSharedView = vi.fn();
+const update = vi.fn(() => new Promise<object>(() => {}));
 vi.mock("../repository/conversation.repository.js", () => ({
     UaiConversationRepository: class {
+        update = update;
         requestById = requestById;
         requestSharedView = requestSharedView;
     },
@@ -161,5 +163,73 @@ describe("Feature: UaiConversationWorkspaceContext#setConversationId (owned-or-s
         it("still marks the target resolved, so the view can show its own not-found state", async () => {
             expect(await firstValueFrom(context.isResolved$)).toBe(true);
         });
+    });
+});
+
+describe("UaiConversationWorkspaceContext#refresh", () => {
+    const notFound = { error: { status: 404 } };
+
+    const open = async () => {
+        requestById.mockReset().mockResolvedValue({ data: ownedResponse() });
+        requestSharedView.mockReset();
+        const host = new UmbElementControllerHost(document.createElement("div"));
+        const store = new UaiConversationWorkspaceContext(host);
+        await store.setConversationId(OWNED_ID);
+        return store;
+    };
+    const model = (store: UaiConversationWorkspaceContext) => firstValueFrom(store.conversation$);
+
+    it("takes someone else's change", async () => {
+        const store = await open();
+        requestById.mockResolvedValue({ data: ownedResponse({ title: "Renamed", access: "Collaborator" }) });
+        expect([await store.refresh(), (await model(store))?.title]).toEqual([true, "Renamed"]);
+    });
+
+    it("becomes read-only for a member lowered to Viewer", async () => {
+        const store = await open();
+        requestById.mockResolvedValue(notFound);
+        requestSharedView.mockResolvedValue({ data: sharedResponse({ id: OWNED_ID }) });
+        await store.refresh();
+        expect((await model(store))?.readonly).toBe(true);
+    });
+
+    it("reports a chat the user can no longer read", async () => {
+        const store = await open();
+        requestById.mockResolvedValue(notFound);
+        requestSharedView.mockResolvedValue(notFound);
+        expect(await store.refresh()).toBe(false);
+    });
+
+    it.each(["owner", "shared"])("keeps a write made while the %s read was under way", async (read) => {
+        const store = await open();
+        const late = () => {
+            store.rename("Mine");
+            return Promise.resolve({ data: read === "owner" ? ownedResponse() : sharedResponse({ id: OWNED_ID }) });
+        };
+        requestById.mockImplementationOnce(read === "owner" ? late : () => Promise.resolve(notFound));
+        requestSharedView.mockImplementationOnce(late);
+        await store.refresh();
+        expect((await model(store))?.title).toBe("Mine");
+    });
+
+    it("reads again after a write that finished while it was reading", async () => {
+        const store = await open();
+        requestById.mockImplementationOnce(async () => {
+            store.rename("Mine");
+            // Lets the write finish first.
+            for (let tick = 0; tick < 5; tick++) await Promise.resolve();
+            return { data: ownedResponse() };
+        });
+        requestById.mockResolvedValue({ data: ownedResponse({ title: "Stored" }) });
+        update.mockResolvedValueOnce({});
+        await store.refresh();
+        expect((await model(store))?.title).toBe("Stored");
+    });
+
+    it("keeps the chat when the read only failed", async () => {
+        const store = await open();
+        requestById.mockResolvedValue({ error: { status: 500 } });
+        requestSharedView.mockResolvedValue({ error: { status: 500 } });
+        expect([await store.refresh(), (await model(store))?.title]).toEqual([true, "Owned"]);
     });
 });

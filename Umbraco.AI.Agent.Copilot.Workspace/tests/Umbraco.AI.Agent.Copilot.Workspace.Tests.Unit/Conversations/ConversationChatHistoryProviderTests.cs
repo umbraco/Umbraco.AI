@@ -130,6 +130,22 @@ public class ConversationChatHistoryProviderTests
         }
 
         [Fact]
+        public async Task ToStoredMessagesAsync_NamedAttachment_KeepsItsNameForReadersOfTheChat()
+        {
+            var data = new DataContent(SomeBytes, "application/pdf")
+            {
+                Name = "report.pdf",
+                AdditionalProperties = new AdditionalPropertiesDictionary { [AIFileContentMarker.FileIdPropertyKey] = "file-abc" }
+            };
+            ChatMessage[] request = [new(ChatRole.User, [data])];
+
+            var stored = await CreateProvider(new Mock<IAIFileStore>()).ToStoredMessagesAsync(ConversationId, request, null);
+
+            var file = AIStoredMessageMapper.TryDeserialize(stored[0].ContentJson)!.Contents.OfType<UriContent>().Single();
+            file.AdditionalProperties!["filename"]!.ToString().ShouldBe("report.pdf");
+        }
+
+        [Fact]
         public async Task ToStoredMessagesAsync_AttachmentWithNoFileIdYet_StoresItThenReferencesIt()
         {
             // Arrange — content built outside the normal upload pipeline (no marker). The invariant

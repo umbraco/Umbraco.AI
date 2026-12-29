@@ -14,6 +14,7 @@ import {
 } from "../conversation/grouping.js";
 import type { ConversationResponseModel, SharedConversationSummaryResponseModel } from "../conversation/types.js";
 import { UAI_CONVERSATION_ENTITY_TYPE, UAI_PROJECT_ENTITY_TYPE } from "../constants.js";
+import { UAI_COPILOT_WORKSPACE_HUB_CONTEXT } from "../hub/copilot-workspace-hub.context.js";
 
 const EMPTY_MODEL: UaiSidebarModel = { pinned: [], projects: [], recent: [], isEmpty: true };
 
@@ -68,6 +69,17 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
             context?.addEventListener(UaiEntityActionEvent.CREATED, this.#onEntityEvent as EventListener);
             context?.addEventListener(UaiEntityActionEvent.UPDATED, this.#onEntityEvent as EventListener);
             context?.addEventListener(UaiEntityActionEvent.DELETED, this.#onEntityEvent as EventListener);
+        });
+
+        this.consumeContext(UAI_COPILOT_WORKSPACE_HUB_CONTEXT, (hub) => {
+            this.observe(
+                hub?.connection.events$,
+                (event) => {
+                    // Removed from a chat: it leaves "Shared with me" without the page being reloaded.
+                    if (event?.type === "accessRemoved" && event.conversationId) void this.#loadSharedWithMe();
+                },
+                "uaiHubEvents",
+            );
         });
 
         void this.#loadProjects();
@@ -126,10 +138,8 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
 
     /**
      * Loads the conversations shared with the current user (STORIES.md US3). A single, unpaged load,
-     * independent of the owned-conversations search — no local event re-fires this: a share created or
-     * revoked by the *owner* happens in a different user's session, so there is nothing to react to on
-     * this side. AC3 ("revoked shares disappear when I open the sidebar") is satisfied by loading fresh
-     * on each section mount, same as every other slice here.
+     * independent of the owned-conversations search. Loaded on each section mount, and again when the hub
+     * says the user was removed from a chat.
      */
     async #loadSharedWithMe(): Promise<void> {
         const { data } = await this.#conversationRepository.requestSharedWithMe(0, SHARED_WITH_ME_TAKE);

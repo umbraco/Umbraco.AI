@@ -1,4 +1,4 @@
-import { safeParseJson, type UaiChatMessage, type UaiToolCallInfo } from "@umbraco-ai/agent-ui";
+import { safeParseJson, type UaiChatMessage, type UaiToolApproval, type UaiToolCallInfo } from "@umbraco-ai/agent-ui";
 import type { MessageResponseModel } from "../api/types.gen.js";
 
 /**
@@ -23,9 +23,18 @@ interface StoredContent {
     // toolApprovalRequest / toolApprovalResponse
     toolCall?: { callId?: string; name?: string; arguments?: unknown };
     approved?: boolean;
+    // uri (a stored attachment)
+    uri?: string;
+    mediaType?: string;
+    additionalProperties?: { filename?: string };
     // error
     message?: string;
     errorCode?: string;
+}
+
+/** Who is reading, to tell their own messages and approvals from others'. */
+export interface UaiMessageViewer {
+    currentUserKey?: string;
 }
 
 interface Segment {
@@ -50,6 +59,9 @@ interface Segment {
  *   repairs any tool call without one by appending a synthesized result, which would both show a
  *   bogus "unavailable" chip and shift the strategy's persisted-message count — so every call gets one.
  *
+ * A user row takes the id it was sent with (`aguiMessageId`), so it matches what this tab or the queue
+ * holds. A call still waiting for approval stays pending, and keeps its hidden tool row.
+ *
  * Rows that can't be read as a stored `ChatMessage` fall back to their plain text.
  *
  * `agentNames` resolves a known assistant message's `agentId` to the agent's display name (built by
@@ -59,6 +71,7 @@ interface Segment {
 export function toDisplayMessages(
     messages: readonly MessageResponseModel[],
     agentNames: ReadonlyMap<string, string> = new Map(),
+    viewer: UaiMessageViewer = {},
 ): UaiChatMessage[] {
     const display: UaiChatMessage[] = [];
     const deniedCallIds = new Set<string>();
@@ -66,31 +79,53 @@ export function toDisplayMessages(
     // request, then the call itself) and a result can arrive in a later row than its call.
     let turnCalls = new Map<string, UaiToolCallInfo>();
     let segment: Segment | undefined;
+    // Calls asked about, by id: the answer, and so the result, can come after other people's turns.
+    const askedCalls = new Map<string, UaiToolCallInfo>();
+    const shownCalls: Array<{ call: UaiToolCallInfo; toolMessage: UaiChatMessage }> = [];
+    const approvals = new Map(
+        messages.flatMap((stored) =>
+            (stored.toolApprovals ?? []).map((approval) => [approval.toolCallId, approval] as const),
+        ),
+    );
+    const isViewer = (userKey: string) => userKey.toLowerCase() === viewer.currentUserKey?.toLowerCase();
 
     const flushSegment = () => {
         if (!segment) return;
         const { message, calls } = segment;
         segment = undefined;
 
-        for (const call of calls) {
-            if (call.result === undefined) {
-                call.result = UAI_RESTORED_RESULT_UNAVAILABLE;
-                call.status = "error";
-            }
-        }
+        const toolApprovals = calls.flatMap((call): UaiToolApproval[] => {
+            const approval = approvals.get(call.id);
+            if (!approval) return [];
+            return [
+                {
+                    toolCallId: call.id,
+                    status: approval.status as UaiToolApproval["status"],
+                    cancelReason: (approval.cancelReason ?? undefined) as UaiToolApproval["cancelReason"],
+                    userName: approval.userName ?? undefined,
+                    isCurrentUser: isViewer(approval.userKey),
+                    title: approval.title ?? undefined,
+                    message: approval.message ?? undefined,
+                    confirmPhrase: approval.confirmPhrase ?? undefined,
+                },
+            ];
+        });
 
         if (!message.content.trim() && calls.length === 0) return;
 
         if (calls.length > 0) message.toolCalls = calls;
+        if (toolApprovals.length > 0) message.toolApprovals = toolApprovals;
         display.push(message);
         for (const call of calls) {
-            display.push({
+            const toolMessage: UaiChatMessage = {
                 id: `${message.id}:${call.id}`,
                 role: "tool",
-                content: call.result!,
+                content: "",
                 toolCallId: call.id,
                 timestamp: message.timestamp,
-            });
+            };
+            display.push(toolMessage);
+            shownCalls.push({ call, toolMessage });
         }
     };
 
@@ -114,21 +149,57 @@ export function toDisplayMessages(
 
         if (role === "user") {
             for (const content of contents) {
-                if (content.$type === "toolApprovalResponse" && content.approved === false && content.toolCall?.callId) {
+                if (
+                    content.$type === "toolApprovalResponse" &&
+                    content.approved === false &&
+                    content.toolCall?.callId
+                ) {
                     deniedCallIds.add(content.toolCall.callId);
                 }
             }
+
+            const answeredCalls = contents.flatMap((c) =>
+                c.$type === "toolApprovalResponse" ? (askedCalls.get(c.toolCall?.callId ?? "") ?? []) : [],
+            );
 
             // An approval answer is stored as a user row with no text; it belongs to the turn it answers.
             const text = contents
                 .filter((c) => c.$type === "text" && c.text)
                 .map((c) => c.text)
                 .join("");
-            if (!text.trim()) continue;
+            // A message of attachments alone is still one: the server counts it as the start of a turn.
+            const answersApproval = contents.some((c) => c.$type === "toolApprovalResponse");
+            if (!text.trim() && (answersApproval || contents.length === 0)) {
+                // Asked about before other people's turns: what follows is not part of the last reply shown.
+                if (answeredCalls.some((call) => !segment?.calls.includes(call))) flushSegment();
+                answeredCalls.forEach((call) => turnCalls.set(call.id, call));
+                continue;
+            }
 
             flushSegment();
-            turnCalls = new Map();
-            display.push({ id: stored.id, role: "user", content: text, timestamp });
+            turnCalls = new Map(answeredCalls.map((call) => [call.id, call]));
+            const message: UaiChatMessage = {
+                id: stored.aguiMessageId ?? stored.id,
+                role: "user",
+                content: text,
+                timestamp,
+            };
+            // Only others are named; the chat shows the viewer's own messages without a sender.
+            if (viewer.currentUserKey && stored.senderUserKey && !isViewer(stored.senderUserKey)) {
+                message.sender = { name: stored.senderName ?? "", isCurrentUser: false };
+            }
+            const files = contents.filter((c) => c.$type === "uri" && c.uri);
+            if (files.length) {
+                message.contentParts = [
+                    { type: "text", text },
+                    ...files.map((file) => ({
+                        type: "document" as const,
+                        source: { type: "url" as const, value: file.uri!, mimeType: file.mediaType },
+                        metadata: { filename: file.additionalProperties?.filename },
+                    })),
+                ];
+            }
+            display.push(message);
             continue;
         }
 
@@ -142,7 +213,10 @@ export function toDisplayMessages(
                 case "functionCall":
                 case "toolApprovalRequest": {
                     const call = newCall(turnCalls, content.$type === "functionCall" ? content : content.toolCall);
-                    if (call) segmentFor(stored.id, timestamp, agentName).calls.push(call);
+                    if (call) {
+                        if (content.$type === "toolApprovalRequest") askedCalls.set(call.id, call);
+                        segmentFor(stored.id, timestamp, agentName).calls.push(call);
+                    }
                     break;
                 }
                 case "functionResult": {
@@ -162,6 +236,14 @@ export function toDisplayMessages(
     }
 
     flushSegment();
+    // Only now is it known which calls never got a result.
+    for (const { call, toolMessage } of shownCalls) {
+        if (call.result === undefined && approvals.get(call.id)?.status !== "Waiting") {
+            call.result = UAI_RESTORED_RESULT_UNAVAILABLE;
+            call.status = "error";
+        }
+        toolMessage.content = call.result ?? "";
+    }
     return display;
 }
 

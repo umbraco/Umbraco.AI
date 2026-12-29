@@ -67,12 +67,24 @@ export interface UaiRunControllerConfig {
 
 /** A run that someone else started, fed from outside. See {@link UaiRunController.observeRun}. */
 export interface UaiObservedRun {
+    /** Shows a message the run was started with, unless it is already there. */
+    add(message: UaiChatMessage): void;
     /** Shows one AG-UI event of the run. */
     apply(event: unknown): void;
     /** Events were lost, or the chat was opened mid-run: nothing more is shown, but the reply still runs. */
     gap(): void;
     /** The run is over, or no longer followed. With `failed`, what it streamed is removed. */
     end(options?: { failed?: boolean }): void;
+}
+
+/**
+ * A stored message with the attachments it is shown with: the thread holds the files themselves, the store
+ * at most their names. The text is the stored one.
+ */
+function keepAttachments(stored: UaiChatMessage, shown: UaiChatMessage | undefined): UaiChatMessage {
+    const files = shown?.contentParts?.filter((part) => part.type !== "text");
+    if (stored.role !== "user" || !files?.length) return stored;
+    return { ...stored, contentParts: [{ type: "text", text: stored.content }, ...files] };
 }
 
 interface ObservedState {
@@ -113,6 +125,7 @@ export class UaiRunController extends UmbControllerBase {
     #openCard?: UaiInterruptInfo;
 
     #loadVersion = 0;
+    #abortCount = 0;
 
     /** The thread as it was before the approval answers now being sent, to go back to if they're refused. */
     #beforeAnswers?: { messages: UaiChatMessage[]; callIds: Set<string> };
@@ -125,6 +138,12 @@ export class UaiRunController extends UmbControllerBase {
 
     /** Messages shown in the chat but never sent to the agent: a blocked turn and its notice (#712). */
     #localOnlyMessageIds = new Set<string>();
+
+    /**
+     * What the store may not have and a reload must not wipe: messages of a failed, blocked or cancelled run,
+     * and its notice. Forgotten once a later turn completes.
+     */
+    #keepOnReload = new Set<string>();
 
     /**
      * The user message the current run answers, when nothing of that run is stored yet. A guardrail block
@@ -313,6 +332,7 @@ export class UaiRunController extends UmbControllerBase {
         this.#endObservation();
         this.#messages.next([]);
         this.#localOnlyMessageIds.clear();
+        this.#keepOnReload.clear();
         this.#runStartMessageId = null;
         this.#approvalBatch = undefined;
         this.#streamingContent.next("");
@@ -333,6 +353,7 @@ export class UaiRunController extends UmbControllerBase {
     }
 
     abortRun(): void {
+        this.#abortCount++;
         this.#endObservation();
         if (!this.#client) return;
 
@@ -340,6 +361,8 @@ export class UaiRunController extends UmbControllerBase {
         // approval left waiting across that must still resume when it's answered.
         const wasRunning = this.isRunning;
         if (wasRunning) this.#turnAbort?.abort();
+        // It may have been cancelled before it was stored.
+        if (wasRunning && this.#runStartMessageId) this.#keepOnReload.add(this.#runStartMessageId);
         this.#client.reset();
         this.#streamingContent.next("");
 
@@ -406,34 +429,47 @@ export class UaiRunController extends UmbControllerBase {
         // correlate against.
         if (this.#agentState.value !== undefined) return;
 
-        const messages = this.#messages.value;
-
         // Cut back to the user message being answered again, not merely the last assistant message. A
         // tool-using turn leaves tool-call and tool-result entries in between, and a persisted strategy
         // drops the whole trailing block server-side, so anything less leaves the two views out of step.
-        let lastUserIndex = -1;
-        for (let i = messages.length - 1; i >= 0; i--) {
-            if (messages[i].role === "user") {
-                lastUserIndex = i;
-                break;
-            }
-        }
+        let messages = this.#messages.value;
+        let lastUserIndex = this.#lastUserIndex(messages);
 
         // Nothing to answer, or nothing after it to replace.
         if (lastUserIndex === -1 || lastUserIndex === messages.length - 1) return;
+        const lastUserMessageId = messages[lastUserIndex].id;
+
+        // A message a guardrail blocked (#712) is asked again: there is no stored answer to replace.
+        let reasking = this.#localOnlyMessageIds.has(lastUserMessageId);
+
+        // Truncating cuts after the last message the store has, which may not be the one on screen: a send
+        // can fail before it is stored, and someone else can have written since. So ask the store first.
+        if (this.#strategy.onTruncate) {
+            const aborts = this.#abortCount;
+            let stored: Set<string> | undefined;
+            try {
+                stored = await this.#reload();
+            } catch (error) {
+                console.error("Regenerate aborted: the stored conversation could not be read.", error);
+                return;
+            }
+            // Left, or taken over by another load or run, while reading.
+            if (!stored || aborts !== this.#abortCount || this.isRunning || this.#observed) return;
+
+            messages = this.#messages.value;
+            lastUserIndex = this.#lastUserIndex(messages);
+            // Someone has written since the click: show it rather than replace their answer.
+            if (messages[lastUserIndex]?.id !== lastUserMessageId) return;
+            reasking = !stored.has(lastUserMessageId);
+        }
 
         const truncatedMessages = messages.slice(0, lastUserIndex + 1);
-
-        // A message a guardrail blocked never reached the agent or the store, so regenerating it asks it
-        // again: there is no stored answer to truncate, and it is sent as new (#712).
-        const lastUserMessageId = messages[lastUserIndex].id;
-        const reasking = this.#localOnlyMessageIds.has(lastUserMessageId);
 
         this.#agentState.next({ status: "thinking" });
         const signal = this.#startTurn();
 
         // Reconcile the durable store BEFORE touching the display: if the truncate fails the thread is
-        // left exactly as it was, rather than losing the old answer with no replacement coming.
+        // left as it was, rather than losing the old answer with no replacement coming.
         if (!reasking) {
             try {
                 await this.#strategy.onTruncate?.(truncatedMessages);
@@ -456,9 +492,7 @@ export class UaiRunController extends UmbControllerBase {
         if (signal.aborted) return;
         if (this.#collectContext && !(await this.#refreshPendingContext())) return;
 
-        if (reasking) {
-            this.#localOnlyMessageIds.delete(lastUserMessageId);
-        }
+        if (reasking) this.#localOnlyMessageIds.delete(lastUserMessageId);
 
         const frontendTools = this.#frontendToolManager?.frontendTools ?? [];
         this.#client.sendMessage(
@@ -469,6 +503,13 @@ export class UaiRunController extends UmbControllerBase {
             this.#previousAgentIdForRequest(),
             signal,
         );
+    }
+
+    #lastUserIndex(messages: UaiChatMessage[]): number {
+        for (let i = messages.length - 1; i >= 0; i--) {
+            if (messages[i].role === "user") return i;
+        }
+        return -1;
     }
 
     /**
@@ -487,10 +528,16 @@ export class UaiRunController extends UmbControllerBase {
 
     /**
      * Replaces the thread with the stored messages, for a chat that others write to. What was streamed
-     * here is dropped in favour of the stored rows, except for a run still being shown and anything added
-     * while loading, which stay after them. Does nothing while this user's own run is in flight.
+     * here is dropped in favour of the stored rows, except for a run still being shown, a failed, blocked or
+     * cancelled turn that isn't stored and anything added while loading, which stay after them. Does nothing
+     * while this user's own run is in flight.
      */
     async reloadMessages(): Promise<void> {
+        await this.#reload();
+    }
+
+    /** {@link reloadMessages}, returning the stored ids, or undefined when nothing was applied. */
+    async #reload(): Promise<Set<string> | undefined> {
         if (this.isRunning) return;
 
         const before = new Set(this.#messages.value.map((msg) => msg.id));
@@ -506,13 +553,22 @@ export class UaiRunController extends UmbControllerBase {
         if (closed) this.#turnAbort?.abort();
 
         const storedIds = new Set(stored.map((msg) => msg.id));
+        const shown = new Map(this.#messages.value.map((msg) => [msg.id, msg]));
         const live = this.#observed?.messageIds;
-        const kept = this.#messages.value.filter(
-            (msg) => !storedIds.has(msg.id) && (live?.has(msg.id) || !before.has(msg.id)),
-        );
-        this.#messages.next([...stored, ...kept]);
+        // A stored question followed by a later one is past: kept, its old notice would move below that turn.
+        const lastStoredUserId = stored[this.#lastUserIndex(stored)]?.id;
+        let questionId: string | undefined;
+        const kept = this.#messages.value.filter((msg) => {
+            if (msg.role === "user") questionId = msg.id;
+            if (storedIds.has(msg.id)) return false;
+            if (live?.has(msg.id) || !before.has(msg.id)) return true;
+            const past = !!questionId && storedIds.has(questionId) && questionId !== lastStoredUserId;
+            return !past && this.#keepOnReload.has(msg.id);
+        });
+        this.#messages.next([...stored.map((msg) => keepAttachments(msg, shown.get(msg.id))), ...kept]);
         // What is stored is what was just read, whatever else the thread holds.
         this.#strategy.onTurnComplete?.(stored);
+        return storedIds;
     }
 
     /**
@@ -543,6 +599,15 @@ export class UaiRunController extends UmbControllerBase {
 
         const isFollowed = () => this.#observed === observed && observed.reply.isStreaming;
         return {
+            add: (message) => {
+                const messages = this.#messages.value;
+                if (this.#observed !== observed || messages.some((msg) => msg.id === message.id)) return;
+                // Above whatever of the reply is already shown.
+                const reply = messages.findIndex((msg) => observed.messageIds.has(msg.id));
+                observed.messageIds.add(message.id);
+                const at = reply < 0 ? messages.length : reply;
+                this.#messages.next([...messages.slice(0, at), message, ...messages.slice(at)]);
+            },
             apply: (event) => {
                 if (!isFollowed()) return;
                 const before = new Set(this.#messages.value.map((msg) => msg.id));
@@ -953,6 +1018,7 @@ export class UaiRunController extends UmbControllerBase {
             }
             return;
         }
+        if (!this.#errorHandled) this.#keepOnReload.clear();
 
         if (event.outcome === "interrupt" && event.interrupt) {
             // Several approvals are asked together only when every interrupt is one; any other mix keeps
@@ -1076,6 +1142,8 @@ export class UaiRunController extends UmbControllerBase {
         if (localOnly) {
             this.#localOnlyMessageIds.add(errorMessage.id);
         }
+        this.#keepOnReload.add(errorMessage.id);
+        if (this.#runStartMessageId) this.#keepOnReload.add(this.#runStartMessageId);
         this.#messages.next([...this.#messages.value, errorMessage]);
         this.#agentState.next(undefined);
     }
@@ -1093,7 +1161,10 @@ export class UaiRunController extends UmbControllerBase {
         const messages = this.#messages.value;
         const start = this.#runStartMessageId ? messages.findIndex((m) => m.id === this.#runStartMessageId) : -1;
         if (start >= 0) {
-            messages.slice(start).forEach((m) => this.#localOnlyMessageIds.add(m.id));
+            messages.slice(start).forEach((m) => {
+                this.#localOnlyMessageIds.add(m.id);
+                this.#keepOnReload.add(m.id);
+            });
         }
         this.#runStartMessageId = null;
 

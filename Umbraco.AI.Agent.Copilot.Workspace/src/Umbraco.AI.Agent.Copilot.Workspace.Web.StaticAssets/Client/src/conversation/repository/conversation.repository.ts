@@ -70,8 +70,8 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return this.#source.truncateAfterLastUserMessage(id);
     }
 
-    async requestById(id: string) {
-        return this.#source.getById(id);
+    async requestById(id: string, options?: { disableNotifications?: boolean }) {
+        return this.#source.getById(id, options);
     }
 
     setPinned(conversation: ConversationResponseModel, isPinned: boolean) {
@@ -143,8 +143,8 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return this.#source.getSharedWithMe(skip, take, search);
     }
 
-    requestSharedView(id: string) {
-        return this.#source.getSharedView(id);
+    requestSharedView(id: string, options?: { disableNotifications?: boolean }) {
+        return this.#source.getSharedView(id, options);
     }
 }
 

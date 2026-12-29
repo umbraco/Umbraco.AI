@@ -48,9 +48,9 @@ export class UaiConversationServerDataSource {
         return tryExecute(this.#host, ConversationsService.update({ path: { id }, body: request }));
     }
 
-    async getById(id: string) {
+    async getById(id: string, options?: { disableNotifications?: boolean }) {
         await copilotWorkspaceClientReady;
-        return tryExecute(this.#host, ConversationsService.getById({ path: { id } }));
+        return tryExecute(this.#host, ConversationsService.getById({ path: { id } }), options);
     }
 
     async delete(id: string) {
@@ -92,8 +92,8 @@ export class UaiConversationServerDataSource {
         );
     }
 
-    async getSharedView(id: string) {
+    async getSharedView(id: string, options?: { disableNotifications?: boolean }) {
         await copilotWorkspaceClientReady;
-        return tryExecute(this.#host, ConversationsService.getSharedView({ path: { id } }));
+        return tryExecute(this.#host, ConversationsService.getSharedView({ path: { id } }), options);
     }
 }

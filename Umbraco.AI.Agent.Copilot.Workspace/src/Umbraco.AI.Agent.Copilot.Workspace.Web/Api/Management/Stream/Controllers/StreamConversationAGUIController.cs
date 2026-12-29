@@ -66,9 +66,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             toolConverter,
             historyProvider,
             StaticServiceProvider.Instance.GetRequiredService<AIAgentScopeValidator>(),
-            StaticServiceProvider.Instance.GetRequiredService<AIAgentSurfaceCollection>(),
-            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>(),
-            StaticServiceProvider.Instance.GetRequiredService<CopilotWorkspaceRunRelay>())
+            StaticServiceProvider.Instance.GetRequiredService<AIAgentSurfaceCollection>())
     {
     }
 
@@ -91,14 +89,18 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             toolConverter,
             historyProvider,
             StaticServiceProvider.Instance.GetRequiredService<AIAgentScopeValidator>(),
-            StaticServiceProvider.Instance.GetRequiredService<AIAgentSurfaceCollection>(),
-            StaticServiceProvider.Instance.GetRequiredService<AIConversationRunCoordinator>(),
-            StaticServiceProvider.Instance.GetRequiredService<CopilotWorkspaceRunRelay>())
+            StaticServiceProvider.Instance.GetRequiredService<AIAgentSurfaceCollection>())
     {
     }
 
     /// <summary>Initializes a new instance of the <see cref="StreamConversationAGUIController"/> class.</summary>
-    [Obsolete("Use the constructor that accepts an AIConversationRunCoordinator. Will be removed in v21.")]
+    /// <remarks>
+    /// Marked as the activation constructor: MVC builds controllers through
+    /// <c>ActivatorUtilities</c>, which requires exactly one applicable constructor and throws when
+    /// it can satisfy more than one. Keeping the obsolete overloads around for binary compatibility
+    /// means this attribute is what stops activation becoming ambiguous.
+    /// </remarks>
+    [ActivatorUtilitiesConstructor]
     public StreamConversationAGUIController(
         IAIConversationService conversationService,
         IAIProjectService projectService,
@@ -109,6 +111,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
         ConversationChatHistoryProvider historyProvider,
         AIAgentScopeValidator scopeValidator,
         AIAgentSurfaceCollection surfaces)
+        // The run coordinator and relay are internal, and this public constructor can't take them.
         : this(
             conversationService,
             projectService,
@@ -124,15 +127,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
     {
     }
 
-    /// <summary>Initializes a new instance of the <see cref="StreamConversationAGUIController"/> class.</summary>
-    /// <remarks>
-    /// Marked as the activation constructor: MVC builds controllers through
-    /// <c>ActivatorUtilities</c>, which requires exactly one applicable constructor and throws when
-    /// it can satisfy more than one. Keeping the obsolete overloads around for binary compatibility
-    /// means this attribute is what stops activation becoming ambiguous.
-    /// </remarks>
-    [ActivatorUtilitiesConstructor]
-    public StreamConversationAGUIController(
+    internal StreamConversationAGUIController(
         IAIConversationService conversationService,
         IAIProjectService projectService,
         IAIAgentService agentService,

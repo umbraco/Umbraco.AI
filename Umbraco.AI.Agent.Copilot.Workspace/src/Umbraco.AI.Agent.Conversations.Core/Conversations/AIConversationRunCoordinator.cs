@@ -11,7 +11,7 @@ namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 /// What a host's run endpoint needs before it runs a reply in a conversation: whether the signed-in user may
 /// send to it, and the conversation's run lock, so one reply runs at a time.
 /// </summary>
-public sealed class AIConversationRunCoordinator
+internal sealed class AIConversationRunCoordinator
 {
     private readonly IAIConversationRepository _repository;
     private readonly IAIConversationRunLock _runLock;

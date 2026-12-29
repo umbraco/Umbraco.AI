@@ -17,7 +17,7 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 /// Shows a reply to everyone watching its chat, while the sender's own stream passes through as it is.
 /// Nothing here waits for a watcher or fails the run.
 /// </summary>
-public sealed class CopilotWorkspaceRunRelay
+internal sealed class CopilotWorkspaceRunRelay
 {
     internal const string RunStartedMethod = "runStarted";
     internal const string AGUIEventMethod = "aguiEvent";

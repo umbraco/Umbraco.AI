@@ -69,7 +69,8 @@ public static class UmbracoBuilderExtensions
                 sp.GetRequiredService<AIToolCollection>()));
 
         // What a host's run endpoint asks before a reply: may this user send, and is another reply running.
-        builder.Services.AddScoped(sp =>
+        // Singleton (it holds nothing per request), so the stream controller's public constructor can resolve it.
+        builder.Services.AddSingleton(sp =>
             new AIConversationRunCoordinator(
                 sp.GetRequiredService<IAIConversationRepository>(),
                 sp.GetRequiredService<IAIConversationRunLock>(),

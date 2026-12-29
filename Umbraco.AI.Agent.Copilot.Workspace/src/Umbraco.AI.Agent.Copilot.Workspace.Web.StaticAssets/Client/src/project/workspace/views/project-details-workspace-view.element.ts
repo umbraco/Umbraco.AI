@@ -5,11 +5,20 @@ import type { UUIInputElement, UUITextareaElement } from "@umbraco-cms/backoffic
 import { UaiPartialUpdateCommand } from "@umbraco-ai/core";
 import type { UaiContextPickerElement } from "@umbraco-ai/core";
 import { UAI_PROJECT_WORKSPACE_CONTEXT } from "../project-workspace.context-token.js";
-import type { ContextResourceModel, UaiProjectDetailModel } from "../../types.js";
+import type { UaiProjectDetailModel } from "../../types.js";
+import { UMB_CURRENT_USER_CONTEXT } from "@umbraco-cms/backoffice/current-user";
+import {
+    uaiAttachmentAddedBy,
+    uaiCanAddAttachments,
+    uaiCanRemoveAttachment,
+    uaiStampContexts,
+    uaiStampResources,
+    type UaiAttachedResource,
+} from "../../../attachments/attachments.helpers.js";
 
 /** Minimal structural type for the globally-registered (but not type-exported) `uai-resource-list`. */
 interface ResourceListElement extends HTMLElement {
-    items: ContextResourceModel[];
+    items: UaiAttachedResource[];
 }
 
 /**
@@ -22,6 +31,7 @@ export class UaiCopilotWorkspaceProjectDetailsViewElement extends UmbLitElement 
     #workspaceContext?: typeof UAI_PROJECT_WORKSPACE_CONTEXT.TYPE;
 
     @state() private _model?: UaiProjectDetailModel;
+    @state() private _currentUserKey?: string;
 
     constructor() {
         super();
@@ -29,10 +39,42 @@ export class UaiCopilotWorkspaceProjectDetailsViewElement extends UmbLitElement 
             this.#workspaceContext = context;
             if (context) this.observe(context.model, (model) => (this._model = model));
         });
+        this.consumeContext(UMB_CURRENT_USER_CONTEXT, (context) => {
+            this.observe(context?.unique, (unique) => (this._currentUserKey = unique), "uaiProjectCurrentUser");
+        });
     }
 
     #update(part: Partial<UaiProjectDetailModel>, correlationId: string) {
         this.#workspaceContext?.handleCommand(new UaiPartialUpdateCommand<UaiProjectDetailModel>(part, correlationId));
+    }
+
+    #addedByText(userKey?: string | null, name?: string | null): string | undefined {
+        const owner = {
+            isCurrentUser: (this._model?.access ?? "Owner") === "Owner",
+            name: this._model?.ownerName,
+        };
+        const by = uaiAttachmentAddedBy({ userKey, name }, owner, this._currentUserKey);
+        if (!by) return undefined;
+        return by.you
+            ? this.localize.term("uaiCopilotWorkspace_attachmentAddedByYou")
+            : this.localize.term("uaiCopilotWorkspace_attachmentAddedBy", by.name);
+    }
+
+    #contextAttribution(id: string) {
+        return this._model?.contextAttributions?.find((a) => a.contextId === id);
+    }
+
+    #onContextsChange(event: Event) {
+        if (!this._model) return;
+        const contextIds = ((event.target as UaiContextPickerElement).value as string[] | undefined) ?? [];
+        const contextAttributions = uaiStampContexts(this._model, contextIds, this._currentUserKey);
+        this.#update({ contextIds, contextAttributions }, "contextIds");
+    }
+
+    #onResourcesChange(event: Event) {
+        if (!this._model) return;
+        const items = [...(event.target as ResourceListElement).items];
+        this.#update({ resources: uaiStampResources(this._model, items, this._currentUserKey) }, "resources");
     }
 
     render() {
@@ -43,7 +85,11 @@ export class UaiCopilotWorkspaceProjectDetailsViewElement extends UmbLitElement 
                     <div slot="editor">
                         <uui-input
                             .value=${this._model.description ?? ""}
-                            @input=${(e: InputEvent) => this.#update({ description: (e.target as UUIInputElement).value?.toString() ?? "" }, "description")}
+                            @input=${(e: InputEvent) =>
+                                this.#update(
+                                    { description: (e.target as UUIInputElement).value?.toString() ?? "" },
+                                    "description",
+                                )}
                         ></uui-input>
                     </div>
                 </umb-property-layout>
@@ -56,7 +102,11 @@ export class UaiCopilotWorkspaceProjectDetailsViewElement extends UmbLitElement 
                         <uui-textarea
                             .value=${this._model.instructions ?? ""}
                             rows="6"
-                            @input=${(e: InputEvent) => this.#update({ instructions: (e.target as UUITextareaElement).value?.toString() ?? "" }, "instructions")}
+                            @input=${(e: InputEvent) =>
+                                this.#update(
+                                    { instructions: (e.target as UUITextareaElement).value?.toString() ?? "" },
+                                    "instructions",
+                                )}
                         ></uui-textarea>
                     </div>
                 </umb-property-layout>
@@ -65,8 +115,19 @@ export class UaiCopilotWorkspaceProjectDetailsViewElement extends UmbLitElement 
                     <div slot="editor">
                         <uai-context-picker
                             multiple
+                            ?readonly=${!uaiCanAddAttachments(this._model.access)}
                             .value=${this._model.contextIds}
-                            @change=${(e: Event) => this.#update({ contextIds: ((e.target as UaiContextPickerElement).value as string[] | undefined) ?? [] }, "contextIds")}
+                            .itemDetail=${(id: string) => {
+                                const added = this.#contextAttribution(id);
+                                return this.#addedByText(added?.addedByUserKey, added?.addedByName);
+                            }}
+                            .canRemove=${(id: string) =>
+                                uaiCanRemoveAttachment(
+                                    this._model?.access,
+                                    this.#contextAttribution(id)?.addedByUserKey,
+                                    this._currentUserKey,
+                                )}
+                            @change=${this.#onContextsChange}
                         ></uai-context-picker>
                     </div>
                 </umb-property-layout>
@@ -74,8 +135,14 @@ export class UaiCopilotWorkspaceProjectDetailsViewElement extends UmbLitElement 
                 <umb-property-layout label=${this.localize.term("uaiCopilotWorkspace_projectResourcesLabel")}>
                     <div slot="editor">
                         <uai-resource-list
+                            compact
+                            ?readonly=${!uaiCanAddAttachments(this._model.access)}
                             .items=${this._model.resources}
-                            @change=${(e: Event) => this.#update({ resources: [...(e.target as ResourceListElement).items] }, "resources")}
+                            .itemDetail=${(r: UaiAttachedResource) =>
+                                this.#addedByText(r.addedByUserKey, r.addedByName)}
+                            .canChange=${(r: UaiAttachedResource) =>
+                                uaiCanRemoveAttachment(this._model?.access, r.addedByUserKey, this._currentUserKey)}
+                            @change=${this.#onResourcesChange}
                         ></uai-resource-list>
                     </div>
                 </umb-property-layout>

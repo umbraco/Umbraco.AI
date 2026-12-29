@@ -35,6 +35,12 @@ import {
 } from "./conversation-context-panel.helpers.js";
 import type { ContextResourceModel, ConversationShareResponseModel, UaiConversationDetailModel } from "../types.js";
 import type { ProjectResponseModel } from "../../project/types.js";
+import {
+    uaiAttachmentAddedBy,
+    uaiCanAddAttachments,
+    uaiCanRemoveAttachment,
+    type UaiAttachedResource,
+} from "../../attachments/attachments.helpers.js";
 import { uaiIsHeld, uaiSortHeldFirst } from "../../project/workspace/project-memory.helpers.js";
 import {
     UAI_CONVERSATION_ENTITY_TYPE,
@@ -386,19 +392,63 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         `;
     }
 
+    #addedByText(
+        added: { userKey?: string | null; name?: string | null },
+        owner: { isCurrentUser: boolean; name?: string },
+    ): string | undefined {
+        const by = uaiAttachmentAddedBy(added, owner, this._currentUserKey);
+        if (!by) return undefined;
+        return by.you
+            ? this.localize.term("uaiCopilotWorkspace_attachmentAddedByYou")
+            : this.localize.term("uaiCopilotWorkspace_attachmentAddedBy", by.name);
+    }
+
+    /** The chat's owner is whoever started it, which a project's owner standing in didn't. */
+    #chatOwner(conversation: UaiConversationDetailModel) {
+        const starter = conversation.startedByUserKey;
+        return {
+            isCurrentUser: !starter || uaiSameKey(starter, this._currentUserKey),
+            name: conversation.startedByName,
+        };
+    }
+
+    #projectOwner(project?: ProjectResponseModel) {
+        return { isCurrentUser: project?.access === "Owner", name: project?.ownerName };
+    }
+
+    #contextDetail(
+        id: string,
+        attributions: UaiConversationDetailModel["contextAttributions"],
+        owner: { isCurrentUser: boolean; name?: string },
+    ): string | undefined {
+        const added = attributions?.find((a) => a.contextId === id);
+        return this.#addedByText({ userKey: added?.addedByUserKey, name: added?.addedByName }, owner);
+    }
+
+    #resourceDetail(
+        resource: UaiAttachedResource,
+        owner: { isCurrentUser: boolean; name?: string },
+    ): string | undefined {
+        return this.#addedByText({ userKey: resource.addedByUserKey, name: resource.addedByName }, owner);
+    }
+
     // Contexts and resources render as a single list per block: the project's items are shown locked
     // (read-only) above the conversation's own editable items and a slim add control. The divider is only
     // drawn when the editable picker actually has items (has-items class). When read-only, all read-only.
+    // A shared view doesn't say who attached what, so it names nobody.
     #renderContexts(projectContextIds: Array<string>, conversation?: UaiConversationDetailModel) {
         if (projectContextIds.length === 0 && !conversation) {
             return this.#renderEmpty("uaiCopilotWorkspace_contextNoContexts");
         }
+        const project = this._project;
         return html`
             ${projectContextIds.length > 0
                 ? html`<uai-context-picker
                       readonly
                       multiple
                       .value=${projectContextIds}
+                      .itemDetail=${(id: string) =>
+                          this.#contextDetail(id, project?.contextAttributions, this.#projectOwner(project))}
                       .readonlyHint=${conversation?.readonly
                           ? undefined
                           : this.localize.term("uaiCopilotWorkspace_contextInheritedHint")}
@@ -408,24 +458,40 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                 ? html`<uai-context-picker
                       class=${conversation.contextIds.length > 0 ? "has-items" : ""}
                       multiple
-                      ?readonly=${conversation.readonly}
+                      ?readonly=${conversation.readonly || !uaiCanAddAttachments(conversation.access)}
                       .value=${conversation.contextIds}
+                      .itemDetail=${(id: string) =>
+                          conversation.isShared
+                              ? undefined
+                              : this.#contextDetail(
+                                    id,
+                                    conversation.contextAttributions,
+                                    this.#chatOwner(conversation),
+                                )}
+                      .canRemove=${(id: string) =>
+                          uaiCanRemoveAttachment(
+                              conversation.access,
+                              conversation.contextAttributions?.find((a) => a.contextId === id)?.addedByUserKey,
+                              this._currentUserKey,
+                          )}
                       @change=${this.#onContextsChange}
                   ></uai-context-picker>`
                 : nothing}
         `;
     }
 
-    #renderResources(projectResources: Array<ContextResourceModel>, conversation?: UaiConversationDetailModel) {
+    #renderResources(projectResources: Array<UaiAttachedResource>, conversation?: UaiConversationDetailModel) {
         if (projectResources.length === 0 && !conversation) {
             return this.#renderEmpty("uaiCopilotWorkspace_contextNoResources");
         }
+        const project = this._project;
         return html`
             ${projectResources.length > 0
                 ? html`<uai-resource-list
                       compact
                       readonly
                       .items=${projectResources}
+                      .itemDetail=${(r: UaiAttachedResource) => this.#resourceDetail(r, this.#projectOwner(project))}
                       .readonlyHint=${conversation?.readonly
                           ? undefined
                           : this.localize.term("uaiCopilotWorkspace_contextInheritedHint")}
@@ -435,8 +501,12 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                 ? html`<uai-resource-list
                       class=${conversation.resources.length > 0 ? "has-items" : ""}
                       compact
-                      ?readonly=${conversation.readonly}
+                      ?readonly=${conversation.readonly || !uaiCanAddAttachments(conversation.access)}
                       .items=${conversation.resources}
+                      .itemDetail=${(r: UaiAttachedResource) =>
+                          conversation.isShared ? undefined : this.#resourceDetail(r, this.#chatOwner(conversation))}
+                      .canChange=${(r: UaiAttachedResource) =>
+                          uaiCanRemoveAttachment(conversation.access, r.addedByUserKey, this._currentUserKey)}
                       @change=${this.#onResourcesChange}
                   ></uai-resource-list>`
                 : nothing}

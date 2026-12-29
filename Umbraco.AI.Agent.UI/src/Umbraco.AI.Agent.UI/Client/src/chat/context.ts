@@ -136,6 +136,9 @@ export interface UaiChatContextApi extends UmbContextMinimal {
      */
     editQueuedMessage?(id: string): UaiQueuedDraft | undefined | Promise<UaiQueuedDraft | undefined>;
 
+    /** A message that couldn't be sent, handed back for the composer to hold again. */
+    returnedDraft$?: Observable<UaiQueuedDraft>;
+
     /** Removes the user's own queued message. */
     deleteQueuedMessage?(id: string): void;
 

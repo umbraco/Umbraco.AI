@@ -2,7 +2,7 @@ import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { tryExecute } from "@umbraco-cms/backoffice/resources";
 import { ProjectsService } from "../../api/sdk.gen.js";
 import { copilotWorkspaceClientReady } from "../../app.js";
-import type { ProjectRequestModel } from "../../api/types.gen.js";
+import type { ProjectAttachmentsRequestModel, ProjectRequestModel } from "../../api/types.gen.js";
 
 /**
  * Server data source for projects, wrapping the generated `ProjectsService`. Each call awaits
@@ -44,14 +44,24 @@ export class UaiProjectServerDataSource {
         });
     }
 
-    async create(request: ProjectRequestModel) {
+    async create(request: ProjectRequestModel, options?: { disableNotifications?: boolean }) {
         await copilotWorkspaceClientReady;
-        return tryExecute(this.#host, ProjectsService.create({ body: request }));
+        return tryExecute(this.#host, ProjectsService.create({ body: request }), options);
     }
 
-    async update(id: string, request: ProjectRequestModel) {
+    async update(id: string, request: ProjectRequestModel, options?: { disableNotifications?: boolean }) {
         await copilotWorkspaceClientReady;
-        return tryExecute(this.#host, ProjectsService.update({ path: { id }, body: request }));
+        return tryExecute(this.#host, ProjectsService.update({ path: { id }, body: request }), options);
+    }
+
+    /** Contexts and resources only; open to collaborators, unlike {@link update}. */
+    async updateAttachments(
+        id: string,
+        request: ProjectAttachmentsRequestModel,
+        options?: { disableNotifications?: boolean },
+    ) {
+        await copilotWorkspaceClientReady;
+        return tryExecute(this.#host, ProjectsService.updateAttachments({ path: { id }, body: request }), options);
     }
 
     async delete(id: string) {

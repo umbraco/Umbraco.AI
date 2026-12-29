@@ -8,6 +8,7 @@ import type {
     UaiConversationCollectionFilter,
     UpdateConversationRequestModel,
 } from "../types.js";
+import type { ConversationAttachmentsRequestModel } from "../../api/types.gen.js";
 
 /**
  * Server data source for conversation CRUD, wrapping the generated
@@ -38,14 +39,24 @@ export class UaiConversationServerDataSource {
         );
     }
 
-    async create(request: CreateConversationRequestModel) {
+    async create(request: CreateConversationRequestModel, options?: { disableNotifications?: boolean }) {
         await copilotWorkspaceClientReady;
-        return tryExecute(this.#host, ConversationsService.create({ body: request }));
+        return tryExecute(this.#host, ConversationsService.create({ body: request }), options);
     }
 
-    async update(id: string, request: UpdateConversationRequestModel) {
+    async update(id: string, request: UpdateConversationRequestModel, options?: { disableNotifications?: boolean }) {
         await copilotWorkspaceClientReady;
-        return tryExecute(this.#host, ConversationsService.update({ path: { id }, body: request }));
+        return tryExecute(this.#host, ConversationsService.update({ path: { id }, body: request }), options);
+    }
+
+    /** Contexts and resources only; open to collaborators, unlike {@link update}. */
+    async updateAttachments(
+        id: string,
+        request: ConversationAttachmentsRequestModel,
+        options?: { disableNotifications?: boolean },
+    ) {
+        await copilotWorkspaceClientReady;
+        return tryExecute(this.#host, ConversationsService.updateAttachments({ path: { id }, body: request }), options);
     }
 
     async getById(id: string, options?: { disableNotifications?: boolean }) {

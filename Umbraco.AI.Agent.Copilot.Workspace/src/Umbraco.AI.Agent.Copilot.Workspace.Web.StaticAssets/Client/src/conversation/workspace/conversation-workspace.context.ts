@@ -1,6 +1,16 @@
 import { UmbContextBase } from "@umbraco-cms/backoffice/class-api";
 import { UmbContextToken } from "@umbraco-cms/backoffice/context-api";
 import { UmbBooleanState, UmbObjectState } from "@umbraco-cms/backoffice/observable-api";
+import { UMB_CURRENT_USER_CONTEXT } from "@umbraco-cms/backoffice/current-user";
+import { UmbLocalizationController } from "@umbraco-cms/backoffice/localization-api";
+import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
+import {
+    uaiStampContexts,
+    uaiStampResources,
+    uaiToResourceRequest,
+    type UaiAttachments,
+} from "../../attachments/attachments.helpers.js";
+import { uaiErrorStatus, uaiSaveFailure } from "../../attachments/save-failure.js";
 
 /**
  * The thing the workspace is pointed at, set synchronously from the route — a persisted conversation
@@ -22,7 +32,7 @@ import {
     toSharedConversationDetailModel,
     toUpdateConversationRequestModel,
 } from "../types.js";
-import type { ContextResourceModel, UaiConversationDetailModel } from "../types.js";
+import type { ContextResourceModel, ConversationResponseModel, UaiConversationDetailModel } from "../types.js";
 import type { ProjectResponseModel } from "../../project/types.js";
 
 /**
@@ -49,6 +59,11 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
     #writeCount = 0;
     /** A change arrived while an own write was in flight. */
     #refreshPending = false;
+    /** Writes go out one at a time, so an older one can't land after a newer one. */
+    #writes: Promise<unknown> = Promise.resolve();
+    #localize = new UmbLocalizationController(this);
+    #notificationContext?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
+    #userKey?: string;
     /** True while {@link commitDraft}'s create is in flight, so a second commit can't double-create. */
     #committing = false;
 
@@ -73,6 +88,11 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
 
     constructor(host: UmbControllerHost) {
         super(host, UAI_CONVERSATION_WORKSPACE_CONTEXT);
+
+        this.consumeContext(UMB_NOTIFICATION_CONTEXT, (context) => (this.#notificationContext = context));
+        this.consumeContext(UMB_CURRENT_USER_CONTEXT, (context) => {
+            this.observe(context?.unique, (unique) => (this.#userKey = unique), "uaiAttachmentCurrentUser");
+        });
 
         // Reflect an external change to the open conversation (e.g. archive/move from its menu ⋯ actions)
         // so every consumer updates in place. One subscription for the whole workspace. Own writes are
@@ -207,14 +227,18 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
         this.#project.setValue(data ?? undefined);
     }
 
-    // --- Writers (optimistic; the update endpoint returns 204) ---
+    // --- Writers (optimistic) ---
 
     setContexts(contextIds: string[]): void {
-        this.#write({ contextIds });
+        const current = this.#model.getValue();
+        if (!current) return;
+        this.#write({ contextIds, contextAttributions: uaiStampContexts(current, contextIds, this.#userKey) });
     }
 
     setResources(resources: ContextResourceModel[]): void {
-        this.#write({ resources });
+        const current = this.#model.getValue();
+        if (!current) return;
+        this.#write({ resources: uaiStampResources(current, resources, this.#userKey) });
     }
 
     setAgentIdOrAlias(agentIdOrAlias: string): void {
@@ -228,26 +252,81 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
     /**
      * Applies a field change to the conversation being edited. Persisting is the only thing that differs
      * between a draft and a saved conversation: a draft buffers, and {@link commitDraft} sends the lot.
-     * For a saved conversation the change is applied optimistically and then PUT — no refetch.
+     * For a saved conversation the change is applied optimistically and then saved. Contexts and resources
+     * have their own save, which collaborators may use; everything else is the owner's.
      */
     #write(patch: Partial<Omit<UaiConversationDetailModel, "id">>): void {
         const current = this.#model.getValue();
         if (!current) return;
         const next = { ...current, ...patch };
         this.#model.setValue(next);
-        if (!next.id) return;
+        const id = next.id;
+        if (!id) return;
 
         // Persisting dispatches an UPDATED event (so the menu refreshes); count it as our own so our own
         // action-bus subscriber doesn't treat it as an external change and refetch what we just wrote.
         this.#selfWrites++;
         this.#writeCount++;
-        void this.#conversationRepository.update(next.id, toUpdateConversationRequestModel(next)).finally(() => {
-            this.#selfWrites = Math.max(0, this.#selfWrites - 1);
-            if (this.#selfWrites === 0 && this.#refreshPending) {
-                this.#refreshPending = false;
-                void this.refresh();
-            }
-        });
+        const isAttachments = "contextIds" in patch || "resources" in patch;
+        this.#writes = this.#writes
+            .then(() => this.#send(id, next, current, isAttachments))
+            .catch((error) => console.error("[CopilotWorkspace] Couldn't save the chat.", (error as Error)?.name))
+            .finally(() => {
+                this.#selfWrites = Math.max(0, this.#selfWrites - 1);
+                if (this.#selfWrites === 0 && this.#refreshPending) {
+                    this.#refreshPending = false;
+                    void this.refresh();
+                }
+            });
+    }
+
+    async #send(
+        id: string,
+        written: UaiConversationDetailModel,
+        previous: UaiConversationDetailModel,
+        isAttachments: boolean,
+    ): Promise<void> {
+        // As the chat is now, so a change that was refused earlier isn't sent again.
+        const live = this.#model.getValue();
+        const model = live?.id === id ? live : written;
+        const writes = this.#writeCount;
+        const silent = { disableNotifications: true };
+
+        const { data, error } = isAttachments
+            ? await this.#conversationRepository.updateAttachments(
+                  id,
+                  { contextIds: model.contextIds, resources: model.resources.map(uaiToResourceRequest) },
+                  silent,
+              )
+            : await this.#conversationRepository.update(id, toUpdateConversationRequestModel(model), silent);
+
+        if (error) {
+            await this.#restoreAttachments(id, previous);
+            this.#notifyFailure(error, "uaiCopilotWorkspace_attachmentsRefused");
+            return;
+        }
+
+        // The server says who added what, and gives a collaborator's new resource its own id.
+        if (isAttachments && data && writes === this.#writeCount) {
+            this.#setAttachments(id, toConversationDetailModel(data as ConversationResponseModel));
+        }
+    }
+
+    /** Back to what the server holds, so the next save doesn't send a refused item again. */
+    async #restoreAttachments(id: string, previous: UaiConversationDetailModel): Promise<void> {
+        const { data } = await this.#conversationRepository.requestById(id, { disableNotifications: true });
+        this.#setAttachments(id, data ? toConversationDetailModel(data) : previous);
+    }
+
+    #setAttachments(id: string, { contextIds, contextAttributions, resources }: UaiAttachments): void {
+        const current = this.#model.getValue();
+        if (current?.id !== id) return;
+        this.#model.setValue({ ...current, contextIds, contextAttributions, resources });
+    }
+
+    #notifyFailure(error: unknown, refusedKey: string): void {
+        const data = uaiSaveFailure(error, refusedKey, (key) => this.#localize.term(key));
+        this.#notificationContext?.peek("danger", { data });
     }
 
     /**
@@ -268,9 +347,11 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
 
         this.#committing = true;
         try {
-            const { data } = await this.#conversationRepository.create(
+            const { data, error } = await this.#conversationRepository.create(
                 toCreateConversationRequestModel({ ...model, title: model.title ?? title ?? null }),
+                { disableNotifications: true },
             );
+            if (error) this.#notifyFailure(error, "uaiCopilotWorkspace_chatCreateRefused");
             if (!data?.id) return undefined;
             this.#model.setValue(toConversationDetailModel(data));
             return data.id;
@@ -281,8 +362,7 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
 }
 
 function isNotFound(error: unknown): boolean {
-    const failed = error as { status?: number; problemDetails?: { status?: number } } | undefined;
-    return (failed?.problemDetails?.status ?? failed?.status) === 404;
+    return uaiErrorStatus(error) === 404;
 }
 
 export const UAI_CONVERSATION_WORKSPACE_CONTEXT = new UmbContextToken<UaiConversationWorkspaceContext>(

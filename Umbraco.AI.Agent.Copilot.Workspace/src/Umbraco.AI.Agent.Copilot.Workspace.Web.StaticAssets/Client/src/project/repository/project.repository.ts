@@ -3,7 +3,7 @@ import { UmbRepositoryBase } from "@umbraco-cms/backoffice/repository";
 import { UaiEntityActionEvent, dispatchActionEvent } from "@umbraco-ai/core";
 import { UaiProjectServerDataSource } from "./project.server.data-source.js";
 import { UAI_PROJECT_ENTITY_TYPE } from "../../constants.js";
-import type { ProjectRequestModel } from "../../api/types.gen.js";
+import type { ProjectAttachmentsRequestModel, ProjectRequestModel } from "../../api/types.gen.js";
 
 /**
  * Stateless repository for project CRUD (mirrors {@link UaiConversationRepository}). Mutations dispatch
@@ -39,16 +39,28 @@ export class UaiProjectRepository extends UmbRepositoryBase {
         return this.#source.transferOwner(id, userKey, leave);
     }
 
-    async create(request: ProjectRequestModel) {
-        const result = await this.#source.create(request);
+    async create(request: ProjectRequestModel, options?: { disableNotifications?: boolean }) {
+        const result = await this.#source.create(request, options);
         if (!result.error && result.data?.id) {
             dispatchActionEvent(this, UaiEntityActionEvent.created(result.data.id, UAI_PROJECT_ENTITY_TYPE));
         }
         return result;
     }
 
-    async update(id: string, request: ProjectRequestModel) {
-        const result = await this.#source.update(id, request);
+    async updateAttachments(
+        id: string,
+        request: ProjectAttachmentsRequestModel,
+        options?: { disableNotifications?: boolean },
+    ) {
+        const result = await this.#source.updateAttachments(id, request, options);
+        if (!result.error) {
+            dispatchActionEvent(this, UaiEntityActionEvent.updated(id, UAI_PROJECT_ENTITY_TYPE));
+        }
+        return result;
+    }
+
+    async update(id: string, request: ProjectRequestModel, options?: { disableNotifications?: boolean }) {
+        const result = await this.#source.update(id, request, options);
         if (!result.error) {
             dispatchActionEvent(this, UaiEntityActionEvent.updated(id, UAI_PROJECT_ENTITY_TYPE));
         }

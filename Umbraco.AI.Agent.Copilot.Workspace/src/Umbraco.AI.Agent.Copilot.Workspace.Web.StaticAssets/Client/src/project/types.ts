@@ -1,4 +1,6 @@
 import type { ContextResourceModel, ProjectRequestModel, ProjectResponseModel } from "../api/types.gen.js";
+import type { ContextAttributionResponseModel } from "../api/types.gen.js";
+import { uaiToResourceRequest, type UaiAttachedResource } from "../attachments/attachments.helpers.js";
 import { UAI_PROJECT_ENTITY_TYPE } from "../constants.js";
 
 export type { ContextResourceModel, ProjectRequestModel, ProjectResponseModel };
@@ -18,7 +20,11 @@ export interface UaiProjectDetailModel {
     description: string | null;
     instructions: string | null;
     contextIds: string[];
-    resources: ContextResourceModel[];
+    resources: UaiAttachedResource[];
+    contextAttributions?: ContextAttributionResponseModel[];
+    /** `"Owner"`, `"Collaborator"` or `"Viewer"`. Undefined until saved. */
+    access?: string;
+    ownerName?: string;
     dateCreated?: string;
     dateModified?: string;
 }
@@ -33,6 +39,9 @@ export function toProjectDetailModel(project: ProjectResponseModel): UaiProjectD
         instructions: project.instructions ?? null,
         contextIds: [...project.contextIds],
         resources: [...project.resources],
+        contextAttributions: [...(project.contextAttributions ?? [])],
+        access: project.access,
+        ownerName: project.ownerName,
         dateCreated: project.dateCreated,
         dateModified: project.dateModified,
     };
@@ -45,7 +54,7 @@ export function toProjectRequestModel(model: UaiProjectDetailModel): ProjectRequ
         description: model.description?.trim() || null,
         instructions: model.instructions?.trim() || null,
         contextIds: model.contextIds,
-        resources: model.resources,
+        resources: model.resources.map(uaiToResourceRequest),
     };
 }
 

@@ -38,6 +38,14 @@ export class UaiContextPickerElement extends UmbFormControlMixin<
     @property({ type: String })
     public readonlyHint?: string;
 
+    /** Second line for a selected item, in place of its alias. Return undefined to keep the alias. */
+    @property({ attribute: false })
+    public itemDetail?: (id: string) => string | undefined;
+
+    /** Whether a selected item can be removed. Items that can't have no remove button. All can by default. */
+    @property({ attribute: false })
+    public canRemove?: (id: string) => boolean;
+
     /**
      * Compact mode renders thin single-divider rows and a slim full-width Add button, matching
      * `uai-resource-list`'s compact mode. Use where horizontal space is limited, e.g. a user profile box.
@@ -210,7 +218,7 @@ export class UaiContextPickerElement extends UmbFormControlMixin<
 
     #renderItem(item: UaiContextItemModel) {
         return html`
-            <uui-ref-node name=${item.name} detail=${item.alias} readonly>
+            <uui-ref-node name=${item.name} detail=${this.itemDetail?.(item.unique) ?? item.alias} readonly>
                 <umb-icon slot="icon" name="icon-wand"></umb-icon>
                 ${when(
                     item.resourceCount > 0,
@@ -218,19 +226,21 @@ export class UaiContextPickerElement extends UmbFormControlMixin<
                 )}
                 ${this.readonly
                     ? this.#renderReadonlyHint()
-                    : html`
-                          <uui-action-bar slot="actions">
-                              <uui-button
-                                  label="Remove"
-                                  @click=${(e: Event) => {
-                                      e.stopPropagation();
-                                      this.#onRemove(item.unique);
-                                  }}
-                              >
-                                  <uui-icon name="icon-trash"></uui-icon>
-                              </uui-button>
-                          </uui-action-bar>
-                      `}
+                    : this.canRemove?.(item.unique) === false
+                      ? nothing
+                      : html`
+                            <uui-action-bar slot="actions">
+                                <uui-button
+                                    label="Remove"
+                                    @click=${(e: Event) => {
+                                        e.stopPropagation();
+                                        this.#onRemove(item.unique);
+                                    }}
+                                >
+                                    <uui-icon name="icon-trash"></uui-icon>
+                                </uui-button>
+                            </uui-action-bar>
+                        `}
             </uui-ref-node>
         `;
     }

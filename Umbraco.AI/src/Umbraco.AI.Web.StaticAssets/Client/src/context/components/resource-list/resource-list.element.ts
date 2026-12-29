@@ -45,6 +45,14 @@ export class UaiResourceListElement extends UmbLitElement {
     @property({ type: String })
     public readonlyHint?: string;
 
+    /** Second line for a resource in compact mode. Return undefined to keep the description or type name. */
+    @property({ attribute: false })
+    public itemDetail?: (item: UaiContextResourceModel) => string | undefined;
+
+    /** Whether a resource can be edited and removed. All can by default. */
+    @property({ attribute: false })
+    public canChange?: (item: UaiContextResourceModel) => boolean;
+
     /**
      * Compact mode renders the resources as a thin {@link https://uui.umbraco.com | uui-ref-list}
      * (one row per resource) with a slim full-width "Add" button, instead of the default thumbnail
@@ -103,7 +111,7 @@ export class UaiResourceListElement extends UmbLitElement {
     }
 
     async #onEdit(card: UaiResourceCardModel) {
-        if (this.readonly) return;
+        if (this.#isLocked(card)) return;
 
         const modalManager = await this.getContext(UMB_MODAL_MANAGER_CONTEXT);
         if (!modalManager) return;
@@ -143,6 +151,10 @@ export class UaiResourceListElement extends UmbLitElement {
         }
     }
 
+    #isLocked(card: UaiResourceCardModel): boolean {
+        return this.readonly || this.canChange?.(card) === false;
+    }
+
     #onRemove(card: UaiResourceCardModel) {
         this._items = this._items.filter((x) => x.id !== card.id);
         this.#updateCards();
@@ -175,15 +187,18 @@ export class UaiResourceListElement extends UmbLitElement {
         return html`
             <uui-ref-node
                 name=${card.name}
-                detail=${card.description || card.resourceType?.name || card.resourceTypeId}
-                ?readonly=${this.readonly}
+                detail=${this.itemDetail?.(card) ??
+                (card.description || card.resourceType?.name || card.resourceTypeId)}
+                ?readonly=${this.#isLocked(card)}
                 @open=${() => this.#onEdit(card)}
             >
                 <umb-icon slot="icon" name=${card.resourceType?.icon ?? "icon-document"}></umb-icon>
                 <uui-tag slot="tag" color=${tagColor}>${injectionLabel}</uui-tag>
                 ${this.readonly
                     ? this.#renderReadonlyHint()
-                    : html`<uui-action-bar slot="actions">${this.#renderRemoveAction(card)}</uui-action-bar>`}
+                    : this.#isLocked(card)
+                      ? nothing
+                      : html`<uui-action-bar slot="actions">${this.#renderRemoveAction(card)}</uui-action-bar>`}
             </uui-ref-node>
         `;
     }
@@ -236,7 +251,7 @@ export class UaiResourceListElement extends UmbLitElement {
         const injectionLabel = card.injectionMode === "Always" ? "Always" : "On-Demand";
         const tagColor = card.injectionMode === "Always" ? "positive" : "default";
         return html`
-            <uui-card-block-type name=${card.name} @open=${() => this.#onEdit(card)} ?readonly=${this.readonly}>
+            <uui-card-block-type name=${card.name} @open=${() => this.#onEdit(card)} ?readonly=${this.#isLocked(card)}>
                 <umb-icon name=${card.resourceType?.icon ?? "icon-document"}></umb-icon>
                 <uui-tag slot="tag" color=${tagColor}>${injectionLabel}</uui-tag>
                 <uui-action-bar slot="actions"> ${this.#renderRemoveAction(card)} </uui-action-bar>
@@ -245,7 +260,7 @@ export class UaiResourceListElement extends UmbLitElement {
     }
 
     #renderRemoveAction(card: UaiResourceCardModel) {
-        if (this.readonly) return nothing;
+        if (this.#isLocked(card)) return nothing;
         return html`
             <uui-button
                 label="Remove"

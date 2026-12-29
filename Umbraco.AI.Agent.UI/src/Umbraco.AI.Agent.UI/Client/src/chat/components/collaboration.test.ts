@@ -1,11 +1,11 @@
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { BehaviorSubject, of } from "rxjs";
+import { BehaviorSubject, of, Subject } from "rxjs";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { umbExtensionsRegistry } from "@umbraco-cms/backoffice/extension-registry";
 import { umbLocalizationRegistry } from "@umbraco-cms/backoffice/localization";
 import { manifests as localizations } from "../../lang/manifests.js";
 import { UAI_CHAT_CONTEXT, type UaiChatContextApi } from "../context.js";
-import type { UaiChatMessage, UaiQueuedMessage, UaiToolApproval } from "../types/index.js";
+import type { UaiChatMessage, UaiQueuedDraft, UaiQueuedMessage, UaiToolApproval } from "../types/index.js";
 import { manifests as approvalManifests } from "../manifests/approval.manifests.js";
 import "./approval-base.element.js";
 import "./message.element.js";
@@ -444,6 +444,25 @@ describe("The chat", () => {
             true,
             [{ type: "text", text: "queued" }, stored],
         ]);
+    });
+
+    it("takes back a message the surface couldn't send, with its files", async () => {
+        const returnedDraft$ = new Subject<UaiQueuedDraft>();
+        const { composer } = await mountChat({ returnedDraft$ });
+
+        returnedDraft$.next({
+            text: "hello",
+            contentParts: [
+                {
+                    type: "document",
+                    source: { type: "data", value: btoa("abc"), mimeType: "text/plain" },
+                    metadata: { filename: "notes.txt" },
+                },
+            ],
+        });
+        await (composer() as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+
+        expect([draftOf(composer()), textOf(composer()).includes("notes.txt")]).toEqual(["hello", true]);
     });
 
     it("asks the surface to delete a queued message", async () => {

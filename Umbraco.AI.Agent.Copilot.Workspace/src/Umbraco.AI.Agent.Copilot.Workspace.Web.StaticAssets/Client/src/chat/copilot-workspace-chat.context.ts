@@ -23,7 +23,7 @@ import {
     type UaiStarterPromptEntry,
     type UaiInputContent,
 } from "@umbraco-ai/agent-ui";
-import { BehaviorSubject, type Observable, type Subscription } from "@umbraco-cms/backoffice/external/rxjs";
+import { BehaviorSubject, Subject, type Observable, type Subscription } from "@umbraco-cms/backoffice/external/rxjs";
 import {
     UAI_COPILOT_WORKSPACE_HUB_CONTEXT,
     type UaiCopilotWorkspaceHubContext,
@@ -140,6 +140,9 @@ export class UaiCopilotWorkspaceChatContext extends UmbControllerBase implements
     readonly typingNames$ = this.#typingNames.asObservable();
     #queued = new BehaviorSubject<UaiQueuedMessage[] | undefined>(undefined);
     readonly queue$ = this.#queued.asObservable();
+    #returnedDraft = new Subject<UaiQueuedDraft>();
+    /** A first message whose chat couldn't be created, for the composer to take back. */
+    readonly returnedDraft$ = this.#returnedDraft.asObservable();
 
     /** Set once this context is torn down, so an in-flight promotion doesn't navigate after the user left. */
     #destroyed = false;
@@ -603,8 +606,9 @@ export class UaiCopilotWorkspaceChatContext extends UmbControllerBase implements
 
         const id = await this.#store?.commitDraft(deriveConversationTitle(content) || undefined);
         if (!id) {
-            // Create failed — stay in draft so the user can retry with what they attached still intact.
+            // Create failed: stay in draft so the user can retry with what they attached still intact.
             this.#creating = false;
+            this.#returnedDraft.next({ text: content, contentParts });
             return;
         }
 

@@ -251,6 +251,21 @@ describe("UaiCopilotWorkspaceChatContext", () => {
         });
     });
 
+    describe("a first message whose chat can't be created", () => {
+        it("is handed back to the composer with its files", async () => {
+            const parts = [{ type: "text" as const, text: "hello" }];
+            const returned: unknown[] = [];
+            context.returnedDraft$.subscribe((draft) => returned.push(draft));
+            const store = await context.getContext(UAI_CONVERSATION_WORKSPACE_CONTEXT);
+            Object.assign(store!, { isDraft: () => true, commitDraft: async () => undefined });
+            await flush();
+
+            await context.sendUserMessage("hello", parts);
+
+            expect(returned).toEqual([{ text: "hello", contentParts: parts }]);
+        });
+    });
+
     describe("sending", () => {
         it("sends at once while nothing else runs", async () => {
             await open(shared());

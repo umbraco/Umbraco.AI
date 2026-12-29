@@ -175,6 +175,17 @@ export default {
         contextMemoryThisChat: "this chat",
         contextNoMemory: "Nothing remembered in this chat yet",
 
+        // Attachments
+        attachmentAddedByYou: "Added by you",
+        attachmentAddedBy: "Added by %0%",
+        attachmentsRefused:
+            "Your change to the contexts and resources wasn't saved. You might not have access to one of them, or someone else has changed them. Check what's attached and try again.",
+        chatCreateRefused:
+            "The chat wasn't created, because you might not have access to one of its contexts or resources. Remove it and try again.",
+        projectCreateRefused:
+            "The project wasn't saved, because you might not have access to one of its contexts or resources. Remove it and try again.",
+        saveFailed: "Your change couldn't be saved. Try again.",
+
         // Shared chats
         accessRemoved: "You no longer have access",
         queueRefused: "Your message couldn't be queued. %0% It's still under the chat for you to edit or delete.",

@@ -4,6 +4,7 @@ import { UaiEntityActionEvent, dispatchActionEvent } from "@umbraco-ai/core";
 import { UaiConversationServerDataSource } from "./conversation.server.data-source.js";
 import { UAI_CONVERSATION_ENTITY_TYPE } from "../../constants.js";
 import { toConversationDetailModel, toUpdateConversationRequestModel } from "../types.js";
+import type { ConversationAttachmentsRequestModel } from "../../api/types.gen.js";
 import type {
     ConversationResponseModel,
     CreateConversationRequestModel,
@@ -31,8 +32,8 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return this.#source.getCollection(filter);
     }
 
-    async create(request: CreateConversationRequestModel) {
-        const result = await this.#source.create(request);
+    async create(request: CreateConversationRequestModel, options?: { disableNotifications?: boolean }) {
+        const result = await this.#source.create(request, options);
         if (!result.error && result.data?.id) {
             dispatchActionEvent(this, UaiEntityActionEvent.created(result.data.id, UAI_CONVERSATION_ENTITY_TYPE));
         }
@@ -47,8 +48,21 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return result;
     }
 
-    async update(id: string, request: UpdateConversationRequestModel) {
-        const result = await this.#source.update(id, request);
+    async updateAttachments(
+        id: string,
+        request: ConversationAttachmentsRequestModel,
+        options?: { disableNotifications?: boolean },
+    ) {
+        const result = await this.#source.updateAttachments(id, request, options);
+        if (!result.error) {
+            // Awaited for the same reason as in `update`.
+            await dispatchActionEvent(this, UaiEntityActionEvent.updated(id, UAI_CONVERSATION_ENTITY_TYPE));
+        }
+        return result;
+    }
+
+    async update(id: string, request: UpdateConversationRequestModel, options?: { disableNotifications?: boolean }) {
+        const result = await this.#source.update(id, request, options);
         if (!result.error) {
             // Awaited, unlike the create/delete dispatches: the workspace store releases its self-write
             // guard when this method settles, and the dispatch resolves a context first, so leaving it

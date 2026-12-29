@@ -9,6 +9,8 @@ import type {
     SharedConversationSummaryResponseModel,
     UpdateConversationRequestModel,
 } from "../api/types.gen.js";
+import type { ContextAttributionResponseModel } from "../api/types.gen.js";
+import { uaiToResourceRequest, type UaiAttachedResource } from "../attachments/attachments.helpers.js";
 
 export type {
     ContextResourceModel,
@@ -50,7 +52,9 @@ export interface UaiConversationDetailModel {
     agentIdOrAlias: string | null;
     profileId: string | null;
     contextIds: string[];
-    resources: ContextResourceModel[];
+    resources: UaiAttachedResource[];
+    /** Who attached each context. Absent in a shared view, which doesn't say. */
+    contextAttributions?: ContextAttributionResponseModel[];
     isPinned: boolean;
     isArchived: boolean;
     /** True for a conversation opened via a recipient's shared view rather than owned by the current user. */
@@ -105,6 +109,7 @@ export function toConversationDetailModel(conversation: ConversationResponseMode
         profileId: conversation.profileId ?? null,
         contextIds: [...conversation.contextIds],
         resources: [...conversation.resources],
+        contextAttributions: [...(conversation.contextAttributions ?? [])],
         isPinned: conversation.isPinned,
         isArchived: conversation.isArchived,
         isShared: false,
@@ -155,7 +160,7 @@ export function toCreateConversationRequestModel(model: UaiConversationDetailMod
         agentIdOrAlias: model.agentIdOrAlias,
         profileId: model.profileId,
         contextIds: model.contextIds,
-        resources: model.resources,
+        resources: model.resources.map(uaiToResourceRequest),
     };
 }
 
@@ -167,7 +172,7 @@ export function toUpdateConversationRequestModel(model: UaiConversationDetailMod
         agentIdOrAlias: model.agentIdOrAlias,
         profileId: model.profileId,
         contextIds: model.contextIds,
-        resources: model.resources,
+        resources: model.resources.map(uaiToResourceRequest),
         isPinned: model.isPinned,
         isArchived: model.isArchived,
     };

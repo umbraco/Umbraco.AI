@@ -137,6 +137,9 @@ export class UaiChatElement extends UmbLitElement {
                     this._typingNames = names;
                 });
             }
+            if (context.returnedDraft$) {
+                this.observe(context.returnedDraft$, (draft) => this.#restore(draft));
+            }
             if (context.queue$) {
                 this.observe(context.queue$, (queue) => {
                     this._queue = queue;
@@ -174,6 +177,10 @@ export class UaiChatElement extends UmbLitElement {
 
     async #handleQueuedEdit(e: CustomEvent<string>) {
         const draft = await this.#chatContext?.editQueuedMessage?.(e.detail);
+        if (draft) this.#restore(draft);
+    }
+
+    #restore(draft: UaiQueuedDraft | undefined) {
         if (!draft) return;
         this.#input?.restoreDraft?.(draft);
         this.focusComposer();

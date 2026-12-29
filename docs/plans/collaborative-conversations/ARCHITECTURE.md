@@ -67,8 +67,10 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   saved user message keeps the AG-UI message id the sender's tab gave it, in `ContentJson`
   (`AIMessage.Id` is a separate server id), and the messages endpoint returns it, so those copies
   match by it. A streamed reply's assistant and tool ids are made while streaming and are not the
-  ones saved, so the endpoint returns none for them. T10 must save the streamed ids, or T16 must
-  match replies another way, or a streamed reply shows twice after a refetch. Every hub `aguiEvent` carries its `runId` and a per-run `seq`. A tab
+  ones saved, so the endpoint returns none for them. A refetch therefore replaces the thread with
+  the saved rows instead of matching streamed replies to them, and keeps after them only what isn't
+  saved: a run still being shown, a failed, blocked or cancelled turn, and anything added while it
+  was loading. Every hub `aguiEvent` carries its `runId` and a per-run `seq`. A tab
   that misses a `seq`, reconnects, or gets `runFinished` refetches the messages and replaces its
   streamed copy. `Watch` returns the active run and the queue, so a tab that opens a chat
   starts from the same state as everyone else. A tab that opens a chat mid-reply shows
@@ -77,12 +79,14 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   server. Messages are saved in the order their runs took
   the lock.
 - **New chats in a shared project appear at once.** A chat exists once its first message is
-  saved. `AIConversationSavedNotification` (already published) is handled by the fan-out, which
-  sends `projectChanged: conversationAdded` with the chat's summary to every project member's
+  saved. `AIConversationSavedNotification` (already published) is handled by the hub's list handler,
+  which sends `projectChanged: conversationAdded` with the chat's summary to every project member's
   connections. Their sidebar adds it without a reload. A tab that was offline gets it when it
   refetches its lists on reconnect.
-- **The member list is read once when a run starts.** Someone removed mid-run still gets the
-  rest of that one reply.
+- **A send is checked for access twice.** Once when it arrives, and again once it holds the run
+  lock, so someone removed in between gets no last run. Someone removed while their reply is
+  already running still gets the rest of that one reply. Watchers are checked before each event
+  is sent to them (see "Every hub method re-checks access").
 - **Watchers never run anything.** A watching tab applies the copied AG-UI events read-only. It
   never runs frontend tools or answers approval prompts; those reach only the sender, on their
   SSE response.
@@ -133,7 +137,7 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   custom "choose an owner" list.
 - **The email reuses `AIConversationShareCreatedNotification`** and its handler, with wording
   for Collaborative. Projects get an equivalent `AIProjectShareCreatedNotification`.
-- **Every hub method re-checks access** (`Watch`, `Typing`, `Queue`), and the fan-out re-reads
+- **Every hub method re-checks access** (`Watch`, `Typing`, `Queue`), and the broadcaster re-reads
   a member's access when each message is sent (kept for one second, cleared on membership changes), so a revoked user's connection gets no later events. The hub
   takes the backoffice bearer token the same way core's hubs do. Copied events reach watchers'
   browsers through the same sanitising markdown renderer the sender uses; a tool result in them
@@ -199,14 +203,23 @@ Umbraco.AI.Agent.Copilot.Workspace/src/
 ```text
 Umbraco.AI.Agent.Copilot.Workspace/src/Umbraco.AI.Agent.Copilot.Workspace.Web/
 ├── Hubs/
-│   ├── CopilotWorkspaceHub.cs                    # Watch(), Typing(), Queue(), Unqueue()
-│   ├── CopilotWorkspaceHubConnections.cs         # user key -> connections, watched chat
-│   ├── CopilotWorkspaceQueues.cs                 # in-memory queue copy per chat
+│   ├── CopilotWorkspaceHub.cs                    # Watch(), Typing(), Queue(), Unqueue(), Defer()
 │   ├── CopilotWorkspaceHubRoutes.cs              # maps the hub via UmbracoPipelineFilter
-│   ├── ConversationEventFanOut.cs                # AG-UI events, turn, list changes
-│   └── ConversationSavedFanOutHandler.cs         # new chat in a shared project -> members
+│   ├── CopilotWorkspaceHubOrigin.cs              # refuses another site's page
+│   ├── CopilotWorkspaceHubAccess.cs              # who the hub serves
+│   ├── CopilotWorkspaceHubConnections.cs         # user key -> connections, watched chat
+│   ├── CopilotWorkspaceHubMembers.cs             # may this user be sent this chat's events
+│   ├── CopilotWorkspaceHubBroadcaster.cs         # sends to members' connections, never waits
+│   ├── CopilotWorkspaceHubOutbox.cs              # one connection's waiting messages, in order
+│   ├── CopilotWorkspaceRunRelay.cs               # copies a reply's events to watchers
+│   ├── CopilotWorkspaceLiveRun.cs                # what of a run others may see
+│   ├── CopilotWorkspaceQueues.cs                 # in-memory queue copy per chat, whose turn
+│   ├── CopilotWorkspaceTypingThrottle.cs         # one typing signal a second per user
+│   ├── CopilotWorkspaceHubListHandler.cs         # tells members their lists changed
+│   ├── CopilotWorkspaceHubAudienceHandler.cs     # who to tell before access is taken away
+│   └── CopilotWorkspaceHubSignOutHandler.cs      # closes connections on sign out
 └── Api/Management/Stream/Controllers/
-    └── StreamConversationAGUIController.cs       # changed: access check, run lock, fan-out
+    └── StreamConversationAGUIController.cs       # changed: access check, run lock, relay
 ```
 
 **Backoffice: chat library** (`Umbraco.AI.Agent.UI`)

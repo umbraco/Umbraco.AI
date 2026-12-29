@@ -6,6 +6,14 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
+- **From the final review, older than this branch (not fixed):** after a new message cancels an approval
+  request, a reload shows the "Cancelled" tool chip twice. The server stores the rejected call again after the
+  new message, and the client only drops repeats within one turn. `origin/v18/dev` does the same. A fix would
+  match the repeated call to the denied one, without merging real calls that share an id.
+- **From the final review, known limit:** a late approval now reaches the model after other people's later
+  turns. If the model then asks for a second approval in that same reply, that one still reads as part of the
+  other person's turn (`AIRunRequestFilter`). Not checked with a real model.
+
 - **From T22, follow-ups (not scheduled):** the new share email wording needs product and legal review
   before release. Emails are English only. Structured log fields changed from `ConversationId` to
   `ItemKind` and `ItemId`. No test covers the "Untitled project" fallback. Sharing an empty chat as a
@@ -23,7 +31,7 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T24, not checked live:** held-note Keep and Discard after the last fix, the sidebar Copilot's notes,
   dark mode, SQL Server.
 
-- **From T31 (review), needs a server change (not scheduled):** an owner's save of the open chat reads the
+- **Done in the final review, fix round 1.** **From T31 (review), needs a server change:** an owner's save of the open chat reads the
   archive state, then writes it. An archive or restore landing between the two is undone. Fix: make
   `isArchived` optional on `PUT conversations/{id}`, or check the version.
 - **From T31, follow-ups (not scheduled):** Archived is filtered from the latest 200 chats, so older ones can
@@ -44,7 +52,7 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T36's smoke (existing behaviour, for the PR):** reloading the tab drops your held message after the
   60 s grace (R8), and until then it shows as anyone's, with no edit or delete. A second tab shows it under
   your name, not "You". The approval card survives the reload.
-- **From T36's smoke, not investigated:** approving after another person's turn gave a reply that repeated
+- **Looked into in the final review, fix round 1 (see below).** **From T36's smoke:** approving after another person's turn gave a reply that repeated
   their headline and said it shouldn't have run the tool (their message said "no tools"; T33 area). After a
   cancel the "Cancelled" tool chip showed twice. Unknown whether either is older than T36.
 - **From T36, not checked live:** a project chat, a hub disconnect without a reload, dark mode, and a reply
@@ -389,3 +397,5 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T31** `d38101736` copilot-workspace vitest 782, agent-ui 172, copilot 53 passed; copilot-workspace and agent-ui builds, tsc and prettier pass (client only, no .NET change); pre-review checks clean; review PASS in 2 rounds (round 1: a failed read before a save could undo an archive); two-user browser smoke on the SQLite demo site PASS (own pin and archive for member and Viewers, owner dialog both choices and cancel, Archived marks and Restore by role, live update both ways, project rows and Chats tab, pinned and held lists, Viewer starter prompts and Leave, stand-in dialog shown). Not checked: SQL Server, dark mode, hub reconnect. Screenshots: screenshots/pin-archive-owner-menu-{before,after}.png (Copilot, Recent, shared chat menu), pin-archive-member-menu-{before,after}.png (Shared with me, chat menu), pin-archive-archived-{before,after}.png (sidebar, Archived), pin-archive-dialog-after.png (chat menu, Archive), viewer-empty-chat-{before,after}.png and viewer-context-panel-{before,after}.png (Projects, empty chat, Context panel), pin-archive-live.gif (member screen while the owner archives for everyone)
 - **T24** `9ec5f12e1` Vitest agent-ui 194, copilot 53, copilot-workspace 804; workspace unit 1567 passed, 3 skipped; builds pass. 4 review rounds, last PASS. Two-user smoke (Anthropic, SQLite): failed once on Undo shown to a Viewer, fixed and re-smoked PASS; server refused a Viewer's edit, delete and keep (404); about-you text never reached the other user. Screenshots: chat-memory-member-before/after, chat-memory-viewer-after, chat-memory-hidden-note-after (Copilot > Shared with me > chat > Context panel > Memory); project-memory-member-before/after, project-memory-viewer-after (Copilot > Projects > project > Memory tab); project-share-picker-before/after (project > Details > Shared with > Choose).
 - **T22** `7ff58f46a` Workspace solution build 0 errors; unit 1598 passed, 3 skipped; integration 222 passed, 160 skipped (opt-in SQL Server not run; no persistence code changed); review PASS in round 1. Demo site smoke on SQLite with the mail pickup folder: chat and project each shared from the screen as Viewer and Collaborator, the four saved mails read and their links opened as the recipient; a role change sent nothing, remove and re-add sent one. Screenshots: screenshots/email-chat-viewer.png and email-chat-collaborator.png (chat > Context panel > Shared with > Choose), email-project-viewer.png and email-project-collaborator.png (project > Details > Shared with > Choose).
+- **Full test run, 29-12-2026, at f4138055c:** all 21 .NET test projects pass (Workspace unit 1598, 3 skipped; Core unit 3018; Agent unit 989), Workspace integration 382 of 382 on SQL Server, frontend suites core 416, agent 111, prompt 21, agent-ui 194, copilot 53, copilot-workspace 804. One core and one agent frontend test failed when every suite and the build ran at once, and passed alone.
+- **Final review, fix round 1** `f683c0098` `c930eac0d` Workspace solution build 0 errors; unit 1610 passed, 3 skipped; integration 224 passed, 162 skipped; all 386 passed with none skipped on a throwaway SQL Server container (before the last change, which touches no persistence code); Agent unit 989, integration 109 passed; copilot-workspace vitest 804 and build pass; all Workspace projects pack with validation on; format and pre-review checks clean; review PASS in 2 rounds (round 1: a nullable `isArchived` broke a released public type). A suspected overwrite of approval marks by the repeated-turn repair is not real: the repair only rewrites rows that don't hold them. Two-tab smoke as the admin PASS for the archive fix, on the round 1 code; no save can be made from a tab that shows a chat as archived. Not checked: a real model on a late approval, the access re-check live, two users, a watcher's live updates in the browser.

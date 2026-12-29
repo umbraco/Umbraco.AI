@@ -326,3 +326,7 @@
 - **29-12-2026** Project Viewers get an email too (S8.2), worded as read-only; only Collaborators are told they are invited to collaborate (feature-build, task 22, agent)
 - **29-12-2026** Someone removed and added again gets a new email, as it is a new share; changing a role or handing over sends none (feature-build, task 22, agent)
 - **29-12-2026** Share emails keep the existing handler's behaviour for skipped recipients, failed sends, language (English) and settings (none) (feature-build, task 22, agent)
+- **29-12-2026** `PUT conversations/{id}` without `isArchived` now leaves the archive alone; before, and on `v18/dev`, it restored an archived chat. A sent value behaves as before, and released clients always send it. Leaving out `isPinned` still unpins (final review, fix round 1, agent)
+- **29-12-2026** `isArchived` stays a `bool` on the released request type, which records whether it was sent; the OpenAPI schema marks it optional (final review, fix round 1, agent)
+- **29-12-2026** The run coordinator and relay are internal, resolved by the released controller constructor, so the coordinator is registered as a singleton (final review, fix round 1, agent)
+- **29-12-2026** For the model only, a late approval's turn is moved after other people's later turns; the stored order is unchanged (final review, fix round 1, agent)

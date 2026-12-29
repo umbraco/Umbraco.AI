@@ -283,3 +283,8 @@
 - **29-12-2026** A shared chat is read again after your own successful run; failed messages and notices are kept across reloads until a later turn completes (feature-build, task T17, agent)
 - **29-12-2026** A queued message for a chat that is not open is sent in the background with no frontend tools (feature-build, task T17, agent)
 - **29-12-2026** The agent picker is read-only for members, through a new optional flag in Agent.UI (feature-build, task T17, agent)
+- **29-12-2026** The share picker still defaults a new person to Viewer and Snapshot, though the mockup shows Live; needs human sign-off (feature-build, task 18, agent)
+- **29-12-2026** A role is changed by picking the same person again, with their current Role and Updates preselected (feature-build, task 18, agent)
+- **29-12-2026** Remove has no confirm, as before (feature-build, task 18, agent)
+- **29-12-2026** The owner row shows to everyone except the starter; a project owner standing in gets Choose, Remove and Stop sharing but no Make owner (feature-build, task 18, agent)
+- **29-12-2026** Make owner still shows for someone shared only on a chat in a project; the server refusal is shown as a plain message naming the project rule (feature-build, task 18, agent)

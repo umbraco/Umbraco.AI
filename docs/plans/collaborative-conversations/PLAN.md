@@ -254,7 +254,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: vitest for both controllers with a fake hub; build passes.
   depends-on: T13, T15, T16, T35
 
-- [ ] **T18** - story: S1 (2, 5), S6 (6). Share picker: Role and Updates fields; "Shared with"
+- [x] **T18** - story: S1 (2, 5), S6 (6). Share picker: Role and Updates fields; "Shared with"
   labels; `uai:share` entity type with Make owner and Remove entity actions rendered as row
   buttons by the list; Stop sharing under the list.
   Acceptance: vitest for the label helper and the action conditions; build passes.

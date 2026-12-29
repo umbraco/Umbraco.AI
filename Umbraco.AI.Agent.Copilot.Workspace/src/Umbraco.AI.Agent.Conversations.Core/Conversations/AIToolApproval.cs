@@ -1,3 +1,5 @@
+using Microsoft.Extensions.AI;
+
 namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 
 /// <summary>Where one tool call's approval request stands.</summary>
@@ -46,4 +48,7 @@ public sealed class AIToolApproval
 
     /// <summary>Who asked, and so who alone can answer it while it waits.</summary>
     public Guid UserKey { get; init; }
+
+    /// <summary>The call that asked, as the reader is shown it.</summary>
+    internal FunctionCallContent? Call { get; init; }
 }

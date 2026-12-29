@@ -17,9 +17,12 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   reconnect, 403 and 409 too. In the Workspace mapper use `aguiMessageId` as a user message's id, map a Waiting
   call to pending (not error or "Result unavailable"), and keep hidden tool rows. `loadInitial` returns `[]` on a
   failed request, so make it throw or a reload blanks the chat.
-- **From T16, for T17 (approvals, needs server work):** do not supply `respondToApprovals` until
-  `ToolApprovalResponseModel` returns `title`, `message` and `confirmPhrase` for the asker's own waiting calls,
-  resolved at read time. Without them a restored card shows raw arguments and has no typed-phrase check.
+- **From T35, for T17 (approvals):** `toolApprovals` now returns `title`, `message` and `confirmPhrase` for your
+  own waiting calls, so `respondToApprovals` can be supplied. A waiting approval of yours with `title` null must
+  not be approvable (deny only, or ask to send again): a tool that wanted a typed phrase must not become
+  approvable without one. They are worked out on each read, so a name in them can differ from the live card.
+- **From T35, for release:** the Workspace needs this `Umbraco.AI.Agent`, and that needs this `Umbraco.AI` (both
+  use new internals), so release all three and raise both floors.
 - **From T16, to confirm:** in the dark theme other people's messages look the same as your own, because that
   theme gives `--uui-color-current` and `--uui-color-selected` the same blue. Only the name tells them apart.
 - **From T15, for T28:** the chat list now includes other people's chats in shared projects. The sidebar's pin

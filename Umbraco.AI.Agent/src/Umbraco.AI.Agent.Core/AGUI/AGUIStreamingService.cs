@@ -354,15 +354,9 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
                                     yield return pendingEvent;
                                 }
 
-                                var tool = _toolCollection.GetById(pendingCall.Name);
-                                var approvalTitle = tool?.Name ?? pendingCall.Name;
-                                var approvalMessage = tool is not null
-                                    ? await tool.DescribeInvocationAsync(pendingCall.Arguments) ?? FormatGenericArgsMessage(pendingCall.Arguments)
-                                    : FormatGenericArgsMessage(pendingCall.Arguments);
-                                var confirmationPhrase = tool is not null
-                                    ? await tool.ResolveConfirmationPhraseAsync(pendingCall.Arguments)
-                                    : null;
-                                emitter.RegisterApprovalRequest(approvalInterruptId, pendingCall.CallId, pendingCall.Name, argsJson, approvalTitle, approvalMessage, confirmationPhrase);
+                                var prompt = await AIToolApprovalPrompt.BuildAsync(
+                                    _toolCollection.GetById(pendingCall.Name), pendingCall.Name, pendingCall.Arguments);
+                                emitter.RegisterApprovalRequest(approvalInterruptId, pendingCall.CallId, pendingCall.Name, argsJson, prompt.Title, prompt.Message, prompt.ConfirmPhrase);
                             }
                             break;
 
@@ -511,23 +505,6 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
             ? $"{ProviderErrorTextPrefix}: {message}]\n\n"
             : $"{ProviderErrorTextPrefix} {errorContent.ErrorCode}: {message}]\n\n";
     }
-
-    /// <summary>
-    /// Builds a generic "what this call will do" message from raw arguments, for tools that haven't
-    /// implemented <see cref="IAITool.DescribeInvocationAsync"/> -- a plain list of argument name/value
-    /// pairs is still far more informative to a human approving the call than the bare tool name alone.
-    /// </summary>
-    private static string FormatGenericArgsMessage(IDictionary<string, object?>? arguments)
-    {
-        if (arguments is null || arguments.Count == 0)
-        {
-            return "This action takes no arguments.";
-        }
-
-        var parts = arguments.Select(kvp => $"{kvp.Key}: {System.Text.Json.JsonSerializer.Serialize(kvp.Value)}");
-        return string.Join(", ", parts);
-    }
-
 
     private IAGUIEvent? ProcessFunctionCall(
         AGUIEventEmitter emitter,

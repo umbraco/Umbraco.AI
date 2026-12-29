@@ -277,6 +277,9 @@ export type ToolApprovalResponseModel = {
     cancelReason?: null | string;
     userKey: string;
     userName?: null | string;
+    title?: null | string;
+    message?: null | string;
+    confirmPhrase?: null | string;
 };
 
 export type TransferConversationOwnerRequestModel = {

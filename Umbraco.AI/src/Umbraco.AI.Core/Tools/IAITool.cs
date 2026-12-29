@@ -78,7 +78,8 @@ public interface IAITool : IDiscoverable
     /// the raw arguments alone; a read-only lookup (e.g. resolving a parent key to its name, the same way
     /// <see cref="ResolveConfirmationPhraseAsync"/> resolves a target's name) is acceptable when it turns
     /// an opaque GUID into something a human can actually recognize -- as long as an unresolvable target
-    /// still falls back to the raw value rather than being dropped from the description.
+    /// still falls back to the raw value rather than being dropped from the description. Can run again each
+    /// time a chat with the call still waiting is reopened, so it must be cheap.
     /// </summary>
     /// <remarks>
     /// Async so a lookup can go through Umbraco's async content/media APIs rather than the older
@@ -94,8 +95,9 @@ public interface IAITool : IDiscoverable
     /// for destructive calls that warrant more friction than a plain click (e.g. publishing or deleting
     /// a content item) -- typically the target item's display name. Returns null (the default) for
     /// ordinary destructive calls, which keep the plain Approve/Deny buttons with no typed confirmation.
-    /// May perform a lookup (e.g. resolving a content key to its name): it runs once, while the approval
-    /// interrupt is built -- not on every render.
+    /// May perform a lookup (e.g. resolving a content key to its name). It runs when the approval is asked
+    /// for, and can run again each time a chat with the call still waiting is reopened, so it must be cheap
+    /// and free of side effects.
     /// </summary>
     /// <remarks>
     /// Async so a lookup can go through Umbraco's async content/media APIs rather than the older

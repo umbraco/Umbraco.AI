@@ -110,6 +110,9 @@ internal sealed class SharedChatHarness
     /// <summary>What happens elsewhere just before the run marks what it is about to do.</summary>
     public Action? BeforeClose { get; set; }
 
+    /// <summary>The tools the streaming service knows, for what it shows when it asks for approval.</summary>
+    public List<IAITool> Tools { get; } = [];
+
     /// <summary>How often the tool really ran.</summary>
     public int Runs { get; private set; }
 
@@ -402,7 +405,7 @@ internal sealed class SharedChatHarness
             .ReturnsAsync((IEnumerable<AGUIMessage>? m, string _, CancellationToken _) =>
                 new AGUIFileProcessorResult { RewrittenMessages = m ?? [], ResolvedMessages = m ?? [] });
         var streaming = new AGUIStreamingService(
-            new AGUIMessageConverter(), files.Object, new AIToolCollection(() => []), NullLogger<AGUIStreamingService>.Instance);
+            new AGUIMessageConverter(), files.Object, new AIToolCollection(() => Tools), NullLogger<AGUIStreamingService>.Instance);
 
         var failed = false;
         await foreach (var evt in streaming.StreamAgentAsync(

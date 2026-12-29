@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging.Abstractions;
 
 using Moq;
 
@@ -13,8 +14,10 @@ using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controllers;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
+using Umbraco.AI.Core.Tools;
 using Umbraco.Cms.Api.Common.ViewModels.Pagination;
 using Umbraco.Cms.Core.Mapping;
+using Umbraco.Cms.Core.Security;
 using Umbraco.Cms.Core.Services;
 
 using Xunit;
@@ -60,7 +63,14 @@ public sealed class ConversationMemberEndpointTests : IAsyncLifetime
     }
 
     private Task<IActionResult> MessagesAsync(Guid userKey)
-        => new ConversationMessagesController(_f.SignIn(userKey).Service, _users, _mapper).GetMessages(_f.ChatId);
+        => new ConversationMessagesController(
+                _f.SignIn(userKey).Service,
+                _users,
+                _mapper,
+                Mock.Of<IBackOfficeSecurityAccessor>(),
+                new AIToolCollection(() => []),
+                NullLogger<ConversationMessagesController>.Instance)
+            .GetMessages(_f.ChatId);
 
     private Task<IActionResult> SharedViewAsync(Guid userKey)
         => new SharedViewConversationController(ConversationEndpointFixture.ReadService(_f, userKey), _users, _mapper)

@@ -187,6 +187,7 @@ internal static class AIToolApprovals
                     Status = status,
                     CancelReason = reason,
                     UserKey = a.AskerUserKey,
+                    Call = a.Request.ToolCall as FunctionCallContent,
                 };
             }).ToList();
         }

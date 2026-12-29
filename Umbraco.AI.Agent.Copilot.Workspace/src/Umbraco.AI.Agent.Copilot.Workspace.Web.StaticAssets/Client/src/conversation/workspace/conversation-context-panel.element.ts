@@ -15,6 +15,7 @@ import {
 } from "@umbraco-ai/agent";
 import { umbConfirmModal, umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
+import { UMB_CURRENT_USER_CONTEXT } from "@umbraco-cms/backoffice/current-user";
 import {
     UAI_CONVERSATION_WORKSPACE_CONTEXT,
     type UaiConversationWorkspaceContext,
@@ -23,17 +24,27 @@ import { UaiConversationRepository } from "../repository/conversation.repository
 import { UAI_SHARE_PICKER_MODAL, type UaiSharePickerModalValue } from "../modal/share-picker-modal.token.js";
 import { UAI_DEFAULT_SHARE_SCOPE_MODE, uaiShareHasAttachments } from "../modal/share-picker-modal.helpers.js";
 import {
+    uaiMakeOwnerErrorKey,
     uaiMemoryRowDetail,
     uaiRemoveShare,
     uaiShareHasMemory,
     uaiSharesConversationId,
+    uaiSharesKey,
     uaiShowMemorySection,
     uaiSortShares,
 } from "./conversation-context-panel.helpers.js";
 import type { ContextResourceModel, ConversationShareResponseModel, UaiConversationDetailModel } from "../types.js";
 import type { ProjectResponseModel } from "../../project/types.js";
 import { uaiIsHeld, uaiSortHeldFirst } from "../../project/workspace/project-memory.helpers.js";
-import { UAI_CONVERSATION_MEMORY_SPACE_TYPE, UAI_PROJECT_MEMORY_SPACE_TYPE } from "../../constants.js";
+import {
+    UAI_CONVERSATION_ENTITY_TYPE,
+    UAI_CONVERSATION_MEMORY_SPACE_TYPE,
+    UAI_PROJECT_MEMORY_SPACE_TYPE,
+} from "../../constants.js";
+import { UAI_COPILOT_WORKSPACE_HUB_CONTEXT } from "../../hub/copilot-workspace-hub.context.js";
+import { uaiSameKey, type UaiHubEvent } from "../../hub/hub.types.js";
+import type { UaiShareTarget } from "../../share/share.entity.js";
+import "../../share/share-list.element.js";
 
 /** Minimal structural type for the globally-registered (but not type-exported) `uai-resource-list`. */
 interface ResourceListElement extends HTMLElement {
@@ -66,6 +77,9 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
      *  after the open conversation has already changed again, and avoids refetching on every unrelated
      *  conversation$ emission (e.g. a rename). */
     #sharesConversationId?: string;
+    /** Who the list was read for; a change of role or owner means it is out of date. */
+    #sharesKey?: string;
+    #hubConnected?: boolean;
     /** Incremented before every shares fetch (initial/id-change and post-share refetch alike); a fetch
      *  only applies its result if its captured token still matches when the response resolves, so an
      *  older in-flight fetch can never clobber a newer one. Same pattern as
@@ -77,6 +91,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
     @state() private _conversation?: UaiConversationDetailModel;
     @state() private _shares: ConversationShareResponseModel[] = [];
     @state() private _sharePickerPath?: string;
+    @state() private _currentUserKey?: string;
     /** The open chat's memories; undefined until fetched, or when the server says they aren't ours to see (404). */
     @state() private _memories?: UaiMemoryModel[];
     /** Whether the chat's project holds memories (owner only), for the share picker's warning. */
@@ -109,6 +124,11 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                             this.localize.term("uaiCopilotWorkspace_untitledConversation"),
                         hasAttachments: uaiShareHasAttachments(conversation.contextIds, conversation.resources),
                         hasMemory: uaiShareHasMemory(this._memories, this.#projectHasMemory),
+                        hasChatMemory: uaiShareHasMemory(this._memories, false),
+                        currentShares: this._shares,
+                        excludedUserKeys: [this._currentUserKey, conversation.startedByUserKey].filter(
+                            (key): key is string => !!key,
+                        ),
                     },
                     // Nobody picked yet; the modal only submits once a person is chosen.
                     value: { recipientUserKey: "", scopeMode: UAI_DEFAULT_SHARE_SCOPE_MODE },
@@ -119,6 +139,20 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
 
         this.consumeContext(UMB_NOTIFICATION_CONTEXT, (context) => {
             this.#notificationContext = context;
+        });
+
+        this.consumeContext(UMB_CURRENT_USER_CONTEXT, (context) => {
+            this.observe(context?.unique, (unique) => (this._currentUserKey = unique), "uaiShareCurrentUser");
+        });
+
+        // Someone else can add, remove or change a person, or hand the chat over, while it is open.
+        this.consumeContext(UAI_COPILOT_WORKSPACE_HUB_CONTEXT, (hub) => {
+            this.observe(hub?.connection.events$, (event) => this.#onHubEvent(event), "uaiShareHubEvents");
+            this.observe(
+                hub?.connection.connected$,
+                (connected) => this.#onHubConnected(connected),
+                "uaiShareHubConnected",
+            );
         });
 
         this.consumeContext(UAI_CONVERSATION_WORKSPACE_CONTEXT, (store) => {
@@ -166,13 +200,28 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         this.#store?.setResources([...(event.target as ResourceListElement).items]);
     }
 
-    /** Fetches `GET .../shares` once when the open, owner-only conversation's id actually changes. */
+    /** Fetches `GET .../shares` when the open chat, the user's role on it or its owner changes. */
     #syncShares(conversation?: UaiConversationDetailModel) {
         const id = uaiSharesConversationId(conversation);
-        if (id === this.#sharesConversationId) return;
+        const key = uaiSharesKey(conversation);
+        if (key === this.#sharesKey) return;
+        if (id !== this.#sharesConversationId) this._shares = [];
+        this.#sharesKey = key;
         this.#sharesConversationId = id;
-        this._shares = [];
         if (id) void this.#fetchShares(id);
+    }
+
+    // Changes made while the hub was away never arrived.
+    #onHubConnected(connected?: boolean) {
+        const reconnected = this.#hubConnected === false && connected === true;
+        this.#hubConnected = connected;
+        if (reconnected && this.#sharesConversationId) void this.#fetchShares(this.#sharesConversationId);
+    }
+
+    #onHubEvent(event?: UaiHubEvent) {
+        if (event?.type !== "conversationChanged" || event.change !== "members") return;
+        const id = this.#sharesConversationId;
+        if (id && uaiSameKey(event.conversationId, id)) void this.#fetchShares(id);
     }
 
     async #fetchShares(id: string) {
@@ -180,7 +229,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         const { data } = await this.#shareRepository.getShares(id);
         if (token !== this.#sharesRequestToken) return; // superseded by a newer fetch
         if (id !== this.#sharesConversationId) return; // superseded by a newer open
-        this._shares = uaiSortShares(data ?? []);
+        if (data) this._shares = uaiSortShares(data); // a failed read says nothing about who is on it
     }
 
     /** Fetches the chat's memories (and, for the owner, its project's) when the open chat or its project changes. */
@@ -218,17 +267,43 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         if (!conversationId || !result?.recipientUserKey) return;
 
         await this.#shareRepository.share(conversationId, result.recipientUserKey, result.scopeMode);
-        await this.#fetchShares(conversationId);
-        await this.#fetchMemory(conversationId);
+        // Another chat may be open by now, and reading this one would discard what is being read for it.
+        if (conversationId === this.#sharesConversationId) await this.#fetchShares(conversationId);
+        if (conversationId === this.#memoryConversationId) await this.#fetchMemory(conversationId);
     }
 
-    async #onRevokeShare(userKey: string) {
-        const id = this._conversation?.id;
-        if (!id) return;
+    async #onRevokeShare(id: string, userKey: string) {
         const { error } = await this.#shareRepository.revokeShare(id, userKey);
-        if (!error) {
+        if (!error && id === this.#sharesConversationId) {
             this._shares = uaiRemoveShare(this._shares, userKey);
         }
+    }
+
+    async #onMakeOwner(id: string, userKey: string, inProject: boolean) {
+        const { error } = await this.#shareRepository.makeOwner(id, userKey);
+        if (error) {
+            const message = this.localize.term(uaiMakeOwnerErrorKey(error, inProject));
+            this.#notificationContext?.peek("danger", { data: { message } });
+            return;
+        }
+        if (id === this.#sharesConversationId) await this.#fetchShares(id);
+    }
+
+    async #onStopSharing(id: string, standingIn: boolean) {
+        try {
+            await umbConfirmModal(this, {
+                headline: this.localize.term("uaiCopilotWorkspace_shareStop"),
+                content: this.localize.term(
+                    standingIn ? "uaiCopilotWorkspace_shareStopConfirmStandIn" : "uaiCopilotWorkspace_shareStopConfirm",
+                ),
+                color: "danger",
+                confirmLabel: this.localize.term("uaiCopilotWorkspace_shareStop"),
+            });
+        } catch {
+            return; // Cancelled: nothing changes.
+        }
+        const { error } = await this.#shareRepository.stopSharing(id);
+        if (!error && id === this.#sharesConversationId) this._shares = [];
     }
 
     override render() {
@@ -334,38 +409,44 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         `;
     }
 
-    // Owner-only (gated by the caller in #renderBody): one uui-ref-node per active recipient, each with
-    // its own inline remove action — unlike Contexts/Resources, a share row has its own persistence
-    // identity, so removing one calls DELETE .../shares/{userKey} directly instead of resubmitting the
-    // whole list. No confirm step, same posture as the rest of this feature.
+    // Everyone who takes part sees who else does. Only the owner changes that; the server enforces it too.
     #renderShared() {
-        if (this._shares.length === 0) {
-            return html` ${this.#renderEmpty("uaiCopilotWorkspace_contextNoShares")} ${this.#renderChooseButton()} `;
-        }
+        const conversation = this._conversation;
+        const id = conversation?.id;
+        // A draft has no role yet, and is its creator's.
+        const isOwner = (conversation?.access ?? "Owner") === "Owner";
+        // Someone else started it: the reader is a collaborator, or the project's owner standing in.
+        const ownerName = !isOwner || conversation?.isStandingIn ? conversation?.startedByName : undefined;
+        const target: UaiShareTarget | undefined = id
+            ? {
+                  parent: { entityType: UAI_CONVERSATION_ENTITY_TYPE, unique: id },
+                  isOwner,
+                  canHandOver: isOwner && !conversation?.isStandingIn,
+                  remove: (userKey) => this.#onRevokeShare(id, userKey),
+                  makeOwner: (userKey) => this.#onMakeOwner(id, userKey, !!conversation?.projectId),
+              }
+            : undefined;
+
         return html`
-            <uui-ref-list>
-                ${repeat(
-                    this._shares,
-                    (share) => share.userKey,
-                    (share) => html`
-                        <uui-ref-node name=${share.userName} detail=${share.scopeMode}>
-                            <uui-action-bar slot="actions">
-                                <uui-button
-                                    label=${this.localize.term("uaiCopilotWorkspace_contextShareRemoveLabel")}
-                                    look="secondary"
-                                    @click=${(e: Event) => {
-                                        e.stopPropagation();
-                                        void this.#onRevokeShare(share.userKey);
-                                    }}
-                                >
-                                    <uui-icon name="icon-trash"></uui-icon>
-                                </uui-button>
-                            </uui-action-bar>
-                        </uui-ref-node>
-                    `,
-                )}
-            </uui-ref-list>
-            ${this.#renderChooseButton()}
+            ${this._shares.length === 0 && !ownerName
+                ? this.#renderEmpty("uaiCopilotWorkspace_contextNoShares")
+                : nothing}
+            <uai-share-list
+                .shares=${this._shares}
+                .ownerName=${ownerName}
+                .currentUserKey=${this._currentUserKey}
+                .target=${target}
+            ></uai-share-list>
+            ${isOwner ? this.#renderChooseButton() : nothing}
+            ${isOwner && id && this._shares.length > 0
+                ? html`<uui-button
+                      id="stop-sharing"
+                      look="secondary"
+                      color="danger"
+                      label=${this.localize.term("uaiCopilotWorkspace_shareStop")}
+                      @click=${() => void this.#onStopSharing(id, !!conversation?.isStandingIn)}
+                  ></uui-button>`
+                : nothing}
         `;
     }
 
@@ -514,7 +595,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
 
     #renderChooseButton() {
         return html`
-            <uui-button look="placeholder" href=${this._sharePickerPath ?? nothing}>
+            <uui-button id="share-choose" look="placeholder" href=${this._sharePickerPath ?? nothing}>
                 ${this.localize.term("uaiCopilotWorkspace_contextShareChoose")}
             </uui-button>
         `;
@@ -654,13 +735,16 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             .block-body > uai-resource-list {
                 display: block;
             }
-            /* "Shared with" rows (uui-ref-list) + the "Choose" button beneath them, mirroring
-               uai-resource-list's compact add-button convention (full-width, spaced below the list). */
-            .block-body > uui-ref-list {
-                display: flex;
-                flex-direction: column;
-                gap: 0;
+            /* "Shared with" list + the buttons beneath it, mirroring uai-resource-list's compact add-button
+               convention (full-width, spaced below the list). */
+            .block-body > uai-share-list {
+                display: block;
                 margin-bottom: var(--uui-size-space-3);
+            }
+            #stop-sharing {
+                display: flex;
+                width: 100%;
+                margin-top: var(--uui-size-space-3);
             }
             /* flex, not block: as a link (href) the button's inner <a> is content-box, so block + 100%
                width spills its padding past the panel edge and adds a horizontal scrollbar. */

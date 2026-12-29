@@ -21,6 +21,12 @@ export const UAI_PROJECT_ENTITY_TYPE = "uai:copilot-workspace-project";
 export const UAI_CONVERSATION_ENTITY_TYPE = "uai:copilot-workspace-conversation";
 
 /**
+ * Entity type of one row in a "Shared with" list; `unique` is the person's user key, and the parent entity
+ * context says what is shared. Register an entity action for it to add a row button.
+ */
+export const UAI_SHARE_ENTITY_TYPE = "uai:share";
+
+/**
  * Entity flag alias for a conversation with at least one active share, used as both the `forEntityFlags`
  * target on the "is shared" entitySign manifest and the flag the sidebar tree item passes to
  * `<umb-entity-sign-bundle>` when `conversation.hasActiveShares` is true.

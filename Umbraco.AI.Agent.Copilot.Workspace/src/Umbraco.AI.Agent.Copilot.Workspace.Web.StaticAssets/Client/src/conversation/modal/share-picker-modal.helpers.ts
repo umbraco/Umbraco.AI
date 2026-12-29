@@ -1,8 +1,35 @@
 import type { ContextResourceModel } from "../types.js";
-import type { UaiConversationShareScopeMode, UaiSharePickerModalValue } from "./share-picker-modal.token.js";
+import { uaiSameKey } from "../../hub/hub.types.js";
+import type {
+    UaiConversationShareScopeMode,
+    UaiShareRole,
+    UaiSharePickerModalValue,
+    UaiShareUpdates,
+} from "./share-picker-modal.token.js";
 
 /** Sharing defaults to a frozen snapshot (STORIES.md AC1) — the mode the dropdown opens with. */
-export const UAI_DEFAULT_SHARE_SCOPE_MODE: UaiConversationShareScopeMode = "Snapshot";
+export const UAI_DEFAULT_SHARE_SCOPE_MODE: UaiShareUpdates = "Snapshot";
+
+/** The share scope a Role and Updates choice stands for. Without an Updates field a Viewer is Live. */
+export function uaiShareScopeMode(
+    role: UaiShareRole,
+    updates: UaiShareUpdates,
+    offersUpdates: boolean,
+): UaiConversationShareScopeMode {
+    if (role === "Collaborator") return "Collaborative";
+    return offersUpdates ? updates : "Live";
+}
+
+/** The Role and Updates a scope mode stands for. No share, or an unknown mode, gives the defaults. */
+export function uaiShareChoice(scopeMode: string | undefined): { role: UaiShareRole; updates: UaiShareUpdates } {
+    if (scopeMode === "Collaborative") return { role: "Collaborator", updates: UAI_DEFAULT_SHARE_SCOPE_MODE };
+    return { role: "Viewer", updates: scopeMode === "Live" ? "Live" : UAI_DEFAULT_SHARE_SCOPE_MODE };
+}
+
+/** Whether the user picker lets this person be chosen. */
+export function uaiCanPickShareRecipient(userKey: string, excludedUserKeys: string[]): boolean {
+    return !excludedUserKeys.some((excluded) => uaiSameKey(excluded, userKey));
+}
 
 /**
  * Whether the conversation has anything that would be exposed to the recipient beyond the chat text
@@ -34,8 +61,12 @@ export function uaiBuildShareValue(
 
 /**
  * The lang key for the share picker's memory warning, or undefined when there is no memory to warn about.
- * The recipient of a Live share reads the chat's memory (and its project's), so replies they see are shaped by it.
+ * Anyone who reads the chat sees replies shaped by its memory (and its project's). A Collaborator can also
+ * change the chat's own memory; a share on one chat never reaches its project's.
  */
-export function uaiShareMemoryWarningKey(hasMemory: boolean): string | undefined {
-    return hasMemory ? "uaiCopilotWorkspace_shareMemoryWarning" : undefined;
+export function uaiShareMemoryWarningKey(hasMemory: boolean, canChangeChatMemory = false): string | undefined {
+    if (!hasMemory) return undefined;
+    return canChangeChatMemory
+        ? "uaiCopilotWorkspace_shareMemoryCollaboratorWarning"
+        : "uaiCopilotWorkspace_shareMemoryWarning";
 }

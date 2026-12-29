@@ -4,11 +4,16 @@ import type { ConversationResponseModel } from "../types.js";
 
 const getById = vi.fn();
 const update = vi.fn();
+const stopSharing = vi.fn();
+const transferOwner = vi.fn();
+const dispatch = vi.fn();
 
 vi.mock("./conversation.server.data-source.js", () => ({
     UaiConversationServerDataSource: class {
         getById = getById;
         update = update;
+        stopSharing = stopSharing;
+        transferOwner = transferOwner;
     },
 }));
 
@@ -18,7 +23,7 @@ vi.mock("@umbraco-cms/backoffice/repository", () => ({
 
 vi.mock("@umbraco-ai/core", () => ({
     UaiEntityActionEvent: { updated: vi.fn() },
-    dispatchActionEvent: vi.fn(),
+    dispatchActionEvent: (...args: unknown[]) => dispatch(...args),
 }));
 
 const { UaiConversationRepository } = await import("./conversation.repository.js");
@@ -108,5 +113,30 @@ describe("UaiConversationRepository restore", () => {
         await new UaiConversationRepository({} as UmbControllerHost).setArchived(listed, false);
 
         expect(update.mock.calls[0][1].isArchived).toBe(false);
+    });
+});
+
+describe.each([
+    ["stopSharing", stopSharing, (r: InstanceType<typeof UaiConversationRepository>) => r.stopSharing("chat-1")],
+    ["makeOwner", transferOwner, (r: InstanceType<typeof UaiConversationRepository>) => r.makeOwner("chat-1", "jo")],
+] as const)("UaiConversationRepository %s", (_name, call, run) => {
+    const repository = () => new UaiConversationRepository({} as UmbControllerHost);
+
+    afterEach(() => vi.clearAllMocks());
+
+    it("has the open chat read again once it is done", async () => {
+        call.mockResolvedValue({});
+
+        await run(repository());
+
+        expect(dispatch).toHaveBeenCalledTimes(1);
+    });
+
+    it("changes nothing on screen when refused", async () => {
+        call.mockResolvedValue({ error: new Error("no") });
+
+        await run(repository());
+
+        expect(dispatch).not.toHaveBeenCalled();
     });
 });

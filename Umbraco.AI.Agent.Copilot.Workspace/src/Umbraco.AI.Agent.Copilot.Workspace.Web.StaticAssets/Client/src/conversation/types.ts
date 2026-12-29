@@ -70,6 +70,11 @@ export interface UaiConversationDetailModel {
     ownerDisplayName?: string;
     /** `"Owner"`, `"Collaborator"` or `"Viewer"`. Undefined for a draft. */
     access?: string;
+    /** True for a project's owner acting as the owner while the starter is away: they can't hand over. */
+    isStandingIn?: boolean;
+    /** Who started the chat, its owner. Undefined for a draft or a shared view. */
+    startedByUserKey?: string;
+    startedByName?: string;
     /** True when the chat itself is shared with somebody. */
     hasActiveShares?: boolean;
 }
@@ -105,6 +110,9 @@ export function toConversationDetailModel(conversation: ConversationResponseMode
         isShared: false,
         readonly: conversation.isArchived,
         access: conversation.access,
+        isStandingIn: conversation.isStandingIn,
+        startedByUserKey: conversation.startedByUserKey,
+        startedByName: conversation.startedByName,
         hasActiveShares: conversation.hasActiveShares,
     };
 }

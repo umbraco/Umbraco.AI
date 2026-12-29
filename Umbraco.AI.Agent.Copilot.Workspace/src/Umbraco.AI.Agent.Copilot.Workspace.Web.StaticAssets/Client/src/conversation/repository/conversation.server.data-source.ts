@@ -83,6 +83,24 @@ export class UaiConversationServerDataSource {
         return tryExecute(this.#host, ConversationsService.revoke({ path: { id, userKey } }));
     }
 
+    async stopSharing(id: string) {
+        await copilotWorkspaceClientReady;
+        return tryExecute(this.#host, ConversationsService.stopSharing({ path: { id } }));
+    }
+
+    async transferOwner(id: string, userKey: string) {
+        await copilotWorkspaceClientReady;
+        // The old owner stays on as a collaborator; leaving is its own action.
+        // The server's refusal names ids, so the caller words it instead.
+        return tryExecute(
+            this.#host,
+            ConversationsService.transferOwner({ path: { id }, body: { userKey, leave: false } }),
+            {
+                disableNotifications: true,
+            },
+        );
+    }
+
     async getSharedWithMe(skip = 0, take = 200, search?: string) {
         await copilotWorkspaceClientReady;
         // The server leaves archived chats out by default; one its owner archived must stay listed here.

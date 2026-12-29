@@ -3,9 +3,18 @@ import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 
 const getSharedWithMe = vi.fn();
 
-vi.mock("../../api/sdk.gen.js", () => ({ ConversationsService: { getSharedWithMe } }));
+const transferOwner = vi.fn();
+vi.mock("../../api/sdk.gen.js", () => ({
+    ConversationsService: { getSharedWithMe, transferOwner: (options: unknown) => transferOwner(options) },
+}));
 vi.mock("../../app.js", () => ({ copilotWorkspaceClientReady: Promise.resolve() }));
-vi.mock("@umbraco-cms/backoffice/resources", () => ({ tryExecute: (_host: unknown, promise: unknown) => promise }));
+const tryOptions = vi.fn();
+vi.mock("@umbraco-cms/backoffice/resources", () => ({
+    tryExecute: (_host: unknown, promise: unknown, options?: unknown) => {
+        tryOptions(options);
+        return promise;
+    },
+}));
 
 const { UaiConversationServerDataSource } = await import("./conversation.server.data-source.js");
 
@@ -14,5 +23,19 @@ describe("UaiConversationServerDataSource.getSharedWithMe", () => {
         await new UaiConversationServerDataSource({} as UmbControllerHost).getSharedWithMe();
 
         expect(getSharedWithMe.mock.calls[0][0].query.includeArchived).toBe(true);
+    });
+});
+
+describe("UaiConversationServerDataSource.transferOwner", () => {
+    it("keeps the old owner on as a collaborator", async () => {
+        await new UaiConversationServerDataSource({} as never).transferOwner("chat-1", "jo");
+
+        expect(transferOwner).toHaveBeenCalledWith({ path: { id: "chat-1" }, body: { userKey: "jo", leave: false } });
+    });
+
+    it("leaves a refusal to the caller to explain", async () => {
+        await new UaiConversationServerDataSource({} as never).transferOwner("chat-1", "jo");
+
+        expect(tryOptions).toHaveBeenLastCalledWith({ disableNotifications: true });
     });
 });

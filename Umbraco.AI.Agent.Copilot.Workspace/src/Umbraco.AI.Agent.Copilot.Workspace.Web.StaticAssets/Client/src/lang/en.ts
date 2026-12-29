@@ -60,14 +60,41 @@ export default {
         sharePersonHelp: "Pick one colleague — not a link anyone can open.",
         sharePersonChoose: "Choose a person",
         sharePickDifferentPerson: "Pick a different person",
-        shareModeLabel: "Mode",
-        shareModeSnapshot: "Snapshot — frozen at today's messages",
-        shareModeLive: "Live — always shows the latest messages",
+        shareRoleLabel: "Role",
+        shareRoleCollaboratorOption: "Collaborator — sends messages and attaches context",
+        shareRoleViewerOption: "Viewer — read only",
+        shareRoleCollaboratorHelp: "Collaborator: they can send messages and add contexts and resources.",
+        shareRoleViewerHelp: "Viewer: they can read the chat but not send messages or change it.",
+        shareUpdatesLabel: "Updates",
+        shareUpdatesLive: "Live: includes new messages",
+        shareUpdatesSnapshot: "Snapshot: messages so far",
+        shareUpdatesLiveHelp: "Live: they see the chat as it carries on.",
+        shareUpdatesSnapshotHelp: "Snapshot: they see the messages up to now, and nothing added later.",
+
+        // "Shared with" rows
+        shareRoleOwner: "Owner",
+        shareRoleCollaborator: "Collaborator",
+        shareRoleViewer: "Viewer",
+        shareRoleViewerSnapshot: "Viewer (snapshot)",
+        shareYou: "%0% (you)",
+        shareMakeOwner: "Make owner",
+        shareMakeOwnerConfirm: "Make %0% the owner? You'll stay as a collaborator.",
+        shareMakeOwnerNeedsProject:
+            "They need to be a collaborator on this chat's project first, and able to use the backoffice.",
+        shareMakeOwnerNotCollaborator:
+            "They can't be made owner. They need to be a collaborator who can use the backoffice.",
+        shareMakeOwnerFailed: "They couldn't be made owner. Try again.",
+        shareStop: "Stop sharing",
+        shareStopConfirm: "Everyone you've shared this chat with loses access. You stay its owner.",
+        shareStopConfirmStandIn:
+            "Everyone this chat is shared with on its own loses that access. People in its project still have it.",
+
         // Placeholder copy pending real product/legal review (ARCHITECTURE.md decision 2) — same status
         // as the share-notification email's copy.
         shareDisclosureBanner:
             "The person you share with will see everything referenced in this conversation, including pages or files they might not otherwise have permission to open.",
         shareMemoryWarning: "This chat has memory. The person you share with will see replies shaped by your memory.",
+        shareMemoryCollaboratorWarning: "This chat has memory. The person you share with can see it and change it.",
         shareSubmit: "Share",
 
         // Read-only (archived or shared) conversation
@@ -121,7 +148,6 @@ export default {
         contextSharedHeading: "Shared with",
         contextNoShares: "Not shared with anyone yet.",
         contextShareChoose: "Choose",
-        contextShareRemoveLabel: "Remove",
         contextMemoryHeading: "Memory",
         contextMemoryInfoLabel: "About memory",
         contextMemoryInfo:

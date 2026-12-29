@@ -3,11 +3,17 @@ import { UmbModalToken } from "@umbraco-cms/backoffice/modal";
 export const UAI_SHARE_PICKER_MODAL_ALIAS = "Uai.CopilotWorkspace.Modal.SharePicker";
 
 /**
- * Mirrors the backend's `AIConversationShareScopeMode` enum `ToString()` values ("Snapshot"/"Live"),
+ * Mirrors the backend's `AIConversationShareScopeMode` enum `ToString()` values ("Snapshot"/"Live"/"Collaborative"),
  * sent as-is in `ShareConversationRequestModel.scopeMode` (case-insensitive server-side, but these are
  * the canonical casings the server itself returns).
  */
-export type UaiConversationShareScopeMode = "Snapshot" | "Live";
+export type UaiConversationShareScopeMode = "Snapshot" | "Live" | "Collaborative";
+
+/** What the picker's Role field offers. */
+export type UaiShareRole = "Collaborator" | "Viewer";
+
+/** What the Updates field offers a Viewer. */
+export type UaiShareUpdates = "Live" | "Snapshot";
 
 export interface UaiSharePickerModalData {
     /** The conversation's title, interpolated into the `Share "<title>"` headline. Callers should
@@ -23,6 +29,14 @@ export interface UaiSharePickerModalData {
     hasAttachments: boolean;
     /** Whether the chat (or its project) holds memories — adds a warning that replies are shaped by them. */
     hasMemory?: boolean;
+    /** Whether the chat itself holds memories, which a Collaborator can also change. */
+    hasChatMemory?: boolean;
+    /** Whether a Viewer chooses between Live and Snapshot (default true). False means a Viewer is always Live. */
+    viewerUpdates?: boolean;
+    /** People who can't be picked, such as yourself and the owner. */
+    excludedUserKeys?: string[];
+    /** Who it is shared with now, so picking one of them starts from the access they have. */
+    currentShares?: Array<{ userKey: string; scopeMode: string }>;
 }
 
 export interface UaiSharePickerModalValue {

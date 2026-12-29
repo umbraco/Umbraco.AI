@@ -3,13 +3,31 @@ import type { ConversationShareResponseModel, UaiConversationDetailModel } from 
 
 /**
  * The conversation id the "Shared with" section should fetch `GET .../shares` for, or `undefined`
- * when there's nothing to show: a recipient's read-only shared view (`GET .../shares` is owner-only),
+ * when there's nothing to show: a Viewer's read-only shared view (they can't list the shares),
  * an archived conversation (also `readonly`), or an unsaved draft (no id yet). Pulled out as a pure
- * function so the panel's gating logic — "owner's own persisted, non-readonly conversation only" —
+ * function so the panel's gating logic — "a persisted conversation the user takes part in" —
  * is independently testable without mounting the element.
  */
 export function uaiSharesConversationId(conversation: UaiConversationDetailModel | undefined): string | undefined {
     return conversation && !conversation.readonly ? conversation.id : undefined;
+}
+
+/** Changes whenever the "Shared with" list has to be read again. */
+export function uaiSharesKey(conversation: UaiConversationDetailModel | undefined): string | undefined {
+    const id = uaiSharesConversationId(conversation);
+    return id ? `${id}|${conversation?.access}|${conversation?.startedByUserKey}` : undefined;
+}
+
+/**
+ * The lang key saying why a hand-over failed. A 400 means the person doesn't qualify, which for a chat in a
+ * project means taking part in the project, not only being on the chat.
+ */
+export function uaiMakeOwnerErrorKey(error: unknown, inProject: boolean): string {
+    const failed = error as { status?: number; problemDetails?: { status?: number } } | undefined;
+    if ((failed?.problemDetails?.status ?? failed?.status) !== 400) return "uaiCopilotWorkspace_shareMakeOwnerFailed";
+    return inProject
+        ? "uaiCopilotWorkspace_shareMakeOwnerNeedsProject"
+        : "uaiCopilotWorkspace_shareMakeOwnerNotCollaborator";
 }
 
 /**

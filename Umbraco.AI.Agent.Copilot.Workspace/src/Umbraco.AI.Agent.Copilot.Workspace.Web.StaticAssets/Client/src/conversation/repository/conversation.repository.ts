@@ -139,6 +139,23 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return result;
     }
 
+    async stopSharing(id: string) {
+        const result = await this.#source.stopSharing(id);
+        if (!result.error) {
+            await dispatchActionEvent(this, UaiEntityActionEvent.updated(id, UAI_CONVERSATION_ENTITY_TYPE));
+        }
+        return result;
+    }
+
+    async makeOwner(id: string, userKey: string) {
+        const result = await this.#source.transferOwner(id, userKey);
+        if (!result.error) {
+            // The open chat and the sidebar read it again, as the acting user now only collaborates.
+            await dispatchActionEvent(this, UaiEntityActionEvent.updated(id, UAI_CONVERSATION_ENTITY_TYPE));
+        }
+        return result;
+    }
+
     requestSharedWithMe(skip?: number, take?: number, search?: string) {
         return this.#source.getSharedWithMe(skip, take, search);
     }

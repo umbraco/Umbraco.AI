@@ -272,7 +272,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: vitest for the permission helper; build passes.
   depends-on: T15
 
-- [ ] **T21** - **wire: project sharing into the editor and sidebar.** story: S7 (2, 3, 5).
+- [x] **T21** - **wire: project sharing into the editor and sidebar.** story: S7 (2, 3, 5).
   "Shared with" box in a right-hand column of the project editor (core user group layout); members get a read-only editor except contexts
   and resources; sidebar applies `projectChanged` and `accessRemoved` live.
   Adding people warns that they see every chat; the project leave dialog says chats stay (SPEC R21,

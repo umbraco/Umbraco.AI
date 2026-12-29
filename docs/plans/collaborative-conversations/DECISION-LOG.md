@@ -298,3 +298,8 @@
 - **29-12-2026** "Added by" replaces the alias or description line on every attachment, in private chats too, and inherited project rows show it instead of the mockup's "Project resource"; needs human sign-off (feature-build, task 20, agent)
 - **29-12-2026** A project save re-reads the project and merges your attachment changes onto it (feature-build, task 20, agent)
 - **29-12-2026** Project editor resources are compact rows for everyone, as in the mockup, replacing the card grid (feature-build, task 20, agent)
+- **29-12-2026** The tab keeps the hub connected while the Copilot Workspace sidebar is on screen, not elsewhere in the backoffice; the idle-token guard is unchanged (S7.3, ARCHITECTURE) (feature-build, task 21, agent)
+- **29-12-2026** The sidebar refetches all its lists on every hub reconnect, including after each token expiry (feature-build, task 21, agent)
+- **29-12-2026** On a live change the owner's unsaved name, description and instructions win over the server's; they are dropped if the user is no longer the owner (feature-build, task 21, agent)
+- **29-12-2026** A Viewer's Shared with box shows only the owner, because a Viewer can't list shares; members also see the Owner row (feature-build, task 21, agent)
+- **29-12-2026** A member's chat rows inside a shared project carry no shared sign; only the project row does (feature-build, task 21, agent)

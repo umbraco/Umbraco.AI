@@ -3,6 +3,7 @@ import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import type { ConversationResponseModel } from "../types.js";
 
 const getById = vi.fn();
+const setPinned = vi.fn();
 const update = vi.fn();
 const stopSharing = vi.fn();
 const transferOwner = vi.fn();
@@ -12,6 +13,7 @@ vi.mock("./conversation.server.data-source.js", () => ({
     UaiConversationServerDataSource: class {
         getById = getById;
         update = update;
+        setPinned = setPinned;
         stopSharing = stopSharing;
         transferOwner = transferOwner;
     },
@@ -56,7 +58,6 @@ function response(overrides: Partial<ConversationResponseModel> = {}): Conversat
 const listed = response();
 
 const changes = [
-    ["pin", (r: InstanceType<typeof UaiConversationRepository>) => r.setPinned(listed, true), { isPinned: true }],
     ["rename", (r: InstanceType<typeof UaiConversationRepository>) => r.rename(listed, "New"), { title: "New" }],
     [
         "move",
@@ -138,5 +139,21 @@ describe.each([
         await run(repository());
 
         expect(dispatch).not.toHaveBeenCalled();
+    });
+});
+
+describe("UaiConversationRepository setPinned", () => {
+    // Members pin chats they can't update, so a pin never goes through the owner's update.
+    it("pins for the user alone, without saving the chat", async () => {
+        getById.mockClear();
+        setPinned.mockResolvedValue({});
+
+        await new UaiConversationRepository({} as UmbControllerHost).setPinned(listed, true);
+
+        expect([setPinned.mock.calls.at(-1), update.mock.calls.length, getById.mock.calls.length]).toEqual([
+            ["chat-1", true],
+            0,
+            0,
+        ]);
     });
 });

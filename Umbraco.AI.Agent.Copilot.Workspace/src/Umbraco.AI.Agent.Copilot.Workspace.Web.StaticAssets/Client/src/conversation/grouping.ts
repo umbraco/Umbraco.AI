@@ -9,6 +9,13 @@ export interface UaiSidebarProject {
     hasActiveShares?: boolean;
     /** The owner's name, for a project shared with the user. */
     sharedByOwner?: string;
+    /** Set by the sidebar: whether the node is expanded. */
+    isOpen?: boolean;
+    isLoading?: boolean;
+    /** True when none of its chats could be read. */
+    hasFailed?: boolean;
+    /** True when "Load more" has something to add. */
+    hasMore?: boolean;
 }
 
 /**
@@ -37,9 +44,9 @@ export interface UaiArchivedConversation {
     projectName?: string;
 }
 
-/** Effective activity timestamp for ordering (newest signal wins). */
+/** The last message, or the created date for a chat with none. Renaming doesn't move a chat. */
 function activityTime(c: ConversationResponseModel): number {
-    const stamp = c.lastMessageAt ?? c.dateModified ?? c.dateCreated;
+    const stamp = c.lastMessageAt ?? c.dateCreated;
     const t = stamp ? Date.parse(stamp) : NaN;
     return Number.isFinite(t) ? t : 0;
 }

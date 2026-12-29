@@ -9,7 +9,7 @@ import type {
     SharedConversationSummaryResponseModel,
     UpdateConversationRequestModel,
 } from "../api/types.gen.js";
-import type { ContextAttributionResponseModel } from "../api/types.gen.js";
+import type { AiConversationOrderByModel, ContextAttributionResponseModel, DirectionModel } from "../api/types.gen.js";
 import { uaiToResourceRequest, type UaiAttachedResource } from "../attachments/attachments.helpers.js";
 
 export type {
@@ -29,6 +29,11 @@ export interface UaiConversationCollectionFilter {
     projectId?: string;
     search?: string;
     includeArchived?: boolean;
+    /** Matches titles only. */
+    filter?: string;
+    startedByMe?: boolean;
+    orderBy?: AiConversationOrderByModel;
+    orderDirection?: DirectionModel;
     skip?: number;
     take?: number;
 }

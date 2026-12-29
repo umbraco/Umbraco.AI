@@ -16,7 +16,7 @@ import type {
 /**
  * Repository for conversation collection + mutation operations used by the
  * Copilot Workspace section sidebar. The management API's update endpoint takes
- * the full conversation state, so the single-field helpers (`setPinned`, etc.)
+ * the full conversation state, so the single-field helpers (`setArchived`, etc.)
  * read the chat first and rebuild the whole {@link UpdateConversationRequestModel}
  * from it to avoid clobbering unrelated fields.
  */
@@ -88,8 +88,15 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return this.#source.getById(id, options);
     }
 
-    setPinned(conversation: ConversationResponseModel, isPinned: boolean) {
-        return this.#updateSaved(conversation.id, { isPinned });
+    async setPinned(conversation: ConversationResponseModel, isPinned: boolean) {
+        const result = await this.#source.setPinned(conversation.id, isPinned);
+        if (!result.error) {
+            await dispatchActionEvent(
+                this,
+                UaiEntityActionEvent.updated(conversation.id, UAI_CONVERSATION_ENTITY_TYPE),
+            );
+        }
+        return result;
     }
 
     setArchived(conversation: ConversationResponseModel, isArchived: boolean) {

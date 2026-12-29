@@ -32,6 +32,10 @@ export class UaiConversationServerDataSource {
                     projectId: filter.projectId,
                     search: filter.search,
                     includeArchived: filter.includeArchived,
+                    filter: filter.filter,
+                    startedByMe: filter.startedByMe,
+                    orderBy: filter.orderBy,
+                    orderDirection: filter.orderDirection,
                     skip: filter.skip ?? 0,
                     take: filter.take ?? 200,
                 },
@@ -62,6 +66,16 @@ export class UaiConversationServerDataSource {
     async getById(id: string, options?: { disableNotifications?: boolean }) {
         await copilotWorkspaceClientReady;
         return tryExecute(this.#host, ConversationsService.getById({ path: { id } }), options);
+    }
+
+    /** The user's own pin, which anyone who can read the chat may set. */
+    async setPinned(id: string, isPinned: boolean) {
+        await copilotWorkspaceClientReady;
+        const options = { path: { id } };
+        return tryExecute(
+            this.#host,
+            isPinned ? ConversationsService.pin(options) : ConversationsService.unpin(options),
+        );
     }
 
     async delete(id: string) {

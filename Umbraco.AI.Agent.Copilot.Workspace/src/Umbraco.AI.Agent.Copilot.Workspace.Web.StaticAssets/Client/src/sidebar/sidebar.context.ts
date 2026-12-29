@@ -17,8 +17,20 @@ import type { ConversationResponseModel, SharedConversationSummaryResponseModel 
 import { UAI_CONVERSATION_ENTITY_TYPE, UAI_PROJECT_ENTITY_TYPE } from "../constants.js";
 import { UAI_COPILOT_WORKSPACE_HUB_CONTEXT } from "../hub/copilot-workspace-hub.context.js";
 import type { UaiHubEvent } from "../hub/hub.types.js";
+import { uaiErrorStatus } from "../attachments/save-failure.js";
+import { uaiReadExpandedProjects, uaiWriteExpandedProjects } from "./expanded-projects.js";
+import {
+    UAI_PROJECT_CHATS_PAGE_SIZE,
+    uaiProjectChats,
+    uaiSteadySidebar,
+    type UaiProjectChatsPage,
+} from "./project-chats.js";
+import { UAI_STEADY_RESERVE } from "../conversation/steady-order.js";
 
 const EMPTY_MODEL: UaiSidebarModel = { pinned: [], projects: [], recent: [], isEmpty: true };
+
+/** How many of the latest chats the Pinned and Recent groups are made from. */
+const LIST_TAKE = 200;
 
 /** Upper bound on the archived conversations fetched for the recycle-bin node (single, unpaged load). */
 const ARCHIVED_TAKE = 200;
@@ -35,18 +47,34 @@ const SHARED_PROJECTS_TAKE = 200;
  * group menus (Pinned / Projects / Recent — each its own sectionSidebarApp) stay in sync from one
  * source. Both refresh from the shared action-event bus for what this tab changes, and from the hub for what
  * others do. It keeps the hub connection wanted for as long as the section is on screen.
+ *
+ * Pinned, Recent and the order of the projects come from one list of the latest chats. An expanded project
+ * reads its own, a page at a time.
  */
 export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
     #conversationRepository = new UaiConversationRepository(this);
     #projectRepository = new UaiProjectRepository(this);
 
     #conversations: ConversationResponseModel[] = [];
+    /** Read past the latest chats, only to keep a row new ones have pushed off them. */
+    #further: ConversationResponseModel[] = [];
+    /** The search the latest chats were read with. */
+    #listedSearch = "";
+    /** The searches behind the rows on screen. A new one is a new list, with no places to keep. */
+    #shownSearch = "";
     /** Raw archived conversations (from a dedicated fetch), independent of the active search. */
     #archivedRaw: ConversationResponseModel[] = [];
     #projectNames = new Map<string, string>();
     #projectSharing = new Map<string, Pick<UaiSidebarProject, "hasActiveShares" | "sharedByOwner">>();
     /** The newest read of each list wins: changes can come faster than the server answers. */
-    #reads = { list: 0, archived: 0, sharedWithMe: 0, projects: 0 };
+    #reads = { list: 0, archived: 0, sharedWithMe: 0, projects: 0, openChat: 0 };
+
+    #expanded = uaiReadExpandedProjects();
+    #pages = new Map<string, UaiProjectChatsPage>();
+    /** The chat on screen, which is listed even when no read has returned it. */
+    #openChat?: ConversationResponseModel;
+    /** Each says whether its list is in use. */
+    #holders = new Set<() => boolean>();
 
     #hub?: typeof UAI_COPILOT_WORKSPACE_HUB_CONTEXT.TYPE;
     #unwatch?: () => void;
@@ -71,7 +99,11 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
     /** Current router path, for active highlighting across all group menus. */
     readonly activePath = this.#activePath.asObservable();
 
-    #onNavigationEnd = () => this.#activePath.setValue(window.location.pathname);
+    #onNavigationEnd = () => {
+        this.#activePath.setValue(window.location.pathname);
+        this.#recompute();
+        void this.#loadOpenChat();
+    };
 
     constructor(host: UmbControllerHost) {
         super(host, UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT);
@@ -125,6 +157,43 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
 
     getModel(): UaiSidebarModel {
         return this.#model.getValue();
+    }
+
+    toggleProject(projectId: string): void {
+        if (this.#expanded.delete(projectId)) {
+            uaiWriteExpandedProjects(this.#expanded);
+            this.#recompute();
+            return;
+        }
+        this.#expanded.add(projectId);
+        uaiWriteExpandedProjects(this.#expanded);
+        // What was read before may be out of date by now.
+        if (this.#pages.has(projectId)) void this.#loadPage(projectId);
+        this.#recompute();
+    }
+
+    loadMore(projectId: string): void {
+        const page = this.#pages.get(projectId);
+        if (!page) return;
+        page.shown += UAI_PROJECT_CHATS_PAGE_SIZE;
+        this.#recompute();
+    }
+
+    /** Reads a project's chats again after a failed read. */
+    retry(projectId: string): void {
+        void this.#loadPage(projectId);
+        this.#recompute();
+    }
+
+    /** While `isHeld` says true, rows keep their places. Returns the call that takes it away again. */
+    addHolder(isHeld: () => boolean): () => void {
+        this.#holders.add(isHeld);
+        return () => this.#holders.delete(isHeld);
+    }
+
+    /** Puts the lists in their latest order, unless one is still in use. */
+    applyOrder(): void {
+        this.#recompute();
     }
 
     setSearch(term: string): void {
@@ -192,13 +261,102 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
     };
 
     async #load(): Promise<void> {
+        for (const projectId of this.#pages.keys()) {
+            if (this.#isOpen(projectId)) void this.#loadPage(projectId);
+        }
         const read = ++this.#reads.list;
         const search = this.#search.getValue();
-        const { data } = await this.#conversationRepository.requestCollection({ search: search || undefined });
+        const { data } = await this.#conversationRepository.requestCollection({
+            search: search || undefined,
+            take: LIST_TAKE + UAI_STEADY_RESERVE,
+        });
         // A failed read says nothing about what there is, so what is listed stays.
         if (read !== this.#reads.list || !data) return;
-        this.#conversations = data.items;
+        this.#listedSearch = search;
+        this.#conversations = data.items.slice(0, LIST_TAKE);
+        this.#further = data.items.slice(LIST_TAKE);
         this.#recompute();
+        await this.#loadOpenChat();
+    }
+
+    async #loadPage(projectId: string): Promise<void> {
+        const page = this.#pages.get(projectId);
+        if (!page) return;
+        const read = ++page.read;
+        // Pinned chats are listed in their own group, so ask for that many more.
+        page.asked = this.#askFor(projectId, page.shown);
+        page.loading = true;
+        const { data } = await this.#conversationRepository.requestCollection({
+            projectId,
+            take: page.asked + UAI_STEADY_RESERVE,
+        });
+        if (read !== page.read) return;
+        page.loading = false;
+        page.failed = !data;
+        // A failed read says nothing about what there is, so what is listed stays.
+        if (data) {
+            page.rows = data.items.slice(0, page.asked);
+            page.further = data.items.slice(page.asked);
+            page.total = data.total;
+        }
+        this.#recompute();
+    }
+
+    #askFor(projectId: string, shown: number): number {
+        return shown + this.#listed().filter((c) => c.isPinned && c.projectId === projectId).length;
+    }
+
+    /** Reads the chat on screen when the list of latest chats doesn't have it. */
+    async #loadOpenChat(): Promise<void> {
+        const id = this.#openChatId();
+        if (!id || this.#conversations.some((c) => c.id === id)) return;
+        const read = ++this.#reads.openChat;
+        // A refusal is normal: a Viewer, of a share or of a project, reads a chat another way.
+        const { data, error } = await this.#conversationRepository.requestById(id, { disableNotifications: true });
+        if (read !== this.#reads.openChat || id !== this.#openChatId()) return;
+        // Only "not found" says the chat is gone for this user.
+        if (!data && uaiErrorStatus(error) !== 404) return;
+        this.#openChat = data;
+        this.#recompute();
+    }
+
+    #openChatId(): string | undefined {
+        const id = window.location.pathname.match(/\/conversation\/([^/]+)/)?.[1];
+        return id === "create" ? undefined : id;
+    }
+
+    /** The open chat's row, from whichever read has it. */
+    #findOpenChat(): ConversationResponseModel | undefined {
+        const id = this.#openChatId();
+        if (!id) return undefined;
+        const paged = [...this.#pages.values()].flatMap((page) => page.rows ?? []);
+        const row =
+            this.#conversations.find((c) => c.id === id) ??
+            paged.find((c) => c.id === id) ??
+            (this.#openChat?.id === id && this.#isListable(this.#openChat) ? this.#openChat : undefined);
+        return row?.isArchived ? undefined : row;
+    }
+
+    /**
+     * Whether a chat read by id belongs in these groups: the user's own, or one in a project they see. One only
+     * shared with them directly belongs under "Shared with me".
+     */
+    #isListable(chat: ConversationResponseModel): boolean {
+        return chat.access === "Owner" || (!!chat.projectId && this.#projectNames.has(chat.projectId));
+    }
+
+    /** The latest chats, and the open one when they don't have it. Pinned lists the pinned ones of these. */
+    #listed(): ConversationResponseModel[] {
+        const open = this.#search.getValue().trim() ? undefined : this.#findOpenChat();
+        return open && !this.#conversations.some((c) => c.id === open.id)
+            ? [...this.#conversations, open]
+            : this.#conversations;
+    }
+
+    #isOpen(projectId: string): boolean {
+        if (this.#search.getValue().trim()) return false;
+        const open = this.#findOpenChat();
+        return this.#expanded.has(projectId) || (open?.projectId === projectId && !open.isPinned);
     }
 
     /**
@@ -257,11 +415,49 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
     #recompute(): void {
         // While searching, drop projects with no matching chat (conversations are already filtered).
         const searching = this.#search.getValue().trim().length > 0;
-        const model = groupConversations(this.#conversations, this.#projectNames, {
+        const open = searching ? undefined : this.#findOpenChat();
+        const conversations = this.#listed();
+        const pinned = new Set(conversations.filter((c) => c.isPinned).map((c) => c.id));
+        const model = groupConversations(conversations, this.#projectNames, {
             includeEmptyProjects: !searching,
         });
-        const projects = model.projects.map((p) => ({ ...p, ...this.#projectSharing.get(p.projectId) }));
-        this.#model.setValue({ ...model, projects });
+        const projects = model.projects.map((p): UaiSidebarProject => {
+            const project = { ...p, ...this.#projectSharing.get(p.projectId) };
+            // Every project shown by a search has a match, and lists the matches.
+            if (searching) return { ...project, isOpen: true };
+            if (!this.#isOpen(p.projectId)) return { ...project, isOpen: false };
+            const page = this.#syncPage(p.projectId);
+            const openRow = open?.projectId === p.projectId ? open : undefined;
+            return { ...project, ...uaiProjectChats(page, openRow, pinned), isOpen: true };
+        });
+        const fresh = { ...model, projects };
+        const search = JSON.stringify([this.#search.getValue(), this.#listedSearch]);
+        const held = search === this.#shownSearch && [...this.#holders].some((isHeld) => isHeld());
+        this.#shownSearch = search;
+        this.#model.setValue(held ? uaiSteadySidebar(this.#model.getValue(), fresh, this.#known()) : fresh);
+    }
+
+    /** Every chat read that still matches: the lists, past their pages too. */
+    #known(): ConversationResponseModel[] {
+        // A search has its own answer; what was read for the projects isn't filtered by it.
+        const searching = this.#search.getValue().trim().length > 0;
+        const paged = searching
+            ? []
+            : [...this.#pages].flatMap(([id, page]) =>
+                  this.#isOpen(id) ? [...(page.rows ?? []), ...(page.further ?? [])] : [],
+              );
+        return [...paged, ...this.#further, ...this.#listed()];
+    }
+
+    /** Starts a read when an expanded project needs more than it last asked for. */
+    #syncPage(projectId: string): UaiProjectChatsPage {
+        let page = this.#pages.get(projectId);
+        if (!page) {
+            page = { shown: UAI_PROJECT_CHATS_PAGE_SIZE, asked: 0, total: 0, loading: false, read: 0 };
+            this.#pages.set(projectId, page);
+        }
+        if (page.asked !== this.#askFor(projectId, page.shown)) void this.#loadPage(projectId);
+        return page;
     }
 
     #recomputeArchived(): void {

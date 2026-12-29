@@ -513,6 +513,13 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         `;
     }
 
+    /** True when others read the chat through its project: it is shared, or the reader is one of its members. */
+    #projectCanSee(conversation?: UaiConversationDetailModel): boolean {
+        const project = this._project;
+        if (!project || project.id !== conversation?.projectId) return false;
+        return project.access !== "Owner" || project.hasActiveShares;
+    }
+
     // Everyone who takes part sees who else does. Only the owner changes that; the server enforces it too.
     #renderShared() {
         const conversation = this._conversation;
@@ -533,7 +540,11 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
 
         return html`
             ${this._shares.length === 0 && !ownerName
-                ? this.#renderEmpty("uaiCopilotWorkspace_contextNoShares")
+                ? this.#renderEmpty(
+                      this.#projectCanSee(conversation)
+                          ? "uaiCopilotWorkspace_contextNoSharesInProject"
+                          : "uaiCopilotWorkspace_contextNoShares",
+                  )
                 : nothing}
             <uai-share-list
                 .shares=${this._shares}

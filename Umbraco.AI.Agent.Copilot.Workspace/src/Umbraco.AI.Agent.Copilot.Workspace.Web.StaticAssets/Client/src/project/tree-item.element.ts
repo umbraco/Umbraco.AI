@@ -89,8 +89,48 @@ export class UaiCopilotWorkspaceProjectTreeItemElement extends UmbLitElement {
         return project.hasActiveShares ? [{ alias: UAI_CONVERSATION_SHARED_FLAG }] : [];
     }
 
+    #onLoadMore = (event: Event) => {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent("load-more", { bubbles: true, composed: true }));
+    };
+
+    #onRetry = (event: Event) => {
+        event.stopPropagation();
+        this.dispatchEvent(new CustomEvent("retry", { bubbles: true, composed: true }));
+    };
+
+    #renderFailed() {
+        return html`<uui-menu-item
+                class="empty"
+                disabled
+                label=${this.localize.term("uaiCopilotWorkspace_projectChatsLoadFailed")}
+            ></uui-menu-item>
+            <uui-button
+                id="retry"
+                look="secondary"
+                label=${this.localize.term("general_retry")}
+                @click=${this.#onRetry}
+            ></uui-button>`;
+    }
+
     #renderChildren(project: UaiSidebarProject) {
-        if (project.conversations.length === 0) {
+        return html`${this.#renderConversations(project)} ${project.hasFailed ? this.#renderFailed() : nothing}
+        ${project.hasMore
+            ? html`<uui-button
+                  id="load-more"
+                  look="secondary"
+                  state=${project.isLoading ? "waiting" : nothing}
+                  label=${this.localize.term("actions_loadMore")}
+                  @click=${this.#onLoadMore}
+              ></uui-button>`
+            : nothing}`;
+    }
+
+    #renderConversations(project: UaiSidebarProject) {
+        if (project.conversations.length === 0 && project.isLoading) {
+            return html`<uui-loader-bar></uui-loader-bar>`;
+        }
+        if (project.conversations.length === 0 && !project.hasFailed) {
             // Rendered as a (disabled) nested menu item so it inherits the same child indentation as
             // real conversation items, rather than sitting at the project's own indent level.
             return html`
@@ -134,6 +174,11 @@ export class UaiCopilotWorkspaceProjectTreeItemElement extends UmbLitElement {
             }
             uui-menu-item[active]:hover {
                 --umb-sign-bundle-bg: var(--uui-color-current-emphasis);
+            }
+            #load-more,
+            #retry {
+                display: flex;
+                margin: var(--uui-size-space-2) var(--uui-size-space-4);
             }
             .empty {
                 font-style: italic;

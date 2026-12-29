@@ -87,14 +87,14 @@ customElements.define("uai-test-share-panel-host", Host);
 let events$: Subject<unknown>;
 let connected$: UmbBasicState<boolean>;
 
-async function mount(model: UaiConversationDetailModel, currentUser = "sam") {
+async function mount(model: UaiConversationDetailModel, currentUser = "sam", project?: object) {
     const host = document.createElement("uai-test-share-panel-host") as Host;
     document.body.appendChild(host);
     const model$ = new UmbBasicState<UaiConversationDetailModel | undefined>(model);
     const store = {
         getHostElement: () => host,
         conversation$: model$.asObservable(),
-        project$: new UmbBasicState(undefined).asObservable(),
+        project$: new UmbBasicState(project).asObservable(),
         isResolved$: new UmbBasicState(true).asObservable(),
     };
     new UmbContextProviderController(host, UAI_CONVERSATION_WORKSPACE_CONTEXT, store as never);
@@ -245,6 +245,33 @@ describe("Feature: the Shared with section", () => {
             events$.next({ type: "conversationChanged", conversationId: "other", change: "members" });
             events$.next({ type: "conversationChanged", conversationId: CHAT, change: "members" });
             expect(getShares.mock.calls).toEqual([[CHAT]]);
+        });
+    });
+
+    describe("Scenario: a chat in a project with nobody on the chat itself", () => {
+        const empty = async (model: UaiConversationDetailModel, project: object) => {
+            getShares.mockResolvedValue({ data: [] });
+            const { panel } = await mount(model, "sam", { id: "p1", contextIds: [], resources: [], ...project });
+            return panel.shadowRoot!.textContent!;
+        };
+        const inProject = () => conversation({ projectId: "p1" });
+
+        it("says project members can see it when the owner's project is shared", async () => {
+            expect(await empty(inProject(), { access: "Owner", hasActiveShares: true })).toContain(
+                "Everyone in this project can see it.",
+            );
+        });
+
+        it("says so to a member who started the chat", async () => {
+            expect(await empty(inProject(), { access: "Collaborator", hasActiveShares: false })).toContain(
+                "Everyone in this project can see it.",
+            );
+        });
+
+        it("says nobody has it when the project isn't shared", async () => {
+            expect(await empty(inProject(), { access: "Owner", hasActiveShares: false })).toContain(
+                "Not shared with anyone yet.",
+            );
         });
     });
 

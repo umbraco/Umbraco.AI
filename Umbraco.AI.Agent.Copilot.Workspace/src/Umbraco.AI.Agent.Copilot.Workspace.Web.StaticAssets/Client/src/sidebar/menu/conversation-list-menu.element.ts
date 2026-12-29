@@ -2,6 +2,7 @@ import { html, nothing, repeat, state } from "@umbraco-cms/backoffice/external/l
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT } from "../sidebar.context.js";
 import type { ConversationResponseModel } from "../../conversation/types.js";
+import { UaiListHoldController } from "../../conversation/list-hold.controller.js";
 import "../../conversation/tree-item.element.js";
 
 /**
@@ -19,8 +20,14 @@ export abstract class UaiConversationListMenuElementBase extends UmbLitElement {
 
     constructor() {
         super();
+        let sidebar: typeof UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT.TYPE | undefined;
+        const hold = new UaiListHoldController(this, () => sidebar?.applyOrder());
+        let letGo: (() => void) | undefined;
         // Runs after subclass field initializers, so `this.slice` is set by the time it fires.
         this.consumeContext(UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT, (context) => {
+            letGo?.();
+            sidebar = context;
+            letGo = context?.addHolder(() => hold.isHeld);
             const slice$ = this.slice === "pinned" ? context?.pinned : context?.recent;
             this.observe(slice$, (items) => (this._items = items ?? []));
             this.observe(context?.activePath, (path) => (this._activePath = path));

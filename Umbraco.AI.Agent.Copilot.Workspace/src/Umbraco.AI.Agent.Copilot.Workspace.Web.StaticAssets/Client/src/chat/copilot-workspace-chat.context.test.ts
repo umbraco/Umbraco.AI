@@ -37,6 +37,7 @@ import { UAI_COPILOT_WORKSPACE_HUB_CONTEXT } from "../hub/copilot-workspace-hub.
 import { UaiCollaborativeQueue } from "../hub/collaborative-queue.controller.js";
 import { FakeHub } from "../hub/fake-hub.js";
 import { stashPendingFirstMessage } from "./pending-first-message.js";
+import { uaiCancelExpectedLoss, uaiExpectLoss } from "../share/leave/leaving.js";
 
 const flush = () => vi.advanceTimersByTimeAsync(10);
 const stored = (id: string, content: string, extra: object = {}) => ({
@@ -169,6 +170,27 @@ describe("UaiCopilotWorkspaceChatContext", () => {
         document.body.innerHTML = "";
         vi.restoreAllMocks();
         vi.useRealTimers();
+    });
+
+    describe("losing access", () => {
+        const removed = async () => {
+            await open(chat({ access: "Collaborator" }));
+            hub.events.next({ type: "accessRemoved", conversationId: "c1" });
+            await flush();
+        };
+
+        afterEach(() => uaiCancelExpectedLoss("c1"));
+
+        it("says so when someone else took it away", async () => {
+            await removed();
+            expect(notified()).toContain("uaiCopilotWorkspace_accessRemoved");
+        });
+
+        it("says nothing more to someone who just left", async () => {
+            uaiExpectLoss("c1");
+            await removed();
+            expect(notified()).not.toContain("uaiCopilotWorkspace_accessRemoved");
+        });
     });
 
     describe("watching", () => {

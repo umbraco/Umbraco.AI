@@ -297,6 +297,37 @@ describe("Feature: the Shared with section", () => {
         });
     });
 
+    describe("Scenario: leaving", () => {
+        const leave = (panel: Element) => panel.shadowRoot!.querySelector("#leave");
+        const listed = async (model: UaiConversationDetailModel, shares = [share]) => {
+            getShares.mockResolvedValue({ data: shares });
+            const { panel } = await mount(model, model.access === "Owner" ? "sam" : "jo");
+            await vi.waitFor(() => expect(listProps(panel).shares).toHaveLength(shares.length));
+            await (panel as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+            return panel;
+        };
+
+        it("is offered to a member", async () => {
+            expect(leave(await listed(asMember()))).toBeTruthy();
+        });
+
+        it("is offered to an owner with a collaborator", async () => {
+            expect(leave(await listed(conversation()))).toBeTruthy();
+        });
+
+        it("is not offered to an owner who has only viewers", async () => {
+            expect(leave(await listed(conversation(), [{ ...share, scopeMode: "Live" }]))).toBeNull();
+        });
+
+        it("is not offered on a chat in a project", async () => {
+            expect(leave(await listed(conversation({ access: "Collaborator", projectId: "p1" })))).toBeNull();
+        });
+
+        it("is not offered to a project owner standing in", async () => {
+            expect(leave(await listed(conversation({ isStandingIn: true, startedByUserKey: "lee" })))).toBeNull();
+        });
+    });
+
     describe("Scenario: keeping the list current", () => {
         it("keeps the list when reading it again fails", async () => {
             const { panel } = await mount(conversation());

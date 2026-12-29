@@ -45,6 +45,7 @@ import {
     takePendingFirstMessage,
     type UaiPendingFirstMessage,
 } from "./pending-first-message.js";
+import { uaiIsLeaving } from "../share/leave/leaving.js";
 import {
     copilotWorkspaceConversationPath,
     navigateToWorkspacePath,
@@ -301,7 +302,10 @@ export class UaiCopilotWorkspaceChatContext extends UmbControllerBase implements
             refresh: async () => (await this.#store?.refresh()) ?? true,
             lostAccess: () => {
                 this.#leaveLive();
-                this.#hub?.notify("uaiCopilotWorkspace_accessRemoved");
+                // Someone who left has been told so already.
+                if (!uaiIsLeaving(this.#openId, this.#project?.id)) {
+                    this.#hub?.notify("uaiCopilotWorkspace_accessRemoved");
+                }
                 navigateToWorkspacePath(UAI_COPILOT_WORKSPACE_SECTION_PATH);
             },
         };

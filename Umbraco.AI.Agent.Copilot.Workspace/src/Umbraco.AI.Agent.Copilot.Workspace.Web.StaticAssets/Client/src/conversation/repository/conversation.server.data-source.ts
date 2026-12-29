@@ -88,17 +88,18 @@ export class UaiConversationServerDataSource {
         return tryExecute(this.#host, ConversationsService.stopSharing({ path: { id } }));
     }
 
-    async transferOwner(id: string, userKey: string) {
+    async leave(id: string) {
         await copilotWorkspaceClientReady;
-        // The old owner stays on as a collaborator; leaving is its own action.
+        // The caller says what failed.
+        return tryExecute(this.#host, ConversationsService.leave({ path: { id } }), { disableNotifications: true });
+    }
+
+    async transferOwner(id: string, userKey: string, leave = false) {
+        await copilotWorkspaceClientReady;
         // The server's refusal names ids, so the caller words it instead.
-        return tryExecute(
-            this.#host,
-            ConversationsService.transferOwner({ path: { id }, body: { userKey, leave: false } }),
-            {
-                disableNotifications: true,
-            },
-        );
+        return tryExecute(this.#host, ConversationsService.transferOwner({ path: { id }, body: { userKey, leave } }), {
+            disableNotifications: true,
+        });
     }
 
     async getSharedWithMe(skip = 0, take = 200, search?: string) {

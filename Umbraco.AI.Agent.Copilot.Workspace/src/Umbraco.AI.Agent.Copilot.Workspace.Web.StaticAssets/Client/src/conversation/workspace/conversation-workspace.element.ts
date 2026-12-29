@@ -4,6 +4,7 @@ import { UaiConversationWorkspaceContext } from "./conversation-workspace.contex
 import "../../layout/context-panel-layout.element.js";
 import "./conversation-chat-view.element.js";
 import "./conversation-context-panel.element.js";
+import { UaiOwnerLeaveRouteController } from "../../share/leave/owner-leave.context.js";
 
 /**
  * The conversation workspace — mounted by the `conversation/*` routes. It provides the reactive
@@ -20,6 +21,11 @@ import "./conversation-context-panel.element.js";
 export class UaiCopilotWorkspaceConversationWorkspaceElement extends UmbLitElement {
     #store = new UaiConversationWorkspaceContext(this);
 
+    constructor() {
+        super();
+        new UaiOwnerLeaveRouteController(this);
+    }
+
     /** Opens a persisted conversation (set by the `conversation/:id` route). */
     set conversationId(value: string | undefined) {
         if (value) void this.#store.setConversationId(value);
@@ -33,7 +39,9 @@ export class UaiCopilotWorkspaceConversationWorkspaceElement extends UmbLitEleme
     override render() {
         return html`
             <uai-copilot-workspace-context-panel-layout>
-                <uai-copilot-workspace-conversation-chat-view slot="main"></uai-copilot-workspace-conversation-chat-view>
+                <uai-copilot-workspace-conversation-chat-view
+                    slot="main"
+                ></uai-copilot-workspace-conversation-chat-view>
                 <uai-copilot-workspace-conversation-context-panel
                     slot="aside"
                 ></uai-copilot-workspace-conversation-context-panel>

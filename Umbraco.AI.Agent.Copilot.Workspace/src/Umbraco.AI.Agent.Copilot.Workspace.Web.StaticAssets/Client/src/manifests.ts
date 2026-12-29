@@ -6,6 +6,7 @@ import { projectManifests } from "./project/manifests.js";
 import { conversationManifests } from "./conversation/manifests.js";
 import { hubManifests } from "./hub/manifests.js";
 import { shareManifests } from "./share/manifests.js";
+import { leaveManifests } from "./share/leave/manifests.js";
 
 // Aggregate all manifests into the bundle loaded by umbraco-package.json.
 export const manifests: Array<UmbExtensionManifest | UmbExtensionManifestKind> = [
@@ -16,4 +17,5 @@ export const manifests: Array<UmbExtensionManifest | UmbExtensionManifestKind> =
     ...conversationManifests,
     ...hubManifests,
     ...shareManifests,
+    ...leaveManifests,
 ];

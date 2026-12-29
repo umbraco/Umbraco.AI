@@ -20,9 +20,28 @@ export class UaiProjectServerDataSource {
         return tryExecute(this.#host, ProjectsService.getAll());
     }
 
-    async getById(id: string) {
+    async getById(id: string, options?: { disableNotifications?: boolean }) {
         await copilotWorkspaceClientReady;
-        return tryExecute(this.#host, ProjectsService.getById({ path: { id } }));
+        return tryExecute(this.#host, ProjectsService.getById({ path: { id } }), options);
+    }
+
+    async getShares(id: string) {
+        await copilotWorkspaceClientReady;
+        return tryExecute(this.#host, ProjectsService.getShares({ path: { id } }));
+    }
+
+    async leave(id: string) {
+        await copilotWorkspaceClientReady;
+        // The caller says what failed.
+        return tryExecute(this.#host, ProjectsService.leave({ path: { id } }), { disableNotifications: true });
+    }
+
+    async transferOwner(id: string, userKey: string, leave: boolean) {
+        await copilotWorkspaceClientReady;
+        // The server's refusal names ids, so the caller words it instead.
+        return tryExecute(this.#host, ProjectsService.transferOwner({ path: { id }, body: { userKey, leave } }), {
+            disableNotifications: true,
+        });
     }
 
     async create(request: ProjectRequestModel) {

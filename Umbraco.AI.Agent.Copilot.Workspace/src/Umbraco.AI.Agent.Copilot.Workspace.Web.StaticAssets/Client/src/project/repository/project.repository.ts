@@ -23,8 +23,20 @@ export class UaiProjectRepository extends UmbRepositoryBase {
         return this.#source.getCollection();
     }
 
-    async requestById(id: string) {
-        return this.#source.getById(id);
+    async requestById(id: string, options?: { disableNotifications?: boolean }) {
+        return this.#source.getById(id, options);
+    }
+
+    getShares(id: string) {
+        return this.#source.getShares(id);
+    }
+
+    leave(id: string) {
+        return this.#source.leave(id);
+    }
+
+    transferOwner(id: string, userKey: string, leave: boolean) {
+        return this.#source.transferOwner(id, userKey, leave);
     }
 
     async create(request: ProjectRequestModel) {

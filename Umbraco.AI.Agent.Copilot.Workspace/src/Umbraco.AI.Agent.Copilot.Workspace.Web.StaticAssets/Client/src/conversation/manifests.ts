@@ -11,6 +11,7 @@ import {
 import { UAI_RENAME_CONVERSATION_MODAL_ALIAS } from "./modal/rename-conversation-modal.token.js";
 import { UAI_PROJECT_PICKER_MODAL_ALIAS } from "./modal/project-picker-modal.token.js";
 import { UAI_SHARE_PICKER_MODAL_ALIAS } from "./modal/share-picker-modal.token.js";
+import { UAI_CONVERSATION_LEAVE_CONDITION } from "../share/leave/leave.conditions.js";
 
 const forConversation = { forEntityTypes: [UAI_CONVERSATION_ENTITY_TYPE] };
 
@@ -101,7 +102,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationPinAction"),
         ...forConversation,
         meta: { icon: "icon-pushpin", label: "#uaiCopilotWorkspace_actionPin" },
-        conditions: [stateCondition("notPinned"), stateCondition("notArchived")],
+        conditions: [stateCondition("notPinned"), stateCondition("notArchived"), stateCondition("owner")],
     },
     {
         type: "entityAction",
@@ -112,7 +113,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationUnpinAction"),
         ...forConversation,
         meta: { icon: "icon-pushpin", label: "#uaiCopilotWorkspace_actionUnpin" },
-        conditions: [stateCondition("pinned"), stateCondition("notArchived")],
+        conditions: [stateCondition("pinned"), stateCondition("notArchived"), stateCondition("owner")],
     },
     {
         type: "entityAction",
@@ -123,7 +124,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationRenameAction"),
         ...forConversation,
         meta: { icon: "icon-edit", label: "#uaiCopilotWorkspace_actionRename" },
-        conditions: [stateCondition("notArchived")],
+        conditions: [stateCondition("notArchived"), stateCondition("owner")],
     },
     {
         type: "entityAction",
@@ -134,7 +135,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationMoveAction"),
         ...forConversation,
         meta: { icon: "icon-enter", label: "#uaiCopilotWorkspace_actionMoveToProject" },
-        conditions: [stateCondition("notArchived")],
+        conditions: [stateCondition("notArchived"), stateCondition("canMove")],
     },
     {
         type: "entityAction",
@@ -145,7 +146,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationArchiveAction"),
         ...forConversation,
         meta: { icon: "icon-box", label: "#uaiCopilotWorkspace_actionArchive" },
-        conditions: [stateCondition("notArchived")],
+        conditions: [stateCondition("notArchived"), stateCondition("owner")],
     },
     {
         type: "entityAction",
@@ -156,7 +157,18 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationUnarchiveAction"),
         ...forConversation,
         meta: { icon: "icon-undo", label: "#uaiCopilotWorkspace_actionRestore" },
-        conditions: [stateCondition("archived")],
+        conditions: [stateCondition("archived"), stateCondition("owner")],
+    },
+    {
+        type: "entityAction",
+        kind: "default",
+        alias: "Uai.CopilotWorkspace.EntityAction.Conversation.Leave",
+        name: "Leave Conversation Entity Action",
+        weight: 150,
+        api: () => import("./entity-actions/leave.action.js"),
+        ...forConversation,
+        meta: { icon: "icon-log-out", label: "#uaiCopilotWorkspace_actionLeave" },
+        conditions: [{ alias: UAI_CONVERSATION_LEAVE_CONDITION }],
     },
     {
         type: "entityAction",
@@ -167,5 +179,6 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationDeleteAction"),
         ...forConversation,
         meta: { icon: "icon-trash", label: "#uaiCopilotWorkspace_actionDelete" },
+        conditions: [stateCondition("owner")],
     },
 ];

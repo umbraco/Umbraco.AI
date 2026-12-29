@@ -156,6 +156,16 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return result;
     }
 
+    /** No entity action event: the caller says whether the chat left their lists or only changed hands. */
+    leave(id: string) {
+        return this.#source.leave(id);
+    }
+
+    /** Like {@link makeOwner}, but the old owner may leave. No entity action event, for the same reason. */
+    transferOwner(id: string, userKey: string, leave: boolean) {
+        return this.#source.transferOwner(id, userKey, leave);
+    }
+
     requestSharedWithMe(skip?: number, take?: number, search?: string) {
         return this.#source.getSharedWithMe(skip, take, search);
     }

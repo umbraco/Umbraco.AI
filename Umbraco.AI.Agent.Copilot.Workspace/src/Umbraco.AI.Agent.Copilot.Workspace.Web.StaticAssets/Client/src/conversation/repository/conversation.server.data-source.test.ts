@@ -33,6 +33,15 @@ describe("UaiConversationServerDataSource.transferOwner", () => {
         expect(transferOwner).toHaveBeenCalledWith({ path: { id: "chat-1" }, body: { userKey: "jo", leave: false } });
     });
 
+    it("lets the old owner go when asked to", async () => {
+        await new UaiConversationServerDataSource({} as never).transferOwner("chat-1", "jo", true);
+
+        expect(transferOwner).toHaveBeenLastCalledWith({
+            path: { id: "chat-1" },
+            body: { userKey: "jo", leave: true },
+        });
+    });
+
     it("leaves a refusal to the caller to explain", async () => {
         await new UaiConversationServerDataSource({} as never).transferOwner("chat-1", "jo");
 

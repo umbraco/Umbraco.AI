@@ -8,6 +8,7 @@ import { UaiPartialUpdateCommand, UaiEntityDeletedRedirectController } from "@um
 import { UaiProjectWorkspaceContext } from "./project-workspace.context.js";
 import { UAI_PROJECT_WORKSPACE_ALIAS } from "../../constants.js";
 import type { UaiProjectDetailModel } from "../types.js";
+import { UaiOwnerLeaveRouteController } from "../../share/leave/owner-leave.context.js";
 import { UAI_EMPTY_GUID } from "../types.js";
 import {
     copilotWorkspaceProjectPath,
@@ -45,6 +46,7 @@ export class UaiCopilotWorkspaceProjectWorkspaceEditorElement extends UmbFormCon
 
     constructor() {
         super();
+        new UaiOwnerLeaveRouteController(this);
         this.#context.defaultName = this.localize.term("uaiCopilotWorkspace_newProjectDefaultName");
 
         this.observe(this.#context.model, (model) => {

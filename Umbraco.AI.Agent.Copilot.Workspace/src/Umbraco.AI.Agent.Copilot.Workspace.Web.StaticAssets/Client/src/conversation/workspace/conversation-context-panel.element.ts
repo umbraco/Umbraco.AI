@@ -45,6 +45,9 @@ import { UAI_COPILOT_WORKSPACE_HUB_CONTEXT } from "../../hub/copilot-workspace-h
 import { uaiSameKey, type UaiHubEvent } from "../../hub/hub.types.js";
 import type { UaiShareTarget } from "../../share/share.entity.js";
 import "../../share/share-list.element.js";
+import { uaiChatLeaveKind, uaiCollaborators } from "../../share/leave/leave.helpers.js";
+import { uaiResolveConversationLeave, uaiStartLeave } from "../../share/leave/leave.flows.js";
+import { UAI_OWNER_LEAVE_CONTEXT } from "../../share/leave/owner-leave.context.js";
 
 /** Minimal structural type for the globally-registered (but not type-exported) `uai-resource-list`. */
 interface ResourceListElement extends HTMLElement {
@@ -97,6 +100,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
     /** Whether the chat's project holds memories (owner only), for the share picker's warning. */
     #projectHasMemory = false;
     #memoryRepository = new UaiMemoryRepository(this);
+    #ownerLeaveContext?: typeof UAI_OWNER_LEAVE_CONTEXT.TYPE;
     #notificationContext?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
     #memoryConversationId?: string;
     #memoryProjectId?: string | null;
@@ -140,6 +144,8 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         this.consumeContext(UMB_NOTIFICATION_CONTEXT, (context) => {
             this.#notificationContext = context;
         });
+
+        this.consumeContext(UAI_OWNER_LEAVE_CONTEXT, (context) => (this.#ownerLeaveContext = context));
 
         this.consumeContext(UMB_CURRENT_USER_CONTEXT, (context) => {
             this.observe(context?.unique, (unique) => (this._currentUserKey = unique), "uaiShareCurrentUser");
@@ -306,6 +312,33 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         if (!error && id === this.#sharesConversationId) this._shares = [];
     }
 
+    async #onLeave(id: string) {
+        const conversation = this._conversation;
+        if (!conversation) return;
+        const sharedRow = conversation.isShared
+            ? {
+                  id,
+                  title: conversation.title?.trim() || this.localize.term("uaiCopilotWorkspace_untitledConversation"),
+                  ownerName: conversation.ownerDisplayName ?? "",
+              }
+            : undefined;
+        await uaiStartLeave(this, () => uaiResolveConversationLeave(this, id, { sharedRow }), this.#ownerLeaveContext);
+    }
+
+    #renderLeave() {
+        const conversation = this._conversation;
+        const id = conversation?.id;
+        if (!id || !uaiChatLeaveKind(conversation, uaiCollaborators(this._shares).length)) return nothing;
+        return html`<div class="footer">
+            <uui-button
+                id="leave"
+                look="secondary"
+                label=${this.localize.term("uaiCopilotWorkspace_leaveChatButton")}
+                @click=${() => void this.#onLeave(id)}
+            ></uui-button>
+        </div>`;
+    }
+
     override render() {
         return html`
             <div class="header">
@@ -349,6 +382,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                 "uaiCopilotWorkspace_contextResourcesHeading",
                 this.#renderResources(projectResources, conversation),
             )}
+            ${this.#renderLeave()}
         `;
     }
 
@@ -740,6 +774,13 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             .block-body > uai-share-list {
                 display: block;
                 margin-bottom: var(--uui-size-space-3);
+            }
+            .footer {
+                padding: var(--uui-size-space-4);
+            }
+            #leave {
+                display: flex;
+                width: 100%;
             }
             #stop-sharing {
                 display: flex;

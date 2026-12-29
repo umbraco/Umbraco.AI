@@ -75,8 +75,22 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
             this.observe(
                 hub?.connection.events$,
                 (event) => {
-                    // Removed from a chat: it leaves "Shared with me" without the page being reloaded.
-                    if (event?.type === "accessRemoved" && event.conversationId) void this.#loadSharedWithMe();
+                    // Removed from a chat or project, or left in another tab: it goes without a reload.
+                    if (event?.type === "accessRemoved") {
+                        void this.#load();
+                        void this.#loadArchived();
+                        void this.#loadProjects();
+                        void this.#loadSharedWithMe();
+                    }
+                    // A hand-over moves a chat between a person's own list and "Shared with me", and a move in
+                    // or out of a project changes what its row offers.
+                    if (
+                        event?.type === "conversationChanged" &&
+                        (event.change === "members" || event.change === "project")
+                    ) {
+                        void this.#load();
+                        void this.#loadSharedWithMe();
+                    }
                 },
                 "uaiHubEvents",
             );
@@ -109,8 +123,15 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
             // so refresh both lists.
             void this.#load();
             void this.#loadArchived();
+            void this.#loadSharedWithMe();
         } else if (type === UAI_PROJECT_ENTITY_TYPE) {
             void this.#loadProjects();
+            // A project that goes, deleted or left, takes its chats with it.
+            if (event.type === UaiEntityActionEvent.DELETED) {
+                void this.#load();
+                void this.#loadArchived();
+                void this.#loadSharedWithMe();
+            }
         }
     };
 
@@ -139,7 +160,7 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
     /**
      * Loads the conversations shared with the current user (STORIES.md US3). A single, unpaged load,
      * independent of the owned-conversations search. Loaded on each section mount, and again when the hub
-     * says the user was removed from a chat.
+     * says the user was removed from something or a chat's members changed.
      */
     async #loadSharedWithMe(): Promise<void> {
         const { data } = await this.#conversationRepository.requestSharedWithMe(0, SHARED_WITH_ME_TAKE);

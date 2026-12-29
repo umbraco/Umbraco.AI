@@ -84,6 +84,26 @@ export default {
         shareMakeOwnerNotCollaborator:
             "They can't be made owner. They need to be a collaborator who can use the backoffice.",
         shareMakeOwnerFailed: "They couldn't be made owner. Try again.",
+        // Leaving
+        actionLeave: "Leave…",
+        leave: "Leave",
+        leaveChatButton: "Leave conversation",
+        leaveChatHeadline: "Leave conversation",
+        leaveChatConfirm:
+            "Leave <strong>%0%</strong>? It disappears from your list, and you can't open it again unless %1% adds you back. Your messages stay in the chat.",
+        leaveProjectHeadline: "Leave project",
+        leaveProjectConfirm:
+            "Leave <strong>%0%</strong>? Chats you started stay in the project. You'll get them back if you're added again.",
+        leaveOwnerHeadline: "Choose a new owner first",
+        leaveOwnerDescription:
+            "You own <strong>%0%</strong>. Before you leave, hand it to one of its collaborators. They'll be able to add and remove people.",
+        leaveStay: "Stay as a collaborator",
+        leaveChooseOwner: "Choose new owner…",
+        leftNotice: "You left %0%",
+        handedOverNotice: "%0% now owns %1%. You're a collaborator.",
+        leaveFailed: "You couldn't leave %0%. Try again.",
+        leaveUnavailable: "You can't leave this right now. Who has access may have changed.",
+
         shareStop: "Stop sharing",
         shareStopConfirm: "Everyone you've shared this chat with loses access. You stay its owner.",
         shareStopConfirmStandIn:

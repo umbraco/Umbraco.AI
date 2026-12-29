@@ -5,6 +5,7 @@ import { UaiConversationEntityContext } from "./entity/conversation-entity.conte
 import type { UaiArchivedConversation } from "./grouping.js";
 import { UAI_CONVERSATION_ENTITY_TYPE } from "../constants.js";
 import { copilotWorkspaceConversationPath } from "../paths.js";
+import { uaiHasConversationActions } from "../share/leave/leave.helpers.js";
 
 /**
  * A single archived conversation, rendered as a child of the sidebar's Archived (recycle-bin) node.
@@ -52,13 +53,13 @@ export class UaiCopilotWorkspaceArchivedTreeItemElement extends UmbLitElement {
             <uui-menu-item label=${title} href=${href} ?active=${active}>
                 <span slot="icon" class="icon ${item.projectName ? "has-flag" : ""}" title=${item.projectName ?? ""}>
                     <uui-icon name="icon-chat"></uui-icon>
-                    ${item.projectName
-                        ? html`<uui-icon class="flag" name="icon-folder"></uui-icon>`
-                        : nothing}
+                    ${item.projectName ? html`<uui-icon class="flag" name="icon-folder"></uui-icon>` : nothing}
                 </span>
-                <umb-entity-actions-dropdown slot="actions" compact .label=${title}>
-                    <uui-symbol-more slot="label"></uui-symbol-more>
-                </umb-entity-actions-dropdown>
+                ${uaiHasConversationActions(conversation)
+                    ? html`<umb-entity-actions-dropdown slot="actions" compact .label=${title}>
+                          <uui-symbol-more slot="label"></uui-symbol-more>
+                      </umb-entity-actions-dropdown>`
+                    : nothing}
             </uui-menu-item>
         `;
     }

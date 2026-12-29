@@ -172,7 +172,7 @@ describe("toCreateConversationRequestModel", () => {
 });
 
 describe("toUpdateConversationRequestModel", () => {
-    it("projects the full mutable surface, so a PUT cannot clobber unrelated fields", () => {
+    it("projects the mutable surface but not the archive, so a PUT cannot undo one", () => {
         const model = toConversationDetailModel(
             response({
                 projectId: PROJECT_ID,
@@ -193,7 +193,6 @@ describe("toUpdateConversationRequestModel", () => {
             contextIds: [CONTEXT_ID],
             resources: [resource()],
             isPinned: true,
-            isArchived: true,
         });
     });
 });

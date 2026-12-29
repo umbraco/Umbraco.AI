@@ -203,7 +203,7 @@ public class StreamConversationAGUIController : CopilotWorkspaceStreamController
             // Setup can be slow (agent selection may ask a model), so the lock is kept from here.
             await using var heartbeat = run.KeepAlive();
 
-            var (events, refusal) = await PrepareRunAsync(conversation, run, request, cancellationToken);
+            var (events, refusal) = await PrepareRunAsync(start.Conversation!, run, request, cancellationToken);
             if (refusal is not null)
             {
                 return refusal;

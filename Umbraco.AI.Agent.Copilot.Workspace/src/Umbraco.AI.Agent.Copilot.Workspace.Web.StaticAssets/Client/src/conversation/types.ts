@@ -44,8 +44,8 @@ export interface UaiConversationCollectionFilter {
  * has been written to the server yet, so edits are buffered until `commitDraft` sends them all in the
  * single create request.
  *
- * The mutable, server-writable fields (`projectId` through `isArchived`) are deliberately exactly
- * {@link UpdateConversationRequestModel}, so this projects to both request bodies without a third shape.
+ * The mutable, server-writable fields (`projectId` through `isPinned`) are deliberately exactly what
+ * {@link UpdateConversationRequestModel} is sent with, so this projects to both request bodies without a third shape.
  * `isShared`/`readonly`/`ownerDisplayName` are store-only — derived at mapping time, never sent back to the
  * server. Timestamps are deliberately absent — a draft has none, and nothing observing the store reads them.
  */
@@ -173,7 +173,10 @@ export function toCreateConversationRequestModel(model: UaiConversationDetailMod
     };
 }
 
-/** Maps the detail model into the update body (the API takes the whole mutable state). */
+/**
+ * Maps the detail model into the update body: the whole mutable state, except the archive. Left out, the server
+ * keeps it; archiving and restoring have their own calls.
+ */
 export function toUpdateConversationRequestModel(model: UaiConversationDetailModel): UpdateConversationRequestModel {
     return {
         title: model.title?.trim() || null,
@@ -183,6 +186,5 @@ export function toUpdateConversationRequestModel(model: UaiConversationDetailMod
         contextIds: model.contextIds,
         resources: model.resources.map(uaiToResourceRequest),
         isPinned: model.isPinned,
-        isArchived: model.isArchived,
     };
 }

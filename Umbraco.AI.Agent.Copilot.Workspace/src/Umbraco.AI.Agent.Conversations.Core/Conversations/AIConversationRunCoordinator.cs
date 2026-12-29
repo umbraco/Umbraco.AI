@@ -71,7 +71,9 @@ internal sealed class AIConversationRunCoordinator
 
     /// <summary>
     /// Takes the conversation's run lock for the signed-in user. The caller has checked their access with
-    /// <see cref="FindConversationAsync"/>, and must release the run it gets back.
+    /// <see cref="FindConversationAsync"/>, and must release the run it gets back. Access is checked again
+    /// under the lock, so someone removed in between doesn't get one last run: run with the conversation
+    /// returned here, not the earlier one.
     /// </summary>
     internal async Task<AIConversationRunStart> TryStartAsync(Guid id, CancellationToken cancellationToken = default)
     {
@@ -82,8 +84,23 @@ internal sealed class AIConversationRunCoordinator
         var result = await _runLock.TryTakeRetryingAsync(id, userKey, CancellationToken.None);
         if (result.LockId is { } lockId)
         {
-            return new AIConversationRunStart(
-                new AIConversationRun(id, lockId, _repository, _runLock, HeartbeatInterval, _logger) { UserKey = userKey });
+            var run = new AIConversationRun(id, lockId, _repository, _runLock, HeartbeatInterval, _logger) { UserKey = userKey };
+            AIConversation? conversation = null;
+            try
+            {
+                conversation = await FindConversationAsync(id, cancellationToken);
+            }
+            finally
+            {
+                if (conversation is null)
+                {
+                    await run.ReleaseAsync();
+                }
+            }
+
+            return conversation is null
+                ? new AIConversationRunStart(null, ConversationGone: true, SenderUserKey: userKey)
+                : new AIConversationRunStart(run, Conversation: conversation);
         }
 
         if (result.HolderUserKey is not { } holder)

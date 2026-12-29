@@ -300,7 +300,7 @@ export type UpdateConversationRequestModel = {
     contextIds: Array<string>;
     resources: Array<ContextResourceModel>;
     isPinned: boolean;
-    isArchived: boolean;
+    isArchived?: boolean;
 };
 
 export type GetAllData = {

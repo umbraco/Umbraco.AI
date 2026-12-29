@@ -155,12 +155,24 @@ internal sealed class AIConversationService : IAIConversationService
         conversation.UserKey = existing.UserKey;
         conversation.IsArchivedForEveryone = existing.IsArchivedForEveryone;
 
+        // Handlers see the archive as it is, not a default.
+        if (conversation.KeepsStoredArchive)
+        {
+            conversation.IsArchived = existing.IsArchived;
+        }
+
         var messages = new EventMessages();
         var savingNotification = new AIConversationSavingNotification(conversation, messages) { Stored = existing };
         await _eventAggregator.PublishAsync(savingNotification, cancellationToken);
         if (savingNotification.Cancel)
         {
             throw new AIConversationSaveCancelledException(DescribeMessages(messages));
+        }
+
+        // A handler that changed it means it.
+        if (conversation.IsArchived != existing.IsArchived)
+        {
+            conversation.KeepsStoredArchive = false;
         }
 
         if (conversation.ProjectId != existing.ProjectId)

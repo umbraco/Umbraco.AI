@@ -42,6 +42,8 @@ internal static class AIRunRequestFilter
     {
         var storedUserIds = new HashSet<string>(StringComparer.Ordinal);
         var calls = new Dictionary<string, StoredCall>(StringComparer.Ordinal);
+        // The turns the sender's approval requests were made in, by call id.
+        var askedIn = new Dictionary<string, string?>(StringComparer.Ordinal);
         string? turn = null;
         var turnSender = ownerUserKey;
 
@@ -63,6 +65,11 @@ internal static class AIRunRequestFilter
                 {
                     // The call's own stamp first: whoever regenerates a turn isn't the one who sent its message.
                     calls[call.CallId] = new StoredCall(AIRunSender.Of(call) ?? turnSender, call.Name, turn, null, null);
+                }
+                else if (content is ToolApprovalRequestContent request
+                         && (AIRunSender.Of(request) ?? turnSender) == senderUserKey)
+                {
+                    askedIn[request.ToolCall.CallId] = turn;
                 }
                 else if (content is FunctionResultContent result && calls.TryGetValue(result.CallId, out var stored))
                 {
@@ -139,6 +146,14 @@ internal static class AIRunRequestFilter
                 if (entry is { Status: AGUIResumeStatus.Resolved, Payload: not null })
                 {
                     entries.Add(entry);
+
+                    // Answered after other people's turns, the call would otherwise follow the last of them,
+                    // and the model reads it as made for that message.
+                    if (AGUIInterruptKind.GetCallId(entry.InterruptId) is { } askedCallId
+                        && askedIn.TryGetValue(askedCallId, out var asked))
+                    {
+                        continued = asked == turn ? null : asked;
+                    }
                 }
 
                 continue;

@@ -89,6 +89,12 @@ public sealed class AIConversation
     /// </summary>
     public bool IsStandingIn { get; set; }
 
+    /// <summary>
+    /// Set on an update that says nothing about the archive: <see cref="IsArchived"/> is then ignored, and the
+    /// stored archive stays as it is at the moment of the write.
+    /// </summary>
+    internal bool KeepsStoredArchive { get; set; }
+
     /// <summary>Whether the acting user has no access to the conversation's project, so isn't told it.</summary>
     internal bool HidesProject { get; set; }
 

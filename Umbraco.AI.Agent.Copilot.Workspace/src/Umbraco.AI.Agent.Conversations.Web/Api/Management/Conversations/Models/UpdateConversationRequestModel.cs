@@ -9,6 +9,8 @@ namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models
 /// </summary>
 public sealed class UpdateConversationRequestModel
 {
+    private bool _isArchived;
+
     /// <summary>Display title.</summary>
     public string? Title { get; set; }
 
@@ -31,8 +33,20 @@ public sealed class UpdateConversationRequestModel
     public bool IsPinned { get; set; }
 
     /// <summary>
-    /// Whether the conversation is archived, as the response reported it. Unchanged, the archive is left as it
-    /// is; newly true archives it for everyone; newly false restores it for everyone and for the acting user.
+    /// Left out, the archive stays as it is. Sent, it is compared with what the response reports now:
+    /// the same changes nothing; newly true archives it for everyone; newly false restores it for everyone and
+    /// for the acting user.
     /// </summary>
-    public bool IsArchived { get; set; }
+    public bool IsArchived
+    {
+        get => _isArchived;
+        set
+        {
+            _isArchived = value;
+            IsArchivedSent = true;
+        }
+    }
+
+    /// <summary>Whether <see cref="IsArchived"/> was set at all, as the serializer only does for a sent field.</summary>
+    internal bool IsArchivedSent { get; private set; }
 }

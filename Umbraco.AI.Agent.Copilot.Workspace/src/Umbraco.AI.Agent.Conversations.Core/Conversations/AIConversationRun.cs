@@ -6,16 +6,18 @@ namespace Umbraco.AI.Agent.Conversations.Core.Conversations;
 /// The outcome of <see cref="AIConversationRunCoordinator.TryStartAsync"/>: the run, or why there is none.
 /// </summary>
 /// <param name="Run">The run holding the lock, or null.</param>
-/// <param name="ConversationGone">There is no run because the conversation no longer exists.</param>
+/// <param name="ConversationGone">There is no run because the conversation is gone, or no longer theirs to send to.</param>
 /// <param name="HolderUserKey">The user whose reply is running, when known.</param>
 /// <param name="HolderUserName">Their name, when known.</param>
 /// <param name="SenderUserKey">The user whose run was refused.</param>
+/// <param name="Conversation">With a run, the conversation as read under its lock.</param>
 internal sealed record AIConversationRunStart(
     AIConversationRun? Run,
     bool ConversationGone = false,
     Guid? HolderUserKey = null,
     string? HolderUserName = null,
-    Guid SenderUserKey = default);
+    Guid SenderUserKey = default,
+    AIConversation? Conversation = null);
 
 /// <summary>
 /// One run's hold on a conversation's run lock. Release it when the run is over, however it ends.

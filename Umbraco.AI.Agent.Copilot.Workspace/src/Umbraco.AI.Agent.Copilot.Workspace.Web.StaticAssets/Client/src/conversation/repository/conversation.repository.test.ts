@@ -85,10 +85,10 @@ describe.each(changes)("UaiConversationRepository %s from a list row", (_name, c
         expect(update.mock.calls[0][1].resources).toEqual([resource]);
     });
 
-    it("sends the chat's current archived value", async () => {
+    it("leaves the archive out, so it can't undo an archive or restore made meanwhile", async () => {
         await change(repository);
 
-        expect(update.mock.calls[0][1].isArchived).toBe(true);
+        expect(update.mock.calls[0][1]).not.toHaveProperty("isArchived");
     });
 
     it("applies the change", async () => {

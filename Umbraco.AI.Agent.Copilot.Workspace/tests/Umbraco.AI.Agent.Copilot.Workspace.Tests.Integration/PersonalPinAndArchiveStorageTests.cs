@@ -134,6 +134,31 @@ internal sealed class PersonalPinAndArchiveStorageTests(string provider)
         (await _conversations.GetUserStateAsync(chat, _user)).ShouldBeNull();
     }
 
+    [TestCase(false)]
+    [TestCase(true)]
+    public async Task AnUpdateThatSaysNothingAboutTheArchive_KeepsOneMadeMeanwhile(bool forEveryone)
+    {
+        await MigrateAsync();
+        var chat = await AddChatAsync("Chat");
+        var read = (await _conversations.GetByIdAsync(chat))!;
+        read.KeepsStoredArchive = true;
+        if (forEveryone)
+        {
+            await _conversations.SetArchivedForEveryoneAsync(chat, _user, true);
+        }
+        else
+        {
+            await _conversations.SetUserStateAsync(chat, _user, isArchived: true);
+        }
+
+        await _conversations.UpdateAsync(read, _user, _ => { });
+
+        await using var db = CreateContext();
+        var entity = await db.Conversations.SingleAsync();
+        var own = await db.UserStates.AnyAsync(u => u.IsArchived);
+        (entity.IsArchived, own, read.IsArchived).ShouldBe((forEveryone, !forEveryone, true));
+    }
+
     [Test]
     public async Task WritingForADeletedChatDoesNothing()
     {

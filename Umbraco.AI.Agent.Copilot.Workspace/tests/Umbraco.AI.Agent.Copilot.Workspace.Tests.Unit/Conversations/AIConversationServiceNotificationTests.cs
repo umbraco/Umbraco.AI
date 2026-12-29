@@ -175,6 +175,38 @@ public class AIConversationServiceNotificationTests
     }
 
     [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public async Task UpdateConversationAsync_WithTheArchiveLeftOut_ShowsHandlersTheStoredOne(bool handlerChangesIt)
+    {
+        var conversationId = Guid.NewGuid();
+        var (service, repository, aggregator, _) = BuildService();
+        repository
+            .Setup(r => r.GetByIdAsync(conversationId, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(() => new AIConversation
+            {
+                Id = conversationId,
+                UserKey = UserKey,
+                IsArchived = true,
+                IsArchivedForEveryone = true,
+            });
+        bool? seen = null;
+        aggregator
+            .Setup(x => x.PublishAsync(It.IsAny<AIConversationSavingNotification>(), It.IsAny<CancellationToken>()))
+            .Callback((AIConversationSavingNotification n, CancellationToken _) =>
+            {
+                seen = n.Entity.IsArchived;
+                n.Entity.IsArchived = !handlerChangesIt;
+            })
+            .Returns(Task.CompletedTask);
+        var update = new AIConversation { Id = conversationId, KeepsStoredArchive = true };
+
+        await service.UpdateConversationAsync(update);
+
+        (seen, update.KeepsStoredArchive).ShouldBe((true, !handlerChangesIt));
+    }
+
+    [Theory]
     [InlineData(true)]
     [InlineData(false)]
     public async Task SetConversationArchivedForEveryoneAsync_SaysSoOnlyWhenItChanged(bool wasArchived)

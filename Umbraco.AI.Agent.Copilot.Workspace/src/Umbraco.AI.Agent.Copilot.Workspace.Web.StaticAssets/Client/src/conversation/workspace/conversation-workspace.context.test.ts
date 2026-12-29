@@ -242,7 +242,7 @@ describe("Feature: saving a chat that was archived or pinned elsewhere since it 
         update.mockClear();
     });
 
-    it("sends the server's archive and pin, not the open copy's", async () => {
+    it("sends the server's pin, not the open copy's, and leaves the archive out", async () => {
         requestById.mockResolvedValue({ data: ownedResponse() });
         const context = new UaiConversationWorkspaceContext(createHost());
         await context.setConversationId(OWNED_ID);
@@ -251,11 +251,10 @@ describe("Feature: saving a chat that was archived or pinned elsewhere since it 
         context.setAgentIdOrAlias("writer");
 
         await vi.waitFor(() => expect(update).toHaveBeenCalled());
-        expect((update.mock.calls[0] as unknown[])[1]).toMatchObject({
-            agentIdOrAlias: "writer",
-            isArchived: true,
-            isPinned: true,
-        });
+        const request = (update.mock.calls[0] as unknown[])[1];
+        expect(request).toMatchObject({ agentIdOrAlias: "writer", isPinned: true });
+        // Sent, a value read a moment ago could undo an archive or restore made since.
+        expect(request).not.toHaveProperty("isArchived");
     });
 });
 

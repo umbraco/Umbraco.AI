@@ -314,15 +314,15 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
     }
 
     /**
-     * The update also sets the pin and the archive, so it sends what the server has now: the chat may have
-     * been archived or restored elsewhere since it was opened. Without that, nothing is sent.
+     * The update also sets the pin, so it sends what the server has now: the chat may have been pinned
+     * elsewhere since it was opened. Without that, nothing is sent.
      */
     async #update(id: string, model: UaiConversationDetailModel) {
         const silent = { disableNotifications: true };
         const saved = await this.#conversationRepository.requestById(id, silent);
         if (!saved.data) return { data: undefined, error: saved.error ?? new Error("The chat couldn't be read.") };
-        const { isPinned, isArchived } = saved.data;
-        const request = toUpdateConversationRequestModel({ ...model, isPinned, isArchived });
+        const { isPinned } = saved.data;
+        const request = toUpdateConversationRequestModel({ ...model, isPinned });
         return this.#conversationRepository.update(id, request, silent);
     }
 

@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
+using Umbraco.AI.Agent.Conversations.Web.Api.Management.Common;
 using Umbraco.AI.Agent.Copilot.Workspace.Core;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Authorization;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Authorization;
@@ -47,7 +48,8 @@ public static class UmbracoBuilderExtensions
             CopilotWorkspaceConstants.ManagementApi.ApiName,
             CopilotWorkspaceConstants.ManagementApi.ApiTitle,
             "Describes the Umbraco AI Copilot Workspace Management API for conversations, projects, and " +
-            "persisted streaming, available when authenticated as a backoffice user with Copilot Workspace access.");
+            "persisted streaming, available when authenticated as a backoffice user with Copilot Workspace access.",
+            configureOptions: options => options.AddSchemaTransformer<OptionalIsArchivedSchemaTransformer>());
 
         // Bind the reusable Conversations/Projects controllers into this product's document + section
         // policy at runtime, so the Conversations web assembly carries no Copilot Workspace dependency.

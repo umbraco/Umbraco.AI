@@ -389,7 +389,11 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
             var state = await db.UserStates.FindAsync([conversation.Id, actingUserKey], cancellationToken);
             var seenArchived = entity.IsArchived || state?.IsArchived == true;
             bool? archivedForActingUser = null;
-            if (conversation.IsArchived != seenArchived)
+            if (conversation.KeepsStoredArchive)
+            {
+                conversation.IsArchived = seenArchived;
+            }
+            else if (conversation.IsArchived != seenArchived)
             {
                 entity.IsArchived = conversation.IsArchived;
                 archivedForActingUser = conversation.IsArchived ? null : false;

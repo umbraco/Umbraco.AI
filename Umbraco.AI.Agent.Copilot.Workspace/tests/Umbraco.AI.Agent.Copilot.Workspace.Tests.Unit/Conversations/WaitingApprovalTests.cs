@@ -93,6 +93,20 @@ public class WaitingApprovalTests
         chat.InvalidHistories.ShouldBeEmpty();
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task ALateAnswer_IsGivenToTheModelAfterOthersTurns(bool approve)
+    {
+        var chat = await AnnaIsAskedAsync();
+        await chat.SayAsync(Ben, "headline please, no tools");
+
+        await chat.AnswerAsync(Anna, "c1", approve);
+
+        chat.ModelSawText.ShouldContain("user:headline please, no tools / assistant:ok / user:add 5 to home / assistant:call c1");
+        chat.InvalidHistories.ShouldBeEmpty();
+    }
+
     [Fact]
     public async Task NobodyElse_CanApprove()
     {

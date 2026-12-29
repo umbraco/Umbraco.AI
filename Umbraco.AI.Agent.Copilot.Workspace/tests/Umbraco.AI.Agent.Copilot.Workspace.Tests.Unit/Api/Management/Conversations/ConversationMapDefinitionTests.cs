@@ -1,6 +1,11 @@
+using System.Text.Json;
+
 using Microsoft.Extensions.Logging.Abstractions;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Mapping;
@@ -10,6 +15,7 @@ using Umbraco.AI.Core.Contexts;
 using Umbraco.AI.Web.Api.Management.Context.Models;
 using Umbraco.Cms.Core.Mapping;
 using Umbraco.Cms.Core.Scoping;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Api.Management.Conversations;
@@ -33,6 +39,19 @@ public class ConversationMapDefinitionTests
             }),
             Mock.Of<ICoreScopeProvider>(),
             NullLogger<UmbracoMapper>.Instance);
+
+    [Theory]
+    [InlineData("""{"title":"Plan"}""", true, false)]
+    [InlineData("""{"isArchived":false}""", false, false)]
+    [InlineData("""{"isArchived":true}""", false, true)]
+    public void MapFromUpdate_KeepsTheStoredArchive_OnlyWhenItIsLeftOut(string json, bool keeps, bool archived)
+    {
+        var model = JsonSerializer.Deserialize<UpdateConversationRequestModel>(json, JsonSerializerOptions.Web)!;
+
+        var result = _mapper.Map<AIConversation>(model)!;
+
+        (result.KeepsStoredArchive, result.IsArchived).ShouldBe((keeps, archived));
+    }
 
     [Fact]
     public void MapFromCreate_CarriesContextIdsInOrder()

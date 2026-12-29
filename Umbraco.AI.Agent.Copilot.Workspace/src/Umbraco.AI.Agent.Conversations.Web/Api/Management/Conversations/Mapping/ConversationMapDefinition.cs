@@ -71,7 +71,7 @@ internal sealed class ConversationMapDefinition : IMapDefinition
             .ToList();
     }
 
-    // Umbraco.Code.MapAll -Id -UserKey -IsPinned -IsArchived -IsArchivedForEveryone -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy -Access -IsStandingIn -HidesProject
+    // Umbraco.Code.MapAll -Id -UserKey -IsPinned -IsArchived -IsArchivedForEveryone -DateCreated -DateModified -LastMessageAt -Version -HasActiveShares -ContextAddedBy -Access -IsStandingIn -HidesProject -KeepsStoredArchive
     private static void MapFromCreate(CreateConversationRequestModel source, AIConversation target, MapperContext context)
     {
         target.ProjectId = source.ProjectId;
@@ -93,5 +93,6 @@ internal sealed class ConversationMapDefinition : IMapDefinition
         target.Resources = context.MapEnumerable<ContextResourceModel, AIAttachedResource>(source.Resources);
         target.IsPinned = source.IsPinned;
         target.IsArchived = source.IsArchived;
+        target.KeepsStoredArchive = !source.IsArchivedSent;
     }
 }

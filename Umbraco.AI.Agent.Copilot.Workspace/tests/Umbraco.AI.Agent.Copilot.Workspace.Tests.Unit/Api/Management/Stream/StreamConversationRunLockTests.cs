@@ -92,6 +92,30 @@ public class StreamConversationRunLockTests
     }
 
     [Fact]
+    public async Task SomeoneRemovedBeforeTheLockIsTaken_Gets404_AndTheLockIsReleased()
+    {
+        var harness = new Harness { User = Member };
+        harness.Lock.OnTake = () => harness.Facts = new(false, false, false, false);
+
+        var result = await harness.StreamAsync();
+
+        (StatusOf(result), harness.Lock.Released, harness.Lock.HeldBy).ShouldBe((StatusCodes.Status404NotFound, 1, (Guid?)null));
+    }
+
+    [Fact]
+    public async Task AnAccessCheckThatFailsUnderTheLock_ReleasesIt()
+    {
+        var harness = new Harness { User = Member };
+        harness.Lock.OnTake = () => harness.Repository
+            .Setup(r => r.GetAccessFactsAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()))
+            .ThrowsAsync(new TimeoutException("database busy"));
+
+        await Should.ThrowAsync<TimeoutException>(() => harness.StreamAsync());
+
+        harness.Lock.Released.ShouldBe(1);
+    }
+
+    [Fact]
     public async Task AChatThatDoesNotExist_Is404()
     {
         var harness = new Harness { User = Member, Exists = false };
@@ -958,7 +982,7 @@ public class StreamConversationRunLockTests
 
         public bool Exists { get; set; } = true;
 
-        public AIConversationAccessFacts Facts { get; init; } = new(false, false, false, true);
+        public AIConversationAccessFacts Facts { get; set; } = new(false, false, false, true);
 
         public bool AgentRefused { get; init; }
 

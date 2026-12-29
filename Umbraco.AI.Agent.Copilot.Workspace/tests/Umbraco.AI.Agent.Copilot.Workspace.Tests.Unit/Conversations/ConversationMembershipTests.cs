@@ -281,6 +281,21 @@ public class ConversationMembershipTests
 
     // --- Hand over ---
 
+    [Fact]
+    public async Task HandingOverSendsNoInvite()
+    {
+        ActingUserOwnsTheChat();
+        TransferReturns(AIConversationTransferResult.Transferred);
+        _repository.Setup(r => r.GetByIdAsync(_id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AIConversation { Id = _id, UserKey = _other });
+
+        await Service.TransferConversationOwnerAsync(_id, _other, leave: false);
+
+        _events.Verify(
+            e => e.PublishAsync(It.IsAny<AIConversationShareCreatedNotification>(), It.IsAny<CancellationToken>()),
+            Times.Never);
+    }
+
     [Theory]
     [InlineData(false)]
     [InlineData(true)]

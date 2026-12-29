@@ -117,6 +117,18 @@ internal sealed class ProjectOwnershipStorageTests : UmbracoIntegrationTest
     }
 
     [Test]
+    public async Task SharingAgainAfterRemovalCreatesANewShare()
+    {
+        await ShareAsync(_member, Mode.Collaborative);
+        await _shares.RevokeAsync(_project, _owner, _member);
+
+        var result = await _shares.SaveAsync(NewShare(_member, Mode.Collaborative));
+
+        // A new row is what sends the invite again.
+        result!.Value.WasCreated.ShouldBeTrue();
+    }
+
+    [Test]
     public async Task SharingByAUserWhoDoesNotOwnTheProjectWritesNothing()
     {
         AIProjectShare share = NewShare(_third, Mode.Collaborative);

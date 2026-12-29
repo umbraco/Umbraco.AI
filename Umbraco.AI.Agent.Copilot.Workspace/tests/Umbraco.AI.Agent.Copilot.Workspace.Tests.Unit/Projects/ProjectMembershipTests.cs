@@ -346,6 +346,19 @@ public class ProjectMembershipTests
 
     // --- Hand over ---
 
+    [Fact]
+    public async Task HandingOverSendsNoInvite()
+    {
+        ActingUserOwnsTheProject();
+        TransferReturns(AIConversationTransferResult.Transferred);
+        _repository.Setup(r => r.GetByIdAsync(_id, It.IsAny<CancellationToken>()))
+            .ReturnsAsync(new AIProject { Id = _id, UserKey = _other });
+
+        await Service.TransferProjectOwnerAsync(_id, _other, leave: false);
+
+        _invites.ShouldBeEmpty();
+    }
+
     [Theory]
     [InlineData(false, 0)]
     [InlineData(true, 1)]

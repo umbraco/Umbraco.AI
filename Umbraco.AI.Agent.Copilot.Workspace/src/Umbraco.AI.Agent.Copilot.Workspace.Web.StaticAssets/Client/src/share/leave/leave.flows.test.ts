@@ -9,6 +9,8 @@ const chats = {
     leave: vi.fn(),
     transferOwner: vi.fn(),
     requestSharedView: vi.fn(),
+    requestSharedWithMe: vi.fn(),
+    requestCollection: vi.fn(),
 };
 const projects = { requestById: vi.fn(), getShares: vi.fn(), leave: vi.fn(), transferOwner: vi.fn() };
 const navigate = vi.fn();
@@ -99,8 +101,16 @@ describe("uaiResolveConversationLeave", () => {
         expect(chats.getShares).not.toHaveBeenCalled();
     });
 
+    const sharedRow = { title: "Checkout", ownerName: "Sam" };
+    const shares = (...ids: string[]) => ({
+        data: { items: ids.map((conversationId) => ({ conversationId, title: "Checkout" })), total: ids.length },
+    });
+    const listed = (...items: object[]) => ({ data: { items, total: items.length } });
+
     it("names the owner for a shared row", async () => {
         chats.requestById.mockResolvedValue(notFound);
+        chats.requestSharedWithMe.mockResolvedValue(shares("c1"));
+        chats.requestCollection.mockResolvedValue(listed());
 
         const target = await uaiResolveConversationLeave(host, "c1", {
             sharedRow: { title: "Checkout", ownerName: "Sam" },
@@ -117,6 +127,89 @@ describe("uaiResolveConversationLeave", () => {
         });
 
         expect(target).toBeUndefined();
+    });
+
+    it("offers nothing on a shared view the person has no share of, as a project viewer's", async () => {
+        chats.requestById.mockResolvedValue(notFound);
+        chats.requestSharedWithMe.mockResolvedValue(shares("other"));
+
+        expect(await uaiResolveConversationLeave(host, "c1", { sharedRow })).toBeUndefined();
+    });
+
+    it("finds a share past the first page", async () => {
+        chats.requestById.mockResolvedValue(notFound);
+        chats.requestSharedWithMe.mockImplementation(async (skip: number) => ({
+            data: { items: shares(skip === 0 ? "other" : "c1").data.items, total: 201 },
+        }));
+        chats.requestCollection.mockResolvedValue(listed());
+
+        expect(await uaiResolveConversationLeave(host, "c1", { sharedRow })).toMatchObject({ mode: "member" });
+    });
+
+    it.each([
+        [true, [{ id: "c1", projectId: "p1" }]],
+        [undefined, []],
+    ])("says they keep access (%s) when the chat is in one of their projects", async (keepsAccess, items) => {
+        chats.requestById.mockResolvedValue(notFound);
+        chats.requestSharedWithMe.mockResolvedValue(shares("c1"));
+        chats.requestCollection.mockResolvedValue(listed(...items));
+
+        const target = await uaiResolveConversationLeave(host, "c1", { sharedRow });
+
+        expect((target as { keepsAccess?: boolean }).keepsAccess).toBe(keepsAccess);
+    });
+});
+
+// Pinning or archiving such a chat puts its project row in Pinned or Archived, in place of the shared one.
+describe("uaiResolveConversationLeave on a project Viewer's chat row", () => {
+    const model = { ...owned, access: "Viewer", projectId: "p1" } as never;
+    const shares = (items: object[]) => ({ data: { items, total: items.length } });
+
+    it("offers to leave their own share, keeping access", async () => {
+        chats.requestSharedWithMe.mockResolvedValue(shares([{ conversationId: "c1" }]));
+
+        const target = await uaiResolveConversationLeave(host, "c1", { model });
+
+        expect(target).toMatchObject({ mode: "member", keepsAccess: true, ownerName: "Sam" });
+    });
+
+    it("offers nothing without a share of their own", async () => {
+        chats.requestSharedWithMe.mockResolvedValue(shares([]));
+
+        expect(await uaiResolveConversationLeave(host, "c1", { model })).toBeUndefined();
+    });
+});
+
+describe("uaiLeaveAsMember for someone who keeps access through the project", () => {
+    const target = {
+        mode: "member" as const,
+        kind: "conversation" as const,
+        id: "c1",
+        name: "Checkout",
+        ownerName: "Sam",
+        keepsAccess: true,
+    };
+
+    beforeEach(async () => {
+        chats.leave.mockResolvedValue({});
+        open("c1");
+        await uaiLeaveAsMember(host, target);
+    });
+
+    it("says they can still read it", () => {
+        expect(confirm.mock.calls[0][1].content).toContain("uaiCopilotWorkspace_leaveChatConfirmInProject");
+    });
+
+    it("leaves the open chat on screen", () => {
+        expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it("has the lists read again", () => {
+        expect(dispatched).toHaveBeenCalledWith({
+            type: "updated",
+            unique: "c1",
+            entityType: "uai:copilot-workspace-conversation",
+        });
     });
 });
 

@@ -2,6 +2,7 @@ import { customElement, html, nothing, repeat, state } from "@umbraco-cms/backof
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT } from "../sidebar.context.js";
 import type { SharedConversationSummaryResponseModel } from "../../conversation/types.js";
+import { UaiListHoldController } from "../../conversation/list-hold.controller.js";
 import "../../conversation/shared-with-me-tree-item.element.js";
 
 /**
@@ -19,7 +20,13 @@ export class UaiCopilotWorkspaceSharedWithMeMenuElement extends UmbLitElement {
 
     constructor() {
         super();
+        let sidebar: typeof UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT.TYPE | undefined;
+        const hold = new UaiListHoldController(this, () => sidebar?.applyOrder());
+        let letGo: (() => void) | undefined;
         this.consumeContext(UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT, (context) => {
+            letGo?.();
+            sidebar = context;
+            letGo = context?.addHolder(() => hold.isHeld);
             this.observe(context?.sharedWithMe, (items) => (this._items = items ?? []));
             this.observe(context?.activePath, (path) => (this._activePath = path));
         });

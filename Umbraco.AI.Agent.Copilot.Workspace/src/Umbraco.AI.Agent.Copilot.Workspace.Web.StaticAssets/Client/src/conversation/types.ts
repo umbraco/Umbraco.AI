@@ -62,6 +62,8 @@ export interface UaiConversationDetailModel {
     contextAttributions?: ContextAttributionResponseModel[];
     isPinned: boolean;
     isArchived: boolean;
+    /** Archived for everyone, which only the owner can undo. Read only, never sent back. */
+    isArchivedForEveryone?: boolean;
     /** True for a conversation opened via a recipient's shared view rather than owned by the current user. */
     isShared: boolean;
     /**
@@ -117,6 +119,7 @@ export function toConversationDetailModel(conversation: ConversationResponseMode
         contextAttributions: [...(conversation.contextAttributions ?? [])],
         isPinned: conversation.isPinned,
         isArchived: conversation.isArchived,
+        isArchivedForEveryone: conversation.isArchivedForEveryone,
         isShared: false,
         readonly: conversation.isArchived,
         access: conversation.access,
@@ -128,8 +131,8 @@ export function toConversationDetailModel(conversation: ConversationResponseMode
 }
 
 /**
- * Maps a recipient's shared view of a conversation into the workspace detail model. `isPinned`/`isArchived`
- * are left at their defaults — those are owner-only concepts a share never carries — and `messages` is
+ * Maps a recipient's shared view of a conversation into the workspace detail model. It is read-only whatever
+ * the pin and archive say, which are the recipient's own and the owner's archive for everyone. `messages` is
  * deliberately not consumed here: a shared conversation's chat history loads through a different mechanism
  * (`UaiServerPersistedConversationStrategy`), wired up by a later task (SC-18).
  */
@@ -144,8 +147,9 @@ export function toSharedConversationDetailModel(
         profileId: conversation.profileId ?? null,
         contextIds: [...conversation.contextIds],
         resources: [...conversation.resources],
-        isPinned: false,
-        isArchived: false,
+        isPinned: conversation.isPinned,
+        isArchived: conversation.isArchived,
+        isArchivedForEveryone: conversation.isArchivedForEveryone,
         isShared: true,
         readonly: true,
         access: "Viewer",

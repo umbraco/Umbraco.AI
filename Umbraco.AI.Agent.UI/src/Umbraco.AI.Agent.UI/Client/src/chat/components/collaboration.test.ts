@@ -510,3 +510,24 @@ describe("The agent picker", () => {
         expect((await picker({})).hasAttribute("disabled")).toBe(false);
     });
 });
+
+describe("Starter prompts on an empty chat", () => {
+    const offered = async (props: Record<string, unknown>) => {
+        const { chat } = await mountChat({
+            starterPrompts$: of([{ prompt: "Hi", display: "Hi" }]),
+            sendStarterPrompt: vi.fn(),
+        });
+        Object.assign(chat, props);
+        await chat.updateComplete;
+        return !!root(chat).querySelector("uai-starter-prompts");
+    };
+
+    it("are offered to someone who can write", async () => {
+        expect(await offered({})).toBe(true);
+    });
+
+    // A read-only chat would show the sent message and then refuse it.
+    it.each([{ readonly: true }, { ready: false }])("are not offered with %o", async (props) => {
+        expect(await offered(props)).toBe(false);
+    });
+});

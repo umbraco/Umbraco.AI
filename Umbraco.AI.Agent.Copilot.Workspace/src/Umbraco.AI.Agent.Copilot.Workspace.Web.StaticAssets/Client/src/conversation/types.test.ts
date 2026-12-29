@@ -122,11 +122,12 @@ describe("toSharedConversationDetailModel", () => {
         expect(model.projectId).toBeNull();
     });
 
-    it("leaves isPinned/isArchived at their defaults — those are owner-only concepts", () => {
-        const model = toSharedConversationDetailModel(sharedResponse());
+    it("carries the recipient's pin and archive", () => {
+        const model = toSharedConversationDetailModel(
+            sharedResponse({ isPinned: true, isArchived: true, isArchivedForEveryone: false }),
+        );
 
-        expect(model.isPinned).toBe(false);
-        expect(model.isArchived).toBe(false);
+        expect(model).toMatchObject({ isPinned: true, isArchived: true, isArchivedForEveryone: false });
     });
 
     it("carries the owner's display name for the read-only notice/badge to show", () => {

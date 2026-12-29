@@ -49,6 +49,11 @@ export default {
         moveNoProject: "No project",
         actionArchive: "Archive",
         actionRestore: "Restore",
+        archiveHeadline: "Archive chat",
+        archiveQuestion: "Archive this chat for just you, or for everyone?",
+        archiveForMe: "Just me",
+        archiveForEveryone: "Everyone",
+        archivedForEveryone: "Archived for everyone",
         actionDelete: "Delete",
         renamePrompt: "Conversation title",
         deleteConfirmTitle: "Delete conversation",
@@ -97,6 +102,8 @@ export default {
         leaveChatHeadline: "Leave conversation",
         leaveChatConfirm:
             "Leave <strong>%0%</strong>? It disappears from your list, and you can't open it again unless %1% adds you back. Your messages stay in the chat.",
+        leaveChatConfirmInProject:
+            "Leave <strong>%0%</strong>? It's removed from Shared with me. You can still read it in its project.",
         leaveProjectHeadline: "Leave project",
         leaveProjectConfirm:
             "Leave <strong>%0%</strong>? Chats you started stay in the project. You'll get them back if you're added again.",
@@ -125,6 +132,8 @@ export default {
 
         // Read-only (archived or shared) conversation
         readOnlyNotice: "This conversation is archived. Restore it to continue chatting.",
+        archivedForEveryoneReadOnlyNotice:
+            "This conversation was archived for everyone. Only its owner can restore it.",
         sharedReadOnlyNotice: "This conversation is read-only — shared by %0%.",
 
         // Projects

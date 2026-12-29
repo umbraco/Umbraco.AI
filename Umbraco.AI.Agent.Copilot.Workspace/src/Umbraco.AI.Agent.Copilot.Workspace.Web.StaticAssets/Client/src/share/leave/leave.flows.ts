@@ -16,6 +16,7 @@ import {
     UAI_COPILOT_WORKSPACE_SECTION_PATH,
 } from "../../paths.js";
 import { UAI_CONVERSATION_ENTITY_TYPE, UAI_PROJECT_ENTITY_TYPE } from "../../constants.js";
+import { uaiSameKey } from "../../hub/hub.types.js";
 import type { UaiShare } from "../share.entity.js";
 import { uaiChatLeaveKind, uaiCollaborators, uaiProjectLeaveKind } from "./leave.helpers.js";
 import { uaiCancelExpectedLoss, uaiExpectLoss } from "./leaving.js";
@@ -31,6 +32,8 @@ interface LeaveSubject {
 export interface UaiMemberLeaveTarget extends LeaveSubject {
     mode: "member";
     ownerName: string;
+    /** They still read it through its project once their own share is gone. */
+    keepsAccess?: boolean;
 }
 
 export interface UaiHandOverTarget extends LeaveSubject {
@@ -48,6 +51,37 @@ export interface UaiKnownConversation {
 
 const SILENT = { disableNotifications: true };
 
+const PAGE = 200;
+
+/** Reads page after page until the chat turns up. */
+async function findPaged<T>(
+    read: (skip: number) => Promise<{ data?: { items: T[]; total: number } }>,
+    isIt: (item: T) => boolean,
+): Promise<T | undefined> {
+    for (let skip = 0; ; skip += PAGE) {
+        const { data } = await read(skip);
+        const found = data?.items.find(isIt);
+        if (found || !data || skip + PAGE >= data.total) return found;
+    }
+}
+
+/** The user's own share of the chat, or undefined when they have none. */
+function findShare(repository: UaiConversationRepository, id: string) {
+    return findPaged(
+        (skip) => repository.requestSharedWithMe(skip, PAGE),
+        (share) => uaiSameKey(share.conversationId, id),
+    );
+}
+
+// The user's chat list has the chats of their projects, and none that are only shared with them.
+async function isListedInProject(repository: UaiConversationRepository, id: string, title?: string | null) {
+    const found = await findPaged(
+        (skip) => repository.requestCollection({ filter: title || undefined, includeArchived: true, skip, take: PAGE }),
+        (chat) => uaiSameKey(chat.id, id),
+    );
+    return !!found?.projectId;
+}
+
 /** How the user can leave the chat, or undefined when they can't. */
 export async function uaiResolveConversationLeave(
     host: UmbClassInterface,
@@ -60,8 +94,12 @@ export async function uaiResolveConversationLeave(
         // A Viewer can't read the chat this way, and has no project. Someone who can may be in its project.
         const { data } = await repository.requestById(id, SILENT);
         if (data?.projectId) return undefined;
+        // A shared view can also be reached through a project alone, and then there is no share to leave.
+        const share = await findShare(repository, id);
+        if (!share) return undefined;
         const { title, ownerName } = known.sharedRow;
-        return { mode: "member", kind: "conversation", id, name: title, ownerName };
+        const target: UaiMemberLeaveTarget = { mode: "member", kind: "conversation", id, name: title, ownerName };
+        return (await isListedInProject(repository, id, share.title)) ? { ...target, keepsAccess: true } : target;
     }
 
     const chat = known.model ?? (await repository.requestById(id, SILENT)).data;
@@ -73,6 +111,12 @@ export async function uaiResolveConversationLeave(
         name:
             chat.title?.trim() || new UmbLocalizationController(host).term("uaiCopilotWorkspace_untitledConversation"),
     };
+    // A project's Viewer may also have a share of the chat itself, and can leave that.
+    if (chat.access === "Viewer" && chat.projectId) {
+        if (!(await findShare(repository, id))) return undefined;
+        return { ...subject, mode: "member", ownerName: chat.startedByName, keepsAccess: true };
+    }
+
     // Only an owner who could hand it over needs the list read.
     let collaborators: UaiShare[] = [];
     if (chat.hasActiveShares && uaiChatLeaveKind(chat, 1) === "handOver") {
@@ -135,7 +179,9 @@ export async function uaiLeaveAsMember(host: UmbClassInterface, target: UaiMembe
             // The dialog renders its content as HTML.
             content: isChat
                 ? localize.term(
-                      "uaiCopilotWorkspace_leaveChatConfirm",
+                      target.keepsAccess
+                          ? "uaiCopilotWorkspace_leaveChatConfirmInProject"
+                          : "uaiCopilotWorkspace_leaveChatConfirm",
                       escapeForLocalizedHtml(target.name),
                       escapeForLocalizedHtml(target.ownerName),
                   )
@@ -147,7 +193,7 @@ export async function uaiLeaveAsMember(host: UmbClassInterface, target: UaiMembe
         return; // Cancelled: nothing changes.
     }
 
-    uaiExpectLoss(target.id);
+    if (!target.keepsAccess) uaiExpectLoss(target.id);
     const repository = isChat ? new UaiConversationRepository(host) : new UaiProjectRepository(host);
     const { error } = await repository.leave(target.id);
     if (error) {
@@ -161,6 +207,11 @@ export async function uaiLeaveAsMember(host: UmbClassInterface, target: UaiMembe
     notifications?.peek("positive", {
         data: { message: localize.term("uaiCopilotWorkspace_leftNotice", target.name) },
     });
+    if (target.keepsAccess) {
+        // Still readable, so nothing closes; the lists read again.
+        context.actions?.dispatchEvent(UaiEntityActionEvent.updated(target.id, entityTypeOf(target.kind)));
+        return;
+    }
     await gone(context, target);
 }
 

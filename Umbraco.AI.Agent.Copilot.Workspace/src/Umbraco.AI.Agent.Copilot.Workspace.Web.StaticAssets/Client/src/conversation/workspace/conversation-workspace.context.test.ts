@@ -7,6 +7,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { UmbElementControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { firstValueFrom } from "@umbraco-cms/backoffice/external/rxjs";
+import { UmbContextProviderController } from "@umbraco-cms/backoffice/context-api";
+import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
 
 // Stub at the real boundary: the repository the store delegates to.
 const requestById = vi.fn();
@@ -231,5 +233,81 @@ describe("UaiConversationWorkspaceContext#refresh", () => {
         requestById.mockResolvedValue({ error: { status: 500 } });
         requestSharedView.mockResolvedValue({ error: { status: 500 } });
         expect([await store.refresh(), (await model(store))?.title]).toEqual([true, "Owned"]);
+    });
+});
+
+describe("Feature: saving a chat that was archived or pinned elsewhere since it was opened", () => {
+    beforeEach(() => {
+        requestById.mockReset();
+        update.mockClear();
+    });
+
+    it("sends the server's archive and pin, not the open copy's", async () => {
+        requestById.mockResolvedValue({ data: ownedResponse() });
+        const context = new UaiConversationWorkspaceContext(createHost());
+        await context.setConversationId(OWNED_ID);
+        requestById.mockResolvedValue({ data: ownedResponse({ isArchived: true, isPinned: true }) });
+
+        context.setAgentIdOrAlias("writer");
+
+        await vi.waitFor(() => expect(update).toHaveBeenCalled());
+        expect((update.mock.calls[0] as unknown[])[1]).toMatchObject({
+            agentIdOrAlias: "writer",
+            isArchived: true,
+            isPinned: true,
+        });
+    });
+});
+
+describe("Feature: saving when the chat can't be read first", () => {
+    const peek = vi.fn();
+
+    beforeEach(async () => {
+        requestById.mockReset().mockResolvedValue({ data: ownedResponse() });
+        update.mockClear();
+        peek.mockClear();
+        const host = createHost();
+        new UmbContextProviderController(host, UMB_NOTIFICATION_CONTEXT, {
+            getHostElement: () => host.getHostElement(),
+            peek,
+        } as never);
+        const context = new UaiConversationWorkspaceContext(host);
+        await context.setConversationId(OWNED_ID);
+        requestById.mockResolvedValue({ error: new Error("offline") });
+
+        context.setAgentIdOrAlias("writer");
+        await vi.waitFor(() => expect(peek).toHaveBeenCalled());
+    });
+
+    // The open copy may be stale, and sending it could undo an archive made elsewhere.
+    it("sends no update", () => {
+        expect(update).not.toHaveBeenCalled();
+    });
+
+    it("tells the user", () => {
+        expect(peek.mock.calls[0][0]).toBe("danger");
+    });
+});
+
+describe("Feature: a shared view of a chat that is pinned or archived", () => {
+    let conversation: unknown;
+
+    beforeEach(async () => {
+        requestById.mockReset().mockResolvedValue({ data: undefined });
+        requestSharedView.mockReset().mockResolvedValue({
+            data: sharedResponse({ isPinned: true, isArchived: true, isArchivedForEveryone: true }),
+        });
+        update.mockClear();
+        const context = new UaiConversationWorkspaceContext(createHost());
+        await context.setConversationId(SHARED_ID);
+        conversation = await firstValueFrom(context.conversation$);
+    });
+
+    it("carries what the server says", () => {
+        expect(conversation).toMatchObject({ isPinned: true, isArchived: true, isArchivedForEveryone: true });
+    });
+
+    it("stays read-only", () => {
+        expect(conversation).toMatchObject({ readonly: true, isShared: true });
     });
 });

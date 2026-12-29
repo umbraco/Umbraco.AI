@@ -357,7 +357,7 @@ export class UaiChatElement extends UmbLitElement {
                                           <p>Start a conversation with ${this._agentName || "an agent"}</p>
                                       </slot>
                                       <slot name="empty-state-suggestions">
-                                          ${this._supportsStarterPrompts
+                                          ${this._supportsStarterPrompts && this.ready && !this.readonly
                                               ? html`<uai-starter-prompts
                                                     .entries=${this._starterPrompts}
                                                     @select=${this.#handleStarterPromptSelect}

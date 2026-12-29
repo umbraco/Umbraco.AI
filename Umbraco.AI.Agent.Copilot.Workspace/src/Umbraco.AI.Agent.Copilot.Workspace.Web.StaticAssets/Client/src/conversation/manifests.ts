@@ -11,6 +11,7 @@ import {
 } from "./entity/conversation-state.conditions.js";
 import { UAI_RENAME_CONVERSATION_MODAL_ALIAS } from "./modal/rename-conversation-modal.token.js";
 import { UAI_PROJECT_PICKER_MODAL_ALIAS } from "./modal/project-picker-modal.token.js";
+import { UAI_ARCHIVE_CONVERSATION_MODAL_ALIAS } from "./modal/archive-conversation-modal.token.js";
 import { UAI_SHARE_PICKER_MODAL_ALIAS } from "./modal/share-picker-modal.token.js";
 import { UAI_CONVERSATION_LEAVE_CONDITION } from "../share/leave/leave.conditions.js";
 
@@ -33,7 +34,7 @@ const action = (name: keyof typeof import("./entity-actions/conversation.actions
 /**
  * Conversation entity extensions: the ⋯-menu entity actions rendered by each sidebar tree item
  * (pin/unpin, rename, move, archive/unarchive, delete), their pin/archive state conditions, the
- * "shared" entity-sign badge, and the rename/project-picker/share-picker modals. The per-node
+ * "shared" entity-sign badge, and the rename/project-picker/share-picker/archive modals. The per-node
  * conversation context (provided by the tree item) drives the conditions.
  */
 export const conversationManifests: UmbExtensionManifest[] = [
@@ -48,6 +49,12 @@ export const conversationManifests: UmbExtensionManifest[] = [
         alias: UAI_PROJECT_PICKER_MODAL_ALIAS,
         name: "Project Picker Modal",
         element: () => import("./modal/project-picker-modal.element.js"),
+    },
+    {
+        type: "modal",
+        alias: UAI_ARCHIVE_CONVERSATION_MODAL_ALIAS,
+        name: "Archive Conversation Modal",
+        element: () => import("./modal/archive-conversation-modal.element.js"),
     },
     {
         type: "modal",
@@ -105,7 +112,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationPinAction"),
         ...forConversation,
         meta: { icon: "icon-pushpin", label: "#uaiCopilotWorkspace_actionPin" },
-        conditions: [stateCondition("notPinned"), stateCondition("notArchived"), stateCondition("owner")],
+        conditions: [stateCondition("notPinned"), stateCondition("notArchived")],
     },
     {
         type: "entityAction",
@@ -116,7 +123,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationUnpinAction"),
         ...forConversation,
         meta: { icon: "icon-pushpin", label: "#uaiCopilotWorkspace_actionUnpin" },
-        conditions: [stateCondition("pinned"), stateCondition("notArchived"), stateCondition("owner")],
+        conditions: [stateCondition("pinned"), stateCondition("notArchived")],
     },
     {
         type: "entityAction",
@@ -149,7 +156,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationArchiveAction"),
         ...forConversation,
         meta: { icon: "icon-box", label: "#uaiCopilotWorkspace_actionArchive" },
-        conditions: [stateCondition("notArchived"), stateCondition("owner")],
+        conditions: [stateCondition("notArchived")],
     },
     {
         type: "entityAction",
@@ -160,7 +167,7 @@ export const conversationManifests: UmbExtensionManifest[] = [
         api: action("UaiConversationUnarchiveAction"),
         ...forConversation,
         meta: { icon: "icon-undo", label: "#uaiCopilotWorkspace_actionRestore" },
-        conditions: [stateCondition("archived"), stateCondition("owner")],
+        conditions: [stateCondition("restorable")],
     },
     {
         type: "entityAction",

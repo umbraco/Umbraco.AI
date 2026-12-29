@@ -28,6 +28,8 @@ vi.mock("@umbraco-cms/backoffice/router", async (importOriginal) => ({
 }));
 vi.mock("../repository/conversation.repository.js", () => ({
     UaiConversationRepository: class {
+        requestById = async () => ({ error: {} });
+        requestSharedWithMe = async () => ({ data: { items: [], total: 0 } });
         getShares = async () => ({ data: [] });
     },
 }));

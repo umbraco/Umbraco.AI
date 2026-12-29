@@ -76,11 +76,21 @@ describe("uaiProjectLeaveKind", () => {
 });
 
 describe("uaiHasConversationActions", () => {
-    it("is false for someone else's chat in a project", () => {
-        expect(uaiHasConversationActions({ access: "Collaborator", projectId: "p1" })).toBe(false);
+    it("is true for someone else's chat in a project, to pin and archive", () => {
+        expect(uaiHasConversationActions({ access: "Collaborator", projectId: "p1" })).toBe(true);
     });
 
-    it("is true for the owner of a chat in a project", () => {
-        expect(uaiHasConversationActions({ access: "Owner", projectId: "p1" })).toBe(true);
+    it("is false for someone else's chat in a project that was archived for everyone", () => {
+        expect(
+            uaiHasConversationActions({ access: "Collaborator", projectId: "p1", isArchivedForEveryone: true }),
+        ).toBe(false);
+    });
+
+    it("is true for the owner of a chat archived for everyone", () => {
+        expect(uaiHasConversationActions({ access: "Owner", projectId: "p1", isArchivedForEveryone: true })).toBe(true);
+    });
+
+    it("is true for a chat shared with them directly, to leave it", () => {
+        expect(uaiHasConversationActions({ access: "Collaborator", isArchivedForEveryone: true })).toBe(true);
     });
 });

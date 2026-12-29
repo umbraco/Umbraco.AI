@@ -9,6 +9,7 @@ interface ChatAccess {
     isStandingIn?: boolean;
     /** Null when the chat has no project, or the user has no access to it. */
     projectId?: string | null;
+    isArchivedForEveryone?: boolean;
 }
 
 /** The people who can be handed ownership. Viewers can't. */
@@ -39,5 +40,14 @@ export function uaiProjectLeaveKind(access: string, collaboratorCount: number): 
 
 /** False when none of a chat's actions would work for this user, so its menu would be empty. */
 export function uaiHasConversationActions(chat: ChatAccess): boolean {
-    return chat.access === "Owner" || !chat.projectId;
+    // Anyone can pin and archive; on a chat archived for everyone, only the owner has anything to do, except leave.
+    return chat.access === "Owner" || !chat.isArchivedForEveryone || !chat.projectId;
+}
+
+/**
+ * A Viewer can't read a chat by its id, so for them the row's own copy is all there is. Anyone else is read
+ * again.
+ */
+export function uaiViewerModel<T extends ChatAccess>(model?: T): T | undefined {
+    return model?.access === "Viewer" ? model : undefined;
 }

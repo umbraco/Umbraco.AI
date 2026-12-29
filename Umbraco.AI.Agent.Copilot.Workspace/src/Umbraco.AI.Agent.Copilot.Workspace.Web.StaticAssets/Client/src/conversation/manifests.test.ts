@@ -19,8 +19,17 @@ describe("conversation entity actions", () => {
             }),
     );
 
-    it.each(["Pin", "Unpin", "Rename", "Archive", "Unarchive", "Delete"])("offers %s to the owner only", (name) => {
+    it.each(["Rename", "Delete"])("offers %s to the owner only", (name) => {
         expect(gates[name]).toContain("owner");
+    });
+
+    // Anyone who can read a chat pins and archives it for themselves.
+    it.each(["Pin", "Unpin", "Archive", "Unarchive"])("offers %s to anyone who reads the chat", (name) => {
+        expect(gates[name]).not.toContain("owner");
+    });
+
+    it("offers Restore only where the user may restore", () => {
+        expect(gates.Unarchive).toEqual(["restorable"]);
     });
 
     it("doesn't let someone standing in move a chat", () => {

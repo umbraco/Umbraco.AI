@@ -4,6 +4,7 @@ import {
     UAI_CONVERSATION_ENTITY_CONTEXT,
     type UaiConversationEntityContext,
 } from "../entity/conversation-entity.context.js";
+import { uaiViewerModel } from "../../share/leave/leave.helpers.js";
 import { uaiResolveConversationLeave, uaiStartLeave } from "../../share/leave/leave.flows.js";
 import { UAI_OWNER_LEAVE_CONTEXT } from "../../share/leave/owner-leave.context.js";
 
@@ -23,7 +24,11 @@ export class UaiConversationLeaveAction extends UmbEntityActionBase<never> {
         // Read from the server: the row's own copy may be older than who has access now.
         await uaiStartLeave(
             this,
-            () => uaiResolveConversationLeave(this, id, { sharedRow: this.#context?.getSharedRow() }),
+            () =>
+                uaiResolveConversationLeave(this, id, {
+                    sharedRow: this.#context?.getSharedRow(),
+                    model: uaiViewerModel(this.#context?.getModel()),
+                }),
             ownerLeave,
         );
     }

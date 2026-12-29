@@ -42,6 +42,10 @@ export interface UaiSidebarModel {
 export interface UaiArchivedConversation {
     conversation: ConversationResponseModel;
     projectName?: string;
+    /** Archived for everyone, on a chat others can see. */
+    isForEveryone?: boolean;
+    /** A Viewer also has a share of the chat itself, so there is a leave to offer. */
+    hasOwnShare?: boolean;
 }
 
 /** The last message, or the created date for a chat with none. Renaming doesn't move a chat. */

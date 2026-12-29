@@ -76,6 +76,24 @@ const answered = async (read: typeof resolveChat) => {
     await Promise.resolve();
 };
 
+// "archived" was released, so a manifest outside this package may still ask for it.
+describe("conversation archive conditions", () => {
+    it.each([
+        ["archived", "Owner", true],
+        ["archived", "Collaborator", true],
+        ["restorable", "Owner", true],
+        ["restorable", "Collaborator", false],
+    ])("%s for a %s on a chat archived for everyone is %s", async (match, access, expected) => {
+        const node = host();
+        const context = new UaiConversationEntityContext(node);
+        context.setModel({ access, isArchived: true, isArchivedForEveryone: true } as never);
+
+        const condition = new UaiConversationStateCondition(node, args({ match }));
+
+        await vi.waitFor(() => expect(condition.permitted).toBe(expected));
+    });
+});
+
 describe("UaiConversationLeaveCondition", () => {
     const permitted = async () => {
         const node = host();
@@ -170,6 +188,20 @@ describe("when who has access changes after the first answer", () => {
         updated(UAI_CONVERSATION_ENTITY_TYPE, "c1");
 
         await vi.waitFor(() => expect(condition.permitted).toBe(true));
+    });
+
+    it("asks again about a Viewer's row with the row's chat, as they can't read it by id", async () => {
+        const model = { id: "c1", access: "Viewer", projectId: "p1" };
+        const around = surroundings();
+        new UaiConversationEntityContext(around.node).setModel(model as never);
+        new UaiConversationLeaveCondition(around.node, args({}));
+        await answered(resolveChat);
+        resolveChat.mockClear();
+
+        around.updated(UAI_CONVERSATION_ENTITY_TYPE, "c1");
+
+        await vi.waitFor(() => expect(resolveChat).toHaveBeenCalled());
+        expect(resolveChat.mock.calls[0][2]).toMatchObject({ model });
     });
 
     it.each(["members", "project"])("asks again when the hub says a chat's %s changed", async (change) => {

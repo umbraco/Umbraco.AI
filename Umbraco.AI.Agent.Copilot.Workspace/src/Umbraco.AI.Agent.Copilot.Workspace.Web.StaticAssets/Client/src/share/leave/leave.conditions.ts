@@ -10,6 +10,7 @@ import { mergeObservables } from "@umbraco-cms/backoffice/observable-api";
 import { UAI_CONVERSATION_ENTITY_CONTEXT } from "../../conversation/entity/conversation-entity.context.js";
 import { UaiProjectRepository } from "../../project/repository/project.repository.js";
 import { UAI_EMPTY_GUID } from "../../project/types.js";
+import { uaiViewerModel } from "./leave.helpers.js";
 import { UaiAccessChangedController } from "./access-changed.controller.js";
 import { uaiResolveConversationLeave, uaiResolveProjectLeave, type UaiKnownConversation } from "./leave.flows.js";
 
@@ -26,6 +27,7 @@ export class UaiConversationLeaveCondition
         let asked = 0;
         let id: string | undefined;
         let row: UaiKnownConversation["sharedRow"];
+        let viewerModel: UaiKnownConversation["model"];
         const ask = async (known: UaiKnownConversation) => {
             if (!id) return;
             const request = ++asked;
@@ -39,6 +41,7 @@ export class UaiConversationLeaveCondition
                 ({ model, sharedRow }) => {
                     id = model?.id ?? sharedRow?.id;
                     row = sharedRow;
+                    viewerModel = uaiViewerModel(model);
                     void ask({ model, sharedRow });
                 },
                 "uaiLeaveSubject",
@@ -49,7 +52,7 @@ export class UaiConversationLeaveCondition
             this,
             "conversation",
             () => id,
-            () => void ask({ sharedRow: row }),
+            () => void ask({ sharedRow: row, model: viewerModel }),
         );
     }
 }

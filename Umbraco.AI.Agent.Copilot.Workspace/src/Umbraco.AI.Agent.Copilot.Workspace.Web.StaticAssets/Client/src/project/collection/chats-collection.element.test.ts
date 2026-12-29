@@ -82,9 +82,9 @@ describe("Feature: the Chats tab with nothing to list", () => {
 });
 
 describe("Feature: a chat row's menu", () => {
-    const menuFor = async (access: string) => {
+    const menuFor = async (access: string, more: object = {}) => {
         const element = document.createElement("uai-copilot-workspace-project-chat-actions");
-        element.item = { id: "c1", unique: "c1", entityType: "x", access, projectId: "p1" } as never;
+        element.item = { id: "c1", unique: "c1", entityType: "x", access, projectId: "p1", ...more } as never;
         document.body.appendChild(element);
         await element.updateComplete;
         return element.shadowRoot!.querySelector("umb-entity-actions-dropdown");
@@ -98,7 +98,12 @@ describe("Feature: a chat row's menu", () => {
         expect(await menuFor("Owner")).toBeTruthy();
     });
 
-    it.each(["Collaborator", "Viewer"])("is not there for a %s", async (access) => {
-        expect(await menuFor(access)).toBeNull();
+    // Pin and Archive are theirs too.
+    it.each(["Collaborator", "Viewer"])("is there for a %s", async (access) => {
+        expect(await menuFor(access)).toBeTruthy();
+    });
+
+    it("is not there for a Collaborator when the chat is archived for everyone", async () => {
+        expect(await menuFor("Collaborator", { isArchivedForEveryone: true })).toBeNull();
     });
 });

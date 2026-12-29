@@ -17,6 +17,7 @@ const makeOwner = vi.fn();
 const shareWith = vi.fn();
 const peek = vi.fn();
 const getBySpace = vi.fn();
+const sharedWithMe = vi.fn();
 vi.mock("@umbraco-ai/agent", async () => ({
     UAI_MEMORY_CHANGED_EVENT: "uai-memory-changed",
     escapeForLocalizedHtml: (text: string) => text,
@@ -45,6 +46,9 @@ vi.mock("../repository/conversation.repository.js", () => ({
         stopSharing = (...args: unknown[]) => stopSharing(...args);
         makeOwner = (...args: unknown[]) => makeOwner(...args);
         share = (...args: unknown[]) => shareWith(...args);
+        requestById = async () => ({ error: {} });
+        requestSharedWithMe = (...args: unknown[]) => sharedWithMe(...args);
+        requestCollection = async () => ({ data: { items: [], total: 0 } });
     },
 }));
 
@@ -118,6 +122,22 @@ async function mount(model: UaiConversationDetailModel, currentUser = "sam", pro
     await vi.waitFor(() => expect(list(panel)).toBeTruthy());
     await (panel as unknown as { updateComplete: Promise<unknown> }).updateComplete;
     return { panel, model$ };
+}
+
+/** A shared view reads no share list, so there is nothing to wait for but the panel itself. */
+async function mountShared(model: UaiConversationDetailModel) {
+    const host = document.createElement("uai-test-share-panel-host") as Host;
+    document.body.appendChild(host);
+    new UmbContextProviderController(host, UAI_CONVERSATION_WORKSPACE_CONTEXT, {
+        getHostElement: () => host,
+        conversation$: new UmbBasicState(model).asObservable(),
+        project$: new UmbBasicState(undefined).asObservable(),
+        isResolved$: new UmbBasicState(true).asObservable(),
+    } as never);
+    const panel = document.createElement("uai-copilot-workspace-conversation-context-panel");
+    host.appendChild(panel);
+    await (panel as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+    return panel;
 }
 
 const list = (panel: Element) => panel.shadowRoot!.querySelector("uai-share-list");
@@ -396,5 +416,31 @@ describe("Feature: the Shared with section", () => {
             await vi.waitFor(() => expect(shareWith).toHaveReturned());
             expect([getShares.mock.calls, getBySpace.mock.calls]).toEqual([[], []]);
         });
+    });
+});
+
+// T31: a project alone also gives a shared view, and then there is nothing to leave.
+describe("Feature: Leave on a chat read through its shared view", () => {
+    const viewer = () =>
+        conversation({ access: "Viewer", isShared: true, readonly: true, startedByUserKey: undefined });
+    const mountWith = async (shares: Array<{ conversationId: string }>) => {
+        sharedWithMe.mockReset().mockResolvedValue({ data: { items: shares, total: shares.length } });
+        return mountShared(viewer());
+    };
+
+    it("is offered to someone the chat is shared with", async () => {
+        const panel = await mountWith([{ conversationId: CHAT }]);
+
+        await vi.waitFor(() => expect(panel.shadowRoot!.querySelector("#leave")).toBeTruthy());
+    });
+
+    it("is not offered to a project viewer with no share of their own", async () => {
+        const panel = await mountWith([]);
+        await vi.waitFor(() => expect(sharedWithMe).toHaveBeenCalled());
+        // Lets the answer reach the screen.
+        await new Promise((done) => requestAnimationFrame(done));
+        await (panel as unknown as { updateComplete: Promise<unknown> }).updateComplete;
+
+        expect(panel.shadowRoot!.querySelector("#leave")).toBeNull();
     });
 });

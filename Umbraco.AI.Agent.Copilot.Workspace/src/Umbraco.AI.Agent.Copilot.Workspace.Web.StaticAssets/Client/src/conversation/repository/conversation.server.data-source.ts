@@ -78,6 +78,17 @@ export class UaiConversationServerDataSource {
         );
     }
 
+    /**
+     * Archives or restores. For everyone is the owner's alone; restoring it also ends the owner's own archive.
+     */
+    async setArchived(id: string, isArchived: boolean, forEveryone: boolean) {
+        await copilotWorkspaceClientReady;
+        const options = { path: { id } };
+        const forAll = isArchived ? ConversationsService.archiveForEveryone : ConversationsService.restoreForEveryone;
+        const forMe = isArchived ? ConversationsService.archiveForMe : ConversationsService.restoreForMe;
+        return tryExecute(this.#host, forEveryone ? forAll(options) : forMe(options));
+    }
+
     async delete(id: string) {
         await copilotWorkspaceClientReady;
         return tryExecute(this.#host, ConversationsService.delete({ path: { id } }));
@@ -129,7 +140,7 @@ export class UaiConversationServerDataSource {
 
     async getSharedWithMe(skip = 0, take = 200, search?: string) {
         await copilotWorkspaceClientReady;
-        // The server leaves archived chats out by default; one its owner archived must stay listed here.
+        // The server leaves archived chats out by default, and the sidebar lists them under Archived.
         return tryExecute(
             this.#host,
             ConversationsService.getSharedWithMe({ query: { skip, take, search, includeArchived: true } }),

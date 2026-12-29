@@ -25,7 +25,8 @@ import {
     uaiSteadySidebar,
     type UaiProjectChatsPage,
 } from "./project-chats.js";
-import { UAI_STEADY_RESERVE } from "../conversation/steady-order.js";
+import { UAI_STEADY_RESERVE, uaiSteadyOrder } from "../conversation/steady-order.js";
+import { uaiOthersCanSee } from "../conversation/archive.helpers.js";
 
 const EMPTY_MODEL: UaiSidebarModel = { pinned: [], projects: [], recent: [], isEmpty: true };
 
@@ -83,7 +84,11 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
 
     #model = new UmbObjectState<UaiSidebarModel>(EMPTY_MODEL);
     #archived = new UmbArrayState<UaiArchivedConversation>([], (a) => a.conversation.id);
+    /** Every chat shared with the user, archived ones too. */
+    #sharedRaw: SharedConversationSummaryResponseModel[] = [];
     #sharedWithMe = new UmbArrayState<SharedConversationSummaryResponseModel>([], (c) => c.conversationId);
+    #pinnedShared = new UmbArrayState<SharedConversationSummaryResponseModel>([], (c) => c.conversationId);
+    #archivedShared = new UmbArrayState<SharedConversationSummaryResponseModel>([], (c) => c.conversationId);
     #search = new UmbStringState("");
     #activePath = new UmbStringState(window.location.pathname);
 
@@ -93,8 +98,12 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
     readonly recent = this.#model.asObservablePart((m) => m.recent);
     /** Archived conversations for the recycle-bin node — flat, most-recent-first, project name resolved. */
     readonly archived = this.#archived.asObservable();
-    /** Conversations shared with the current user by someone else (SC-17), independent of ownership. */
+    /** Conversations shared with the current user by someone else, without those they pinned or archived. */
     readonly sharedWithMe = this.#sharedWithMe.asObservable();
+    /** Pinned ones of those, for the Pinned group, when its chat rows don't have them already. */
+    readonly pinnedShared = this.#pinnedShared.asObservable();
+    /** Archived ones of those, when the Archived chat rows don't have them already. */
+    readonly archivedShared = this.#archivedShared.asObservable();
     readonly search = this.#search.asObservable();
     /** Current router path, for active highlighting across all group menus. */
     readonly activePath = this.#activePath.asObservable();
@@ -374,6 +383,7 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
         if (read !== this.#reads.archived || !data) return;
         this.#archivedRaw = data.items;
         this.#recomputeArchived();
+        this.#recomputeShared();
     }
 
     /**
@@ -385,7 +395,9 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
         const read = ++this.#reads.sharedWithMe;
         const { data } = await this.#conversationRepository.requestSharedWithMe(0, SHARED_WITH_ME_TAKE);
         if (read !== this.#reads.sharedWithMe || !data) return;
-        this.#sharedWithMe.setValue(data.items);
+        this.#sharedRaw = data.items;
+        this.#recomputeShared();
+        this.#recomputeArchived();
     }
 
     /** The user's own projects and those shared with them, which share one group. */
@@ -408,8 +420,6 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
             ]),
         ]);
         this.#recompute();
-        // Archived chips resolve their project name from this map, so rebuild them too.
-        this.#recomputeArchived();
     }
 
     #recompute(): void {
@@ -432,9 +442,51 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
         });
         const fresh = { ...model, projects };
         const search = JSON.stringify([this.#search.getValue(), this.#listedSearch]);
-        const held = search === this.#shownSearch && [...this.#holders].some((isHeld) => isHeld());
+        const held = search === this.#shownSearch && this.#isHeld();
         this.#shownSearch = search;
         this.#model.setValue(held ? uaiSteadySidebar(this.#model.getValue(), fresh, this.#known()) : fresh);
+        this.#recomputeShared();
+        this.#recomputeArchived();
+    }
+
+    #isHeld(): boolean {
+        return [...this.#holders].some((isHeld) => isHeld());
+    }
+
+    /** Sorts what is shared with the user into the Shared with me, Pinned and Archived groups. */
+    #recomputeShared(): void {
+        const pinnedRows = new Set(
+            this.#listed()
+                .filter((c) => c.isPinned)
+                .map((c) => c.id),
+        );
+        const archivedRows = new Set(this.#archivedRaw.filter((c) => c.isArchived).map((c) => c.id));
+        const term = this.#search.getValue().trim().toLowerCase();
+        const live = this.#sharedRaw.filter((c) => !c.isArchived);
+        this.#setSteady(
+            this.#sharedWithMe,
+            live.filter((c) => !c.isPinned),
+        );
+        this.#setSteady(
+            this.#pinnedShared,
+            live.filter(
+                (c) =>
+                    c.isPinned &&
+                    !pinnedRows.has(c.conversationId) &&
+                    (!term || !!c.title?.toLowerCase().includes(term)),
+            ),
+        );
+        this.#setSteady(
+            this.#archivedShared,
+            this.#sharedRaw.filter((c) => c.isArchived && !archivedRows.has(c.conversationId)),
+        );
+    }
+
+    #setSteady(
+        state: UmbArrayState<SharedConversationSummaryResponseModel>,
+        fresh: SharedConversationSummaryResponseModel[],
+    ) {
+        state.setValue(this.#isHeld() ? uaiSteadyOrder(state.getValue(), fresh, (c) => c.conversationId) : fresh);
     }
 
     /** Every chat read that still matches: the lists, past their pages too. */
@@ -461,7 +513,22 @@ export class UaiCopilotWorkspaceSidebarContext extends UmbContextBase {
     }
 
     #recomputeArchived(): void {
-        this.#archived.setValue(buildArchivedList(this.#archivedRaw, this.#projectNames));
+        const shared = new Set(this.#sharedRaw.map((c) => c.conversationId));
+        const fresh = buildArchivedList(this.#archivedRaw, this.#projectNames).map((item) => ({
+            ...item,
+            hasOwnShare: item.conversation.access === "Viewer" && shared.has(item.conversation.id),
+            isForEveryone:
+                item.conversation.isArchivedForEveryone &&
+                uaiOthersCanSee(item.conversation, this.#isSharedProject(item.conversation.projectId)),
+        }));
+        this.#archived.setValue(
+            this.#isHeld() ? uaiSteadyOrder(this.#archived.getValue(), fresh, (a) => a.conversation.id) : fresh,
+        );
+    }
+
+    #isSharedProject(projectId: string | null | undefined): boolean | undefined {
+        const sharing = projectId ? this.#projectSharing.get(projectId) : undefined;
+        return sharing && (sharing.sharedByOwner !== undefined || !!sharing.hasActiveShares);
     }
 }
 

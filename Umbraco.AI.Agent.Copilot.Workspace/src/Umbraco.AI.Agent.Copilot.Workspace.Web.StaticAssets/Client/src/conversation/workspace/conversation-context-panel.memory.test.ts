@@ -39,6 +39,8 @@ vi.mock("@umbraco-cms/backoffice/modal", async (importOriginal) => ({
 }));
 vi.mock("../repository/conversation.repository.js", () => ({
     UaiConversationRepository: class {
+        requestById = async () => ({ error: {} });
+        requestSharedWithMe = async () => ({ data: { items: [], total: 0 } });
         getShares = (...args: unknown[]) => getShares(...args);
         share = vi.fn();
         revokeShare = vi.fn();

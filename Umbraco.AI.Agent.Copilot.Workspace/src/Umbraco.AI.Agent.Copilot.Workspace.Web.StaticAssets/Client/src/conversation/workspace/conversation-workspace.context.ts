@@ -101,7 +101,8 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
             this,
             () => this.#model.getValue()?.id,
             () => {
-                if (this.#selfWrites === 0) void this.#reload();
+                // Read quietly, as a Viewer can pin or archive the open chat and can't read it the owner's way.
+                if (this.#selfWrites === 0) void this.refresh();
             },
         );
     }
@@ -298,7 +299,7 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
                   { contextIds: model.contextIds, resources: model.resources.map(uaiToResourceRequest) },
                   silent,
               )
-            : await this.#conversationRepository.update(id, toUpdateConversationRequestModel(model), silent);
+            : await this.#update(id, model);
 
         if (error) {
             await this.#restoreAttachments(id, previous);
@@ -310,6 +311,19 @@ export class UaiConversationWorkspaceContext extends UmbContextBase {
         if (isAttachments && data && writes === this.#writeCount) {
             this.#setAttachments(id, toConversationDetailModel(data as ConversationResponseModel));
         }
+    }
+
+    /**
+     * The update also sets the pin and the archive, so it sends what the server has now: the chat may have
+     * been archived or restored elsewhere since it was opened. Without that, nothing is sent.
+     */
+    async #update(id: string, model: UaiConversationDetailModel) {
+        const silent = { disableNotifications: true };
+        const saved = await this.#conversationRepository.requestById(id, silent);
+        if (!saved.data) return { data: undefined, error: saved.error ?? new Error("The chat couldn't be read.") };
+        const { isPinned, isArchived } = saved.data;
+        const request = toUpdateConversationRequestModel({ ...model, isPinned, isArchived });
+        return this.#conversationRepository.update(id, request, silent);
     }
 
     /** Back to what the server holds, so the next save doesn't send a refused item again. */

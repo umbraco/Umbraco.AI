@@ -53,6 +53,7 @@ import type { UaiShareTarget } from "../../share/share.entity.js";
 import "../../share/share-list.element.js";
 import { uaiChatLeaveKind, uaiCollaborators } from "../../share/leave/leave.helpers.js";
 import { uaiResolveConversationLeave, uaiStartLeave } from "../../share/leave/leave.flows.js";
+import { UaiAccessChangedController } from "../../share/leave/access-changed.controller.js";
 import { UAI_OWNER_LEAVE_CONTEXT } from "../../share/leave/owner-leave.context.js";
 
 /** Minimal structural type for the globally-registered (but not type-exported) `uai-resource-list`. */
@@ -103,6 +104,11 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
     @state() private _currentUserKey?: string;
     /** The open chat's memories; undefined until fetched, or when the server says they aren't ours to see (404). */
     @state() private _memories?: UaiMemoryModel[];
+    /** Set for a shared view once the user is known to have a share of their own to leave. */
+    @state() private _hasShareToLeave = false;
+    /** The shared view being asked about. */
+    #sharedViewId?: string;
+    #leaveRequestToken = 0;
     /** Whether the chat's project holds memories (owner only), for the share picker's warning. */
     #projectHasMemory = false;
     #memoryRepository = new UaiMemoryRepository(this);
@@ -152,6 +158,12 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         });
 
         this.consumeContext(UAI_OWNER_LEAVE_CONTEXT, (context) => (this.#ownerLeaveContext = context));
+        new UaiAccessChangedController(
+            this,
+            "conversation",
+            () => this.#sharedViewId,
+            () => void this.#checkShareToLeave(),
+        );
 
         this.consumeContext(UMB_CURRENT_USER_CONTEXT, (context) => {
             this.observe(context?.unique, (unique) => (this._currentUserKey = unique), "uaiShareCurrentUser");
@@ -173,6 +185,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                 this._conversation = c;
                 this.#syncShares(c);
                 this.#syncMemory(c);
+                this.#syncLeave(c);
             });
             this.observe(store?.project$, (p) => (this._project = p));
             this.observe(store?.isResolved$, (r) => (this._resolved = r ?? false));
@@ -318,16 +331,38 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         if (!error && id === this.#sharesConversationId) this._shares = [];
     }
 
+    /** What the leave flow needs to know about a shared view; undefined for a chat the user is a member of. */
+    #sharedRow() {
+        const conversation = this._conversation;
+        if (!conversation?.isShared || !conversation.id) return undefined;
+        return {
+            id: conversation.id,
+            title: conversation.title?.trim() || this.localize.term("uaiCopilotWorkspace_untitledConversation"),
+            ownerName: conversation.ownerDisplayName ?? "",
+        };
+    }
+
+    #syncLeave(conversation?: UaiConversationDetailModel) {
+        const id = conversation?.isShared ? conversation.id : undefined;
+        if (id === this.#sharedViewId) return;
+        this.#sharedViewId = id;
+        this._hasShareToLeave = false;
+        if (id) void this.#checkShareToLeave();
+    }
+
+    // A project alone also gives a shared view, and then there is nothing to leave.
+    async #checkShareToLeave() {
+        const id = this.#sharedViewId;
+        if (!id) return;
+        const request = ++this.#leaveRequestToken;
+        const target = await uaiResolveConversationLeave(this, id, { sharedRow: this.#sharedRow() });
+        if (request === this.#leaveRequestToken && id === this.#sharedViewId) this._hasShareToLeave = !!target;
+    }
+
     async #onLeave(id: string) {
         const conversation = this._conversation;
         if (!conversation) return;
-        const sharedRow = conversation.isShared
-            ? {
-                  id,
-                  title: conversation.title?.trim() || this.localize.term("uaiCopilotWorkspace_untitledConversation"),
-                  ownerName: conversation.ownerDisplayName ?? "",
-              }
-            : undefined;
+        const sharedRow = this.#sharedRow();
         await uaiStartLeave(this, () => uaiResolveConversationLeave(this, id, { sharedRow }), this.#ownerLeaveContext);
     }
 
@@ -335,6 +370,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         const conversation = this._conversation;
         const id = conversation?.id;
         if (!id || !uaiChatLeaveKind(conversation, uaiCollaborators(this._shares).length)) return nothing;
+        if (conversation.isShared && !this._hasShareToLeave) return nothing;
         return html`<div class="footer">
             <uui-button
                 id="leave"

@@ -10,6 +10,8 @@ import {
 } from "../entity/conversation-entity.context.js";
 import { UAI_RENAME_CONVERSATION_MODAL } from "../modal/rename-conversation-modal.token.js";
 import { UAI_PROJECT_PICKER_MODAL } from "../modal/project-picker-modal.token.js";
+import { UAI_ARCHIVE_CONVERSATION_MODAL } from "../modal/archive-conversation-modal.token.js";
+import { uaiIsSharedProject, uaiOthersCanSee } from "../archive.helpers.js";
 import type { ConversationResponseModel } from "../types.js";
 
 /**
@@ -30,6 +32,11 @@ abstract class UaiConversationActionBase extends UmbEntityActionBase<never> {
         });
     }
 
+    /** The row's chat. A "shared with me" row has none. */
+    protected getRowModel(): ConversationResponseModel | undefined {
+        return this.#context?.getModel();
+    }
+
     /** Prefer the live model from the node context; fall back to a fetch by unique. */
     protected async resolveConversation(): Promise<ConversationResponseModel | undefined> {
         const fromContext = this.#context?.getModel();
@@ -42,33 +49,60 @@ abstract class UaiConversationActionBase extends UmbEntityActionBase<never> {
 
 export class UaiConversationPinAction extends UaiConversationActionBase {
     override async execute(): Promise<void> {
-        const conversation = await this.resolveConversation();
-        if (!conversation) return;
-        await this.repository.setPinned(conversation, true);
+        if (this.args.unique) await this.repository.setPinned(this.args.unique, true);
     }
 }
 
 export class UaiConversationUnpinAction extends UaiConversationActionBase {
     override async execute(): Promise<void> {
-        const conversation = await this.resolveConversation();
-        if (!conversation) return;
-        await this.repository.setPinned(conversation, false);
+        if (this.args.unique) await this.repository.setPinned(this.args.unique, false);
     }
 }
 
+/**
+ * Archives a chat. Its owner, while others can see it, is asked who it is for. Anyone else archives it for
+ * themselves, and the owner of a chat nobody else can see archives it outright.
+ */
 export class UaiConversationArchiveAction extends UaiConversationActionBase {
     override async execute(): Promise<void> {
-        const conversation = await this.resolveConversation();
-        if (!conversation) return;
-        await this.repository.setArchived(conversation, true);
+        const id = this.args.unique;
+        if (!id) return;
+        const forEveryone = await this.#forEveryone(id);
+        if (forEveryone === undefined) return;
+        await this.repository.setArchived(id, true, forEveryone);
+    }
+
+    /** Undefined when the user cancels. */
+    async #forEveryone(id: string): Promise<boolean | undefined> {
+        const row = this.getRowModel();
+        if (row && row.access !== "Owner") return false;
+
+        // Read again: the row may be older than who has access now, and a "shared with me" row doesn't say
+        // whether its user is standing in for the owner.
+        const { data } = await this.repository.requestById(id, { disableNotifications: true });
+        const chat = data ?? row;
+        if (chat?.access !== "Owner") return false;
+
+        let project;
+        if (chat.projectId) {
+            const projects = new UaiProjectRepository(this);
+            ({ data: project } = await projects.requestById(chat.projectId, { disableNotifications: true }));
+        }
+        if (!uaiOthersCanSee(chat, project && uaiIsSharedProject(project))) return true;
+
+        const choice = await umbOpenModal(this, UAI_ARCHIVE_CONVERSATION_MODAL, {
+            value: { forEveryone: false },
+        }).catch(() => undefined);
+        return choice?.forEveryone;
     }
 }
 
+/** Restores a chat. The owner restores it for everyone, which also ends their own archive. */
 export class UaiConversationUnarchiveAction extends UaiConversationActionBase {
     override async execute(): Promise<void> {
-        const conversation = await this.resolveConversation();
-        if (!conversation) return;
-        await this.repository.setArchived(conversation, false);
+        const id = this.args.unique;
+        if (!id) return;
+        await this.repository.setArchived(id, false, this.getRowModel()?.access === "Owner");
     }
 }
 

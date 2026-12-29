@@ -4,6 +4,7 @@ import type { ConversationResponseModel } from "../types.js";
 
 const getById = vi.fn();
 const setPinned = vi.fn();
+const setArchived = vi.fn();
 const update = vi.fn();
 const stopSharing = vi.fn();
 const transferOwner = vi.fn();
@@ -14,6 +15,7 @@ vi.mock("./conversation.server.data-source.js", () => ({
         getById = getById;
         update = update;
         setPinned = setPinned;
+        setArchived = setArchived;
         stopSharing = stopSharing;
         transferOwner = transferOwner;
     },
@@ -104,16 +106,21 @@ describe.each(changes)("UaiConversationRepository %s from a list row", (_name, c
     });
 });
 
-describe("UaiConversationRepository restore", () => {
+// Members archive chats they can't update, so an archive never goes through the owner's update.
+describe.each([
+    [true, false],
+    [true, true],
+    [false, false],
+    [false, true],
+])("UaiConversationRepository setArchived %s, for everyone %s", (isArchived, forEveryone) => {
     afterEach(() => vi.clearAllMocks());
 
-    it("sends isArchived false", async () => {
-        getById.mockResolvedValue({ data: response({ isArchived: true }) });
-        update.mockResolvedValue({});
+    it("uses the archive route, without saving the chat", async () => {
+        setArchived.mockResolvedValue({});
 
-        await new UaiConversationRepository({} as UmbControllerHost).setArchived(listed, false);
+        await new UaiConversationRepository({} as UmbControllerHost).setArchived("chat-1", isArchived, forEveryone);
 
-        expect(update.mock.calls[0][1].isArchived).toBe(false);
+        expect([setArchived.mock.calls[0], update.mock.calls.length]).toEqual([["chat-1", isArchived, forEveryone], 0]);
     });
 });
 
@@ -148,7 +155,7 @@ describe("UaiConversationRepository setPinned", () => {
         getById.mockClear();
         setPinned.mockResolvedValue({});
 
-        await new UaiConversationRepository({} as UmbControllerHost).setPinned(listed, true);
+        await new UaiConversationRepository({} as UmbControllerHost).setPinned("chat-1", true);
 
         expect([setPinned.mock.calls.at(-1), update.mock.calls.length, getById.mock.calls.length]).toEqual([
             ["chat-1", true],

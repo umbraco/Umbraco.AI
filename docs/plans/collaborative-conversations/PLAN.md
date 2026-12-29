@@ -260,7 +260,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: vitest for the label helper and the action conditions; build passes.
   depends-on: T15
 
-- [ ] **T19** - story: S6 (1, 4, 5). Leave entity actions on chats and projects; owner leave
+- [x] **T19** - story: S6 (1, 4, 5). Leave entity actions on chats and projects; owner leave
   dialog with Choose new owner (core user picker, `pickableFilter` to Collaborators) and Stay as a
   collaborator; owner with no collaborators sees Delete.
   Acceptance: vitest for the filter and dialog logic; build passes.

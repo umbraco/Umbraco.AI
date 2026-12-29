@@ -288,3 +288,8 @@
 - **29-12-2026** Remove has no confirm, as before (feature-build, task 18, agent)
 - **29-12-2026** The owner row shows to everyone except the starter; a project owner standing in gets Choose, Remove and Stop sharing but no Make owner (feature-build, task 18, agent)
 - **29-12-2026** Make owner still shows for someone shared only on a chat in a project; the server refusal is shown as a plain message naming the project rule (feature-build, task 18, agent)
+- **29-12-2026** No Leave on any chat in a project, its owner included: they leave the project, and can hand a chat over with Make owner (feature-build, task 19, agent)
+- **29-12-2026** The owner leave dialog is a routed modal registered in the chat, draft, project and launcher views, because the core user picker closes itself without a route (feature-build, task 19, agent)
+- **29-12-2026** Menus only offer what the server allows: pin, rename, archive and delete are owner only, Move is hidden from a stand-in, project New chat needs write access and Delete needs ownership (feature-build, task 19, agent)
+- **29-12-2026** Stay as a collaborator is unticked by default; the panel's Leave button also shows for Viewers; the removed notice is suppressed only in the tab the person left from (feature-build, task 19, agent)
+- **29-12-2026** Shared with me rows read access on first hover, focus or click, not on load, and at most every 5 seconds after (feature-build, task 19, agent)

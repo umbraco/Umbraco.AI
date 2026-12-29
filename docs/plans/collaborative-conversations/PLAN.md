@@ -288,7 +288,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   build passes.
   depends-on: T21, T27
 
-- [ ] **T36** - story: S4. Hold your own waiting message while the AI is asking you to approve
+- [x] **T36** - story: S4. Hold your own waiting message while the AI is asking you to approve
   something. Today it goes out when the reply pauses, which cancels the request before you can answer.
   While a request to you is open, your queued messages in that chat don't get a turn and don't count
   as missed; other people's do, even from behind. Once you approve or deny, that reply finishes, then

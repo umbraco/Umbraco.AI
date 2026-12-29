@@ -6,6 +6,19 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 
 ## Carried forward from reviews
 
+- **From T31 (review), needs a server change (not scheduled):** an owner's save of the open chat reads the
+  archive state, then writes it. An archive or restore landing between the two is undone. Fix: make
+  `isArchived` optional on `PUT conversations/{id}`, or check the version.
+- **From T31, follow-ups (not scheduled):** Archived is filtered from the latest 200 chats, so older ones can
+  be missing (add to T28's 200-row follow-up). To decide whether Leave applies, the client pages through
+  Shared with me and the chat list; a server flag would be cheaper. A project whose chats are all pinned or
+  archived says "No conversations yet" in the sidebar. A Viewer's row menu or chat logs 404s on the by-id and
+  messages reads. The owner's second tab only shows a "Just me" archive after its next save (no hub event).
+  A project collaborator with a direct share is still not offered Leave.
+- **From T31's smoke, for T24:** the Memory section leaves a member's context panel once the chat is archived
+  for everyone. Check that is wanted.
+- **From T31, not checked live:** SQL Server, dark mode, a hub reconnect, a list reorder from a colleague's
+  post, and either choice sent by a project owner standing in (the dialog was shown, then cancelled).
 - **From T36 (review), needs its own task:** a chat with more than 500 stored rows shows only its oldest 500
   after a load or reload (`conversation.server.data-source.ts`), so recent messages drop off screen. Older
   than T36. Past 500 rows T36 keeps a live approval card it can't check; answering a dead one clears it.
@@ -19,7 +32,7 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   cancel the "Cancelled" tool chip showed twice. Unknown whether either is older than T36.
 - **From T36, not checked live:** a project chat, a hub disconnect without a reload, dark mode, and a reply
   that asks for several approvals.
-- **From T28's smoke, for T31 (bugs, project Viewers without a direct share):** starter prompts show under the
+- **Done in T31.** **From T28's smoke, for T31 (bugs, project Viewers without a direct share):** starter prompts show under the
   read-only banner on an empty chat, and clicking one shows the message as sent, then an error. The context
   panel offers "Leave conversation", but Leave answers 404. The server refuses both.
 - **From T28's smoke, for later smokes:** `t2.member@example.com` is in Administrators, so no two-user smoke
@@ -29,7 +42,7 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T28, needs a change on the server:** a project Viewer's open chat doesn't show in the sidebar when it
   isn't among the loaded rows (R23): the shared view has no `projectId`, and Viewers get 404 on the by-id read. It did not
   reproduce in the two-user smoke with 61 chats, so it may need more than 200.
-- **From T28, for T31:** the row menus still offer Pin to owners only; the calls now use the `pin` endpoints.
+- **Done in T31.** **From T28, for T31:** the row menus still offer Pin to owners only; the calls now use the `pin` endpoints.
 - **From T28, follow-ups (not scheduled):** a colleague's post sends no list event, so the new order shows at
   the next list read. Other people's project chats use up the 200-row list, so older pins and loose chats can
   drop out of Pinned and Recent (needs a server query). A pinned project chat pushed past 200 while the list is
@@ -106,7 +119,7 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   still uses the owner-only update, so it answers 404 for them (use the `pin` endpoints), and they count toward the
   200-row list. Shared with me now sends `includeArchived: true`, so it also lists chats the recipient archived
   for themselves.
-- **From T15, for T17 and T31:** the open chat saves its whole in-memory copy, so a change made elsewhere (archive,
+- **Done in T31** (the T31 part). **From T15, for T17 and T31:** the open chat saves its whole in-memory copy, so a change made elsewhere (archive,
   resources) can be undone by the next agent or context edit until the chat refetches.
 - **From T15, for release:** sidebar pin, rename, move and archive removed a chat's direct resources, because the
   list returns none and the row was written back. The bug is in released v18 (v17 and v19 not checked). Fixed on
@@ -114,7 +127,7 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **From T34 (review, not scheduled):** two overlapping saves by the starter can announce the wrong move, because
   `Moved` is worked out from a copy read before the write. A tab can then stay stale until reload, with up to 1
   second of cached access. Fix: have the repository report the project it replaced.
-- **From T34, for T15 and T31:** `PUT conversations/{id}` without `isArchived` restores an archived chat, so a
+- **Done in T31.** **From T34, for T15 and T31:** `PUT conversations/{id}` without `isArchived` restores an archived chat, so a
   client must always send it when it moves a chat.
 - **From T34, not checked live:** SQL Server, several tabs or reconnects, a project owner standing in, a queued
   message surviving a move with a direct share, Snapshot shares and delete events.
@@ -158,7 +171,7 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
   after every reconnect. Refusal messages end "You don't have access to this chat." Honour skip-negotiation.
 - **From T11, not scheduled:** SignalR logs every refused call as `[ERR]` with a stack trace. Single server
   only: no backplane.
-- **From T30, for T31 (and release):** call `shared-with-me?includeArchived=true`. Until T31, a
+- **Done in T31.** **From T30, for T31 (and release):** call `shared-with-me?includeArchived=true`. Until T31, a
   chat its owner archives vanishes from a recipient's "Shared with me", and only the owner can pin
   in today's client. Don't release T30 without T31.
 - **From T30, a follow-up (older than T30):** on SQL Server the chat list scans the chat table
@@ -356,3 +369,4 @@ PR: https://github.com/umbraco/Umbraco.AI/pull/854 (draft, push after each finis
 - **T21** `8e9d4dece` copilot-workspace vitest 594 passed, build, tsc and prettier pass (client only, no .NET change or run); review PASS in 1 round; two-user browser smoke on the demo site (SQLite, Anthropic) PASS on all 13 items: share with warning, shared project live in the member's sidebar, live chat both ways, new chats both ways, read-only editor with attachments saving, role change, Make owner and back, Remove, Stop sharing, member Leave, owner leave dialog, no hub connection outside the Workspace, narrow and dark layout. Not checked: hub disconnect and reconnect, a Viewer's composer, removal while in a project chat, SQL Server. Screenshots (Copilot, Projects, a project, Details): docs/plans/collaborative-conversations/screenshots/project-editor-sharing-before.png and -after.png, project-editor-member.png (as member), project-share-warning.png (Choose, pick a person), project-sidebar-before.png, -after.png and -member.png, project-leave-member-dialog.png (member, project menu, Leave), project-share-live.gif (member's sidebar)
 - **T28** `f4b7c91e4` copilot-workspace vitest 678 passed, build and prettier pass (client only, no .NET change or run); review PASS after 1 failed round, and re-reviewed after the smoke fixes; admin browser smoke found 2 held-list bugs, fixed and re-checked; two-user browser smoke PASS: Load more to the end, Chats tab paging, search and sort, held order both directions, pin, member removed live, Viewer list, idle past token expiry. Not checked: hub reconnect, Retry after a failed load, more than 200 chats, dark mode, SQL Server. Screenshots (Copilot, Projects, expand a project; project, Chats tab; a project chat, Context panel): screenshots/project-chats-sidebar-before.png and -after.png, project-chats-editor-before.png and -after.png, project-chats-tab-after.png, project-chats-steady.gif, chat-share-box-before.png and -after.png
 - **T36** `61841d09b` Workspace solution build 0 errors; unit 1539 passed, 3 skipped; integration 221 passed, 160 skipped; all 381 integration tests passed with none skipped on a throwaway SQL Server container (round 2; no query changed after); agent-ui vitest 169, copilot-workspace 700, copilot 53; builds, format and pre-review checks clean; security review PASS in 3 rounds (round 1: a stale 'saw the request' flag and a dead approval card; round 2: a live card removed on a partial read). Two-user browser smoke on the SQLite demo site with Anthropic PASS: held through approve and deny, the other user's message goes past, a new message after the request cancels it (idle and during another's reply), navigate and second tab, reload, private chat. Screenshots (Copilot > shared chat > ask for a delete, send a second message while it replies): screenshots/queued-approval-before.png, screenshots/queued-cancelled-before.png, screenshots/queued-approval-after.png, screenshots/queued-approval-member.png
+- **T31** `d38101736` copilot-workspace vitest 782, agent-ui 172, copilot 53 passed; copilot-workspace and agent-ui builds, tsc and prettier pass (client only, no .NET change); pre-review checks clean; review PASS in 2 rounds (round 1: a failed read before a save could undo an archive); two-user browser smoke on the SQLite demo site PASS (own pin and archive for member and Viewers, owner dialog both choices and cancel, Archived marks and Restore by role, live update both ways, project rows and Chats tab, pinned and held lists, Viewer starter prompts and Leave, stand-in dialog shown). Not checked: SQL Server, dark mode, hub reconnect. Screenshots: screenshots/pin-archive-owner-menu-{before,after}.png (Copilot, Recent, shared chat menu), pin-archive-member-menu-{before,after}.png (Shared with me, chat menu), pin-archive-archived-{before,after}.png (sidebar, Archived), pin-archive-dialog-after.png (chat menu, Archive), viewer-empty-chat-{before,after}.png and viewer-context-panel-{before,after}.png (Projects, empty chat, Context panel), pin-archive-live.gif (member screen while the owner archives for everyone)

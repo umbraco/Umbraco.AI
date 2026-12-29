@@ -315,3 +315,7 @@
 - **29-12-2026** Only the sender sees 'Waiting for you to answer the request above'; others see 'Queued'. Private and shared chats behave the same (feature-build, task 36, agent)
 - **29-12-2026** A turn that arrives while a card is still on screen is handed back with a new hub method, Defer: no missed turn, only that sender waits 15 s, and after 8 times they go behind others (feature-build, task 36, agent)
 - **29-12-2026** A live approval card is taken down when the whole saved chat no longer has its request or shows it answered; on a partial read it stays (feature-build, task 36, agent)
+- **29-12-2026** The owner of a chat nobody else can see archives it with no question (as for everyone), and Archived shows no mark on it; if the project can't be read, the owner is asked (feature-build, task T31, agent)
+- **29-12-2026** Chats archived for everyone carry an icon with the tooltip "Archived for everyone"; a member whose own archive also applies gets no Restore until the owner restores; the owner's Restore also ends their own archive (feature-build, task T31, agent)
+- **29-12-2026** Leave is offered only where there is a direct share to leave, found by paging the lists; with project read access the wording says they can still read it (feature-build, task T31, agent)
+- **29-12-2026** The open chat reads the server's pin and archive before saving, and sends nothing if that read fails (feature-build, task T31, agent)

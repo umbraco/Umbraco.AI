@@ -297,7 +297,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   cancel, no missed turn counted) and vitest for the waiting text; builds pass.
   depends-on: T13, T17, T33
 
-- [ ] **T31** - story: S10. Pin and archive in the backoffice (SPEC R25, R26). Members and Viewers get
+- [x] **T31** - story: S10. Pin and archive in the backoffice (SPEC R25, R26). Members and Viewers get
   Pin and Archive. The owner of a shared chat gets a dialog, "Archive this chat for just you, or for
   everyone?", with "Just me" preselected. Archived shows which chats were archived for everyone, with
   Restore only where allowed.

@@ -85,6 +85,16 @@ internal sealed class CopilotWorkspaceHubAccess : ICopilotWorkspaceHubAccess
                 scope.ServiceProvider.GetRequiredService<IUmbracoMapper>(), _userService, conversation);
     }
 
+    public async Task<IReadOnlyCollection<AIOpenApproval>> GetOpenApprovalsAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        await using var scope = _scopeFactory.CreateAsyncScope();
+        return await scope.ServiceProvider
+            .GetRequiredService<IAIConversationRepository>()
+            .GetOpenApprovalsAsync(conversationId, cancellationToken);
+    }
+
     public async Task<IReadOnlyCollection<Guid>> GetChatAudienceAsync(
         Guid conversationId,
         CancellationToken cancellationToken)

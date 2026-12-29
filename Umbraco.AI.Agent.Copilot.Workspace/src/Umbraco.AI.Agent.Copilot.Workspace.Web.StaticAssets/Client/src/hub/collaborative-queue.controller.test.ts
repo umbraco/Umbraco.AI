@@ -256,4 +256,115 @@ describe("UaiCollaborativeQueue", () => {
         expect(list).toEqual([]);
         expect(notify).toHaveBeenCalledWith("lost", undefined);
     });
+
+    describe("while the user's approval request waits", () => {
+        let approving: boolean;
+        let recheck: ReturnType<typeof vi.fn>;
+        const held = (id: string) => ({ ...serverItem(id), waitingForApproval: true });
+
+        beforeEach(() => {
+            approving = false;
+            recheck = vi.fn();
+            chat.openApprovalIds = () => (approving ? ["call-1"] : []);
+            chat.recheckApproval = recheck;
+            queue.register(CHAT, chat);
+        });
+
+        it("marks its own held message as waiting", async () => {
+            const id = await add();
+            queue.serverQueue(CHAT, [held(id)]);
+            expect(list).toMatchObject([{ id, waitingForApproval: true }]);
+        });
+
+        it("drops a turn it was keeping once the server holds the message", async () => {
+            const id = await add();
+            busy = true;
+            yourTurn(id);
+            queue.serverQueue(CHAT, [held(id)]);
+            busy = false;
+            queue.chatIdle(CHAT);
+            expect(sent).toEqual([]);
+        });
+
+        it("drops a turn it was keeping when a run of its own starts", async () => {
+            const id = await add();
+            busy = true;
+            yourTurn(id);
+            queue.ownRunStarted(CHAT);
+            busy = false;
+            queue.chatIdle(CHAT);
+            expect(sent).toEqual([]);
+        });
+
+        it("doesn't send a kept turn over an approval card", async () => {
+            const id = await add();
+            busy = true;
+            yourTurn(id);
+            busy = false;
+            approving = true;
+            queue.chatIdle(CHAT);
+            expect(sent).toEqual([]);
+        });
+
+        it("doesn't send a turn over an approval card", async () => {
+            const id = await add();
+            approving = true;
+            yourTurn(id);
+            expect(sent).toEqual([]);
+        });
+
+        it("sends the older message over the card when a newer one was typed after seeing it", async () => {
+            const older = await add("older");
+            queue.add(CHAT, "newer", undefined, "newer", ["call-1"]);
+            approving = true;
+            yourTurn(older);
+            expect(sent.map((i) => i.id)).toEqual([older]);
+        });
+
+        it("doesn't send over a card for a request typed before", async () => {
+            const older = await add("older");
+            queue.add(CHAT, "newer", undefined, "newer", ["call-0"]);
+            approving = true;
+            yourTurn(older);
+            expect(sent).toEqual([]);
+        });
+
+        it("keeps a turn a card stood in the way of, and sends once the card clears", async () => {
+            const id = await add();
+            approving = true;
+            yourTurn(id);
+            approving = false;
+            queue.chatIdle(CHAT);
+            expect(sent.map((i) => i.id)).toEqual([id]);
+        });
+
+        it("tells the server a turn a card stood in the way of wasn't missed, and looks at the card again", async () => {
+            const id = await add();
+            approving = true;
+            yourTurn(id);
+            expect([hub.named("Defer").map((call) => call.args), recheck.mock.calls.length]).toEqual([[[CHAT, id]], 1]);
+        });
+
+        it("doesn't send a kept turn over the card when the chat is left", async () => {
+            const id = await add();
+            queue.register(CHAT, chat)();
+            approving = true;
+            const leave = queue.register(CHAT, chat);
+            yourTurn(id);
+            leave();
+            await flush();
+            expect(detached).not.toHaveBeenCalled();
+        });
+
+        it("tells the server it was typed after seeing the request, also when queued again", async () => {
+            const id = queue.add(CHAT, "newer", undefined, "newer", ["call-1"]);
+            await flush();
+            queue.serverQueue(CHAT, []);
+            await flush();
+            expect(hub.named("Queue").map((call) => call.args[1])).toEqual([
+                { id, content: "newer", seenRequests: ["call-1"] },
+                { id, content: "newer", seenRequests: ["call-1"] },
+            ]);
+        });
+    });
 });

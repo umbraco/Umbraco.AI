@@ -67,6 +67,7 @@ async function createHarness(config: Partial<UaiRunControllerConfig> = {}) {
     return {
         controller,
         hitl,
+        strategy,
         sendMessage,
         frontendHandler,
         callbacks: () => callbacks,
@@ -325,6 +326,79 @@ describe("reloadMessages", () => {
         await h.controller.reloadMessages();
 
         expect(h.card()).toBeUndefined();
+    });
+
+    const truncatable = async () => {
+        const h = await withCard();
+        h.strategy.onTruncate = async () => {};
+        return h;
+    };
+
+    it("closes this user's approval card once a stored thread no longer has the request", async () => {
+        const h = await truncatable();
+
+        await h.controller.reloadMessages();
+
+        expect(h.card()).toBeUndefined();
+    });
+
+    it.each([
+        ["doesn't have the request", []],
+        ["only has an older one with the same id", [waiting("Cancelled")]],
+    ])("keeps the approval card when a partial read %s", async (_, read) => {
+        const h = await truncatable();
+        h.strategy.isPartial = () => true;
+        h.store([...history, ...read]);
+
+        await h.controller.reloadMessages();
+
+        expect(h.card()?.id).toBe("approval:c1");
+    });
+
+    it("closes this user's approval card when its reply is regenerated", async () => {
+        const h = await truncatable();
+        h.store([{ ...history[0] }, waiting("Waiting")]);
+        await h.controller.reloadMessages();
+        const lastUser = h.controller.messages.filter((msg) => msg.role === "user").at(-1)!;
+        h.store([lastUser, waiting("Waiting")]);
+
+        await h.controller.regenerateLastMessage();
+
+        expect(h.card()).toBeUndefined();
+    });
+
+    it("keeps the approval card when the reply can't be removed to regenerate it", async () => {
+        const h = await truncatable();
+        h.strategy.onTruncate = () => Promise.reject(new Error("down"));
+        h.store([history[0], waiting("Waiting")]);
+        await h.controller.reloadMessages();
+        const lastUser = h.controller.messages.filter((msg) => msg.role === "user").at(-1)!;
+        h.store([lastUser, waiting("Waiting")]);
+
+        await h.controller.regenerateLastMessage();
+
+        expect(h.card()?.id).toBe("approval:c1");
+    });
+
+    it("names every request the reply asked for while a card is up", async () => {
+        const h = await createHarness();
+        h.controller.sendUserMessage("publish");
+        const asks = ["c1", "c2"].map(
+            (id): UaiInterruptInfo => ({
+                id: `approval:${id}`,
+                reason: "human_approval",
+                type: "approval",
+                title: "",
+                message: "",
+                payload: { toolCallId: id },
+            }),
+        );
+        h.callbacks().onRunFinished!({ outcome: "interrupt", interrupt: asks[0], interrupts: asks });
+        const whileUp = h.controller.openApprovalCallIds;
+
+        h.controller.sendUserMessage("never mind");
+
+        expect([whileUp, h.controller.openApprovalCallIds]).toEqual([["c1", "c2"], []]);
     });
 
     it("closes this user's approval card when they send a new message instead", async () => {

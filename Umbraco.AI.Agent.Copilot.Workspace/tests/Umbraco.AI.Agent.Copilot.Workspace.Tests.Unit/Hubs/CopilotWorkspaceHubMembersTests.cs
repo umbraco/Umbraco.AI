@@ -3,6 +3,7 @@ using Moq;
 using Shouldly;
 
 using Umbraco.AI.Agent.Conversations.Core.Access;
+using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 using Umbraco.Cms.Core.Models.Membership;
@@ -69,6 +70,11 @@ public class CopilotWorkspaceHubMembersTests
 
         public Task<AIConversationAccessLevel> GetProjectAccessAsync(
             Guid projectId, Guid userKey, CancellationToken cancellationToken)
+            => throw new NotSupportedException();
+
+        public Task<IReadOnlyCollection<AIOpenApproval>> GetOpenApprovalsAsync(
+            Guid conversationId,
+            CancellationToken cancellationToken)
             => throw new NotSupportedException();
 
         public Task<IReadOnlyCollection<Guid>> GetChatAudienceAsync(

@@ -17,6 +17,10 @@ export interface UaiQueueChat {
     /** True while it can't send: a run of its own is in flight, or its history isn't loaded. */
     isBusy(): boolean;
     send(item: UaiQueueItem): void;
+    /** The tool calls of the approval card that is up, which sending a message would cancel. */
+    openApprovalIds?(): string[];
+    /** Looks again at whether the card's request still waits, and takes the card down if not. */
+    recheckApproval?(): void;
 }
 
 /** Why the user has to be told about a queued message. */
@@ -36,6 +40,8 @@ interface Held extends UaiQueueItem {
     stuck: boolean;
     /** Its turn came while the chat couldn't send. */
     turn: boolean;
+    /** The user's waiting approval requests on screen when it was typed, so it may cancel those. */
+    seenRequests?: string[];
 }
 
 interface Chat {
@@ -89,16 +95,29 @@ export class UaiCollaborativeQueue {
         return () => {
             if (chat.open !== open) return;
             chat.open = undefined;
-            // A turn the chat couldn't take is sent without it.
+            // A turn the chat couldn't take is sent without it, unless that would cancel a request.
+            const blocked = this.#wouldCancelApproval(chat, open);
             for (const item of chat.held.values()) {
-                if (item.turn) void this.#sendDetached(conversationId, item);
+                if (!item.turn) continue;
+                if (blocked) {
+                    item.turn = false;
+                    this.#defer(conversationId, item.id);
+                } else {
+                    void this.#sendDetached(conversationId, item);
+                }
             }
         };
     }
 
-    add(conversationId: string, content: string, contentParts?: UaiInputContent[], id: string = crypto.randomUUID()) {
+    add(
+        conversationId: string,
+        content: string,
+        contentParts?: UaiInputContent[],
+        id: string = crypto.randomUUID(),
+        seenRequests?: string[],
+    ) {
         const chat = this.#chat(conversationId);
-        const item: Held = { id, content, contentParts, stuck: false, turn: false };
+        const item: Held = { id, content, contentParts, stuck: false, turn: false, seenRequests };
         chat.sent.delete(id);
         chat.held.set(id, item);
         this.#emit(chat);
@@ -136,6 +155,11 @@ export class UaiCollaborativeQueue {
         const chat = this.#chat(conversationId);
         chat.server = queue;
         chat.version++;
+        // A turn that came for a message the server now holds is out of date.
+        for (const item of queue) {
+            const held = item.waitingForApproval ? chat.held.get(item.id) : undefined;
+            if (held) held.turn = false;
+        }
         this.#emit(chat);
 
         // One of ours that the server no longer has, without this tab taking it out: queue it again.
@@ -156,11 +180,9 @@ export class UaiCollaborativeQueue {
 
         if (!chat.open) {
             void this.#sendDetached(conversationId, item);
-        } else if (chat.open.isBusy()) {
-            item.turn = true;
         } else {
-            this.#start(chat, item);
-            chat.open.send(item);
+            item.turn = true;
+            this.#takeTurn(conversationId, chat, item);
         }
     }
 
@@ -168,9 +190,12 @@ export class UaiCollaborativeQueue {
     chatIdle(conversationId: string): void {
         const chat = this.#chat(conversationId);
         const item = [...chat.held.values()].find((held) => held.turn);
-        if (!item || !chat.open || chat.open.isBusy()) return;
-        this.#start(chat, item);
-        chat.open.send(item);
+        if (item) this.#takeTurn(conversationId, chat, item);
+    }
+
+    /** A run of this tab's own has started, so turns given before it are out of date. The server gives them again. */
+    ownRunStarted(conversationId: string): void {
+        for (const item of this.#chat(conversationId).held.values()) item.turn = false;
     }
 
     /** True when this message is a queued one whose send has started. */
@@ -234,6 +259,34 @@ export class UaiCollaborativeQueue {
         return chat;
     }
 
+    // Sends the message whose turn it is, when the open chat can. While a card stands in the way the turn is
+    // kept, to use when the card clears, and the server is told it wasn't missed.
+    #takeTurn(conversationId: string, chat: Chat, item: Held): void {
+        const open = chat.open;
+        if (!open || open.isBusy()) return;
+        if (this.#wouldCancelApproval(chat, open)) {
+            this.#defer(conversationId, item.id);
+            open.recheckApproval?.();
+            return;
+        }
+        this.#start(chat, item);
+        open.send(item);
+    }
+
+    // A message typed with the requests on screen is meant to go anyway, and takes the older ones with it.
+    #wouldCancelApproval(chat: Chat, open: UaiQueueChat): boolean {
+        const ids = open.openApprovalIds?.() ?? [];
+        return (
+            ids.length > 0 &&
+            ![...chat.held.values()].some((held) => ids.every((id) => held.seenRequests?.includes(id)))
+        );
+    }
+
+    #defer(conversationId: string, id: string): void {
+        if (!this.#hub.isConnected) return;
+        void this.#hub.invoke("Defer", conversationId, id).catch(() => {});
+    }
+
     #start(chat: Chat, item: Held): void {
         item.turn = false;
         chat.held.delete(item.id);
@@ -283,7 +336,11 @@ export class UaiCollaborativeQueue {
         }
 
         try {
-            await this.#hub.invoke("Queue", conversationId, { id: item.id, content });
+            await this.#hub.invoke("Queue", conversationId, {
+                id: item.id,
+                content,
+                ...(item.seenRequests?.length ? { seenRequests: item.seenRequests } : {}),
+            });
         } catch (error) {
             const refusal = uaiHubRefusal(error);
             // A lost connection is retried on reconnect.
@@ -316,7 +373,7 @@ export class UaiCollaborativeQueue {
             .map((item): UaiQueuedMessage => {
                 const held = chat.held.get(item.id);
                 return held
-                    ? toQueued(held)
+                    ? toQueued(held, item.waitingForApproval)
                     : {
                           id: item.id,
                           text: item.content,
@@ -326,18 +383,19 @@ export class UaiCollaborativeQueue {
                       };
             });
 
-        const unlisted = [...chat.held.values()].filter((item) => !listed.has(item.id)).map(toQueued);
+        const unlisted = [...chat.held.values()].filter((item) => !listed.has(item.id)).map((item) => toQueued(item));
         chat.items$.next([...fromServer, ...unlisted]);
     }
 }
 
-function toQueued(item: Held): UaiQueuedMessage {
+function toQueued(item: Held, waitingForApproval?: boolean): UaiQueuedMessage {
     const attachmentNames = uaiAttachmentNames(item.contentParts);
     return {
         id: item.id,
         text: item.content,
         attachmentNames: attachmentNames.length ? attachmentNames : undefined,
         isCurrentUser: true,
+        ...(waitingForApproval ? { waitingForApproval } : {}),
     };
 }
 

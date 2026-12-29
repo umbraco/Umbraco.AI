@@ -136,6 +136,20 @@ internal sealed class CopilotWorkspaceHub : Hub
     }
 
     /// <summary>
+    /// Takes back the turn of a message the caller's tab won't send yet, as its chat still shows an approval
+    /// request. It only touches the caller's own, so it needs no access check.
+    /// </summary>
+    public Task Defer(Guid conversationId, Guid itemId)
+    {
+        if (CallerKey is { } userKey)
+        {
+            _queues.Defer(conversationId, userKey, itemId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    /// <summary>
     /// Tells the other members watching a chat that the caller is typing in it.
     /// </summary>
     public async Task Typing(Guid conversationId)

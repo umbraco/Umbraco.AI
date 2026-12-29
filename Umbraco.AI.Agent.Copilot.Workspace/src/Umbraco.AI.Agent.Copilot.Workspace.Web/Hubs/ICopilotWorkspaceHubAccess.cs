@@ -1,4 +1,5 @@
 using Umbraco.AI.Agent.Conversations.Core.Access;
+using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.Cms.Core.Models.Membership;
 
@@ -43,6 +44,9 @@ internal interface ICopilotWorkspaceHubAccess
         Guid projectId,
         Guid userKey,
         CancellationToken cancellationToken);
+
+    /// <summary>The tool approval requests in the chat that are still waiting for an answer.</summary>
+    Task<IReadOnlyCollection<AIOpenApproval>> GetOpenApprovalsAsync(Guid conversationId, CancellationToken cancellationToken);
 
     /// <summary>Who the chat could be open to. Ask about each before telling them anything.</summary>
     Task<IReadOnlyCollection<Guid>> GetChatAudienceAsync(Guid conversationId, CancellationToken cancellationToken);

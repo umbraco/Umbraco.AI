@@ -836,6 +836,16 @@ internal sealed class EFCoreAIConversationRepository : IAIConversationRepository
         return closed;
     }
 
+    public async Task<IReadOnlyCollection<AIOpenApproval>> GetOpenApprovalsAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default)
+    {
+        using IEFCoreScope<UmbracoAIConversationsDbContext> scope = _scopeProvider.CreateScope();
+        var open = await scope.ExecuteWithContextAsync(db => db.GetOpenApprovalsAsync(conversationId, cancellationToken));
+        scope.Complete();
+        return open;
+    }
+
     public Task CloseApprovalRequestsOfUserAsync(Guid userKey, CancellationToken cancellationToken = default)
         => _scopeProvider.CloseApprovalsOfUserAsync(userKey, _logger);
 

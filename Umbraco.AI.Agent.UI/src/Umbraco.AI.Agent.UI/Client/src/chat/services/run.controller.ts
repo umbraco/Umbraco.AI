@@ -96,6 +96,14 @@ interface ObservedState {
     agentName?: string;
 }
 
+/** The id of the tool call an approval interrupt asks about, as a list of none or one. */
+function approvalCallId(interrupt: UaiInterruptInfo): string[] {
+    const id =
+        (interrupt.payload?.toolCallId as string | undefined) ??
+        (interrupt.id.startsWith("approval:") ? interrupt.id.slice("approval:".length) : undefined);
+    return id ? [id] : [];
+}
+
 /**
  * Shared run controller for managing AG-UI client lifecycle, chat state, and streaming.
  *
@@ -123,6 +131,10 @@ export class UaiRunController extends UmbControllerBase {
 
     /** The interrupt whose approval card is up, if any. */
     #openCard?: UaiInterruptInfo;
+    /** The turn that put the card up; cancelling it takes the card down. */
+    #cardTurn?: AbortController;
+    /** The tool calls the last reply asked this user to approve. */
+    #askedCallIds: string[] = [];
 
     #loadVersion = 0;
     #abortCount = 0;
@@ -184,7 +196,12 @@ export class UaiRunController extends UmbControllerBase {
         this.#strategy = config.conversationStrategy ?? new UaiClientOwnedConversationStrategy();
         this.#collectContext = config.collectContext;
         this.#onRunRefused = config.onRunRefused;
-        this.#subscriptions.push(hitlContext.interrupt$.subscribe((card) => (this.#openCard = card)));
+        this.#subscriptions.push(
+            hitlContext.interrupt$.subscribe((card) => {
+                this.#openCard = card;
+                if (card) this.#cardTurn = this.#turnAbort;
+            }),
+        );
 
         // Create frontend tool executor if frontend tools are available
         if (this.#frontendToolManager) {
@@ -342,6 +359,16 @@ export class UaiRunController extends UmbControllerBase {
         this.#resolvedAgent.next(undefined);
     }
 
+    /**
+     * The tool calls behind the approval card that is up: every one the reply asked for, not only the one
+     * showing. Empty without a card.
+     */
+    get openApprovalCallIds(): string[] {
+        const card = this.#openCard;
+        if (card?.reason !== "human_approval") return [];
+        return [...new Set([...approvalCallId(card), ...this.#askedCallIds])];
+    }
+
     /** Snapshot of the current conversation messages. */
     get messages(): UaiChatMessage[] {
         return this.#messages.value;
@@ -480,6 +507,9 @@ export class UaiRunController extends UmbControllerBase {
             }
         }
 
+        // The request a card was up for went with the answer just removed.
+        if (this.#openCard) this.#cardTurn?.abort();
+
         this.#runStartMessageId = reasking ? lastUserMessageId : null;
 
         this.#messages.next(truncatedMessages);
@@ -541,16 +571,25 @@ export class UaiRunController extends UmbControllerBase {
         if (this.isRunning) return;
 
         const before = new Set(this.#messages.value.map((msg) => msg.id));
+        const card = this.#openCard;
         const version = ++this.#loadVersion;
-        const stored = this.#sanitizeOrphanedToolCalls(await this.#strategy.loadInitial());
+        const loaded = await this.#strategy.loadInitial();
+        const partial = !!this.#strategy.isPartial?.(loaded);
+        const stored = this.#sanitizeOrphanedToolCalls(loaded);
         if (version !== this.#loadVersion) return;
 
-        // A card for a request that no longer waits can't be answered any more.
-        const callId = this.#openCard?.payload?.toolCallId;
-        const closed = stored.some((msg) =>
-            msg.toolApprovals?.some((a) => a.toolCallId === callId && a.status !== "Waiting"),
-        );
-        if (closed) this.#turnAbort?.abort();
+        // A card for a request that no longer waits, or is gone, can't be answered any more. Only a card that
+        // was up before the read: a newer one's request may not be in it. Only a stored thread, one that can
+        // be truncated, can say a request is gone, and only when the whole of it was read: the request may be
+        // in the part that wasn't, behind an older one with the same id.
+        if (!partial && card && card === this.#openCard) {
+            const callId = card.payload?.toolCallId;
+            const now = stored.flatMap((msg) => msg.toolApprovals ?? []).filter((a) => a.toolCallId === callId);
+            const closed = now.length
+                ? !now.some((a) => a.status === "Waiting")
+                : card.reason === "human_approval" && !!this.#strategy.onTruncate;
+            if (closed) this.#cardTurn?.abort();
+        }
 
         const storedIds = new Set(stored.map((msg) => msg.id));
         const shown = new Map(this.#messages.value.map((msg) => [msg.id, msg]));
@@ -1024,6 +1063,7 @@ export class UaiRunController extends UmbControllerBase {
             // Several approvals are asked together only when every interrupt is one; any other mix keeps
             // the single-interrupt flow, which handles the first.
             const approvals = event.interrupts?.length ? event.interrupts : [event.interrupt];
+            this.#askedCallIds = approvals.filter((i) => i.reason === "human_approval").flatMap(approvalCallId);
             const handled =
                 approvals.length > 1 && approvals.every((i) => i.reason === "human_approval")
                     ? this.#handleApprovalBatch(assistantMessageId, approvals)

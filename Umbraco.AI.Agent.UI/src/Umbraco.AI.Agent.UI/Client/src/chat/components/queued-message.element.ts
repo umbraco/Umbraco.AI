@@ -24,9 +24,12 @@ export class UaiQueuedMessageElement extends UmbLitElement {
     }
 
     override render() {
-        const { text, attachmentNames, senderName, isCurrentUser } = this.item;
+        const { text, attachmentNames, senderName, isCurrentUser, waitingForApproval } = this.item;
         const name = isCurrentUser ? this.localize.term("uaiChat_queuedYou") : senderName;
-        const queued = this.localize.term("uaiChat_queued");
+        // Only the sender has something to do about it; everyone else just sees it queued.
+        const queued = this.localize.term(
+            isCurrentUser && waitingForApproval ? "uaiChat_queuedWaitingForApproval" : "uaiChat_queued",
+        );
 
         return html`
             <div class="message ${isCurrentUser ? "" : "other"}">

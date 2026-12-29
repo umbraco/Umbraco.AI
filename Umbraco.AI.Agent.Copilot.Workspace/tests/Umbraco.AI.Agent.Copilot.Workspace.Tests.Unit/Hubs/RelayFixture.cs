@@ -23,6 +23,7 @@ internal sealed class RelayFixture
             Hub.Users.Object,
             new ServiceCollection()
                 .AddScoped(_ => Hub.Access.Object)
+                .AddSingleton(Hub.Conversations.Object)
                 .BuildServiceProvider()
                 .GetRequiredService<IServiceScopeFactory>());
 

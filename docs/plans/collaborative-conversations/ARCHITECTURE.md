@@ -55,8 +55,11 @@ runs waits in the sender's own tab, and the hub tells that tab when its turn com
   in-memory list per chat and sends `queueChanged` to the members. When a run ends, the hub sends
   `yourTurn` to the sender of the oldest item who is still connected, and their tab sends it to
   `stream-agui` as a normal message. If two tabs race, the lock picks one and the other stays
-  queued. When a connection closes, its items leave the list; closing the tab drops your queued
-  messages, as in Claude. After a server restart or a reconnect, tabs call `Queue` again for
+  queued. A sender with an approval request waiting gets no turn (SPEC R7): the hub reads who has
+  one from the saved messages and keeps the answer until a run can have changed it; `Queue` carries
+  the tool call ids the sender had on screen, and `Defer` hands back a turn a tab's card stops, putting only that sender off.
+  When a connection closes, its items leave the list; closing the tab drops your queued messages,
+  as in Claude. After a server restart or a reconnect, tabs call `Queue` again for
   what they hold, so the hub's copy rebuilds itself. Rejected: a queue table and endpoints (more
   to store, migrate and expire, for messages that aren't messages yet), and the server running a
   queued message itself (frontend tools and approvals live in the sender's browser).

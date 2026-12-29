@@ -7,6 +7,8 @@ export interface UaiHubQueuedMessage {
     senderName: string;
     content: string;
     dateQueued: string;
+    /** It gets no turn until its sender has answered a tool approval request. */
+    waitingForApproval?: boolean;
 }
 
 /** A message the sender of a run sent with it, shown until the saved one can be read. */

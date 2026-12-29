@@ -283,6 +283,18 @@ describe("A queued message", () => {
         expect(textOf(el)).toContain("Sam Okafor · Queued");
     });
 
+    it("tells its sender it waits for their answer", async () => {
+        const el = await mount("uai-queued-message", { item: { ...item(true), waitingForApproval: true } });
+
+        expect(textOf(el)).toContain("You · Waiting for you to answer the request above");
+    });
+
+    it("shows anyone else a held message as queued", async () => {
+        const el = await mount("uai-queued-message", { item: { ...item(false), waitingForApproval: true } });
+
+        expect(textOf(el)).toContain("Sam Okafor · Queued");
+    });
+
     it.each(["edit", "delete"])("asks to %s it", async (action) => {
         const el = await mount("uai-queued-message", { item: item(true) });
         const asked = vi.fn();

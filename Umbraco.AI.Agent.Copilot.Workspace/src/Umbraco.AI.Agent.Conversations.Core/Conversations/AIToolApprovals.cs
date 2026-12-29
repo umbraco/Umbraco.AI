@@ -28,6 +28,11 @@ internal enum AIToolApprovalClosure
     NotAnswered,
 }
 
+/// <summary>A request still waiting for an answer.</summary>
+/// <param name="AskerUserKey">Who may answer it.</param>
+/// <param name="ToolCallId">Its tool call id, or null when another request in the chat has the same one.</param>
+internal sealed record AIOpenApproval(Guid AskerUserKey, string? ToolCallId);
+
 /// <summary>An approval request in a stored chat.</summary>
 /// <param name="Row">The index of the row that holds it.</param>
 /// <param name="Request">The request.</param>

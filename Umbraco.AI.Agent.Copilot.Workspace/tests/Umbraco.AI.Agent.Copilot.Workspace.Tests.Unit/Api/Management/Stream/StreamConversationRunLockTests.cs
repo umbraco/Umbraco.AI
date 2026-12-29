@@ -506,6 +506,54 @@ public class StreamConversationRunLockTests
         (await harness.QueueAsync()).ShouldBeEmpty();
     }
 
+    // The queue holds a message while its sender has a request waiting, so it has to hear how the run ends.
+
+    [Fact]
+    public async Task ARunThatAnswersMyRequest_GivesMyHeldMessageItsTurn()
+    {
+        var harness = new Harness();
+        harness.User = harness.AddMember();
+        harness.StoresApprovalRequest("call-1", harness.User);
+        harness.Waiting(harness.User, "call-1");
+        var queued = Guid.NewGuid();
+        harness.Queued(harness.User, queued);
+        var before = await harness.TurnsAsync();
+
+        var result = await harness.StreamAsync(resumes: "call-1");
+        harness.Waiting(harness.User);
+        await ReadAsync(result);
+
+        (before.Count, (await harness.TurnsAsync()).LastOrDefault()).ShouldBe((0, queued));
+    }
+
+    [Theory]
+    [InlineData(false, 0)]
+    [InlineData(true, 1)]
+    public async Task OnlyARunThatAsksForSomething_HasTheRequestsReadAgain(bool asks, int reads)
+    {
+        var harness = new Harness { User = Member };
+        if (asks)
+        {
+            harness.Events = _ => Asking();
+        }
+
+        harness.Queued(harness.AddMember(), Guid.NewGuid());
+        await harness.TurnsAsync();
+        var before = harness.OpenApprovalReads;
+
+        await ReadAsync(await harness.StreamAsync());
+        await harness.TurnsAsync();
+
+        (harness.OpenApprovalReads - before).ShouldBe(reads);
+    }
+
+    private static async IAsyncEnumerable<IAGUIEvent> Asking()
+    {
+        await Task.Yield();
+        yield return new RunStartedEvent { ThreadId = "t", RunId = "r" };
+        yield return new RunFinishedEvent { ThreadId = "t", RunId = "r", Outcome = new AGUIRunOutcomeInterrupt([]) };
+    }
+
     private static readonly (string, bool?)[] StartedAndSucceeded =
         [("runStarted", null), ("aguiEvent", null), ("aguiEvent", null), ("runFinished", false)];
 
@@ -968,6 +1016,12 @@ public class StreamConversationRunLockTests
             freeTheLock();
             return await SendAsync([message]);
         }
+
+        /// <summary>The requests the queue finds waiting for <paramref name="asker"/>.</summary>
+        public void Waiting(Guid asker, params string[] toolCallIds)
+            => _relay.Hub.OpenApprovals[_conversationId] = toolCallIds.Select(id => new AIOpenApproval(asker, id)).ToList();
+
+        public int OpenApprovalReads => _relay.Hub.Conversations.Invocations.Count;
 
         public Guid QueuedSender { get; private set; }
 

@@ -10,6 +10,8 @@ export interface UaiRefusedRunChat {
     reload(): void;
     checkAccess(): void;
     notify(termKey: string): void;
+    /** The user's waiting approval requests on screen when the message was typed. */
+    seenRequests?(messageId: string): string[] | undefined;
 }
 
 /**
@@ -32,7 +34,8 @@ export function uaiHandleRunRefused(
         } else if (message) {
             // Without the hub nothing would give it a turn, so the thread keeps it and shows why.
             if (!chat.canQueue) return false;
-            queue!.add(id!, message.content, message.contentParts, message.id);
+            const seen = chat.seenRequests?.(message.id);
+            queue!.add(id!, message.content, message.contentParts, message.id, seen);
         } else {
             chat.notify("uaiCopilotWorkspace_replyRunning");
         }

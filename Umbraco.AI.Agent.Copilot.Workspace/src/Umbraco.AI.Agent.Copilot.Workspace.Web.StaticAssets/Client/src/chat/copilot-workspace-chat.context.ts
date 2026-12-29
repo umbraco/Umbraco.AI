@@ -116,6 +116,8 @@ export class UaiCopilotWorkspaceChatContext extends UmbControllerBase implements
     /** Guards against a second send racing the create request during draft promotion. */
     #creating = false;
     #userKey?: string;
+    /** The last message sent with the user's waiting approval requests on screen. */
+    #sentSeeing?: { messageId: string; seenRequests: string[] };
     #agentReadonly = new UmbBooleanState(false);
     readonly agentReadonly$ = this.#agentReadonly.asObservable();
     /** A draft's first message, until the chat has loaded and it can be sent. */
@@ -198,7 +200,10 @@ export class UaiCopilotWorkspaceChatContext extends UmbControllerBase implements
             () => new Map(this.#agents.getValue().map((agent) => [agent.id, agent.name])),
             {
                 getCurrentUserKey: () => this.#userKey,
-                onRequest: () => this.#watch?.ownRunStarted(),
+                onRequest: () => {
+                    this.#watch?.ownRunStarted();
+                    if (this.#liveId) this.#hub?.queue.ownRunStarted(this.#liveId);
+                },
             },
         );
         const frontendToolManager = new UaiFrontendToolManager(host);
@@ -209,6 +214,10 @@ export class UaiCopilotWorkspaceChatContext extends UmbControllerBase implements
             conversationStrategy: this.#strategy,
             interruptHandlers: [new UaiHitlInterruptHandler(this), new UaiDefaultInterruptHandler()],
             onRunRefused: (error, message) => this.#handleRunRefused(error, message),
+        });
+        // A queued message may have been waiting for the card to clear.
+        this.observe(this.#hitlContext.interrupt$, (card) => {
+            if (!card) this.#onIdle();
         });
         this.observe(this.#runController.isRunning$, (running) => {
             if (!running) this.#onIdle();
@@ -351,6 +360,8 @@ export class UaiCopilotWorkspaceChatContext extends UmbControllerBase implements
             this.#unregisterQueue = hub.queue.register(id, {
                 isBusy: () => this.#runController.isRunning || !this.#historyLoaded.getValue(),
                 send: (item) => this.#sendQueued(item),
+                openApprovalIds: () => this.#runController.openApprovalCallIds,
+                recheckApproval: () => void this.#runController.reloadMessages().catch(() => {}),
             });
             this.#queueSubscription = hub.queue.items$(id).subscribe(() => this.#emitQueue());
         }
@@ -409,6 +420,8 @@ export class UaiCopilotWorkspaceChatContext extends UmbControllerBase implements
             conversationId: id,
             canQueue: !!hub && this.#liveId === id && hub.connection.isConnected,
             queue: hub?.queue,
+            seenRequests: (messageId) =>
+                this.#sentSeeing?.messageId === messageId ? this.#sentSeeing.seenRequests : undefined,
             reload: () => void this.#reloadThread().catch(() => {}),
             checkAccess: () =>
                 void this.#store?.refresh().then((readable) => {
@@ -577,12 +590,31 @@ export class UaiCopilotWorkspaceChatContext extends UmbControllerBase implements
         }
         // Title an untitled conversation from its first message (fire-and-forget; doesn't delay the send).
         this.#maybeAutoTitle(content);
+        // Looked at now: sending takes an approval card away.
+        const shown = this.#shownRequestIds();
+        const seenRequests = shown.length ? shown : undefined;
         if (this.#mustQueue()) {
-            this.#hub!.queue.add(this.#liveId!, content, contentParts);
+            this.#hub!.queue.add(this.#liveId!, content, contentParts, undefined, seenRequests);
             return;
         }
+        // Kept in case the send is refused and has to be queued.
+        const messageId = seenRequests ? crypto.randomUUID() : undefined;
+        this.#sentSeeing = messageId ? { messageId, seenRequests: seenRequests! } : undefined;
         // Project context is injected server-side from the conversation; no client context needed.
-        this.#runController.sendUserMessage(content, [], contentParts);
+        this.#runController.sendUserMessage(content, [], contentParts, messageId);
+    }
+
+    // The approval requests waiting for this user that the chat shows, on a live card or in the thread.
+    #shownRequestIds(): string[] {
+        let inThread: string[] = [];
+        for (const message of this.#runController.messages) {
+            // Their own later message cancelled what came before it, though the thread may not say so yet.
+            if (message.role === "user" && message.sender?.isCurrentUser !== false) inThread = [];
+            for (const approval of message.toolApprovals ?? []) {
+                if (approval.status === "Waiting" && approval.isCurrentUser) inThread.push(approval.toolCallId);
+            }
+        }
+        return [...new Set([...inThread, ...this.#runController.openApprovalCallIds])];
     }
 
     // While a reply runs, or others wait, a message waits its turn. Without the hub it is sent as before.

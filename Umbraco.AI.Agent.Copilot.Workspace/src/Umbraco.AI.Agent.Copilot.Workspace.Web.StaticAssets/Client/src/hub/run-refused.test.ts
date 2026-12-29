@@ -23,7 +23,13 @@ describe("uaiHandleRunRefused", () => {
 
     it("queues a message refused because a reply runs, under the same id", () => {
         const taken = uaiHandleRunRefused(failure(409), message, chat);
-        expect([taken, queue.add.mock.calls[0]]).toEqual([true, ["c", "hello", undefined, "m1"]]);
+        expect([taken, queue.add.mock.calls[0]]).toEqual([true, ["c", "hello", undefined, "m1", undefined]]);
+    });
+
+    it("queues it as typed after seeing the request", () => {
+        chat.seenRequests = (id) => (id === "m1" ? ["call-1"] : undefined);
+        uaiHandleRunRefused(failure(409), message, chat);
+        expect(queue.add.mock.calls[0][4]).toEqual(["call-1"]);
     });
 
     it("leaves the message in the thread when the hub cannot queue it", () => {

@@ -6,7 +6,8 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Web.Hubs;
 
 /// <summary>
 /// The messages waiting in each chat for the running reply to end, and whose turn it is. It only hands out
-/// turns: the tab holding a message sends it as a normal run, and the run lock decides.
+/// turns: the tab holding a message sends it as a normal run, and the run lock decides. A sender whose own
+/// tool approval request is waiting gets no turn, as their message would cancel it.
 /// </summary>
 /// <remarks>
 /// Held in this server's memory, with no SignalR backplane. It is a copy of what members' tabs hold, so after
@@ -22,9 +23,14 @@ internal sealed class CopilotWorkspaceQueues
     internal const int MaxItemsPerChat = 50;
     internal const int MaxItemsPerUser = 50;
     internal const int MaxMissedTurns = 3;
+    internal const int MaxSeenRequests = 50;
+    internal const int MaxSeenRequestLength = 256;
 
     // Spaced a turn window apart, so more than a lock no run keeps alive takes to go stale.
     internal const int MaxRefusedTurns = 8;
+
+    // Past this many put-off turns the sender goes behind everyone else who can.
+    internal const int MaxDeferredTurns = 8;
 
     internal const string EmptyMessage = "A queued message needs an id and some text.";
     internal const string TooLongMessage = "A queued message can be at most 16,000 characters.";
@@ -38,6 +44,12 @@ internal sealed class CopilotWorkspaceQueues
 
     /// <summary>How long a turn waits for its run to start.</summary>
     internal static readonly TimeSpan TurnWindow = TimeSpan.FromSeconds(15);
+
+    /// <summary>
+    /// How often a held message is looked at again, for a request that went away with no run and no change of
+    /// access, such as with its messages.
+    /// </summary>
+    internal static readonly TimeSpan HoldCheck = TimeSpan.FromSeconds(30);
 
     private const int MessageBytes = 256;
 
@@ -115,6 +127,7 @@ internal sealed class CopilotWorkspaceQueues
                     return IdTakenMessage;
                 }
 
+                // Kept as first queued: what had been seen then doesn't change on reconnect.
                 Rebind(conversationId, chat, held, connectionId);
                 return null;
             }
@@ -136,7 +149,13 @@ internal sealed class CopilotWorkspaceQueues
 
             chat ??= GetOrAddChat(conversationId);
             chat.Items.Add(new Item(
-                request.Id, userKey, userName, request.Content, _timeProvider.GetUtcNow(), connectionId));
+                request.Id, userKey, userName, request.Content, _timeProvider.GetUtcNow(), connectionId)
+            {
+                Seen = (request.SeenRequests ?? [])
+                    .Where(id => id is { Length: > 0 and <= MaxSeenRequestLength })
+                    .Take(MaxSeenRequests)
+                    .ToHashSet(StringComparer.Ordinal),
+            });
             NotifyChanged(conversationId);
             Advance(conversationId, chat);
             return null;
@@ -155,6 +174,13 @@ internal sealed class CopilotWorkspaceQueues
             }
 
             Discard(chat, item);
+
+            // Without it, an older message with a turn out may be held again.
+            if (chat.Turn is { } turn && IsHeld(chat, turn.Item))
+            {
+                CancelTurn(chat);
+            }
+
             NotifyChanged(conversationId);
             Advance(conversationId, chat);
         }
@@ -226,13 +252,29 @@ internal sealed class CopilotWorkspaceQueues
             chat.Passed.Clear();
             chat.Items.ForEach(i => i.Refusals = 0);
 
+            // Their own run is past whatever their tab was putting turns off for.
+            foreach (var item in chat.Items.Where(i => i.UserKey == senderUserKey))
+            {
+                CancelPutOff(item);
+                item.Deferrals = 0;
+            }
+            chat.Changes++;
+            CancelHoldCheck(chat);
+
+            var held = HeldIds(chat);
+            // Their own run may answer or cancel their request, so what was read about it no longer counts.
+            if (chat.Askers?.ContainsKey(senderUserKey) == true)
+            {
+                chat.Askers = null;
+            }
+
             var sent = chat.Items.Where(i => i.UserKey == senderUserKey && messageIds.Contains(i.Id)).ToList();
             foreach (var item in sent)
             {
                 Discard(chat, item);
             }
 
-            if (sent.Count > 0)
+            if (sent.Count > 0 || !held.SetEquals(HeldIds(chat)))
             {
                 NotifyChanged(conversationId);
             }
@@ -270,6 +312,35 @@ internal sealed class CopilotWorkspaceQueues
         }
     }
 
+    /// <summary>
+    /// Takes back a turn its tab won't use yet, as its chat still shows an approval request. Nothing is counted
+    /// as missed and the requests are read again. Its sender gets no turn for a <see cref="TurnWindow"/>, while
+    /// others go on; after <see cref="MaxDeferredTurns"/> they also go behind everyone else.
+    /// </summary>
+    public void Defer(Guid conversationId, Guid userKey, Guid itemId)
+    {
+        lock (_lock)
+        {
+            if (!_chats.TryGetValue(conversationId, out var chat)
+                || chat.Turn?.Item is not { } item
+                || item.Id != itemId
+                || item.UserKey != userKey)
+            {
+                return;
+            }
+
+            CancelTurn(chat);
+            item.Deferrals = Math.Min(item.Deferrals + 1, MaxDeferredTurns);
+            chat.Changes++;
+            chat.Askers = null;
+
+            // Given again at once, the same tab would only put it off again. Only its sender waits for that.
+            CancelPutOff(item);
+            item.PutOff = StartTimer(TurnWindow, timer => PutOffDue(conversationId, item, timer));
+            Advance(conversationId, chat);
+        }
+    }
+
     public void Show(CopilotWorkspaceQueuedRun run)
     {
         lock (_lock)
@@ -296,8 +367,20 @@ internal sealed class CopilotWorkspaceQueues
     {
         lock (_lock)
         {
+            if (!_chats.TryGetValue(run.ConversationId, out var chat))
+            {
+                return;
+            }
+
+            // Only a reply that finished with nothing to answer can't have left a request behind.
+            chat.Changes++;
+            if (!run.AskedNothing)
+            {
+                chat.Askers = null;
+            }
+
             // A run that took the lock over since has its own entry.
-            if (_chats.TryGetValue(run.ConversationId, out var chat) && chat.Run?.RunId == run.RunId)
+            if (chat.Run?.RunId == run.RunId)
             {
                 chat.Run = null;
                 chat.Passed.Clear();
@@ -367,6 +450,19 @@ internal sealed class CopilotWorkspaceQueues
                 _logger.LogWarning(ex, "Couldn't check a queue in conversation {ConversationId}", conversationId);
             }
         }
+
+        // A change of access can cancel a request, which lets a held message go.
+        foreach (var conversationId in held.Select(h => h.ConversationId).Distinct())
+        {
+            lock (_lock)
+            {
+                if (_chats.TryGetValue(conversationId, out var chat))
+                {
+                    chat.Changes++;
+                    Advance(conversationId, chat);
+                }
+            }
+        }
     }
 
     // The queue, without the messages of senders who may no longer send to the chat, which are dropped. The list
@@ -388,7 +484,7 @@ internal sealed class CopilotWorkspaceQueues
                     return items
                         .Where(i => answers[i.UserKey])
                         .Select(i => new CopilotWorkspaceQueuedMessage(
-                            i.Id, i.UserKey, i.SenderName, i.Content, i.DateQueued))
+                            i.Id, i.UserKey, i.SenderName, i.Content, i.DateQueued, IsHeld(_chats[conversationId], i)))
                         .ToList();
                 }
 
@@ -474,7 +570,8 @@ internal sealed class CopilotWorkspaceQueues
             return;
         }
 
-        if (chat.IsWaiting || Next(chat) is null)
+        // Held ones count: whether they still are is only known by looking.
+        if (chat.IsWaiting || !chat.Items.Exists(i => i.ConnectionId is not null))
         {
             ForgetIfEmpty(conversationId, chat);
             return;
@@ -487,27 +584,57 @@ internal sealed class CopilotWorkspaceQueues
         }
     }
 
-    // Outside the lock only for the access check.
+    // Outside the lock only for the two reads: who waits to approve something, and the sender's access.
     private async Task AdvanceAsync(Guid conversationId, Chat chat)
     {
+        // The value of Changes when the open requests were last read by this pass.
+        int? readAt = null;
         while (true)
         {
-            Item next;
+            Item? next = null;
+            int changes;
+            bool mustRead;
             lock (_lock)
             {
-                if (chat.IsWaiting || Next(chat) is not { } item)
+                changes = chat.Changes;
+
+                // Nothing waiting can't turn into something without a run, which clears the answer.
+                mustRead = readAt != changes && chat.Askers is not { Count: 0 };
+
+                if (chat.IsWaiting
+                    || !chat.Items.Exists(i => i.ConnectionId is not null)
+                    || (!mustRead && (next = Next(chat)) is null))
                 {
-                    chat.IsAdvancing = false;
-                    ForgetIfEmpty(conversationId, chat);
+                    StopAdvancing(conversationId, chat);
                     return;
                 }
-
-                next = item;
             }
 
             try
             {
-                var isMember = await _access.GetChatMemberAsync(conversationId, next.UserKey, CancellationToken.None) is not null;
+                if (mustRead)
+                {
+                    var open = await _access.GetOpenApprovalsAsync(conversationId, CancellationToken.None);
+                    lock (_lock)
+                    {
+                        // A run since then may have asked or been answered, so this is out of date.
+                        if (chat.Changes == changes)
+                        {
+                            var held = HeldIds(chat);
+                            chat.Askers = open.ToLookup(a => a.AskerUserKey, a => a.ToolCallId)
+                                .ToDictionary(g => g.Key, g => g.ToList());
+                            readAt = changes;
+                            if (!held.SetEquals(HeldIds(chat)))
+                            {
+                                NotifyChanged(conversationId);
+                            }
+                        }
+                    }
+
+                    continue;
+                }
+
+                var isMember = await _access.GetChatMemberAsync(conversationId, next!.UserKey, CancellationToken.None) is not null;
 
                 if (!isMember)
                 {
@@ -518,7 +645,7 @@ internal sealed class CopilotWorkspaceQueues
                 lock (_lock)
                 {
                     // Anything may have changed while access was read.
-                    if (!chat.IsWaiting && Next(chat) == next)
+                    if (!chat.IsWaiting && chat.Changes == changes && Next(chat) == next)
                     {
                         GiveTurn(conversationId, chat, next);
                     }
@@ -530,18 +657,48 @@ internal sealed class CopilotWorkspaceQueues
                 lock (_lock)
                 {
                     chat.Retry ??= StartTimer(TurnWindow, timer => RetryDue(conversationId, chat, timer));
-                    chat.IsAdvancing = false;
-                    ForgetIfEmpty(conversationId, chat);
+                    StopAdvancing(conversationId, chat);
                     return;
                 }
             }
         }
     }
 
-    // The oldest item with a connected tab that hasn't just missed its turn; when all have, the oldest again.
+    // Under the lock.
+    private void StopAdvancing(Guid conversationId, Chat chat)
+    {
+        chat.IsAdvancing = false;
+
+        // A running reply's end looks again by itself.
+        if (chat.Run is null && chat.HoldTimer is null
+            && chat.Items.Exists(i => i.ConnectionId is not null && IsHeld(chat, i)))
+        {
+            chat.HoldTimer = StartTimer(HoldCheck, timer => HoldCheckDue(conversationId, chat, timer));
+        }
+
+        ForgetIfEmpty(conversationId, chat);
+    }
+
+    // The sender has a request to answer, and none of their messages was typed having seen all that are waiting.
+    // One that was releases them all, oldest first, so their own order is kept.
+    private static bool IsHeld(Chat chat, Item item)
+        => chat.Askers is not null
+           && chat.Askers.TryGetValue(item.UserKey, out var open)
+           && !chat.Items.Exists(i => i.UserKey == item.UserKey
+                                      && open.TrueForAll(id => id is not null && i.Seen.Contains(id)));
+
+    private static HashSet<Guid> HeldIds(Chat chat)
+        => chat.Items.Where(i => IsHeld(chat, i)).Select(i => i.Id).ToHashSet();
+
+    // The oldest item with a connected tab that isn't held or put off and hasn't just missed its turn; when all
+    // have missed, the oldest again. A sender who has put off too many turns comes after everyone else.
     private static Item? Next(Chat chat)
-        => chat.Items.Find(i => i.ConnectionId is not null && !chat.Passed.Contains(i.Id))
-           ?? chat.Items.Find(i => i.ConnectionId is not null);
+        => chat.Items
+            .Where(i => i.ConnectionId is not null && !IsHeld(chat, i)
+                        && !chat.Items.Exists(o => o.UserKey == i.UserKey && o.PutOff is not null))
+            .OrderBy(i => chat.Items.Exists(o => o.UserKey == i.UserKey && o.Deferrals >= MaxDeferredTurns))
+            .ThenBy(i => chat.Passed.Contains(i.Id))
+            .FirstOrDefault();
 
     // Under the lock.
     private void GiveTurn(Guid conversationId, Chat chat, Item item)
@@ -581,6 +738,20 @@ internal sealed class CopilotWorkspaceQueues
         }
     }
 
+    private void PutOffDue(Guid conversationId, Item item, ITimer timer)
+    {
+        lock (_lock)
+        {
+            if (!_chats.TryGetValue(conversationId, out var chat) || item.PutOff != timer)
+            {
+                return;
+            }
+
+            CancelPutOff(item);
+            Advance(conversationId, chat);
+        }
+    }
+
     private void GraceEnded(Guid conversationId, Item item, ITimer timer)
     {
         lock (_lock)
@@ -611,11 +782,26 @@ internal sealed class CopilotWorkspaceQueues
         }
     }
 
+    private void HoldCheckDue(Guid conversationId, Chat chat, ITimer timer)
+    {
+        lock (_lock)
+        {
+            if (chat.HoldTimer != timer)
+            {
+                return;
+            }
+
+            CancelHoldCheck(chat);
+            Advance(conversationId, chat);
+        }
+    }
+
     // Under the lock.
     private static void Discard(Chat chat, Item item)
     {
         item.Grace?.Dispose();
         item.Grace = null;
+        CancelPutOff(item);
         chat.Items.Remove(item);
         chat.Passed.Remove(item.Id);
 
@@ -623,6 +809,12 @@ internal sealed class CopilotWorkspaceQueues
         {
             CancelTurn(chat);
         }
+    }
+
+    private static void CancelPutOff(Item item)
+    {
+        item.PutOff?.Dispose();
+        item.PutOff = null;
     }
 
     private static void CancelTurn(Chat chat)
@@ -637,6 +829,12 @@ internal sealed class CopilotWorkspaceQueues
         chat.Retry = null;
     }
 
+    private static void CancelHoldCheck(Chat chat)
+    {
+        chat.HoldTimer?.Dispose();
+        chat.HoldTimer = null;
+    }
+
     // Under the lock.
     private void ForgetIfEmpty(Guid conversationId, Chat chat)
     {
@@ -644,6 +842,7 @@ internal sealed class CopilotWorkspaceQueues
             && _chats.GetValueOrDefault(conversationId) == chat)
         {
             CancelRetry(chat);
+            CancelHoldCheck(chat);
             _chats.Remove(conversationId);
         }
     }
@@ -752,6 +951,14 @@ internal sealed class CopilotWorkspaceQueues
         public int Misses { get; set; }
 
         public int Refusals { get; set; }
+
+        public int Deferrals { get; set; }
+
+        /// <summary>Set while its tab has put a turn off.</summary>
+        public ITimer? PutOff { get; set; }
+
+        /// <summary>Its sender typed it with their waiting request on screen, so it may cancel it.</summary>
+        public required IReadOnlySet<string> Seen { get; init; }
     }
 
     private sealed class Chat
@@ -771,6 +978,14 @@ internal sealed class CopilotWorkspaceQueues
         public bool IsAdvancing { get; set; }
 
         public Task Advancing { get; set; } = Task.CompletedTask;
+
+        /// <summary>Who has a tool approval request to answer, or <c>null</c> when that isn't known.</summary>
+        public Dictionary<Guid, List<string?>>? Askers { get; set; }
+
+        /// <summary>Counts what can change <see cref="Askers"/>, so a read it overtook is thrown away.</summary>
+        public int Changes { get; set; }
+
+        public ITimer? HoldTimer { get; set; }
 
         // No turn is given while a reply runs, a turn is out, or a failed one waits to be tried again.
         public bool IsWaiting => Run is not null || Turn is not null || Retry is not null;

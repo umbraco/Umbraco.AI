@@ -18,11 +18,13 @@ internal static class ConversationRunStream
     /// Passes <paramref name="events"/> on, keeping the run's lock until the stream ends, fails or is
     /// abandoned. The closing event is held back until the run is stored and the lock is free, so the client's
     /// next request, sent as soon as it sees it, is neither refused nor run on stale state.
+    /// <paramref name="closingKnown"/> gets that event before the lock is freed, when the run kept the lock.
     /// </summary>
     public static async IAsyncEnumerable<IAGUIEvent> HoldAsync(
         AIConversationRun run,
         IAsyncEnumerable<IAGUIEvent> events,
-        [EnumeratorCancellation] CancellationToken cancellationToken = default)
+        [EnumeratorCancellation] CancellationToken cancellationToken = default,
+        Action<IAGUIEvent>? closingKnown = null)
     {
         IAGUIEvent? closing = null;
         ExceptionDispatchInfo? failure = null;
@@ -66,6 +68,11 @@ internal static class ConversationRunStream
         }
         finally
         {
+            if (!lost && closing is not null)
+            {
+                closingKnown?.Invoke(closing);
+            }
+
             await run.ReleaseAsync();
         }
 

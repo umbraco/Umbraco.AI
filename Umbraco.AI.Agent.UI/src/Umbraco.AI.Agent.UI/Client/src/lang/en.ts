@@ -41,6 +41,7 @@ export default {
         typingMany: "Several people are typing…",
         queued: "Queued",
         queuedYou: "You",
+        queuedWaitingForApproval: "Waiting for you to answer the request above",
         queuedEdit: "Edit queued message",
         queuedDelete: "Delete queued message",
     },

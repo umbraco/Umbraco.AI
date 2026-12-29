@@ -25,6 +25,8 @@ export class UaiServerPersistedConversationStrategy implements UaiConversationSt
     #onRequest: () => void;
     #conversationId?: string;
     #persisted = 0;
+    /** The loads that didn't get the whole thread. */
+    #partialLoads = new WeakSet<UaiChatMessage[]>();
     /**
      * True once {@link loadInitial} has resolved for the *currently bound* conversation. `outbound()`
      * consults this as a last-resort guard: the AG-UI turn endpoint (SSE) carries no authoritative
@@ -94,6 +96,8 @@ export class UaiServerPersistedConversationStrategy implements UaiConversationSt
         }
         const { data, error } = await this.#repository.requestMessages(id);
         let items = data?.items;
+        // The shared view below is never paged.
+        const partial = !!items && data!.total > items.length;
         if (!items) {
             // Not owned by the acting user — the owner's lookup 404s indistinguishably whether `id` is
             // truly nonexistent or belongs to a conversation shared with the current user instead. Fall
@@ -112,7 +116,12 @@ export class UaiServerPersistedConversationStrategy implements UaiConversationSt
         });
         this.#persisted = messages.length;
         this.#loaded = true;
+        if (partial) this.#partialLoads.add(messages);
         return messages;
+    }
+
+    isPartial(loaded: UaiChatMessage[]): boolean {
+        return this.#partialLoads.has(loaded);
     }
 
     /**

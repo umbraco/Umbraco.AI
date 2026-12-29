@@ -311,6 +311,59 @@ internal sealed class ApprovalAccessStorageTests : UmbracoIntegrationTest
     }
 
     [Test]
+    public async Task OpenApprovals_AreThoseStillWaiting()
+    {
+        var chat = await CreateChatAsync(null);
+        await ShareChatAsync(chat, _member, Mode.Collaborative);
+        await ShareChatAsync(chat, _heir, Mode.Collaborative);
+        await AskAsync(chat, _owner, "closed");
+        await AskAsync(chat, _member, "waiting");
+        await AskAsync(chat, _member, "also-waiting");
+        await CloseAsync(chat, "closed", AIToolApprovalClosure.Denied);
+
+        (await OpenApprovalsAsync(chat)).ShouldBe([(_member, "call-waiting"), (_member, "call-also-waiting")]);
+    }
+
+    // Requests stored by released code carry no asker: it is whoever sent the message before.
+    [Test]
+    public async Task OpenApprovals_ForAnUnstampedRequest_AreWhoeverSentTheMessageBeforeIt()
+    {
+        var chat = await CreateChatAsync(null);
+        await ShareChatAsync(chat, _member, Mode.Collaborative);
+        await SayAsync(chat, _member);
+        await AskAsync(chat, null, "theirs");
+
+        (await OpenApprovalsAsync(chat)).ShouldBe([(_member, "call-theirs")]);
+    }
+
+    [Test]
+    public async Task OpenApprovals_OfAChatWithNoRequests_TakeOneQuery()
+    {
+        var chat = await CreateChatAsync(null);
+        await SayAsync(chat, _owner);
+        _commands.Seen.Clear();
+
+        var open = await _conversations.GetOpenApprovalsAsync(chat);
+
+        (open.Count, _commands.Seen.Count(sql => sql.Contains("umbracoAIConversations"))).ShouldBe((0, 1));
+    }
+
+    // Seeing the closed one mustn't count as having seen the open one.
+    [Test]
+    public async Task OpenApprovals_HaveNoCallId_WhenAnotherRequestHadTheSameOne()
+    {
+        var chat = await CreateChatAsync(null);
+        await AskAsync(chat, _owner, "same");
+        await CloseAsync(chat, "same", AIToolApprovalClosure.Denied);
+        await AskAsync(chat, _owner, "same");
+
+        (await OpenApprovalsAsync(chat)).ShouldBe([(_owner, (string?)null)]);
+    }
+
+    private async Task<IEnumerable<(Guid, string?)>> OpenApprovalsAsync(Guid chat)
+        => (await _conversations.GetOpenApprovalsAsync(chat)).Select(a => (a.AskerUserKey, a.ToolCallId));
+
+    [Test]
     public async Task ClosingRequests_SaysWhichWereStillOpen()
     {
         var chat = await CreateChatAsync(null);

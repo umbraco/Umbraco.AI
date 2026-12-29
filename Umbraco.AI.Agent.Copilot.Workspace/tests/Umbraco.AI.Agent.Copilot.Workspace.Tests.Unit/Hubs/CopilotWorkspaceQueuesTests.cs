@@ -17,7 +17,7 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Hubs;
 
 // The hub and the queue with their real connection map, access check and send queues. Time only moves when a
 // test says so.
-public class CopilotWorkspaceQueuesTests
+public partial class CopilotWorkspaceQueuesTests
 {
     private readonly RelayFixture _f = new();
     private readonly Guid _chat = Guid.NewGuid();
@@ -52,6 +52,7 @@ public class CopilotWorkspaceQueuesTests
             _f.Hub.Users.Object,
             new ServiceCollection()
                 .AddScoped(_ => _f.Hub.Access.Object)
+                .AddSingleton(_f.Hub.Conversations.Object)
                 .BuildServiceProvider()
                 .GetRequiredService<IServiceScopeFactory>());
 

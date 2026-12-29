@@ -177,6 +177,12 @@ internal interface IAIConversationRepository
         IReadOnlyDictionary<string, AIToolApprovalClosure> closures,
         CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// The approval requests in a conversation that are still waiting for an answer. A conversation with no
+    /// requests costs one query that reads no rows.
+    /// </summary>
+    Task<IReadOnlyCollection<AIOpenApproval>> GetOpenApprovalsAsync(Guid conversationId, CancellationToken cancellationToken = default);
+
     /// <summary>Closes every open approval request a user is waiting to answer, in any conversation.</summary>
     Task CloseApprovalRequestsOfUserAsync(Guid userKey, CancellationToken cancellationToken = default);
 

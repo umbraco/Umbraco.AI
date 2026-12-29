@@ -168,7 +168,8 @@ any more. A direct share stays with the chat. An archived chat that moves is add
 - **R27** A waiting approval stays open when somebody else posts. They get their answer, and the
   request stays in the chat marked as waiting for the person who asked. Only that person can approve
   or deny it, and nothing runs until they do. If they send a new message instead of answering, it is
-  cancelled, as in private chats. If they lose access to the chat it can't be approved any more. The
+  cancelled, as in private chats. A message they queued before they saw the request is not that: it
+  is held until they answer (R7). If they lose access to the chat it can't be approved any more. The
   model is told the action is still waiting, and one approval never runs an action twice. If the T33
   test shows this can't work, somebody else's message cancels the request and the chat says why.
 - **R19** Nobody can attach something they can't use themselves, the owner included, in a private
@@ -179,15 +180,29 @@ any more. A direct share stays with the chat. An archived chat that moves is add
 - **R5** Tool approval prompts and frontend tools go only to the sender's SSE response. Watching
   tabs show tool calls read-only.
 - **R6** One run per chat. Sending while a reply runs, or while the queue isn't empty, puts the
-  message in the queue instead; the composer never blocks. A lock whose run hasn't sent a
+  message in the queue instead; the composer never blocks. The same goes for private chats. A lock whose run hasn't sent a
   heartbeat for 90 seconds counts as free.
 - **R7** The queue runs oldest first. When a run ends, the oldest item's sender gets `yourTurn`
   and their tab sends it. If two tabs send at once, the run lock picks one; the other stays
-  queued for the next turn.
+  queued for the next turn. While a tool approval request waits for someone's answer, their queued
+  messages in that chat get no turn and miss none: they keep their place, and others' messages go,
+  from behind them too. The hold ends when the request does (approved or denied, once that reply
+  has finished; cancelled; or the sender's access is lost). A reply that asks again keeps holding.
+  A message typed and sent with the request on screen is not held: it cancels the request when its
+  turn comes, after the sender's older queued messages, which it releases. It counts only for the
+  requests it saw (by tool call id): it never cancels one asked later, and one whose id another
+  request in the chat also has is held. A tab whose approval card is still up when its turn comes
+  keeps the message and reads the chat again, taking down a card whose request is answered or gone;
+  no turn is counted as missed. That sender gets no turn for 15 seconds while others' messages go;
+  after 8 such turns they also go behind everyone else, until a run of their own. A chat too long
+  to read in one go keeps the card. Another person's request holds nothing. This is the same in private
+  chats. The server decides the hold.
 - **R8** A queued message lives in its sender's tab. Only the sender can delete or edit it.
   Edit takes it out of the queue and puts its text back in the message box, above anything
   already typed there; sending it again puts it at the back of the queue. Once its turn has
-  started, neither is offered. Closing the tab, leaving or being removed drops it.
+  started, neither is offered. Closing the tab, leaving or being removed drops it. A held message
+  can be edited or deleted like any other; sending it again counts as typed now, so it has seen the
+  requests on screen then.
 - **R9** A user message stores its sender. Messages from before this feature show as the owner's.
 - **R10** Every tab ends a run with the saved messages: on `runFinished`, after a gap in `seq`,
   and after reconnecting, it refetches `…/messages` and replaces what it streamed. User messages
@@ -230,6 +245,7 @@ Opens from "Shared with me", or from a shared project in the sidebar.
 | Another member's reply runs | Their reply streams in; "Replying to Priya Shah…"; the composer still sends |
 | You send while a reply runs | Your message shows greyed under the thread, "Queued", with edit and delete buttons |
 | Your queued message's turn comes | It runs from your tab, like a normal send; the grey goes |
+| Your queued message is held for your approval (R7) | Greyed, "Waiting for you to answer the request above", with edit and delete buttons; others see "Queued" |
 | Others have queued messages | Shown greyed with their name, "Queued", no buttons |
 | Someone types | "Sam Okafor is typing…" under the thread |
 | You open the chat mid-reply | "Priya Shah's reply is running…" until it finishes, then the full reply |

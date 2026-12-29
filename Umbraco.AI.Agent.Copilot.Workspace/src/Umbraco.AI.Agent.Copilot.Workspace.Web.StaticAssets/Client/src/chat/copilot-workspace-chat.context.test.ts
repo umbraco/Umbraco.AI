@@ -323,6 +323,167 @@ describe("UaiCopilotWorkspaceChatContext", () => {
         });
     });
 
+    describe("while an approval request waits for the user", () => {
+        const waiting = () =>
+            api.requestMessages.mockResolvedValue({
+                data: {
+                    items: [
+                        stored("s0", "pay it"),
+                        {
+                            id: "a1",
+                            role: "assistant",
+                            contentText: "",
+                            contentJson: JSON.stringify({
+                                role: "assistant",
+                                contents: [{ $type: "functionCall", callId: "call", name: "pay", arguments: {} }],
+                            }),
+                            toolApprovals: [{ toolCallId: "call", status: "Waiting", userKey: "me" }],
+                            dateCreated: "2026-07-29T12:00:00Z",
+                        },
+                    ],
+                },
+            });
+        const queuedItems = () => hub.named("Queue").map((call) => call.args[1] as { seenRequests?: string[] });
+
+        it("queues a message as typed after seeing the request", async () => {
+            waiting();
+            await open(shared());
+            queue.add("c1", "held");
+            await context.sendUserMessage("never mind");
+            await flush();
+            expect(queuedItems().at(-1)?.seenRequests).toEqual(["call"]);
+        });
+
+        it("keeps that on a message refused because another reply runs", async () => {
+            waiting();
+            await open(shared());
+            failSend(409);
+            await context.sendUserMessage("never mind");
+            await flush();
+            expect(queuedItems().at(-1)?.seenRequests).toEqual(["call"]);
+        });
+
+        it("doesn't mark a message while nothing waits", async () => {
+            await open(shared());
+            queue.add("c1", "held");
+            await context.sendUserMessage("hello");
+            await flush();
+            expect(queuedItems().at(-1)?.seenRequests).toBeUndefined();
+        });
+
+        const thread = (status: string, callId = "new") => ({
+            data: {
+                items: [
+                    {
+                        id: "a2",
+                        role: "assistant",
+                        contentText: "",
+                        contentJson: JSON.stringify({
+                            role: "assistant",
+                            contents: [{ $type: "functionCall", callId, name: "pay", arguments: {} }],
+                        }),
+                        toolApprovals: [{ toolCallId: callId, status, userKey: "me" }],
+                        dateCreated: "2026-07-29T12:00:00Z",
+                    },
+                ],
+            },
+        });
+
+        it("keeps a held message when its own reply pauses for an approval", async () => {
+            await open(shared());
+            await context.sendUserMessage("pay it");
+            await context.sendUserMessage("then this");
+            const id = queue.items("c1")[0].id;
+            api.requestMessages.mockResolvedValue(thread("Waiting", "call"));
+            // A turn that was on its way before the server knew of the reply.
+            queue.yourTurn("c1", id);
+            replies[0].push({
+                type: "RUN_FINISHED",
+                threadId: "t",
+                runId: "r",
+                outcome: {
+                    type: "interrupt",
+                    interrupts: [{ id: "approval:call", reason: "human_approval", toolCallId: "call" }],
+                },
+            });
+            await flush();
+            queue.yourTurn("c1", id);
+            await flush();
+            expect(sent()).toHaveLength(1);
+        });
+
+        const asks = async (callId: string) => {
+            replies.at(-1)!.push({
+                type: "RUN_FINISHED",
+                threadId: "t",
+                runId: "r",
+                outcome: {
+                    type: "interrupt",
+                    interrupts: [{ id: `approval:${callId}`, reason: "human_approval", toolCallId: callId }],
+                },
+            });
+            await flush();
+        };
+        it("doesn't count a request the user's own later message cancelled as still shown", async () => {
+            waiting();
+            await open(shared());
+            await context.sendUserMessage("do something else");
+            await context.sendUserMessage("and this");
+            await flush();
+            expect(queuedItems().at(-1)?.seenRequests).toBeUndefined();
+        });
+
+        it("says which request a message saw, not one that was cancelled before", async () => {
+            waiting();
+            await open(shared());
+            await context.sendUserMessage("do something else");
+            await asks("new");
+            queue.add("c1", "held");
+            await context.sendUserMessage("never mind");
+            await flush();
+            expect(queuedItems().at(-1)?.seenRequests).toEqual(["new"]);
+        });
+
+        // The card's request and a message waiting behind it.
+        const askedWithOneWaiting = async () => {
+            await open(shared());
+            await context.sendUserMessage("pay it");
+            await context.sendUserMessage("then this");
+            await asks("new");
+            return queue.items("c1")[0].id;
+        };
+
+        it.each([
+            ["regenerated away", { data: { items: [stored("s0", "pay it")] } }],
+            ["answered in another tab", thread("Approved")],
+        ])("sends the waiting message once the card's request was %s", async (_, after) => {
+            const id = await askedWithOneWaiting();
+            api.requestMessages.mockResolvedValue(after);
+            queue.yourTurn("c1", id);
+            await flush();
+            expect(sent().at(-1)).toEqual(["then this"]);
+        });
+
+        // Past one page the read holds the oldest messages, so the newest request is never in it.
+        it("keeps the card when only part of the chat was read", async () => {
+            const id = await askedWithOneWaiting();
+            api.requestMessages.mockResolvedValue({ data: { total: 501, items: [stored("s0", "pay it")] } });
+            queue.yourTurn("c1", id);
+            await flush();
+            let card: unknown;
+            context.hitlInterrupt$.subscribe((value) => (card = value));
+            expect([sent().length, !!card]).toEqual([1, true]);
+        });
+
+        it("keeps the waiting message while the card's request still waits", async () => {
+            const id = await askedWithOneWaiting();
+            api.requestMessages.mockResolvedValue(thread("Waiting"));
+            queue.yourTurn("c1", id);
+            await flush();
+            expect([sent().length, queue.items("c1").map((i) => i.text)]).toEqual([1, ["then this"]]);
+        });
+    });
+
     describe("agent picker", () => {
         it("is read-only for a member", async () => {
             await open(chat({ access: "Collaborator" }));

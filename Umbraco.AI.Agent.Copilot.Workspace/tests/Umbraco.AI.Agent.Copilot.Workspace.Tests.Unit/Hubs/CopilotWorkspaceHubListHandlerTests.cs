@@ -80,6 +80,7 @@ public class CopilotWorkspaceHubListHandlerTests
             _hub.Users.Object,
             new ServiceCollection()
                 .AddScoped(_ => _hub.Access.Object)
+                .AddSingleton(_hub.Conversations.Object)
                 .AddSingleton<IUmbracoMapper>(mapper)
                 .AddSingleton(new AIConversationListReader(_repository.Object))
                 .AddSingleton(new AIConversationAudienceReader(

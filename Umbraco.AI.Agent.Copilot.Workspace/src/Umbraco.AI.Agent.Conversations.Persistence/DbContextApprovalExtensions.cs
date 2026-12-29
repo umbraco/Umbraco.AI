@@ -12,7 +12,7 @@ using Umbraco.Cms.Persistence.EFCore.Scoping;
 namespace Umbraco.AI.Agent.Conversations.Extensions;
 
 /// <summary>
-/// Closes tool approval requests nobody may answer any more.
+/// Reads who tool approval requests wait for, and closes the ones nobody may answer any more.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -215,6 +215,45 @@ internal static class DbContextApprovalExtensions
     private static bool IsDatabaseFailure(Exception exception)
         => exception is DbException or DbUpdateException
             || (exception.InnerException is { } inner && IsDatabaseFailure(inner));
+
+    /// <summary>One conversation's open requests.</summary>
+    internal static async Task<IReadOnlyCollection<AIOpenApproval>> GetOpenApprovalsAsync(
+        this UmbracoAIConversationsDbContext db,
+        Guid conversationId,
+        CancellationToken cancellationToken)
+    {
+        var marked = await db.Messages.AsNoTracking()
+            .Where(m => m.ConversationId == conversationId && m.ContentJson.Contains(AIToolApprovals.ContentMarker))
+            .OrderBy(m => m.Sequence)
+            .ToListAsync(cancellationToken);
+        var requests = Read(marked, Guid.Empty);
+
+        // A request with no stamp belongs to whoever sent the message before it, which takes every row.
+        if (requests.Exists(a => a.IsOpen && AIRunSender.Of(a.Request) is null))
+        {
+            var ownerUserKey = await db.Conversations.AsNoTracking()
+                .Where(c => c.Id == conversationId)
+                .Select(c => c.UserKey)
+                .FirstOrDefaultAsync(cancellationToken);
+            var rows = await db.Messages.AsNoTracking()
+                .Where(m => m.ConversationId == conversationId)
+                .OrderBy(m => m.Sequence)
+                .ToListAsync(cancellationToken);
+            requests = Read(rows, ownerUserKey);
+        }
+
+        // Some providers repeat call ids. Having seen one of them doesn't say which request was seen.
+        var repeated = requests.GroupBy(a => a.Request.ToolCall.CallId, StringComparer.Ordinal)
+            .Where(g => g.Count() > 1)
+            .Select(g => g.Key)
+            .ToHashSet(StringComparer.Ordinal);
+
+        return requests.Where(a => a.IsOpen)
+            .Select(a => new AIOpenApproval(
+                a.AskerUserKey,
+                repeated.Contains(a.Request.ToolCall.CallId) ? null : a.Request.ToolCall.CallId))
+            .ToList();
+    }
 
     /// <summary>Closes requests of one conversation, by request id.</summary>
     internal static async Task<IReadOnlyCollection<string>> CloseApprovalsAsync(

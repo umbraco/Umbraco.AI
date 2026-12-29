@@ -62,6 +62,7 @@ public class CopilotWorkspaceHubTests
             _fixture.Users.Object,
             new ServiceCollection()
                 .AddScoped(_ => _fixture.Access.Object)
+                .AddSingleton(_fixture.Conversations.Object)
                 .BuildServiceProvider()
                 .GetRequiredService<IServiceScopeFactory>());
 

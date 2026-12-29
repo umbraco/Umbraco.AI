@@ -42,6 +42,8 @@ export interface UaiQueuedMessage {
     senderName?: string;
     /** Only the user's own queued messages can be edited or deleted. */
     isCurrentUser: boolean;
+    /** The sender's message is held until they answer a tool approval request in the chat. */
+    waitingForApproval?: boolean;
 }
 
 /** A queued message handed back to the composer to be edited. */

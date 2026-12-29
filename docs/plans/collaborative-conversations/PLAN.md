@@ -266,7 +266,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: vitest for the filter and dialog logic; build passes.
   depends-on: T18
 
-- [ ] **T20** - story: S5 (1, 2, 3). Attachments in the context panel and project editor show
+- [x] **T20** - story: S5 (1, 2, 3). Attachments in the context panel and project editor show
   "Added by", and the remove button shows only where allowed. A save refused because the user
   can't use an attachment (403) shows a clear message, for owners too (SPEC R19).
   Acceptance: vitest for the permission helper; build passes.

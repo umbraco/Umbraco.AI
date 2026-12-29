@@ -293,3 +293,8 @@
 - **29-12-2026** Menus only offer what the server allows: pin, rename, archive and delete are owner only, Move is hidden from a stand-in, project New chat needs write access and Delete needs ownership (feature-build, task 19, agent)
 - **29-12-2026** Stay as a collaborator is unticked by default; the panel's Leave button also shows for Viewers; the removed notice is suppressed only in the tab the person left from (feature-build, task 19, agent)
 - **29-12-2026** Shared with me rows read access on first hover, focus or click, not on load, and at most every 5 seconds after (feature-build, task 19, agent)
+- **29-12-2026** Chat and project attachment edits use PUT …/attachments for owners too, so they don't write back the rest of a stale copy (feature-build, task 20, agent)
+- **29-12-2026** A 403 rolls back every attachment edit in that save and reloads the server's lists; a refused new chat or project keeps its attachments and asks the user to remove one, since the refusal doesn't name it. Other failures keep the edits in the project editor and roll back in a chat, which has no Save button; needs human sign-off (feature-build, task 20, agent)
+- **29-12-2026** "Added by" replaces the alias or description line on every attachment, in private chats too, and inherited project rows show it instead of the mockup's "Project resource"; needs human sign-off (feature-build, task 20, agent)
+- **29-12-2026** A project save re-reads the project and merges your attachment changes onto it (feature-build, task 20, agent)
+- **29-12-2026** Project editor resources are compact rows for everyone, as in the mockup, replacing the card grid (feature-build, task 20, agent)

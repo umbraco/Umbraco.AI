@@ -239,7 +239,7 @@ Workspace solution; every frontend task runs `npm run build:copilot-workspace` (
   Acceptance: vitest for each component and `observeRun`; `npm run build:agent-ui`.
   depends-on: T32. parallel-group: A
 
-- [ ] **T35** - story: S3 (gap T16 found). `toolApprovals` on the messages read also returns the
+- [x] **T35** - story: S3 (gap T16 found). `toolApprovals` on the messages read also returns the
   `title`, `message` and `confirmPhrase` of a waiting approval, worked out when read, and only to the
   person it waits for. Regenerate the Workspace client. Without it an approval opened again later
   shows raw arguments and skips the typed confirm phrase.

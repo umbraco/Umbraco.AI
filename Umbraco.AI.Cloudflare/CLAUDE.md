@@ -14,7 +14,8 @@ dotnet test Umbraco.AI.Cloudflare.slnx
 ## Architecture Overview
 
 Umbraco.AI.Cloudflare is a provider plugin for Umbraco.AI that connects Cloudflare Workers AI. It exposes
-a Chat capability (any Text Generation model) and the experimental Extraction capability (Cloudflare's
+a Chat capability (any Text Generation model), an Embedding capability (any Text Embeddings model) and the
+experimental Extraction capability (Cloudflare's
 Clairic model, purpose-built for extracting typed values from text).
 
 **Chat** (`CloudflareChatCapability`) uses the official OpenAI client against Workers AI's OpenAI-compatible
@@ -22,6 +23,16 @@ route, `{Endpoint}/accounts/{AccountId}/ai/v1`, authenticated with the Cloudflar
 `/models` route there, so the model list comes from the account's model search
 (`ai/models/search?task=Text Generation`, paged and cached for an hour) in `CloudflareProvider.GetChatModelIdsAsync`.
 A failed lookup throws with Cloudflare's message, so "Test connection" reports why.
+
+**Embedding** (`CloudflareEmbeddingCapability`) extends `AIEmbeddingCapabilityBase<CloudflareProviderSettings>` and
+uses the same OpenAI client against the same route (`GetEmbeddingClient(model).AsIEmbeddingGenerator()`). Its models
+come from the same model search with the `Text Embeddings` task (`GetEmbeddingModelIdsAsync`); chat and embedding
+lists are cached under separate keys. Dimensions is declared unsupported in `GetSettingsSupport`: Workers AI accepts
+the parameter but ignores it (checked against bge-m3, which returns 1024 floats regardless). `encoding_format: base64`
+is likewise ignored and floats come back, which the OpenAI client parses. With a `GatewayId`, embeddings go to
+`{GatewayEndpoint}/{AccountId}/{GatewayId}/compat` with the model as `workers-ai/{modelId}`
+(`CloudflareApi.BuildEmbeddingUri` / `GetEmbeddingModelName`), because the gateway's `workers-ai/v1/embeddings` route
+answers 401.
 
 Model search, the connection check and Extraction call Cloudflare directly over HTTP (`IHttpClientFactory` +
 `System.Text.Json`), the same approach `Umbraco.AI.TypeSafe` uses.

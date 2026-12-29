@@ -84,6 +84,31 @@ internal static class CloudflareApi
     }
 
     /// <summary>
+    /// Builds the base URL the OpenAI client uses for embeddings. Without a gateway this is the same OpenAI-compatible
+    /// Workers AI route as chat. AI Gateway's <c>workers-ai/v1</c> route does not carry embeddings (it answers 401), so
+    /// with a gateway embeddings use its unified <c>compat</c> route instead, which takes the model as
+    /// <c>workers-ai/{modelId}</c> (see <see cref="GetEmbeddingModelName"/>).
+    /// </summary>
+    public static Uri BuildEmbeddingUri(CloudflareProviderSettings settings)
+    {
+        if (!UsesGateway(settings))
+        {
+            return BuildInferenceUri(settings, "v1", isRun: false);
+        }
+
+        var endpoint = string.IsNullOrWhiteSpace(settings.GatewayEndpoint) ? DefaultGatewayEndpoint : settings.GatewayEndpoint.TrimEnd('/');
+        return new Uri(
+            $"{endpoint}/{Uri.EscapeDataString(settings.AccountId!)}/{Uri.EscapeDataString(settings.GatewayId!.Trim())}/compat");
+    }
+
+    /// <summary>
+    /// The model name to send for an embedding request: the plain model ID, or <c>workers-ai/{modelId}</c> on
+    /// AI Gateway's unified route, which picks the provider from that prefix.
+    /// </summary>
+    public static string GetEmbeddingModelName(CloudflareProviderSettings settings, string modelId)
+        => UsesGateway(settings) ? $"workers-ai/{modelId}" : modelId;
+
+    /// <summary>
     /// Builds a request with the API token. <paramref name="isInference"/> also adds the gateway token, which
     /// must only go to the gateway, never to <c>Endpoint</c> (model search, connection check).
     /// </summary>

@@ -13,10 +13,10 @@ using Umbraco.AI.Core.Providers.Errors;
 namespace Umbraco.AI.Cloudflare;
 
 /// <summary>
-/// AI provider for Cloudflare Workers AI, exposing a Chat capability and the experimental Extraction capability.
+/// AI provider for Cloudflare Workers AI, exposing Chat and Embedding capabilities and the experimental Extraction capability.
 /// </summary>
 /// <remarks>
-/// Chat goes through Workers AI's OpenAI-compatible route with the OpenAI client. Model listing, the connection
+/// Chat and Embedding go through Workers AI's OpenAI-compatible route with the OpenAI client. Model listing, the connection
 /// check and Extraction call Cloudflare directly over HTTP (<see cref="IHttpClientFactory"/> +
 /// <c>System.Text.Json</c>), like <c>Umbraco.AI.TypeSafe</c>.
 /// </remarks>
@@ -25,6 +25,9 @@ public class CloudflareProvider : AIProviderBase<CloudflareProviderSettings>
 {
     private const string CacheKeyPrefix = "Cloudflare_ConnectionCheck_";
     private const string ChatModelsCacheKeyPrefix = "Cloudflare_ChatModels_";
+    private const string EmbeddingModelsCacheKeyPrefix = "Cloudflare_EmbeddingModels_";
+    private const string TextGenerationTask = "Text Generation";
+    private const string TextEmbeddingsTask = "Text Embeddings";
     private const int ModelSearchPageSize = 100;
     private const int MaxModelSearchPages = 10;
     private static readonly TimeSpan CacheDuration = TimeSpan.FromHours(1);
@@ -45,6 +48,7 @@ public class CloudflareProvider : AIProviderBase<CloudflareProviderSettings>
         _cache = cache;
 
         WithCapability<CloudflareChatCapability>();
+        WithCapability<CloudflareEmbeddingCapability>();
         WithCapability<CloudflareExtractionCapability>();
     }
 
@@ -68,13 +72,18 @@ public class CloudflareProvider : AIProviderBase<CloudflareProviderSettings>
     /// Creates an <see cref="OpenAIClient"/> pointed at the account's OpenAI-compatible Workers AI route
     /// (through AI Gateway when a gateway ID is set), authenticated with the Cloudflare API token.
     /// </summary>
-    internal static OpenAIClient CreateOpenAIClient(CloudflareProviderSettings settings, PipelineTransport? transport = null)
+    internal static OpenAIClient CreateOpenAIClient(
+        CloudflareProviderSettings settings,
+        PipelineTransport? transport = null,
+        bool forEmbeddings = false)
     {
         CloudflareApi.ValidateSettings(settings);
 
         var options = new OpenAIClientOptions
         {
-            Endpoint = CloudflareApi.BuildInferenceUri(settings, "v1", isRun: false),
+            Endpoint = forEmbeddings
+                ? CloudflareApi.BuildEmbeddingUri(settings)
+                : CloudflareApi.BuildInferenceUri(settings, "v1", isRun: false),
             RetryPolicy = AIClientRetryPolicy.Default,
         };
 
@@ -96,13 +105,29 @@ public class CloudflareProvider : AIProviderBase<CloudflareProviderSettings>
     /// The result is cached for an hour, keyed by endpoint, account and a SHA-256 hash of the token (never the
     /// raw token). A failed lookup is never cached and throws with Cloudflare's own error message.
     /// </summary>
-    internal async Task<IReadOnlyList<string>> GetChatModelIdsAsync(
+    internal Task<IReadOnlyList<string>> GetChatModelIdsAsync(
         CloudflareProviderSettings settings,
         CancellationToken cancellationToken = default)
+        => GetModelIdsAsync(settings, TextGenerationTask, ChatModelsCacheKeyPrefix, cancellationToken);
+
+    /// <summary>
+    /// Lists the account's Text Embeddings models from Cloudflare's model search. Cached separately from the chat
+    /// models, so the two lists never share an entry.
+    /// </summary>
+    internal Task<IReadOnlyList<string>> GetEmbeddingModelIdsAsync(
+        CloudflareProviderSettings settings,
+        CancellationToken cancellationToken = default)
+        => GetModelIdsAsync(settings, TextEmbeddingsTask, EmbeddingModelsCacheKeyPrefix, cancellationToken);
+
+    private async Task<IReadOnlyList<string>> GetModelIdsAsync(
+        CloudflareProviderSettings settings,
+        string task,
+        string cacheKeyPrefix,
+        CancellationToken cancellationToken)
     {
         CloudflareApi.ValidateSettings(settings);
 
-        var cacheKey = ChatModelsCacheKeyPrefix + GetCacheKey(settings);
+        var cacheKey = cacheKeyPrefix + GetCacheKey(settings);
         if (_cache.TryGetValue<IReadOnlyList<string>>(cacheKey, out var cached) && cached is not null)
         {
             return cached;
@@ -113,7 +138,7 @@ public class CloudflareProvider : AIProviderBase<CloudflareProviderSettings>
         {
             var uri = CloudflareApi.BuildAccountUri(
                 settings,
-                $"ai/models/search?task={Uri.EscapeDataString("Text Generation")}&per_page={ModelSearchPageSize}&page={page}");
+                $"ai/models/search?task={Uri.EscapeDataString(task)}&per_page={ModelSearchPageSize}&page={page}");
             using var request = CloudflareApi.CreateRequest(HttpMethod.Get, uri, settings);
             using var response = await CreateHttpClient().SendAsync(request, cancellationToken);
 

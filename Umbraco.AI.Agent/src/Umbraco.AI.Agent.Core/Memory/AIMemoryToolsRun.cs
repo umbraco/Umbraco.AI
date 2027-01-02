@@ -27,6 +27,11 @@ internal sealed class AIMemoryToolsRun
     public required bool AboutYouAllowed { get; init; }
 
     /// <summary>
+    /// Whether others can write in the chat, so the run doesn't see the "about you" notes saved earlier.
+    /// </summary>
+    public bool AboutYouHidden { get; init; }
+
+    /// <summary>
     /// The active memories the run injected, and those it saved since. The tools only act on these.
     /// </summary>
     public List<AIMemory> VisibleMemories { get; init; } = [];

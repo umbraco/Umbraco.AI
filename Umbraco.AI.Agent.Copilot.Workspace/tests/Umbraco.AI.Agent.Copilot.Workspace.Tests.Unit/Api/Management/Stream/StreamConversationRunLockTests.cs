@@ -375,6 +375,30 @@ public class StreamConversationRunLockTests
         (await ReadAsync(result)).ShouldContain("RUN_FINISHED");
     }
 
+    // The binding is what gives the run, and so its context providers, the chat's id.
+    [Fact]
+    public async Task AnApprovalResume_RunsBoundToTheConversation()
+    {
+        var harness = new Harness { User = Member };
+        harness.StoresApprovalRequest("call-1", Member);
+
+        await ReadAsync(await harness.ResumeAsync("call-1", AGUIResumeStatus.Resolved, new { approved = true }));
+
+        harness.BoundConversationId.ShouldBe(harness.ConversationId);
+    }
+
+    [Fact]
+    public async Task AFrontendToolResume_RunsBoundToTheConversation()
+    {
+        var harness = new Harness { User = Member };
+        harness.StoresAFrontendTurn(Member);
+
+        await ReadAsync(await harness.SendAsync(
+            [new AGUIMessage { Id = "t1", Role = AGUIMessageRole.Tool, ToolCallId = "C", Content = "shown" }], null, default));
+
+        harness.BoundConversationId.ShouldBe(harness.ConversationId);
+    }
+
     [Fact]
     public async Task AChatThatEndsInAnApprovalAnswer_HasNothingToReplyTo()
     {
@@ -980,6 +1004,11 @@ public class StreamConversationRunLockTests
 
         public Guid User { get; set; }
 
+        public Guid ConversationId => _conversationId;
+
+        /// <summary>The conversation the last run was bound to.</summary>
+        public Guid? BoundConversationId { get; private set; }
+
         public bool Exists { get; set; } = true;
 
         public AIConversationAccessFacts Facts { get; set; } = new(false, false, false, true);
@@ -1227,8 +1256,12 @@ public class StreamConversationRunLockTests
                 .Setup(x => x.StreamAgentAGUIAsync(
                     It.IsAny<Guid>(), It.IsAny<AGUIRunRequest>(), It.IsAny<IEnumerable<AIFrontendTool>?>(),
                     It.IsAny<AIAgentExecutionOptions>(), It.IsAny<CancellationToken>()))
-                .Returns((Guid _, AGUIRunRequest _, IEnumerable<AIFrontendTool>? _, AIAgentExecutionOptions _, CancellationToken token)
-                    => Events(token));
+                .Returns((Guid _, AGUIRunRequest _, IEnumerable<AIFrontendTool>? _, AIAgentExecutionOptions options, CancellationToken token)
+                    =>
+                {
+                    BoundConversationId = options.ConversationHistory?.ConversationId;
+                    return Events(token);
+                });
 
             var tools = new Mock<IAGUIToolConverter>();
             tools.Setup(x => x.ConvertToFrontendTools(It.IsAny<IEnumerable<AGUITool>?>())).Returns([]);

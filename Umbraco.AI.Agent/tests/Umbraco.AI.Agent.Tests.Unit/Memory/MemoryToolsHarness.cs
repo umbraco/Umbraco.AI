@@ -1,6 +1,9 @@
 using System.Text.Json;
+
 using Microsoft.Extensions.AI;
+
 using Moq;
+
 using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Core.EntityAdapter;
 using Umbraco.AI.Core.RuntimeContext;
@@ -39,6 +42,7 @@ internal sealed class MemoryToolsHarness
         bool aboutYouAllowed = true,
         MemoryServiceHarness? memory = null,
         Guid? memoryBlockResourceId = null,
+        bool aboutYouHidden = false,
         params IAIMemorySaveCheck[] extraChecks)
     {
         Memory = memory ?? new MemoryServiceHarness(new OpenProjectMemorySpaceResolver());
@@ -54,6 +58,7 @@ internal sealed class MemoryToolsHarness
             AgentId = (space ?? Memory.PrivateSpace).AgentId,
             Space = space ?? Memory.PrivateSpace,
             AboutYouAllowed = aboutYouAllowed,
+            AboutYouHidden = aboutYouHidden,
             MemoryBlockResourceId = memoryBlockResourceId
         };
 

@@ -6,6 +6,7 @@ using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Core.FileStore;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Core.Guardrails.Middleware;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.AI.Core.Tools;
@@ -106,6 +107,9 @@ public static class UmbracoBuilderExtensions
         // Blanks memory text out of the messages a person reads or their run sends to the model. Stateless, and the
         // history provider that uses it is a singleton.
         builder.Services.AddSingleton<AIMemoryTextRedactor>();
+
+        // Whether others can write in a chat, which decides whether its runs load personal notes.
+        builder.Services.AddSingleton<IAIConversationAudience, AIConversationAudience>();
         builder.Services.AddSingleton<ConversationFileAccess>();
 
         // Block deleting a project that still owns conversations (mirrors the connection/profile guard).

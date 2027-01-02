@@ -83,6 +83,44 @@ public class AIAgentServiceExecutionTests
         capturedAdditionalProperties["key-b"].ShouldBe(42);
     }
 
+    // The conversation id is what tells a run's context providers which stored chat it is for.
+    [Fact]
+    public async Task RunAgentAsync_WithStoredHistory_PutsTheConversationIdInTheRunsProperties()
+    {
+        var agent = CreateAgent(TestAgentId);
+        var repositoryMock = new Mock<IAIAgentRepository>();
+        repositoryMock.Setup(x => x.GetByIdAsync(TestAgentId, It.IsAny<CancellationToken>())).ReturnsAsync(agent);
+
+        IReadOnlyDictionary<string, object?>? captured = null;
+        var agentFactoryMock = new Mock<IAIAgentFactory>();
+        agentFactoryMock
+            .Setup(x => x.CreateAgentAsync(
+                agent,
+                It.IsAny<ChatHistoryProvider>(),
+                It.IsAny<IEnumerable<AIRequestContextItem>?>(),
+                It.IsAny<IEnumerable<AITool>?>(),
+                It.IsAny<IReadOnlyDictionary<string, object?>?>(),
+                It.IsAny<AIApprovalPolicy>(),
+                It.IsAny<CancellationToken>()))
+            .Callback<AIAgent, ChatHistoryProvider, IEnumerable<AIRequestContextItem>?, IEnumerable<AITool>?, IReadOnlyDictionary<string, object?>?, AIApprovalPolicy, CancellationToken>(
+                (_, _, _, _, properties, _, _) => captured = properties)
+            .ReturnsAsync(CreateRespondingAgent());
+
+        var service = CreateService(repositoryMock.Object, agentFactoryMock.Object, Mock.Of<IEventAggregator>());
+        var conversationId = Guid.NewGuid();
+
+        await service.RunAgentAsync(
+            TestAgentId,
+            [new ChatMessage(ChatRole.User, "Hello")],
+            new AIAgentExecutionOptions
+            {
+                ConversationHistory = new AIConversationHistoryBinding(new InMemoryChatHistoryProvider(), conversationId, _ => { }),
+            },
+            CancellationToken.None);
+
+        captured![Constants.ContextKeys.ConversationId].ShouldBe(conversationId);
+    }
+
     [Fact]
     public async Task RunAgentAsync_WithAnUnansweredApprovalInHistory_DeniesItAheadOfTheNewMessage()
     {

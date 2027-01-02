@@ -13,6 +13,7 @@ namespace Umbraco.AI.Agent.Core.Memory;
 /// <param name="SiteEnabled">The site's memory switch.</param>
 /// <param name="Policy">The site's personal memory policy.</param>
 /// <param name="PersonalSwitch">The user's personal switch.</param>
+/// <param name="AboutYouHidden">Whether others can write in the chat, so "about you" is not loaded.</param>
 internal sealed record AIMemoryFingerprint(
     Guid AgentId,
     string? SpaceType,
@@ -21,13 +22,19 @@ internal sealed record AIMemoryFingerprint(
     AIAgentMemoryMode EffectiveMode,
     bool SiteEnabled,
     AIPersonalMemoryPolicy Policy,
-    bool PersonalSwitch)
+    bool PersonalSwitch,
+    bool AboutYouHidden = false)
 {
     /// <summary>
     /// The fingerprint as one string, which is what the session state keeps and compares.
     /// </summary>
     public string ToKey()
-        => string.Join('|', AgentId, SpaceType, SpaceKey, SpaceAgentId, (int)EffectiveMode, SiteEnabled, (int)Policy, PersonalSwitch);
+    {
+        var key = string.Join('|', AgentId, SpaceType, SpaceKey, SpaceAgentId, (int)EffectiveMode, SiteEnabled, (int)Policy, PersonalSwitch);
+
+        // Only added when set, so every other chat's key is just the parts above.
+        return AboutYouHidden ? key + "|hidden" : key;
+    }
 }
 
 /// <summary>

@@ -72,6 +72,8 @@ const peek = vi.fn();
 let hints: UmbHintController;
 let manager: UaiProjectMemoryManager;
 let view: UaiCopilotWorkspaceProjectMemoryViewElement;
+/** The reader's role on the project of the next mount. */
+let access = "Owner";
 
 /** Mounts the real view inside a host that provides the workspace's memory manager, as the editor does. */
 async function mount() {
@@ -83,7 +85,7 @@ async function mount() {
         getHostElement: () => host,
         getEntityType: () => "uai:copilot-workspace-project",
         memory: manager,
-        model: new UmbObjectState({ unique: PROJECT, name: "Spring rebrand" }).asObservable(),
+        model: new UmbObjectState({ unique: PROJECT, name: "Spring rebrand", access }).asObservable(),
     };
     new UmbContextProviderController(host, UAI_PROJECT_WORKSPACE_CONTEXT, workspace as never);
     new UmbContextProviderController(host, UMB_NOTIFICATION_CONTEXT, { getHostElement: () => host, peek } as never);
@@ -118,7 +120,13 @@ beforeAll(async () => {
             type: "localization",
             alias: "Test.Localization.En",
             name: "English",
-            meta: { culture: "en", localizations: { ...agentEn, general: { status: "Status", discard: "Discard" } } },
+            meta: {
+                culture: "en",
+                localizations: {
+                    ...agentEn,
+                    general: { status: "Status", discard: "Discard", edit: "Edit", delete: "Delete" },
+                },
+            },
         } as never,
     ]);
     await umbLocalizationRegistry.loadLanguage("en");
@@ -134,6 +142,7 @@ beforeEach(() => {
     getBySpace.mockReset();
     keep.mockReset();
     peek.mockReset();
+    access = "Owner";
 });
 
 afterEach(() => {
@@ -249,6 +258,44 @@ describe("Feature: project memory tab", () => {
                 true,
             ]);
         });
+    });
+});
+
+describe("Feature: the project memory tab by role", () => {
+    const buttons = () => list().shadowRoot!.querySelectorAll("uui-button, uui-action-bar").length;
+
+    it("gives a collaborator the owner's actions", async () => {
+        access = "Collaborator";
+        getBySpace.mockResolvedValue({ data: [memory(), memory({ status: "Held" })] });
+        await mount();
+        expect(
+            [...list().shadowRoot!.querySelectorAll("uui-button")].map((b) => b.getAttribute("label")?.split(":")[0]),
+        ).toEqual(["Keep", "Discard", "Edit", "Delete"]);
+    });
+
+    it("gives a viewer the same list with no actions", async () => {
+        access = "Viewer";
+        getBySpace.mockResolvedValue({ data: [memory({ canEdit: false }), memory({ canEdit: false })] });
+        await mount();
+        expect([rows().length, buttons()]).toEqual([2, 0]);
+    });
+
+    it("offers a viewer nothing on a list read before they were lowered", async () => {
+        access = "Viewer";
+        getBySpace.mockResolvedValue({ data: [memory()] });
+        await mount();
+        expect(buttons()).toBe(0);
+    });
+
+    it("drops the old rows and the held badge as soon as it reads again", async () => {
+        getBySpace.mockResolvedValue({ data: [memory({ status: "Held" })] });
+        await mount();
+        getBySpace.mockReturnValue(new Promise(() => {}));
+
+        void manager.load(PROJECT);
+        await view.updateComplete;
+
+        expect([badge(), view.shadowRoot!.querySelector("uai-memory-list")]).toEqual([undefined, null]);
     });
 });
 

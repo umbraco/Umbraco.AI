@@ -156,7 +156,7 @@ describe("UaiServerPersistedConversationStrategy — loadInitial falls back to t
         expect(messages[0]?.agentName).toBe("Agent A");
     });
 
-    it("returns an empty history when neither the owner lookup nor the shared view has data", async () => {
+    it("fails, rather than return an empty history, when neither lookup has data", async () => {
         const repository = new UaiConversationRepository(createFakeHost());
         vi.spyOn(repository, "requestMessages").mockResolvedValue({ data: undefined } as Awaited<
             ReturnType<UaiConversationRepository["requestMessages"]>
@@ -168,8 +168,6 @@ describe("UaiServerPersistedConversationStrategy — loadInitial falls back to t
         const strategy = new UaiServerPersistedConversationStrategy(repository);
         strategy.setConversationId("conv-1");
 
-        const messages = await strategy.loadInitial();
-
-        expect(messages).toEqual([]);
+        await expect(strategy.loadInitial()).rejects.toThrow();
     });
 });

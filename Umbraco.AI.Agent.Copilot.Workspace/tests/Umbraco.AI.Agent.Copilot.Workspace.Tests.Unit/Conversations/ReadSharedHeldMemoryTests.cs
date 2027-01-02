@@ -29,23 +29,30 @@ public class ReadSharedHeldMemoryTests
         private readonly Mock<IAIMemoryService> _memories = new();
         private readonly Guid _conversationId = Guid.NewGuid();
 
-        public Harness(AIConversationShareScopeMode scopeMode, string rememberStatus = "held", bool cutoffBeforeResult = false, object? rawResult = null, string? unreadableRowJson = null)
+        public Harness(AIConversationShareScopeMode scopeMode, string rememberStatus = "held", bool cutoffBeforeResult = false, object? rawResult = null, string? unreadableRowJson = null, bool throughProject = false)
         {
             var turn = RememberTurn(_conversationId, rememberStatus, rawResult, unreadableRowJson);
             var conversations = new Mock<IAIConversationRepository>();
             conversations.Setup(r => r.GetByIdAsync(_conversationId, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new AIConversation { Id = _conversationId, UserKey = Guid.NewGuid() });
+                .ReturnsAsync(new AIConversation
+                {
+                    Id = _conversationId,
+                    UserKey = Guid.NewGuid(),
+                    ProjectId = throughProject ? Guid.NewGuid() : null,
+                });
             conversations.Setup(r => r.GetMessagesAsync(_conversationId, It.IsAny<CancellationToken>()))
                 .ReturnsAsync(turn);
 
             var shares = new Mock<IAIConversationShareRepository>();
             shares.Setup(r => r.GetActiveShareAsync(_conversationId, RecipientKey, It.IsAny<CancellationToken>()))
-                .ReturnsAsync(new AIConversationShare
+                .ReturnsAsync(throughProject ? null : new AIConversationShare
                 {
                     ConversationId = _conversationId,
                     SharedWithUserKey = RecipientKey,
                     ScopeMode = scopeMode,
-                    CutoffMessageId = cutoffBeforeResult ? turn[0].Id : null,
+                    CutoffMessageId = cutoffBeforeResult ? turn[0].Id
+                        : scopeMode == AIConversationShareScopeMode.Snapshot ? turn[^1].Id
+                        : null,
                 });
 
             var user = new Mock<IUser>();
@@ -59,7 +66,10 @@ public class ReadSharedHeldMemoryTests
                 shares.Object,
                 conversations.Object,
                 accessor.Object,
-                new AIHeldMemoryRedactor(_memories.Object));
+                TestRedactor.Create(_memories.Object),
+                Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>(a =>
+                    a.GetProjectAccessAsync(It.IsAny<Guid>(), RecipientKey, It.IsAny<CancellationToken>())
+                    == Task.FromResult(Umbraco.AI.Agent.Conversations.Core.Access.AIConversationAccessLevel.Viewer)));
         }
 
         public AIConversationShareReadService Service { get; }
@@ -162,6 +172,14 @@ public class ReadSharedHeldMemoryTests
     public class GivenASnapshotTakenWhileTheMemoryWasHeld
     {
         private readonly Harness _harness = new Harness(AIConversationShareScopeMode.Snapshot).MemoryIs(null);
+
+        [Fact]
+        public async Task TheMemoryTextIsNotInTheMessages() => (await _harness.ReadAsync()).ShouldNotContain(HeldText);
+    }
+
+    public class GivenAProjectViewerAndAMemoryStillHeld
+    {
+        private readonly Harness _harness = new Harness(AIConversationShareScopeMode.Live, throughProject: true).MemoryIs(null);
 
         [Fact]
         public async Task TheMemoryTextIsNotInTheMessages() => (await _harness.ReadAsync()).ShouldNotContain(HeldText);

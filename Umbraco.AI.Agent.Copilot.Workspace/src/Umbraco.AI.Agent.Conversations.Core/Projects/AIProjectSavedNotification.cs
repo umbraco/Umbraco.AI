@@ -17,4 +17,19 @@ public sealed class AIProjectSavedNotification : AIEntitySavedNotification<AIPro
         : base(entity, messages)
     {
     }
+
+    // What the save did that other people's screens show. A save that changes none of it says None.
+    internal AIProjectSaveChange Change { get; init; }
+}
+
+/// <summary>What a saved project's members have to be shown differently.</summary>
+[Flags]
+internal enum AIProjectSaveChange
+{
+    None = 0,
+
+    Name = 1,
+
+    /// <summary>Its contexts or resources changed.</summary>
+    Attachments = 2,
 }

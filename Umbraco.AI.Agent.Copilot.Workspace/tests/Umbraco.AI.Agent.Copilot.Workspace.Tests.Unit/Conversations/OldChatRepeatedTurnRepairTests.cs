@@ -7,11 +7,14 @@ using Moq;
 
 using Shouldly;
 
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Core.FileStore;
+using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.AI.Core.RuntimeContext;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 
 using Xunit;
@@ -272,7 +275,7 @@ public class OldChatRepeatedTurnRepairTests
             accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
             var service = new AIConversationService(
-                _repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), Repairer(_repository.Object));
+                _repository.Object, Mock.Of<IAIFileStore>(), accessor.Object, Mock.Of<IEventAggregator>(), Repairer(_repository.Object), Mock.Of<IAIConversationAccessService>(), TestRedactor.Create(), TestAttachmentGuard.Unused(), TestRunLock.Free(), new Mock<ICoreScopeProvider>().Object);
 
             return (await service.GetMessagesPagedAsync(ConversationId, 0, 100)).Items;
         }
@@ -284,7 +287,9 @@ public class OldChatRepeatedTurnRepairTests
                 Mock.Of<IAIFileStore>(),
                 Mock.Of<IAIRuntimeContextAccessor>(),
                 NullLogger<ConversationChatHistoryProvider>.Instance,
-                Repairer(_repository.Object));
+                Repairer(_repository.Object),
+                Mock.Of<Umbraco.Cms.Core.Security.IBackOfficeSecurityAccessor>(),
+                Mock.Of<Umbraco.Cms.Core.Services.IUserService>(), TestRedactor.Create());
 
             var session = new TestSession();
             provider.BindConversation(session, ConversationId);

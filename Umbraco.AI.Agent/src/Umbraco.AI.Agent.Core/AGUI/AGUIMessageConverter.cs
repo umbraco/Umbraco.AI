@@ -38,7 +38,8 @@ internal sealed class AGUIMessageConverter : IAGUIMessageConverter
         }
 
         // Tool result message - include FunctionResultContent
-        if (message.Role == AGUIMessageRole.Tool && !string.IsNullOrEmpty(message.ToolCallId))
+        // An empty id is still a result: some providers give a call none.
+        if (message.Role == AGUIMessageRole.Tool && message.ToolCallId is not null)
         {
             return ConvertToolResultMessage(message);
         }

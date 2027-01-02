@@ -5,10 +5,6 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.Diagnostics;
 
 using Umbraco.AI.Agent.Conversations.Persistence;
-using Umbraco.Cms.Core;
-using Umbraco.Cms.Core.Cache;
-using Umbraco.Cms.Core.Events;
-using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Persistence.EFCore.Scoping;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Integration.Fixtures;
@@ -71,7 +67,9 @@ internal sealed class SqliteWalConversationDatabase : IDisposable
     /// Creates a scope provider whose scopes open a deferred transaction, like the CMS does on SQLite.
     /// </summary>
     public IEFCoreScopeProvider<UmbracoAIConversationsDbContext> CreateScopeProvider()
-        => new DeferredTransactionScopeProvider(() => new UmbracoAIConversationsDbContext(BuildOptions(_interceptor)));
+        => new TransactionScopeProvider(
+            () => new UmbracoAIConversationsDbContext(BuildOptions(_interceptor)),
+            connection => ((SqliteConnection)connection).BeginTransaction(deferred: true));
 
     /// <summary>
     /// Makes the next scope's first command be followed by a write from a second connection.
@@ -225,106 +223,5 @@ internal sealed class SqliteWalConversationDatabase : IDisposable
             });
             settled.Task.Wait(SettleCap);
         }
-    }
-
-    private sealed class DeferredTransactionScopeProvider : IEFCoreScopeProvider<UmbracoAIConversationsDbContext>
-    {
-        private readonly Func<UmbracoAIConversationsDbContext> _contextFactory;
-
-        public DeferredTransactionScopeProvider(Func<UmbracoAIConversationsDbContext> contextFactory) => _contextFactory = contextFactory;
-
-        public IEFCoreScope<UmbracoAIConversationsDbContext> CreateScope(
-            RepositoryCacheMode repositoryCacheMode = RepositoryCacheMode.Unspecified,
-            bool? scopeFileSystems = null)
-            => new DeferredTransactionScope(_contextFactory());
-
-        public IEFCoreScope<UmbracoAIConversationsDbContext> CreateDetachedScope(
-            RepositoryCacheMode repositoryCacheMode = RepositoryCacheMode.Unspecified,
-            bool? scopeFileSystems = null)
-            => CreateScope(repositoryCacheMode, scopeFileSystems);
-
-        public void AttachScope(IEFCoreScope<UmbracoAIConversationsDbContext> other)
-        {
-        }
-
-        public IEFCoreScope<UmbracoAIConversationsDbContext> DetachScope()
-            => throw new NotSupportedException();
-
-        public IScopeContext? AmbientScopeContext => null;
-    }
-
-    /// <summary>
-    /// A scope over a deferred SQLite transaction that commits on dispose once completed. Notifications,
-    /// locks and caches are not supported.
-    /// </summary>
-    private sealed class DeferredTransactionScope : IEFCoreScope<UmbracoAIConversationsDbContext>
-    {
-        private readonly UmbracoAIConversationsDbContext _context;
-        private readonly SqliteTransaction _transaction;
-        private bool _completed;
-
-        public DeferredTransactionScope(UmbracoAIConversationsDbContext context)
-        {
-            _context = context;
-            context.Database.OpenConnection();
-            var connection = (SqliteConnection)context.Database.GetDbConnection();
-            _transaction = connection.BeginTransaction(deferred: true);
-            context.Database.UseTransaction(_transaction);
-        }
-
-        public Task<T> ExecuteWithContextAsync<T>(Func<UmbracoAIConversationsDbContext, Task<T>> method)
-            => method(_context);
-
-        public Task ExecuteWithContextAsync<T>(Func<UmbracoAIConversationsDbContext, Task> method)
-            => method(_context);
-
-        public bool Complete()
-        {
-            _completed = true;
-            return true;
-        }
-
-        public void Dispose()
-        {
-            if (_completed)
-            {
-                _transaction.Commit();
-            }
-
-            _transaction.Dispose();
-            _context.Dispose();
-        }
-
-        public IScopeContext? ScopeContext { get; set; }
-
-        public IScopedNotificationPublisher Notifications => throw new NotSupportedException();
-
-        public Guid InstanceId { get; } = Guid.NewGuid();
-
-        public int CreatedThreadId => Environment.CurrentManagedThreadId;
-
-        public int Depth => 0;
-
-        public ILockingMechanism Locks => throw new NotSupportedException();
-
-        public RepositoryCacheMode RepositoryCacheMode => RepositoryCacheMode.Default;
-
-        public IsolatedCaches IsolatedCaches => throw new NotSupportedException();
-
-        public void ReadLock(params int[] lockIds) { }
-
-        public void WriteLock(params int[] lockIds) { }
-
-        public void WriteLock(TimeSpan timeout, int lockId) { }
-
-        public void ReadLock(TimeSpan timeout, int lockId) { }
-
-        public void EagerWriteLock(params int[] lockIds) { }
-
-        public void EagerWriteLock(TimeSpan timeout, int lockId) { }
-
-        public void EagerReadLock(TimeSpan timeout, int lockId) { }
-
-        public void EagerReadLock(params int[] lockIds) { }
     }
 }

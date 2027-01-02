@@ -33,7 +33,7 @@ internal sealed class EFCoreSqliteWriteFirstTests
     public void TearDown() => _database.Dispose();
 
     [Test]
-    public async Task Conversation_SetSessionStateJsonAsync_SucceedsWhenAnotherConnectionCommitsFirst()
+    public async Task Conversation_UpdateSessionStateJsonAsync_SucceedsWhenAnotherConnectionCommitsFirst()
     {
         // Arrange
         var conversationId = Guid.NewGuid();
@@ -57,7 +57,7 @@ internal sealed class EFCoreSqliteWriteFirstTests
         _database.ArmInterference();
 
         // Act
-        await repository.SetSessionStateJsonAsync(conversationId, "{\"state\":1}");
+        await repository.UpdateSessionStateJsonAsync(conversationId, (_, _) => "{\"state\":1}");
 
         // Assert
         (await _database.WaitForInterferenceAsync()).ShouldBeTrue();

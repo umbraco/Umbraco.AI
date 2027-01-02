@@ -1,6 +1,8 @@
 using System.ComponentModel;
 using System.Globalization;
+
 using Microsoft.Extensions.AI;
+
 using Umbraco.AI.Agent.Core.Tools;
 using Umbraco.AI.Core.EntityAdapter;
 using Umbraco.AI.Core.RuntimeContext;
@@ -17,6 +19,13 @@ internal sealed class AIMemoryTools
 
     private const string AboutYouLayer = "about_you";
     private const string SpaceLayer = "space";
+
+    // For a chat other people can write in, where the run doesn't see the "about you" notes saved earlier.
+    private const string AboutYouElsewhere =
+        "'about you' notes saved earlier can't be changed from this chat; the user can in the 'Your AI memory' list in their user profile";
+
+    private const string AboutYouFull =
+        "'about you' memory is full; the user can make room in the 'Your AI memory' list in their user profile";
 
     private readonly IAIMemoryService _memoryService;
     private readonly AIMemorySaveCheckCollection _saveChecks;
@@ -125,7 +134,9 @@ internal sealed class AIMemoryTools
             {
                 return NotSaved(resolved.Status == AIShortIdStatus.Ambiguous
                     ? $"'{shortId}' matches more than one memory; use a longer id"
-                    : $"'{shortId}' isn't a memory you can see");
+                    : _run.AboutYouHidden
+                        ? $"'{shortId}' isn't a memory you can see. {AboutYouElsewhere}"
+                        : $"'{shortId}' isn't a memory you can see");
             }
 
             replaceIds.Add(resolved.Result);
@@ -161,7 +172,10 @@ internal sealed class AIMemoryTools
 
         if (!saved.Success || saved.Result is null)
         {
-            return NotSaved(saved.Status);
+            // "Merge or forget" is no help where the model can't see the notes that fill the space.
+            return saved.Status == AIMemoryOperationStatus.Full && layer == AboutYouLayer && _run.AboutYouHidden
+                ? NotSaved(AboutYouFull, CodeFor(saved.Status))
+                : NotSaved(saved.Status);
         }
 
         var memory = saved.Result;
@@ -191,7 +205,9 @@ internal sealed class AIMemoryTools
         {
             return new AIForgetResult(
                 AIMemoryToolStatuses.NotFound,
-                Reason: resolved.Status == AIShortIdStatus.Ambiguous ? $"'{id}' matches more than one memory; use a longer id" : null);
+                Reason: resolved.Status == AIShortIdStatus.Ambiguous
+                    ? $"'{id}' matches more than one memory; use a longer id"
+                    : _run.AboutYouHidden ? AboutYouElsewhere : null);
         }
 
         var forgotten = await _memoryService.ForgetMemoryAsync(resolved.Result, _run.UserKey, cancellationToken).ConfigureAwait(false);

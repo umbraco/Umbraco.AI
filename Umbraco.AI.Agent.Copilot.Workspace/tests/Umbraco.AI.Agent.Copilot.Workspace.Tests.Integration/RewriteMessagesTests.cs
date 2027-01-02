@@ -211,6 +211,7 @@ internal sealed class RewriteMessagesTests : UmbracoIntegrationTest
                 {
                     Id = Guid.NewGuid(),
                     Role = i % 2 == 0 ? "user" : "assistant",
+                    SenderUserKey = i % 2 == 0 ? Guid.NewGuid() : null,
                     ContentJson = $"{{\"i\":{i}}}",
                     ContentText = $"text {i}",
                     InputTokens = i,

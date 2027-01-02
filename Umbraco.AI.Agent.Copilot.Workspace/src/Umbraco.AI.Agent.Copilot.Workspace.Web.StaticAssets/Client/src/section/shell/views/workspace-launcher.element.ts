@@ -5,6 +5,7 @@ import type { ConversationResponseModel } from "../../../conversation/types.js";
 import { UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT } from "../../../sidebar/sidebar.context.js";
 import { copilotWorkspaceConversationPath, navigateToWorkspacePath } from "../../../paths.js";
 import "../../../conversation/new-chat-button.element.js";
+import { UaiOwnerLeaveRouteController } from "../../../share/leave/owner-leave.context.js";
 
 const RECENT_LIMIT = 6;
 
@@ -23,6 +24,7 @@ export class UaiCopilotWorkspaceLauncherElement extends UmbLitElement {
 
     constructor() {
         super();
+        new UaiOwnerLeaveRouteController(this);
         // Project names come from the shared sidebar context (provided by the shell) — the launcher only
         // needs them to label recent conversations, so there's no need for a separate project fetch.
         this.consumeContext(UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT, (context) => {

@@ -3,17 +3,25 @@ import { UmbModalToken } from "@umbraco-cms/backoffice/modal";
 export const UAI_SHARE_PICKER_MODAL_ALIAS = "Uai.CopilotWorkspace.Modal.SharePicker";
 
 /**
- * Mirrors the backend's `AIConversationShareScopeMode` enum `ToString()` values ("Snapshot"/"Live"),
+ * Mirrors the backend's `AIConversationShareScopeMode` enum `ToString()` values ("Snapshot"/"Live"/"Collaborative"),
  * sent as-is in `ShareConversationRequestModel.scopeMode` (case-insensitive server-side, but these are
  * the canonical casings the server itself returns).
  */
-export type UaiConversationShareScopeMode = "Snapshot" | "Live";
+export type UaiConversationShareScopeMode = "Snapshot" | "Live" | "Collaborative";
+
+/** What the picker's Role field offers. */
+export type UaiShareRole = "Collaborator" | "Viewer";
+
+/** What the Updates field offers a Viewer. */
+export type UaiShareUpdates = "Live" | "Snapshot";
 
 export interface UaiSharePickerModalData {
     /** The conversation's title, interpolated into the `Share "<title>"` headline. Callers should
      * resolve a fallback (e.g. the "Untitled conversation" term) before passing this in — the modal
      * treats it as a plain, already-displayable string. */
     title: string;
+    /** A project says it shows every chat in it, and words its warnings for a project. Default "chat". */
+    kind?: "chat" | "project";
     /**
      * Whether the conversation has any contexts/resources attached — gates the disclosure banner
      * (ARCHITECTURE.md decision 2). Callers compute this with `uaiShareHasAttachments()` from the
@@ -21,8 +29,16 @@ export interface UaiSharePickerModalData {
      * need to know their shape.
      */
     hasAttachments: boolean;
-    /** Whether the chat (or its project) holds memories — adds a warning that replies are shaped by them. */
+    /** Whether the chat (or its project), or the project being shared, holds memories — adds a warning. */
     hasMemory?: boolean;
+    /** Whether the chat itself holds memories, which a Collaborator can also change. */
+    hasChatMemory?: boolean;
+    /** Whether a Viewer chooses between Live and Snapshot (default true). False means a Viewer is always Live. */
+    viewerUpdates?: boolean;
+    /** People who can't be picked, such as yourself and the owner. */
+    excludedUserKeys?: string[];
+    /** Who it is shared with now, so picking one of them starts from the access they have. */
+    currentShares?: Array<{ userKey: string; scopeMode: string }>;
 }
 
 export interface UaiSharePickerModalValue {

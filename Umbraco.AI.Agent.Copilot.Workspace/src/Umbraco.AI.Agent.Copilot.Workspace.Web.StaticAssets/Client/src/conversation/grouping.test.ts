@@ -71,6 +71,17 @@ describe("groupConversations", () => {
         expect(projectA.conversations.map((c) => c.id)).toEqual(["a2", "a1"]);
     });
 
+    it("doesn't move a chat with no messages when it is renamed", () => {
+        const model = groupConversations(
+            [
+                conv({ id: "renamed", dateCreated: daysAgo(5), dateModified: daysAgo(0) }),
+                conv({ id: "newer", dateCreated: daysAgo(1), dateModified: daysAgo(1) }),
+            ],
+            new Map(),
+        );
+        expect(model.recent.map((c) => c.id)).toEqual(["newer", "renamed"]);
+    });
+
     it("puts project-less conversations in a flat recent list, most-recent-first", () => {
         const model = groupConversations(
             [

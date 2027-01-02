@@ -1095,8 +1095,8 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
 
     /// <summary>
     /// Resolves any approval request left dangling in persisted history by an earlier run of this
-    /// conversation that never resolved it, and appends a synthesized denial for each one so the model
-    /// sees a resolved turn instead of an orphaned request. Returns <paramref name="chatMessages"/>
+    /// conversation that never resolved it, and adds a synthesized denial for each one, ahead of the new
+    /// messages, so the model sees a resolved turn instead of an orphaned request. Returns <paramref name="chatMessages"/>
     /// unchanged when there is nothing to resolve.
     /// </summary>
     private async ValueTask<IReadOnlyList<ChatMessage>> AppendDanglingApprovalDenialsAsync(
@@ -1115,12 +1115,15 @@ internal sealed class AIAgentService : IAIAgentService, IAIAgentUnrestrictedRead
             return chatMessages;
         }
 
-        var withDenials = new List<ChatMessage>(chatMessages);
+        var withDenials = new List<ChatMessage>();
         AIApprovalDenialHelper.AppendDenials(
             withDenials,
             dangling,
-            "Auto-denied: an earlier run left this tool approval unresolved.",
+            AIApprovalDenialHelper.AutoDeniedPrefix + ": an earlier run left this tool approval unresolved.",
             _logger);
+
+        // Ahead of the new messages, so the model reads the denial first and answers them.
+        withDenials.AddRange(chatMessages);
 
         return withDenials;
     }

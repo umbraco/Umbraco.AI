@@ -5,6 +5,7 @@ import type {
     UmbExtensionCondition,
 } from "@umbraco-cms/backoffice/extension-api";
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
+import { mergeObservables } from "@umbraco-cms/backoffice/observable-api";
 import { UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT } from "./sidebar.context.js";
 
 export const UAI_SIDEBAR_GROUP_NOT_EMPTY_CONDITION = "Uai.CopilotWorkspace.Condition.SidebarGroupNotEmpty";
@@ -35,7 +36,7 @@ export class UaiSidebarGroupNotEmptyCondition
             if (!context) return;
             const slice =
                 this.config.match === "pinned"
-                    ? context.pinned
+                    ? mergeObservables([context.pinned, context.pinnedShared], ([own, shared]) => [...own, ...shared])
                     : this.config.match === "projects"
                       ? context.projects
                       : this.config.match === "sharedWithMe"

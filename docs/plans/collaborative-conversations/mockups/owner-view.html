@@ -1,0 +1,135 @@
+<!doctype html>
+<!--
+  collaborative-conversations: the owner's view of the same chat: row buttons (make owner, remove) come from entity actions; stop sharing under the list.
+  Built from docs/mockups/starters/copilot-workspace.html and the shipped share-conversations
+  mockups. Shared styles live in collaborative-conversations.css.
+-->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Mockup: Collaborative chat (owner)</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@umbraco-ui/uui@2/dist/themes/light.css">
+	<link rel="stylesheet" href="_mockup.css">
+	<link rel="stylesheet" href="collaborative-conversations.css">
+	<script type="module" src="_mockup.js"></script>
+</head>
+<body class="uui-font uui-text">
+	<header class="app-header">
+		<span class="logo">Umbraco</span>
+		<uui-tab-group class="sections">
+			<uui-tab label="Content">Content</uui-tab>
+			<uui-tab label="Media">Media</uui-tab>
+			<uui-tab label="Copilot" active>Copilot</uui-tab>
+			<uui-tab label="Settings">Settings</uui-tab>
+		</uui-tab-group>
+		<div class="apps">
+			<uui-button look="primary" compact label="User"><uui-avatar name="Sam Okafor"></uui-avatar></uui-button>
+		</div>
+	</header>
+	<div class="section">
+		<nav class="section-sidebar" style="flex-basis: 300px;"> <!-- mockup-ok: starters/copilot-workspace.html sidebar width -->
+			<div class="cw-sidebar">
+				<div class="cw-sidebar-header">
+					<uui-button-group>
+						<uui-button look="primary" color="default" label="New chat"><uui-icon slot="icon" name="icon-add"></uui-icon>New chat</uui-button>
+						<uui-button compact look="primary" color="default" label="More new-chat options"><uui-symbol-expand></uui-symbol-expand></uui-button>
+					</uui-button-group>
+					<uui-button look="default" label="New project">New project</uui-button>
+					<uui-input type="search" placeholder="Search conversations" label="Search conversations"></uui-input>
+				</div>
+				<div class="cw-sidebar-groups">
+					<h4 class="cw-group-label">Projects</h4>
+					<uui-menu-item label="Spring campaign">
+						<span slot="icon" class="cw-icon-badge">
+							<uui-icon name="icon-folder"></uui-icon>
+							<span class="cw-entity-sign" title="Shared with you by Sam Okafor"><uui-icon name="icon-share"></uui-icon></span>
+						</span>
+					</uui-menu-item>
+					<uui-menu-item label="Brand refresh"><uui-icon slot="icon" name="icon-folder"></uui-icon></uui-menu-item>
+					<h4 class="cw-group-label">Recent</h4>
+					<uui-menu-item label="VAT rate copy for the pricing page"><uui-icon slot="icon" name="icon-chat"></uui-icon></uui-menu-item>
+					<uui-menu-item label="Checkout redirects to /cart after payment" active>
+						<span slot="icon" class="cw-icon-badge">
+							<uui-icon name="icon-chat"></uui-icon>
+							<span class="cw-entity-sign" title="Collaborative"><uui-icon name="icon-share"></uui-icon></span>
+						</span>
+					</uui-menu-item>
+				</div>
+			</div>
+		</nav>
+		<main class="section-main">
+			<div class="cw-main-area">
+				<div class="cw-chat">
+					<div class="cw-chat-messages">
+						<div class="cw-msg user"><div class="cw-bubble">The checkout page sends people to /cart after payment instead of /checkout/confirm. Any idea why?</div></div>
+						<div class="cw-msg assistant"><div class="cw-attribution"><uui-icon name="icon-bot"></uui-icon>Support Agent</div><div class="cw-bubble">The redirect comes from the payment webhook. It builds the return URL from <code>CartUrl</code> when the order has no confirmation page set.</div></div>
+						<div class="cw-msg user other"><div class="cw-attribution"><uui-icon name="icon-user"></uui-icon>Jo Lindqvist</div><div class="cw-bubble">Can you check whether staging does the same?</div></div>
+						<div class="cw-msg assistant"><div class="cw-attribution"><uui-icon name="icon-bot"></uui-icon>Support Agent</div><div class="cw-bubble">Staging has a confirmation page set on the Checkout node, so it redirects correctly. Production has none.</div></div>
+						<div class="cw-msg user other"><div class="cw-attribution"><uui-icon name="icon-user"></uui-icon>Priya Shah</div><div class="cw-bubble">I've attached the webhook handler. Can you look at line 42 and suggest a fix that doesn't depend on that setting?</div></div>
+						<div class="cw-msg assistant"><div class="cw-attribution"><uui-icon name="icon-bot"></uui-icon>Support Agent</div><div class="cw-bubble">Line 42 falls back to <code>CartUrl</code> when <code>ConfirmationPageId</code> is empty. A safer fallback is the Checkout node's own…</div></div>
+						<div class="cw-msg user queued"><div class="cw-attribution"><uui-icon name="icon-time"></uui-icon>You · Queued<uui-button compact label="Edit queued message"><uui-icon name="icon-edit"></uui-icon></uui-button><uui-button compact label="Delete queued message"><uui-icon name="icon-trash"></uui-icon></uui-button></div><div class="cw-bubble">Also check the order confirmation email, it links to the same URL.</div></div>
+						<div class="cw-msg user queued other"><div class="cw-attribution"><uui-icon name="icon-time"></uui-icon>Jo Lindqvist · Queued</div><div class="cw-bubble">Could the same thing happen on the gift card flow?</div></div>
+					</div>
+					<div class="cw-activity"><uui-loader-circle></uui-loader-circle>Replying to Priya Shah…</div>
+					<div class="cw-composer">
+						<uui-textarea label="Message" placeholder="Ask Copilot…" rows="1" value=""></uui-textarea>
+						<uui-button look="primary" label="Send" compact><uui-icon name="icon-navigation-right"></uui-icon></uui-button>
+					</div>
+				</div>
+				<aside class="cw-context-panel">
+					<div class="header"><h3>Context</h3></div>
+					<div class="main">
+						<details class="cw-context-block" open>
+							<summary><uui-icon name="icon-navigation-down"></uui-icon>Shared with</summary>
+							<div class="cw-context-block-body">
+								<uui-ref-node name="Jo Lindqvist" detail="Collaborator">
+									<uui-icon slot="icon" name="icon-user"></uui-icon>
+									<uui-action-bar slot="actions"><uui-button label="Make owner" compact><uui-icon name="icon-crown"></uui-icon></uui-button><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
+								</uui-ref-node>
+								<uui-ref-node name="Priya Shah" detail="Collaborator">
+									<uui-icon slot="icon" name="icon-user"></uui-icon>
+									<uui-action-bar slot="actions"><uui-button label="Make owner" compact><uui-icon name="icon-crown"></uui-icon></uui-button><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
+								</uui-ref-node>
+								<uui-ref-node name="Anders Kristensen" detail="Viewer">
+									<uui-icon slot="icon" name="icon-user"></uui-icon>
+									<uui-action-bar slot="actions"><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
+								</uui-ref-node>
+								<uui-button look="placeholder" label="Choose">Choose</uui-button>
+								<uui-button look="secondary" color="danger" label="Stop sharing">Stop sharing</uui-button>
+							</div>
+						</details>
+						<details class="cw-context-block" open>
+							<summary><uui-icon name="icon-navigation-down"></uui-icon>Contexts</summary>
+							<div class="cw-context-block-body">
+								<uui-ref-node name="Brand voice: Checkout" detail="Added by you">
+									<uui-icon slot="icon" name="icon-wand"></uui-icon>
+									<uui-action-bar slot="actions"><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
+								</uui-ref-node>
+								<uui-button look="placeholder" label="Add">+ Add</uui-button>
+							</div>
+						</details>
+						<details class="cw-context-block" open>
+							<summary><uui-icon name="icon-navigation-down"></uui-icon>Resources</summary>
+							<div class="cw-context-block-body">
+								<uui-ref-node name="Checkout flow docs" detail="Project resource">
+									<uui-icon slot="icon" name="icon-document"></uui-icon>
+								</uui-ref-node>
+								<uui-ref-node name="PaymentWebhookHandler.cs" detail="Added by Priya Shah">
+									<uui-icon slot="icon" name="icon-code"></uui-icon>
+									<uui-action-bar slot="actions"><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
+								</uui-ref-node>
+								<uui-ref-node name="Staging checkout node" detail="Added by Jo Lindqvist">
+									<uui-icon slot="icon" name="icon-document"></uui-icon>
+									<uui-action-bar slot="actions"><uui-button label="Remove" compact><uui-icon name="icon-trash"></uui-icon></uui-button></uui-action-bar>
+								</uui-ref-node>
+								<uui-button look="placeholder" label="Add">+ Add</uui-button>
+							</div>
+						</details>
+					</div>
+					<div class="cw-panel-footer"><uui-button look="secondary" label="Leave conversation">Leave conversation</uui-button></div>
+				</aside>
+			</div>
+		</main>
+	</div>
+</body>
+</html>

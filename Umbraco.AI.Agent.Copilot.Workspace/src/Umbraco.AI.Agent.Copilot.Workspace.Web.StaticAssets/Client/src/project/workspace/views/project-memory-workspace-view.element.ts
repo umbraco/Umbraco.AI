@@ -15,7 +15,7 @@ import type { UaiProjectDetailModel } from "../../types.js";
 /**
  * The project's Memory tab: the shared memory list over what the agent has saved about the project, held
  * rows first. The data and the tab badge live on the workspace's memory manager; this view only shows them
- * and passes the list's edits and deletes back.
+ * and passes the list's edits and deletes back. A Viewer gets the list with no actions.
  */
 @customElement("uai-copilot-workspace-project-memory-view")
 export class UaiCopilotWorkspaceProjectMemoryViewElement extends UmbLitElement {
@@ -73,7 +73,7 @@ export class UaiCopilotWorkspaceProjectMemoryViewElement extends UmbLitElement {
                 .location=${this._model
                     ? this.localize.term("uaiCopilotWorkspace_projectMemoryLocation", this._model.name)
                     : undefined}
-                ?readonly=${uaiIsProjectMemoryReadOnly(this._memories)}
+                ?readonly=${this._model?.access === "Viewer" || uaiIsProjectMemoryReadOnly(this._memories)}
                 hide-status
                 @uai-memory-updated=${this.#onUpdated}
                 @uai-memory-deleted=${this.#onDeleted}

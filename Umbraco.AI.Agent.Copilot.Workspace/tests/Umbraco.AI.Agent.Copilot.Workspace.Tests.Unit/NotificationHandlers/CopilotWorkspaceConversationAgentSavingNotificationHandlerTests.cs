@@ -1,13 +1,18 @@
 using System.Reflection;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Surfaces;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.NotificationHandlers;
 using Umbraco.AI.Agent.Core.Agents;
 using Umbraco.AI.Agent.Core.Surfaces;
 using Umbraco.Cms.Core.Events;
+
 using Xunit;
+
 using UmbracoAIAgent = Umbraco.AI.Agent.Core.Agents.AIAgent;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.NotificationHandlers;
@@ -157,6 +162,19 @@ public class CopilotWorkspaceConversationAgentSavingNotificationHandlerTests
 
     // AIAgent.Id has an internal setter (Umbraco.AI.Agent.Core doesn't grant this assembly
     // InternalsVisibleTo), so it's set via reflection - same workaround as the stream tests.
+    [Fact]
+    public async Task HandleAsync_WhenAMemberSavesAChatWithItsUnchangedAgent_DoesNotCancel()
+    {
+        // Arrange - the harness only answers the member-aware read, as for someone who isn't the owner
+        var harness = new Harness(storedAgentIdOrAlias: "opted-out-later");
+
+        // Act
+        var notification = await harness.SaveAsync("opted-out-later");
+
+        // Assert
+        notification.Cancel.ShouldBeFalse();
+    }
+
     private static UmbracoAIAgent CreateAgent(
         string alias,
         bool isActive = true,
@@ -197,7 +215,7 @@ public class CopilotWorkspaceConversationAgentSavingNotificationHandlerTests
             if (storedAgentIdOrAlias is not null)
             {
                 conversationService
-                    .Setup(x => x.GetConversationAsync(ConversationId, It.IsAny<CancellationToken>()))
+                    .Setup(x => x.GetConversationForMemberAsync(ConversationId, It.IsAny<CancellationToken>()))
                     .ReturnsAsync(new AIConversation { Id = ConversationId, AgentIdOrAlias = storedAgentIdOrAlias });
             }
 

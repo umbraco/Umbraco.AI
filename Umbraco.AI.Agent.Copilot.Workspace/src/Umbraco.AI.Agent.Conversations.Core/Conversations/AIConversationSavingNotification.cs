@@ -19,4 +19,7 @@ public sealed class AIConversationSavingNotification : AIEntitySavingNotificatio
         : base(entity, messages)
     {
     }
+
+    // As stored before this save. Only given by a save that can move the conversation to another project.
+    internal AIConversation? Stored { get; init; }
 }

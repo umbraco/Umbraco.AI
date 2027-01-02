@@ -31,7 +31,19 @@ function createFakeHost(): UmbControllerHost {
 async function createHarness() {
     const host = createFakeHost();
     const repository = new UaiConversationRepository(host);
-    vi.spyOn(repository, "requestMessages").mockResolvedValue({ data: { items: [] } } as never);
+    const read = vi.spyOn(repository, "requestMessages").mockResolvedValue({ data: { items: [] } } as never);
+    /** The store now holds the thread. */
+    const persist = () =>
+        read.mockResolvedValue({
+            data: {
+                items: controller.messages.map((m) => ({
+                    id: m.id,
+                    aguiMessageId: m.role === "user" ? m.id : null,
+                    role: m.role,
+                    contentText: m.content,
+                })),
+            },
+        } as never);
     const truncate = vi.spyOn(repository, "truncateAfterLastUserMessage").mockResolvedValue({} as never);
 
     const persisted = new UaiServerPersistedConversationStrategy(repository);
@@ -69,7 +81,7 @@ async function createHarness() {
     const sentOnLastCall = (): Array<[string, string]> =>
         (sendMessage.mock.calls.at(-1)![0] as UaiChatMessage[]).map((m) => [m.role, m.content]);
 
-    return { controller, callbacks: () => callbacks!, streamText, finish, fail, sentOnLastCall, truncate };
+    return { controller, callbacks: () => callbacks!, streamText, finish, fail, sentOnLastCall, truncate, persist };
 }
 
 const blockNotice = "The response was blocked by a guardrail policy: Prices > No prices";
@@ -140,12 +152,13 @@ describe("UaiRunController — a guardrail block after a streamed response (#712
     });
 
     it("still truncates on the next regenerate after a truncate fails", async () => {
-        const { controller, streamText, finish, truncate } = await createHarness();
+        const { controller, streamText, finish, truncate, persist } = await createHarness();
         vi.spyOn(console, "error").mockImplementation(() => {});
 
         controller.sendUserMessage("Hello");
         streamText("Hi there.");
         finish();
+        persist();
 
         truncate.mockResolvedValueOnce({ error: new Error("offline") } as never);
         await controller.regenerateLastMessage();

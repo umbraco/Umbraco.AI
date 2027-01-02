@@ -15,6 +15,7 @@ import {
 } from "@umbraco-ai/agent";
 import { umbConfirmModal, umbOpenModal } from "@umbraco-cms/backoffice/modal";
 import { UMB_NOTIFICATION_CONTEXT } from "@umbraco-cms/backoffice/notification";
+import { UMB_CURRENT_USER_CONTEXT } from "@umbraco-cms/backoffice/current-user";
 import {
     UAI_CONVERSATION_WORKSPACE_CONTEXT,
     type UaiConversationWorkspaceContext,
@@ -23,17 +24,37 @@ import { UaiConversationRepository } from "../repository/conversation.repository
 import { UAI_SHARE_PICKER_MODAL, type UaiSharePickerModalValue } from "../modal/share-picker-modal.token.js";
 import { UAI_DEFAULT_SHARE_SCOPE_MODE, uaiShareHasAttachments } from "../modal/share-picker-modal.helpers.js";
 import {
+    uaiMakeOwnerErrorKey,
     uaiMemoryRowDetail,
     uaiRemoveShare,
     uaiShareHasMemory,
     uaiSharesConversationId,
+    uaiSharesKey,
     uaiShowMemorySection,
     uaiSortShares,
 } from "./conversation-context-panel.helpers.js";
 import type { ContextResourceModel, ConversationShareResponseModel, UaiConversationDetailModel } from "../types.js";
 import type { ProjectResponseModel } from "../../project/types.js";
+import {
+    uaiAttachmentAddedBy,
+    uaiCanAddAttachments,
+    uaiCanRemoveAttachment,
+    type UaiAttachedResource,
+} from "../../attachments/attachments.helpers.js";
 import { uaiIsHeld, uaiSortHeldFirst } from "../../project/workspace/project-memory.helpers.js";
-import { UAI_CONVERSATION_MEMORY_SPACE_TYPE, UAI_PROJECT_MEMORY_SPACE_TYPE } from "../../constants.js";
+import {
+    UAI_CONVERSATION_ENTITY_TYPE,
+    UAI_CONVERSATION_MEMORY_SPACE_TYPE,
+    UAI_PROJECT_MEMORY_SPACE_TYPE,
+} from "../../constants.js";
+import { UAI_COPILOT_WORKSPACE_HUB_CONTEXT } from "../../hub/copilot-workspace-hub.context.js";
+import { uaiSameKey, type UaiHubEvent } from "../../hub/hub.types.js";
+import type { UaiShareTarget } from "../../share/share.entity.js";
+import "../../share/share-list.element.js";
+import { uaiChatLeaveKind, uaiCollaborators } from "../../share/leave/leave.helpers.js";
+import { uaiResolveConversationLeave, uaiStartLeave } from "../../share/leave/leave.flows.js";
+import { UaiAccessChangedController } from "../../share/leave/access-changed.controller.js";
+import { UAI_OWNER_LEAVE_CONTEXT } from "../../share/leave/owner-leave.context.js";
 
 /** Minimal structural type for the globally-registered (but not type-exported) `uai-resource-list`. */
 interface ResourceListElement extends HTMLElement {
@@ -66,6 +87,9 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
      *  after the open conversation has already changed again, and avoids refetching on every unrelated
      *  conversation$ emission (e.g. a rename). */
     #sharesConversationId?: string;
+    /** Who the list was read for; a change of role or owner means it is out of date. */
+    #sharesKey?: string;
+    #hubConnected?: boolean;
     /** Incremented before every shares fetch (initial/id-change and post-share refetch alike); a fetch
      *  only applies its result if its captured token still matches when the response resolves, so an
      *  older in-flight fetch can never clobber a newer one. Same pattern as
@@ -77,13 +101,22 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
     @state() private _conversation?: UaiConversationDetailModel;
     @state() private _shares: ConversationShareResponseModel[] = [];
     @state() private _sharePickerPath?: string;
+    @state() private _currentUserKey?: string;
     /** The open chat's memories; undefined until fetched, or when the server says they aren't ours to see (404). */
     @state() private _memories?: UaiMemoryModel[];
+    /** Set for a shared view once the user is known to have a share of their own to leave. */
+    @state() private _hasShareToLeave = false;
+    /** The shared view being asked about. */
+    #sharedViewId?: string;
+    #leaveRequestToken = 0;
     /** Whether the chat's project holds memories (owner only), for the share picker's warning. */
     #projectHasMemory = false;
     #memoryRepository = new UaiMemoryRepository(this);
+    #ownerLeaveContext?: typeof UAI_OWNER_LEAVE_CONTEXT.TYPE;
     #notificationContext?: typeof UMB_NOTIFICATION_CONTEXT.TYPE;
     #memoryConversationId?: string;
+    /** The role the memories were read with; rows say what that role may change. */
+    #memoryAccess?: string;
     #memoryProjectId?: string | null;
     #memoryRequestToken = 0;
     #projectMemoryRequestToken = 0;
@@ -109,6 +142,11 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                             this.localize.term("uaiCopilotWorkspace_untitledConversation"),
                         hasAttachments: uaiShareHasAttachments(conversation.contextIds, conversation.resources),
                         hasMemory: uaiShareHasMemory(this._memories, this.#projectHasMemory),
+                        hasChatMemory: uaiShareHasMemory(this._memories, false),
+                        currentShares: this._shares,
+                        excludedUserKeys: [this._currentUserKey, conversation.startedByUserKey].filter(
+                            (key): key is string => !!key,
+                        ),
                     },
                     // Nobody picked yet; the modal only submits once a person is chosen.
                     value: { recipientUserKey: "", scopeMode: UAI_DEFAULT_SHARE_SCOPE_MODE },
@@ -121,12 +159,35 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             this.#notificationContext = context;
         });
 
+        this.consumeContext(UAI_OWNER_LEAVE_CONTEXT, (context) => (this.#ownerLeaveContext = context));
+        new UaiAccessChangedController(
+            this,
+            "conversation",
+            () => this.#sharedViewId,
+            () => void this.#checkShareToLeave(),
+        );
+
+        this.consumeContext(UMB_CURRENT_USER_CONTEXT, (context) => {
+            this.observe(context?.unique, (unique) => (this._currentUserKey = unique), "uaiShareCurrentUser");
+        });
+
+        // Someone else can add, remove or change a person, or hand the chat over, while it is open.
+        this.consumeContext(UAI_COPILOT_WORKSPACE_HUB_CONTEXT, (hub) => {
+            this.observe(hub?.connection.events$, (event) => this.#onHubEvent(event), "uaiShareHubEvents");
+            this.observe(
+                hub?.connection.connected$,
+                (connected) => this.#onHubConnected(connected),
+                "uaiShareHubConnected",
+            );
+        });
+
         this.consumeContext(UAI_CONVERSATION_WORKSPACE_CONTEXT, (store) => {
             this.#store = store;
             this.observe(store?.conversation$, (c) => {
                 this._conversation = c;
                 this.#syncShares(c);
                 this.#syncMemory(c);
+                this.#syncLeave(c);
             });
             this.observe(store?.project$, (p) => (this._project = p));
             this.observe(store?.isResolved$, (r) => (this._resolved = r ?? false));
@@ -166,13 +227,33 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         this.#store?.setResources([...(event.target as ResourceListElement).items]);
     }
 
-    /** Fetches `GET .../shares` once when the open, owner-only conversation's id actually changes. */
+    /** Fetches `GET .../shares` when the open chat, the user's role on it or its owner changes. */
     #syncShares(conversation?: UaiConversationDetailModel) {
         const id = uaiSharesConversationId(conversation);
-        if (id === this.#sharesConversationId) return;
+        const key = uaiSharesKey(conversation);
+        if (key === this.#sharesKey) return;
+        if (id !== this.#sharesConversationId) this._shares = [];
+        this.#sharesKey = key;
         this.#sharesConversationId = id;
-        this._shares = [];
         if (id) void this.#fetchShares(id);
+    }
+
+    // Changes made while the hub was away never arrived.
+    #onHubConnected(connected?: boolean) {
+        const reconnected = this.#hubConnected === false && connected === true;
+        this.#hubConnected = connected;
+        if (!reconnected) return;
+        if (this.#sharesConversationId) void this.#fetchShares(this.#sharesConversationId);
+        if (this.#memoryConversationId) void this.#fetchMemory(this.#memoryConversationId);
+    }
+
+    #onHubEvent(event?: UaiHubEvent) {
+        if (event?.type !== "conversationChanged" || event.change !== "members") return;
+        const id = this.#sharesConversationId;
+        if (id && uaiSameKey(event.conversationId, id)) void this.#fetchShares(id);
+        // A share can change without changing the role (Live to Snapshot), so the server is asked again.
+        const memoryId = this.#memoryConversationId;
+        if (memoryId && uaiSameKey(event.conversationId, memoryId)) void this.#fetchMemory(memoryId);
     }
 
     async #fetchShares(id: string) {
@@ -180,21 +261,30 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         const { data } = await this.#shareRepository.getShares(id);
         if (token !== this.#sharesRequestToken) return; // superseded by a newer fetch
         if (id !== this.#sharesConversationId) return; // superseded by a newer open
-        this._shares = uaiSortShares(data ?? []);
+        if (data) this._shares = uaiSortShares(data); // a failed read says nothing about who is on it
     }
 
-    /** Fetches the chat's memories (and, for the owner, its project's) when the open chat or its project changes. */
+    /**
+     * Fetches the chat's memories (and, for the owner, its project's) when the open chat, the user's role on it
+     * or its project changes.
+     */
     #syncMemory(conversation?: UaiConversationDetailModel) {
         const id = conversation?.id;
-        const projectId = conversation && !conversation.isShared ? conversation.projectId : null;
-        if (id === this.#memoryConversationId && projectId === this.#memoryProjectId) return;
-        const idChanged = id !== this.#memoryConversationId;
+        const access = conversation?.access;
+        // Only the owner can share, so only they need to know about project memory: someone with just this
+        // chat must never be sent the project's list.
+        const isOwner = !conversation?.isShared && (access ?? "Owner") === "Owner";
+        const projectId = isOwner ? conversation?.projectId : null;
+        const chatChanged = id !== this.#memoryConversationId || access !== this.#memoryAccess;
+        if (!chatChanged && projectId === this.#memoryProjectId) return;
         this.#memoryConversationId = id;
+        this.#memoryAccess = access;
         this.#memoryProjectId = projectId;
-        if (idChanged) this._memories = undefined;
+        // Dropped at once: the old rows may hold more than the new role may see or change.
+        if (chatChanged) this._memories = undefined;
         this.#projectHasMemory = false;
         if (!id) return;
-        if (idChanged) void this.#fetchMemory(id);
+        if (chatChanged) void this.#fetchMemory(id);
         if (projectId) void this.#fetchProjectMemory(projectId);
     }
 
@@ -202,7 +292,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         const token = ++this.#memoryRequestToken;
         const { data } = await this.#memoryRepository.getBySpace(UAI_CONVERSATION_MEMORY_SPACE_TYPE, id);
         if (token !== this.#memoryRequestToken || id !== this.#memoryConversationId) return; // superseded
-        this._memories = data; // an error (404 for a Snapshot or revoked recipient) leaves it hidden
+        this._memories = data; // an error (404 for a Snapshot or revoked recipient) hides it
     }
 
     async #fetchProjectMemory(projectId: string) {
@@ -218,17 +308,93 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         if (!conversationId || !result?.recipientUserKey) return;
 
         await this.#shareRepository.share(conversationId, result.recipientUserKey, result.scopeMode);
-        await this.#fetchShares(conversationId);
-        await this.#fetchMemory(conversationId);
+        // Another chat may be open by now, and reading this one would discard what is being read for it.
+        if (conversationId === this.#sharesConversationId) await this.#fetchShares(conversationId);
+        if (conversationId === this.#memoryConversationId) await this.#fetchMemory(conversationId);
     }
 
-    async #onRevokeShare(userKey: string) {
-        const id = this._conversation?.id;
-        if (!id) return;
+    async #onRevokeShare(id: string, userKey: string) {
         const { error } = await this.#shareRepository.revokeShare(id, userKey);
-        if (!error) {
+        if (!error && id === this.#sharesConversationId) {
             this._shares = uaiRemoveShare(this._shares, userKey);
         }
+    }
+
+    async #onMakeOwner(id: string, userKey: string, inProject: boolean) {
+        const { error } = await this.#shareRepository.makeOwner(id, userKey);
+        if (error) {
+            const message = this.localize.term(uaiMakeOwnerErrorKey(error, inProject));
+            this.#notificationContext?.peek("danger", { data: { message } });
+            return;
+        }
+        if (id === this.#sharesConversationId) await this.#fetchShares(id);
+    }
+
+    async #onStopSharing(id: string, standingIn: boolean) {
+        try {
+            await umbConfirmModal(this, {
+                headline: this.localize.term("uaiCopilotWorkspace_shareStop"),
+                content: this.localize.term(
+                    standingIn ? "uaiCopilotWorkspace_shareStopConfirmStandIn" : "uaiCopilotWorkspace_shareStopConfirm",
+                ),
+                color: "danger",
+                confirmLabel: this.localize.term("uaiCopilotWorkspace_shareStop"),
+            });
+        } catch {
+            return; // Cancelled: nothing changes.
+        }
+        const { error } = await this.#shareRepository.stopSharing(id);
+        if (!error && id === this.#sharesConversationId) this._shares = [];
+    }
+
+    /** What the leave flow needs to know about a shared view; undefined for a chat the user is a member of. */
+    #sharedRow() {
+        const conversation = this._conversation;
+        if (!conversation?.isShared || !conversation.id) return undefined;
+        return {
+            id: conversation.id,
+            title: conversation.title?.trim() || this.localize.term("uaiCopilotWorkspace_untitledConversation"),
+            ownerName: conversation.ownerDisplayName ?? "",
+        };
+    }
+
+    #syncLeave(conversation?: UaiConversationDetailModel) {
+        const id = conversation?.isShared ? conversation.id : undefined;
+        if (id === this.#sharedViewId) return;
+        this.#sharedViewId = id;
+        this._hasShareToLeave = false;
+        if (id) void this.#checkShareToLeave();
+    }
+
+    // A project alone also gives a shared view, and then there is nothing to leave.
+    async #checkShareToLeave() {
+        const id = this.#sharedViewId;
+        if (!id) return;
+        const request = ++this.#leaveRequestToken;
+        const target = await uaiResolveConversationLeave(this, id, { sharedRow: this.#sharedRow() });
+        if (request === this.#leaveRequestToken && id === this.#sharedViewId) this._hasShareToLeave = !!target;
+    }
+
+    async #onLeave(id: string) {
+        const conversation = this._conversation;
+        if (!conversation) return;
+        const sharedRow = this.#sharedRow();
+        await uaiStartLeave(this, () => uaiResolveConversationLeave(this, id, { sharedRow }), this.#ownerLeaveContext);
+    }
+
+    #renderLeave() {
+        const conversation = this._conversation;
+        const id = conversation?.id;
+        if (!id || !uaiChatLeaveKind(conversation, uaiCollaborators(this._shares).length)) return nothing;
+        if (conversation.isShared && !this._hasShareToLeave) return nothing;
+        return html`<div class="footer">
+            <uui-button
+                id="leave"
+                look="secondary"
+                label=${this.localize.term("uaiCopilotWorkspace_leaveChatButton")}
+                @click=${() => void this.#onLeave(id)}
+            ></uui-button>
+        </div>`;
     }
 
     override render() {
@@ -274,22 +440,67 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                 "uaiCopilotWorkspace_contextResourcesHeading",
                 this.#renderResources(projectResources, conversation),
             )}
+            ${this.#renderLeave()}
         `;
+    }
+
+    #addedByText(
+        added: { userKey?: string | null; name?: string | null },
+        owner: { isCurrentUser: boolean; name?: string },
+    ): string | undefined {
+        const by = uaiAttachmentAddedBy(added, owner, this._currentUserKey);
+        if (!by) return undefined;
+        return by.you
+            ? this.localize.term("uaiCopilotWorkspace_attachmentAddedByYou")
+            : this.localize.term("uaiCopilotWorkspace_attachmentAddedBy", by.name);
+    }
+
+    /** The chat's owner is whoever started it, which a project's owner standing in didn't. */
+    #chatOwner(conversation: UaiConversationDetailModel) {
+        const starter = conversation.startedByUserKey;
+        return {
+            isCurrentUser: !starter || uaiSameKey(starter, this._currentUserKey),
+            name: conversation.startedByName,
+        };
+    }
+
+    #projectOwner(project?: ProjectResponseModel) {
+        return { isCurrentUser: project?.access === "Owner", name: project?.ownerName };
+    }
+
+    #contextDetail(
+        id: string,
+        attributions: UaiConversationDetailModel["contextAttributions"],
+        owner: { isCurrentUser: boolean; name?: string },
+    ): string | undefined {
+        const added = attributions?.find((a) => a.contextId === id);
+        return this.#addedByText({ userKey: added?.addedByUserKey, name: added?.addedByName }, owner);
+    }
+
+    #resourceDetail(
+        resource: UaiAttachedResource,
+        owner: { isCurrentUser: boolean; name?: string },
+    ): string | undefined {
+        return this.#addedByText({ userKey: resource.addedByUserKey, name: resource.addedByName }, owner);
     }
 
     // Contexts and resources render as a single list per block: the project's items are shown locked
     // (read-only) above the conversation's own editable items and a slim add control. The divider is only
     // drawn when the editable picker actually has items (has-items class). When read-only, all read-only.
+    // A shared view doesn't say who attached what, so it names nobody.
     #renderContexts(projectContextIds: Array<string>, conversation?: UaiConversationDetailModel) {
         if (projectContextIds.length === 0 && !conversation) {
             return this.#renderEmpty("uaiCopilotWorkspace_contextNoContexts");
         }
+        const project = this._project;
         return html`
             ${projectContextIds.length > 0
                 ? html`<uai-context-picker
                       readonly
                       multiple
                       .value=${projectContextIds}
+                      .itemDetail=${(id: string) =>
+                          this.#contextDetail(id, project?.contextAttributions, this.#projectOwner(project))}
                       .readonlyHint=${conversation?.readonly
                           ? undefined
                           : this.localize.term("uaiCopilotWorkspace_contextInheritedHint")}
@@ -299,24 +510,40 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                 ? html`<uai-context-picker
                       class=${conversation.contextIds.length > 0 ? "has-items" : ""}
                       multiple
-                      ?readonly=${conversation.readonly}
+                      ?readonly=${conversation.readonly || !uaiCanAddAttachments(conversation.access)}
                       .value=${conversation.contextIds}
+                      .itemDetail=${(id: string) =>
+                          conversation.isShared
+                              ? undefined
+                              : this.#contextDetail(
+                                    id,
+                                    conversation.contextAttributions,
+                                    this.#chatOwner(conversation),
+                                )}
+                      .canRemove=${(id: string) =>
+                          uaiCanRemoveAttachment(
+                              conversation.access,
+                              conversation.contextAttributions?.find((a) => a.contextId === id)?.addedByUserKey,
+                              this._currentUserKey,
+                          )}
                       @change=${this.#onContextsChange}
                   ></uai-context-picker>`
                 : nothing}
         `;
     }
 
-    #renderResources(projectResources: Array<ContextResourceModel>, conversation?: UaiConversationDetailModel) {
+    #renderResources(projectResources: Array<UaiAttachedResource>, conversation?: UaiConversationDetailModel) {
         if (projectResources.length === 0 && !conversation) {
             return this.#renderEmpty("uaiCopilotWorkspace_contextNoResources");
         }
+        const project = this._project;
         return html`
             ${projectResources.length > 0
                 ? html`<uai-resource-list
                       compact
                       readonly
                       .items=${projectResources}
+                      .itemDetail=${(r: UaiAttachedResource) => this.#resourceDetail(r, this.#projectOwner(project))}
                       .readonlyHint=${conversation?.readonly
                           ? undefined
                           : this.localize.term("uaiCopilotWorkspace_contextInheritedHint")}
@@ -326,46 +553,67 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                 ? html`<uai-resource-list
                       class=${conversation.resources.length > 0 ? "has-items" : ""}
                       compact
-                      ?readonly=${conversation.readonly}
+                      ?readonly=${conversation.readonly || !uaiCanAddAttachments(conversation.access)}
                       .items=${conversation.resources}
+                      .itemDetail=${(r: UaiAttachedResource) =>
+                          conversation.isShared ? undefined : this.#resourceDetail(r, this.#chatOwner(conversation))}
+                      .canChange=${(r: UaiAttachedResource) =>
+                          uaiCanRemoveAttachment(conversation.access, r.addedByUserKey, this._currentUserKey)}
                       @change=${this.#onResourcesChange}
                   ></uai-resource-list>`
                 : nothing}
         `;
     }
 
-    // Owner-only (gated by the caller in #renderBody): one uui-ref-node per active recipient, each with
-    // its own inline remove action — unlike Contexts/Resources, a share row has its own persistence
-    // identity, so removing one calls DELETE .../shares/{userKey} directly instead of resubmitting the
-    // whole list. No confirm step, same posture as the rest of this feature.
+    /** True when others read the chat through its project: it is shared, or the reader is one of its members. */
+    #projectCanSee(conversation?: UaiConversationDetailModel): boolean {
+        const project = this._project;
+        if (!project || project.id !== conversation?.projectId) return false;
+        return project.access !== "Owner" || project.hasActiveShares;
+    }
+
+    // Everyone who takes part sees who else does. Only the owner changes that; the server enforces it too.
     #renderShared() {
-        if (this._shares.length === 0) {
-            return html` ${this.#renderEmpty("uaiCopilotWorkspace_contextNoShares")} ${this.#renderChooseButton()} `;
-        }
+        const conversation = this._conversation;
+        const id = conversation?.id;
+        // A draft has no role yet, and is its creator's.
+        const isOwner = (conversation?.access ?? "Owner") === "Owner";
+        // Someone else started it: the reader is a collaborator, or the project's owner standing in.
+        const ownerName = !isOwner || conversation?.isStandingIn ? conversation?.startedByName : undefined;
+        const target: UaiShareTarget | undefined = id
+            ? {
+                  parent: { entityType: UAI_CONVERSATION_ENTITY_TYPE, unique: id },
+                  isOwner,
+                  canHandOver: isOwner && !conversation?.isStandingIn,
+                  remove: (userKey) => this.#onRevokeShare(id, userKey),
+                  makeOwner: (userKey) => this.#onMakeOwner(id, userKey, !!conversation?.projectId),
+              }
+            : undefined;
+
         return html`
-            <uui-ref-list>
-                ${repeat(
-                    this._shares,
-                    (share) => share.userKey,
-                    (share) => html`
-                        <uui-ref-node name=${share.userName} detail=${share.scopeMode}>
-                            <uui-action-bar slot="actions">
-                                <uui-button
-                                    label=${this.localize.term("uaiCopilotWorkspace_contextShareRemoveLabel")}
-                                    look="secondary"
-                                    @click=${(e: Event) => {
-                                        e.stopPropagation();
-                                        void this.#onRevokeShare(share.userKey);
-                                    }}
-                                >
-                                    <uui-icon name="icon-trash"></uui-icon>
-                                </uui-button>
-                            </uui-action-bar>
-                        </uui-ref-node>
-                    `,
-                )}
-            </uui-ref-list>
-            ${this.#renderChooseButton()}
+            ${this._shares.length === 0 && !ownerName
+                ? this.#renderEmpty(
+                      this.#projectCanSee(conversation)
+                          ? "uaiCopilotWorkspace_contextNoSharesInProject"
+                          : "uaiCopilotWorkspace_contextNoShares",
+                  )
+                : nothing}
+            <uai-share-list
+                .shares=${this._shares}
+                .ownerName=${ownerName}
+                .currentUserKey=${this._currentUserKey}
+                .target=${target}
+            ></uai-share-list>
+            ${isOwner ? this.#renderChooseButton() : nothing}
+            ${isOwner && id && this._shares.length > 0
+                ? html`<uui-button
+                      id="stop-sharing"
+                      look="secondary"
+                      color="danger"
+                      label=${this.localize.term("uaiCopilotWorkspace_shareStop")}
+                      @click=${() => void this.#onStopSharing(id, !!conversation?.isStandingIn)}
+                  ></uui-button>`
+                : nothing}
         `;
     }
 
@@ -420,13 +668,13 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
         this._memories = this._memories?.filter((m) => m.id !== memory.id);
     }
 
-    // One one-line row per memory. The owner gets Edit and Delete; a recipient's rows are readonly. Memory
-    // text is user data, so it only ever goes into attribute bindings, never localized or HTML.
+    // One one-line row per memory. The owner and collaborators get the actions, on the rows the server says they
+    // can change; a Viewer's rows are readonly. Memory text is user data, so it only ever goes into attribute bindings, never localized or HTML.
     #renderMemory() {
         const memories = uaiSortHeldFirst(this._memories ?? []);
         if (memories.length === 0) return this.#renderEmpty("uaiCopilotWorkspace_contextNoMemory");
         const deletedUser = this.localize.term("uaiMemory_deletedUser");
-        const isOwner = !this._conversation?.isShared;
+        const mayChange = !this._conversation?.isShared && this._conversation?.access !== "Viewer";
         return html`
             <uui-ref-list class="memory-list">
                 ${repeat(
@@ -436,14 +684,14 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                         <uui-ref-node
                             class=${[
                                 "memory-row",
-                                isOwner && memory.canEdit ? "has-actions" : "",
+                                mayChange && memory.canEdit ? "has-actions" : "",
                                 uaiIsHeld(memory) ? "is-held" : "",
                             ]
                                 .filter(Boolean)
                                 .join(" ")}
                             title=${memory.text}
                             detail=${uaiMemoryRowDetail(memory, deletedUser, formatMemoryDate)}
-                            ?readonly=${!isOwner}
+                            ?readonly=${!mayChange}
                         >
                             <uui-icon slot="icon" name="icon-bookmark"></uui-icon>
                             <span slot="name" class="memory-text">${memory.text}</span>
@@ -457,7 +705,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
                                       ${this.localize.term("uaiMemory_statusHeld")}
                                   </uui-tag>`
                                 : nothing}
-                            ${isOwner && memory.canEdit ? this.#renderMemoryActions(memory) : nothing}
+                            ${mayChange && memory.canEdit ? this.#renderMemoryActions(memory) : nothing}
                         </uui-ref-node>
                     `,
                 )}
@@ -514,7 +762,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
 
     #renderChooseButton() {
         return html`
-            <uui-button look="placeholder" href=${this._sharePickerPath ?? nothing}>
+            <uui-button id="share-choose" look="placeholder" href=${this._sharePickerPath ?? nothing}>
                 ${this.localize.term("uaiCopilotWorkspace_contextShareChoose")}
             </uui-button>
         `;
@@ -622,7 +870,7 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             /* uui-ref-node doesn't cut its name, and inside it a nowrap line sizes to its full width (flex items
                and fit-content never go below min-content), so a percentage can't cap it. The row is a size
                container instead and the text is capped from the row's width minus what sits beside it (icon,
-               padding, and the action bar when the owner has one): one line, ellipsis, full text in the title. */
+               padding, and the action bar when the row has one): one line, ellipsis, full text in the title. */
             .memory-row {
                 container-type: inline-size;
                 --memory-reserve: 4rem;
@@ -654,13 +902,23 @@ export class UaiCopilotWorkspaceConversationContextPanelElement extends UmbLitEl
             .block-body > uai-resource-list {
                 display: block;
             }
-            /* "Shared with" rows (uui-ref-list) + the "Choose" button beneath them, mirroring
-               uai-resource-list's compact add-button convention (full-width, spaced below the list). */
-            .block-body > uui-ref-list {
-                display: flex;
-                flex-direction: column;
-                gap: 0;
+            /* "Shared with" list + the buttons beneath it, mirroring uai-resource-list's compact add-button
+               convention (full-width, spaced below the list). */
+            .block-body > uai-share-list {
+                display: block;
                 margin-bottom: var(--uui-size-space-3);
+            }
+            .footer {
+                padding: var(--uui-size-space-4);
+            }
+            #leave {
+                display: flex;
+                width: 100%;
+            }
+            #stop-sharing {
+                display: flex;
+                width: 100%;
+                margin-top: var(--uui-size-space-3);
             }
             /* flex, not block: as a link (href) the button's inner <a> is content-box, so block + 100%
                width spills its padding past the panel edge and adds a horizontal scrollbar. */

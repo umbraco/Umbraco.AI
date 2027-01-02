@@ -44,6 +44,12 @@ export interface UaiConversationStrategy {
      * it. Awaited before the run starts, and a rejection cancels the regenerate with the thread untouched.
      */
     onTruncate?(remaining: UaiChatMessage[]): Promise<void>;
+
+    /**
+     * Whether what a {@link loadInitial} call resolved with is only part of the stored thread. What it
+     * doesn't hold can't be taken as gone.
+     */
+    isPartial?(loaded: UaiChatMessage[]): boolean;
 }
 
 /**

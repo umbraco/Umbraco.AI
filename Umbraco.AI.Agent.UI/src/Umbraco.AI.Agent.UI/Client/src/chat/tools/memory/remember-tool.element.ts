@@ -16,6 +16,8 @@ interface RememberResult {
     /** English, for the model. The note shows `reasonCode` through its translation files instead. */
     reason?: string;
     reasonCode?: string;
+    /** Someone else's memory: the server says only that something happened. */
+    private?: boolean;
     moveTarget?: UaiMemoryMoveTargetModel & { label?: string | null };
 }
 
@@ -30,7 +32,16 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
         return this.result && typeof this.result === "object" ? (this.result as RememberResult) : undefined;
     }
 
+    /**
+     * A held memory's text is sent empty to someone who can't change it. Reading it would answer 404, which
+     * must not show as removed.
+     */
+    get #isHiddenHeld(): boolean {
+        return this.#result?.status === "held" && readToolMemory(this.#result.memory)?.text === "";
+    }
+
     protected override get toolMemory(): UaiMemoryToolMemory | undefined {
+        if (this.#result?.private || this.#isHiddenHeld) return undefined;
         const status = this.#result?.status;
         return status === "saved" || status === "held" ? readToolMemory(this.#result?.memory) : undefined;
     }
@@ -74,6 +85,15 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
         const result = this.#result;
         const original = this.toolMemory;
 
+        if (result?.private) {
+            const saved = result.status !== "not_saved";
+            return {
+                variant: "muted",
+                icon: saved ? "icon-bookmark" : "icon-block",
+                label: t(saved ? "uaiMemoryNote_privateSaved" : "uaiMemoryNote_privateNotSaved"),
+            };
+        }
+
         if (this.status === "error" && !result?.status) {
             return { variant: "not-saved", icon: "icon-block", label: t("uaiMemoryNote_failed") };
         }
@@ -86,6 +106,10 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
             this.status === "executing"
         ) {
             return { variant: "muted", icon: "icon-bookmark", label: t("uaiMemoryNote_working") };
+        }
+
+        if (this.#isHiddenHeld) {
+            return { variant: "muted", icon: "icon-alert", label: t("uaiMemoryNote_heldForOwner") };
         }
 
         if (result.status === "not_saved" || !original) {
@@ -121,10 +145,12 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
                 label: t("uaiMemoryNote_held"),
                 text: memory.text,
                 detail: this.holdReasonText(memory.holdReason),
-                buttons: [
-                    { label: t("uaiMemoryNote_keep"), onClick: () => this.#keep() },
-                    { label: t("general_discard"), onClick: () => this.#remove("discarded") },
-                ],
+                buttons: this.canChange
+                    ? [
+                          { label: t("uaiMemoryNote_keep"), onClick: () => this.#keep() },
+                          { label: t("general_discard"), onClick: () => this.#remove("discarded") },
+                      ]
+                    : [],
             };
         }
 
@@ -153,7 +179,14 @@ export class UaiRememberToolElement extends UaiMemoryNoteBase {
         }
         buttons.push(this.undoButton(() => this.#remove("removed")));
 
-        return { variant: "default", icon: "icon-bookmark", label, text: memory.text, extras, buttons };
+        return {
+            variant: "default",
+            icon: "icon-bookmark",
+            label,
+            text: memory.text,
+            extras,
+            buttons: this.canChange ? buttons : [],
+        };
     }
 }
 

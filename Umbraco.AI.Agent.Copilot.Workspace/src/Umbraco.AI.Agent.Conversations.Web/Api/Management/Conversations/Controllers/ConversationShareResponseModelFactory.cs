@@ -14,23 +14,19 @@ namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Contro
 /// </summary>
 internal static class ConversationShareResponseModelFactory
 {
-    private const string UnknownUserDisplayName = "Unknown user";
-
     /// <summary>Maps a list of active shares, resolving each recipient's display name.</summary>
     public static async Task<IReadOnlyList<ConversationShareResponseModel>> MapAsync(
         IUmbracoMapper umbracoMapper,
         IUserService userService,
         IReadOnlyList<AIConversationShare> shares)
     {
-        var models = new List<ConversationShareResponseModel>(shares.Count);
-        foreach (var share in shares)
+        var names = await AIUserNames.ResolveAsync(userService, shares.Select(s => s.SharedWithUserKey));
+
+        return shares.Select(share =>
         {
             var model = umbracoMapper.Map<ConversationShareResponseModel>(share)!;
-            var recipient = await userService.GetAsync(share.SharedWithUserKey);
-            model.UserName = string.IsNullOrWhiteSpace(recipient?.Name) ? UnknownUserDisplayName : recipient.Name;
-            models.Add(model);
-        }
-
-        return models;
+            model.UserName = names[share.SharedWithUserKey];
+            return model;
+        }).ToList();
     }
 }

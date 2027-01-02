@@ -16,7 +16,7 @@ export { UaiStarterPromptsElement } from "./chat/components/starter-prompts.elem
 export { UaiToolRendererManager } from "./chat/services/tool-renderer.manager.js";
 export { UaiFrontendToolManager } from "./chat/services/frontend-tool.manager.js";
 export { UaiFrontendToolExecutor } from "./chat/services/frontend-tool.executor.js";
-export { UaiRunController, type UaiRunControllerConfig } from "./chat/services/run.controller.js";
+export { UaiRunController, type UaiRunControllerConfig, type UaiObservedRun } from "./chat/services/run.controller.js";
 export {
     UaiClientOwnedConversationStrategy,
     type UaiConversationStrategy,
@@ -68,6 +68,14 @@ export type {
 } from "./chat/types/index.js";
 export { classifyContentKind } from "./chat/types/index.js";
 export type { UaiAgentItem } from "./chat/types/index.js";
+export type {
+    UaiChatSender,
+    UaiToolApproval,
+    UaiApprovalAnswer,
+    UaiQueuedMessage,
+    UaiQueuedDraft,
+    UaiObservedReply,
+} from "./chat/types/index.js";
 
 // Utils
 export { safeParseJson } from "./chat/utils/json.js";

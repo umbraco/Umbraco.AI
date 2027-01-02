@@ -1,4 +1,4 @@
-import { customElement, property, state, css, html } from "@umbraco-cms/backoffice/external/lit";
+import { customElement, property, state, css, html, nothing } from "@umbraco-cms/backoffice/external/lit";
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UmbLocalizationController } from "@umbraco-cms/backoffice/localization-api";
 import type { UUIInputElement, UUIInputEvent } from "@umbraco-cms/backoffice/external/uui";
@@ -58,14 +58,16 @@ export class UaiAgentApprovalDefaultElement extends UmbLitElement implements Uai
         // a literal string (typically the target item's name), never a localization key.
         const confirmPhrase = (this.config.confirmPhrase as string) ?? (this.args.confirmPhrase as string);
         const approveLabel = this.#localize.string(
-            (this.config.approveLabel as string) ??
-                (this.args.approveLabel as string) ??
-                "#uaiChat_approvalApprove",
+            (this.config.approveLabel as string) ?? (this.args.approveLabel as string) ?? "#uaiChat_approvalApprove",
         );
         const denyLabel = this.#localize.string(
             (this.config.denyLabel as string) ?? (this.args.denyLabel as string) ?? "#uaiChat_approvalDeny",
         );
         const approveDisabled = !!confirmPhrase && this._typedConfirmation !== confirmPhrase;
+
+        // Accessible names, for when the visible words alone don't say which call they answer.
+        const approveName = (this.config.approveName as string) ?? approveLabel;
+        const denyName = (this.config.denyName as string) ?? denyLabel;
 
         return html`
             ${title ? html`<div class="title">${title}</div>` : ""}
@@ -86,15 +88,18 @@ export class UaiAgentApprovalDefaultElement extends UmbLitElement implements Uai
                   `
                 : ""}
             <div class="actions ${title || message || confirmPhrase ? "" : "no-content-above"}">
-                <uui-button
-                    look="primary"
-                    color="positive"
-                    ?disabled=${approveDisabled}
-                    @click=${this.#handleApprove}
-                >
-                    ${approveLabel}
-                </uui-button>
-                <uui-button look="primary" @click=${this.#handleDeny}> ${denyLabel} </uui-button>
+                ${this.config.denyOnly === true
+                    ? nothing
+                    : html`<uui-button
+                          look="primary"
+                          color="positive"
+                          label=${approveName}
+                          ?disabled=${approveDisabled}
+                          @click=${this.#handleApprove}
+                      >
+                          ${approveLabel}
+                      </uui-button>`}
+                <uui-button look="primary" label=${denyName} @click=${this.#handleDeny}> ${denyLabel} </uui-button>
             </div>
         `;
     }

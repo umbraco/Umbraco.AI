@@ -1,6 +1,10 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+
+using Umbraco.AI.Agent.Conversations.Core.Access;
+using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Models;
 using Umbraco.Cms.Core.Mapping;
@@ -27,11 +31,15 @@ public class UpdateConversationController : ConversationControllerBase
     /// <param name="id">The conversation id.</param>
     /// <param name="model">The update request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>204 No Content, 400 if the save was cancelled, or 404 if not found for the current user.</returns>
+    /// <returns>
+    /// 204 No Content, 400 if the save was cancelled, 403 if something can't be attached or the current user
+    /// can't move the conversation out of its project, or 404 if not found for the current user.
+    /// </returns>
     [HttpPut("{id:guid}")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(
         Guid id,
@@ -48,6 +56,18 @@ public class UpdateConversationController : ConversationControllerBase
         catch (AIConversationSaveCancelledException ex)
         {
             return ConversationSaveCancelled(ex);
+        }
+        catch (AIProjectUnavailableException)
+        {
+            return ConversationProjectUnavailable();
+        }
+        catch (AIAttachmentForbiddenException ex)
+        {
+            return AttachmentForbidden(ex);
+        }
+        catch (AIConversationMoveForbiddenException)
+        {
+            return ConversationMoveForbidden();
         }
         catch (InvalidOperationException)
         {

@@ -21,7 +21,7 @@ public class DeleteProjectController : ProjectControllerBase
 
     /// <summary>
     /// Deletes one of the acting user's projects. Its resources cascade-delete. The delete is rejected
-    /// (400) if the project still contains conversations — they must be moved or deleted first.
+    /// (400) if the project still contains conversations, anyone's — they must be moved or deleted first.
     /// </summary>
     /// <param name="id">The project id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
@@ -36,6 +36,10 @@ public class DeleteProjectController : ProjectControllerBase
         try
         {
             await _projectService.DeleteProjectAsync(id, cancellationToken);
+        }
+        catch (AIProjectInUseException)
+        {
+            return ProjectHoldsOthersConversations();
         }
         catch (InvalidOperationException ex) when (ex.Message.Contains("in use", StringComparison.OrdinalIgnoreCase))
         {

@@ -9,9 +9,9 @@ using Umbraco.Cms.Core.Services;
 namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controllers;
 
 /// <summary>
-/// Gets a conversation shared with the acting user, including its visible messages. The only
-/// read surface a non-owner has — there is no "shared" variant of send-message, rename, delete,
-/// truncate, or attach-resource.
+/// Gets a conversation shared with the acting user, directly or through its project, including its visible
+/// messages. The only read surface a read-only recipient has — there is no "shared" variant of send-message,
+/// rename, delete, truncate, or attach-resource.
 /// </summary>
 [ApiVersion("1.0")]
 public class SharedViewConversationController : ConversationControllerBase
@@ -35,8 +35,8 @@ public class SharedViewConversationController : ConversationControllerBase
     /// <param name="id">The conversation id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
-    /// 200 with the shared conversation and its visible messages, or 404 if there is no active share
-    /// for <paramref name="id"/> addressed to the acting user — indistinguishable from "doesn't
+    /// 200 with the shared conversation and its visible messages, or 404 if no active share on the
+    /// conversation or its project reaches the acting user — indistinguishable from "doesn't
     /// exist", the same posture as every other not-found case in this API.
     /// </returns>
     [HttpGet("{id:guid}/shared-view")]

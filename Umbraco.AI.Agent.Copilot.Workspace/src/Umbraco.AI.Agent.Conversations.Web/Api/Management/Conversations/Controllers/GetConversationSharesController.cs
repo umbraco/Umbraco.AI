@@ -9,7 +9,7 @@ using Umbraco.Cms.Core.Services;
 namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Conversations.Controllers;
 
 /// <summary>
-/// Lists the active (non-revoked) recipients of one of the acting user's own conversations.
+/// Lists the active (non-revoked) recipients of a conversation the acting user owns or collaborates on.
 /// </summary>
 [ApiVersion("1.0")]
 public class GetConversationSharesController : ConversationControllerBase
@@ -29,7 +29,7 @@ public class GetConversationSharesController : ConversationControllerBase
         _umbracoMapper = umbracoMapper;
     }
 
-    /// <summary>Gets the active recipients of one of the acting user's own conversations.</summary>
+    /// <summary>Gets the active recipients of a conversation the acting user owns or collaborates on.</summary>
     /// <param name="id">The conversation id.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>200 with the active shares, or 404 if not found for the current user.</returns>

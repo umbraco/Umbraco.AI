@@ -9,6 +9,8 @@ import type {
     SharedConversationSummaryResponseModel,
     UpdateConversationRequestModel,
 } from "../api/types.gen.js";
+import type { AiConversationOrderByModel, ContextAttributionResponseModel, DirectionModel } from "../api/types.gen.js";
+import { uaiToResourceRequest, type UaiAttachedResource } from "../attachments/attachments.helpers.js";
 
 export type {
     ContextResourceModel,
@@ -27,6 +29,11 @@ export interface UaiConversationCollectionFilter {
     projectId?: string;
     search?: string;
     includeArchived?: boolean;
+    /** Matches titles only. */
+    filter?: string;
+    startedByMe?: boolean;
+    orderBy?: AiConversationOrderByModel;
+    orderDirection?: DirectionModel;
     skip?: number;
     take?: number;
 }
@@ -37,8 +44,8 @@ export interface UaiConversationCollectionFilter {
  * has been written to the server yet, so edits are buffered until `commitDraft` sends them all in the
  * single create request.
  *
- * The mutable, server-writable fields (`projectId` through `isArchived`) are deliberately exactly
- * {@link UpdateConversationRequestModel}, so this projects to both request bodies without a third shape.
+ * The mutable, server-writable fields (`projectId` through `isPinned`) are deliberately exactly what
+ * {@link UpdateConversationRequestModel} is sent with, so this projects to both request bodies without a third shape.
  * `isShared`/`readonly`/`ownerDisplayName` are store-only — derived at mapping time, never sent back to the
  * server. Timestamps are deliberately absent — a draft has none, and nothing observing the store reads them.
  */
@@ -50,9 +57,13 @@ export interface UaiConversationDetailModel {
     agentIdOrAlias: string | null;
     profileId: string | null;
     contextIds: string[];
-    resources: ContextResourceModel[];
+    resources: UaiAttachedResource[];
+    /** Who attached each context. Absent in a shared view, which doesn't say. */
+    contextAttributions?: ContextAttributionResponseModel[];
     isPinned: boolean;
     isArchived: boolean;
+    /** Archived for everyone, which only the owner can undo. Read only, never sent back. */
+    isArchivedForEveryone?: boolean;
     /** True for a conversation opened via a recipient's shared view rather than owned by the current user. */
     isShared: boolean;
     /**
@@ -68,6 +79,15 @@ export interface UaiConversationDetailModel {
      * model the workspace store already exposes, instead of each needing its own fetch/plumbing.
      */
     ownerDisplayName?: string;
+    /** `"Owner"`, `"Collaborator"` or `"Viewer"`. Undefined for a draft. */
+    access?: string;
+    /** True for a project's owner acting as the owner while the starter is away: they can't hand over. */
+    isStandingIn?: boolean;
+    /** Who started the chat, its owner. Undefined for a draft or a shared view. */
+    startedByUserKey?: string;
+    startedByName?: string;
+    /** True when the chat itself is shared with somebody. */
+    hasActiveShares?: boolean;
 }
 
 /** An unsaved conversation; an optional project pre-attaches it. */
@@ -96,16 +116,23 @@ export function toConversationDetailModel(conversation: ConversationResponseMode
         profileId: conversation.profileId ?? null,
         contextIds: [...conversation.contextIds],
         resources: [...conversation.resources],
+        contextAttributions: [...(conversation.contextAttributions ?? [])],
         isPinned: conversation.isPinned,
         isArchived: conversation.isArchived,
+        isArchivedForEveryone: conversation.isArchivedForEveryone,
         isShared: false,
         readonly: conversation.isArchived,
+        access: conversation.access,
+        isStandingIn: conversation.isStandingIn,
+        startedByUserKey: conversation.startedByUserKey,
+        startedByName: conversation.startedByName,
+        hasActiveShares: conversation.hasActiveShares,
     };
 }
 
 /**
- * Maps a recipient's shared view of a conversation into the workspace detail model. `isPinned`/`isArchived`
- * are left at their defaults — those are owner-only concepts a share never carries — and `messages` is
+ * Maps a recipient's shared view of a conversation into the workspace detail model. It is read-only whatever
+ * the pin and archive say, which are the recipient's own and the owner's archive for everyone. `messages` is
  * deliberately not consumed here: a shared conversation's chat history loads through a different mechanism
  * (`UaiServerPersistedConversationStrategy`), wired up by a later task (SC-18).
  */
@@ -120,10 +147,12 @@ export function toSharedConversationDetailModel(
         profileId: conversation.profileId ?? null,
         contextIds: [...conversation.contextIds],
         resources: [...conversation.resources],
-        isPinned: false,
-        isArchived: false,
+        isPinned: conversation.isPinned,
+        isArchived: conversation.isArchived,
+        isArchivedForEveryone: conversation.isArchivedForEveryone,
         isShared: true,
         readonly: true,
+        access: "Viewer",
         ownerDisplayName: conversation.ownerDisplayName,
     };
 }
@@ -133,31 +162,29 @@ export function toSharedConversationDetailModel(
  * persisted by the same request that creates the conversation — nothing has to survive the navigation to
  * the real conversation, which remounts the workspace and discards its store.
  */
-export function toCreateConversationRequestModel(
-    model: UaiConversationDetailModel,
-): CreateConversationRequestModel {
+export function toCreateConversationRequestModel(model: UaiConversationDetailModel): CreateConversationRequestModel {
     return {
         projectId: model.projectId,
         title: model.title?.trim() || null,
         agentIdOrAlias: model.agentIdOrAlias,
         profileId: model.profileId,
         contextIds: model.contextIds,
-        resources: model.resources,
+        resources: model.resources.map(uaiToResourceRequest),
     };
 }
 
-/** Maps the detail model into the update body (the API takes the whole mutable state). */
-export function toUpdateConversationRequestModel(
-    model: UaiConversationDetailModel,
-): UpdateConversationRequestModel {
+/**
+ * Maps the detail model into the update body: the whole mutable state, except the archive. Left out, the server
+ * keeps it; archiving and restoring have their own calls.
+ */
+export function toUpdateConversationRequestModel(model: UaiConversationDetailModel): UpdateConversationRequestModel {
     return {
         title: model.title?.trim() || null,
         projectId: model.projectId,
         agentIdOrAlias: model.agentIdOrAlias,
         profileId: model.profileId,
         contextIds: model.contextIds,
-        resources: model.resources,
+        resources: model.resources.map(uaiToResourceRequest),
         isPinned: model.isPinned,
-        isArchived: model.isArchived,
     };
 }

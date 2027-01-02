@@ -122,11 +122,12 @@ describe("toSharedConversationDetailModel", () => {
         expect(model.projectId).toBeNull();
     });
 
-    it("leaves isPinned/isArchived at their defaults — those are owner-only concepts", () => {
-        const model = toSharedConversationDetailModel(sharedResponse());
+    it("carries the recipient's pin and archive", () => {
+        const model = toSharedConversationDetailModel(
+            sharedResponse({ isPinned: true, isArchived: true, isArchivedForEveryone: false }),
+        );
 
-        expect(model.isPinned).toBe(false);
-        expect(model.isArchived).toBe(false);
+        expect(model).toMatchObject({ isPinned: true, isArchived: true, isArchivedForEveryone: false });
     });
 
     it("carries the owner's display name for the read-only notice/badge to show", () => {
@@ -171,7 +172,7 @@ describe("toCreateConversationRequestModel", () => {
 });
 
 describe("toUpdateConversationRequestModel", () => {
-    it("projects the full mutable surface, so a PUT cannot clobber unrelated fields", () => {
+    it("projects the mutable surface but not the archive, so a PUT cannot undo one", () => {
         const model = toConversationDetailModel(
             response({
                 projectId: PROJECT_ID,
@@ -192,7 +193,6 @@ describe("toUpdateConversationRequestModel", () => {
             contextIds: [CONTEXT_ID],
             resources: [resource()],
             isPinned: true,
-            isArchived: true,
         });
     });
 });

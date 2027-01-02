@@ -1,4 +1,3 @@
-using System.Text.Json;
 using Umbraco.AI.Agent.Conversations.Core;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Core.Contexts;
@@ -28,26 +27,33 @@ internal sealed class AIConversationEntityFactory
 
     public AIConversation BuildDomain(
         AIConversationEntity entity,
-        IEnumerable<AIConversationResourceEntity> resources) => new()
+        IEnumerable<AIConversationResourceEntity> resources)
     {
-        Id = entity.Id,
-        ProjectId = entity.ProjectId,
-        Title = entity.Title,
-        UserKey = entity.UserKey,
-        AgentIdOrAlias = entity.AgentIdOrAlias,
-        ProfileId = entity.ProfileId,
-        ContextIds = DeserializeContextIds(entity.ContextIds),
-        Resources = resources
-            .OrderBy(r => r.SortOrder)
-            .Select(BuildResourceDomain)
-            .ToList(),
-        IsPinned = entity.IsPinned,
-        IsArchived = entity.IsArchived,
-        DateCreated = entity.DateCreated,
-        DateModified = entity.DateModified,
-        LastMessageAt = entity.LastMessageAt,
-        Version = entity.Version,
-    };
+        (IList<Guid> contextIds, IDictionary<Guid, Guid> contextAddedBy) = AttachedContextsJson.Deserialize(entity.Contexts);
+
+        return new AIConversation
+        {
+            Id = entity.Id,
+            ProjectId = entity.ProjectId,
+            Title = entity.Title,
+            UserKey = entity.UserKey,
+            AgentIdOrAlias = entity.AgentIdOrAlias,
+            ProfileId = entity.ProfileId,
+            ContextIds = contextIds,
+            ContextAddedBy = contextAddedBy,
+            Resources = resources
+                .OrderBy(r => r.SortOrder)
+                .Select(BuildResourceDomain)
+                .ToList(),
+            // The acting user's own pin and archive are added by whoever reads for them.
+            IsArchived = entity.IsArchived,
+            IsArchivedForEveryone = entity.IsArchived,
+            DateCreated = entity.DateCreated,
+            DateModified = entity.DateModified,
+            LastMessageAt = entity.LastMessageAt,
+            Version = entity.Version,
+        };
+    }
 
     public AIConversationEntity BuildEntity(AIConversation domain) => new()
     {
@@ -57,8 +63,7 @@ internal sealed class AIConversationEntityFactory
         UserKey = domain.UserKey,
         AgentIdOrAlias = domain.AgentIdOrAlias,
         ProfileId = domain.ProfileId,
-        ContextIds = SerializeContextIds(domain.ContextIds),
-        IsPinned = domain.IsPinned,
+        Contexts = AttachedContextsJson.Serialize(domain.ContextIds, domain.ContextAddedBy),
         IsArchived = domain.IsArchived,
         DateCreated = domain.DateCreated,
         DateModified = domain.DateModified,
@@ -76,6 +81,7 @@ internal sealed class AIConversationEntityFactory
         SortOrder = resource.SortOrder,
         Settings = SerializeSettings(resource),
         InjectionMode = (int)resource.InjectionMode,
+        AddedByUserKey = resource.AddedByUserKey,
     };
 
     public void UpdateResourceEntity(AIConversationResourceEntity entity, AIAttachedResource resource)
@@ -86,6 +92,8 @@ internal sealed class AIConversationEntityFactory
         entity.SortOrder = resource.SortOrder;
         entity.Settings = SerializeSettings(resource);
         entity.InjectionMode = (int)resource.InjectionMode;
+        // Never cleared by a save that carries no contributor.
+        entity.AddedByUserKey = resource.AddedByUserKey ?? entity.AddedByUserKey;
     }
 
     private AIAttachedResource BuildResourceDomain(AIConversationResourceEntity entity)
@@ -103,6 +111,7 @@ internal sealed class AIConversationEntityFactory
             SortOrder = entity.SortOrder,
             Settings = settings,
             InjectionMode = (AIContextResourceInjectionMode)entity.InjectionMode,
+            AddedByUserKey = entity.AddedByUserKey,
         };
     }
 
@@ -115,25 +124,5 @@ internal sealed class AIConversationEntityFactory
 
         AIEditableModelSchema? schema = _resourceTypes.GetById(resource.ResourceTypeId)?.GetSettingsSchema();
         return _serializer.Serialize(resource.Settings, schema) ?? string.Empty;
-    }
-
-    private static string? SerializeContextIds(IList<Guid> contextIds)
-        => contextIds.Count == 0 ? null : JsonSerializer.Serialize(contextIds);
-
-    private static IList<Guid> DeserializeContextIds(string? json)
-    {
-        if (string.IsNullOrWhiteSpace(json))
-        {
-            return [];
-        }
-
-        try
-        {
-            return JsonSerializer.Deserialize<List<Guid>>(json) ?? [];
-        }
-        catch (JsonException)
-        {
-            return [];
-        }
     }
 }

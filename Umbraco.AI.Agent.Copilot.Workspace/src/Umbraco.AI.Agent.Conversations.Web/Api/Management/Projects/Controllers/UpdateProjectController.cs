@@ -1,6 +1,9 @@
 using Asp.Versioning;
+
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
+
+using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Conversations.Web.Api.Management.Projects.Models;
 using Umbraco.Cms.Core.Mapping;
@@ -27,10 +30,11 @@ public class UpdateProjectController : ProjectControllerBase
     /// <param name="id">The project id.</param>
     /// <param name="model">The project request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
-    /// <returns>204 No Content, or 404 if not found for the current user.</returns>
+    /// <returns>204 No Content, 403 if something can't be attached, or 404 if not found for the current user.</returns>
     [HttpPut("{id:guid}")]
     [MapToApiVersion("1.0")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> Update(
         Guid id,
@@ -43,6 +47,10 @@ public class UpdateProjectController : ProjectControllerBase
         try
         {
             await _projectService.SaveProjectAsync(project, cancellationToken);
+        }
+        catch (AIAttachmentForbiddenException ex)
+        {
+            return AttachmentForbidden(ex);
         }
         catch (InvalidOperationException)
         {

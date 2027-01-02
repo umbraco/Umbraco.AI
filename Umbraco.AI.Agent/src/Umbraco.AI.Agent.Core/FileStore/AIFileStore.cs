@@ -1,5 +1,8 @@
 using System.Text.Json;
+using System.Text.RegularExpressions;
+
 using Microsoft.Extensions.Logging;
+
 using Umbraco.Cms.Core.IO;
 using Umbraco.Cms.Core.Security;
 
@@ -22,7 +25,9 @@ namespace Umbraco.AI.Agent.Core.FileStore;
 /// <see cref="StoreAsync"/> and checked on <see cref="ResolveAsync"/>, so a file only ever resolves
 /// for the user it belongs to. The check lives here rather than in the callers because there is more
 /// than one resolve path — the file endpoint and follow-up turns that reference a file by id — and
-/// both take a thread and file id supplied by the client.
+/// both take a thread and file id supplied by the client. A registered
+/// <see cref="IAIFileThreadAccessProvider"/> that claims the thread replaces that owner rule with its own
+/// (a shared conversation's files open for its readers).
 /// </para>
 /// <para>
 /// <see cref="CleanupExpiredAsync"/> ages out a thread once it has been quiet past the retention
@@ -40,7 +45,7 @@ namespace Umbraco.AI.Agent.Core.FileStore;
 /// hourly sweep for as long as it exists, for an answer that's essentially always the same.
 /// </para>
 /// </remarks>
-internal sealed class AIFileStore : IAIFileStore
+internal sealed partial class AIFileStore : IAIFileStore
 {
     private const string BasePath = "agui-files";
 
@@ -55,22 +60,31 @@ internal sealed class AIFileStore : IAIFileStore
     private readonly ILogger<AIFileStore> _logger;
     private readonly IBackOfficeSecurityAccessor? _backOfficeSecurityAccessor;
     private readonly AIFileThreadLifecycleProviderCollection _lifecycleProviders;
+    private readonly AIFileThreadAccessProviderCollection _accessProviders;
 
     public AIFileStore(
         IFileSystem fileSystem,
         ILogger<AIFileStore> logger,
         IBackOfficeSecurityAccessor? backOfficeSecurityAccessor = null,
-        AIFileThreadLifecycleProviderCollection? lifecycleProviders = null)
+        AIFileThreadLifecycleProviderCollection? lifecycleProviders = null,
+        AIFileThreadAccessProviderCollection? accessProviders = null)
     {
         _fileSystem = fileSystem;
         _logger = logger;
         _backOfficeSecurityAccessor = backOfficeSecurityAccessor;
         _lifecycleProviders = lifecycleProviders ?? new AIFileThreadLifecycleProviderCollection(() => []);
+        _accessProviders = accessProviders ?? new AIFileThreadAccessProviderCollection(() => []);
     }
 
     /// <inheritdoc />
     public async Task<string> StoreAsync(string threadId, byte[] data, string mimeType, string? filename, CancellationToken cancellationToken = default)
     {
+        // The same rule as a read, so nothing is stored that could never be opened again.
+        if (!IsPlainName(threadId))
+        {
+            throw new ArgumentException("The thread id is not a plain directory name.", nameof(threadId));
+        }
+
         var fileId = $"file-{Guid.NewGuid():N}";
         var threadDir = GetThreadPath(threadId);
 
@@ -104,6 +118,13 @@ internal sealed class AIFileStore : IAIFileStore
     /// <inheritdoc />
     public async Task<AIStoredFile?> ResolveAsync(string threadId, string fileId, CancellationToken cancellationToken = default)
     {
+        // Who may open a file depends on its thread, so neither id may name its way into another directory.
+        if (!IsPlainName(threadId) || !IsPlainName(fileId))
+        {
+            _logger.LogWarning("Rejected file request: {ThreadId} and {FileId} are not plain names", threadId, fileId);
+            return null;
+        }
+
         var threadDir = GetThreadPath(threadId);
         var dataPath = $"{threadDir}/{fileId}.bin";
         var metaPath = $"{threadDir}/{fileId}.json";
@@ -125,7 +146,7 @@ internal sealed class AIFileStore : IAIFileStore
                 metadata = await JsonSerializer.DeserializeAsync<FileMetadata>(metaStream, cancellationToken: cancellationToken);
             }
 
-            if (!IsOwnedByCurrentUser(metadata, threadId, fileId))
+            if (!await IsOpenToCurrentUserAsync(metadata, threadId, fileId, cancellationToken))
             {
                 return null;
             }
@@ -153,6 +174,48 @@ internal sealed class AIFileStore : IAIFileStore
                 fileId);
             return null;
         }
+    }
+
+    // One path segment that no file system reads as another directory: no separators, not "." or "..", and none
+    // of the spellings Windows treats as another name for a directory (a trailing dot or space, a stream suffix
+    // such as "::$INDEX_ALLOCATION", or a short name such as "THREAD~1").
+    private static bool IsPlainName(string name)
+        => !string.IsNullOrEmpty(name)
+           && name.IndexOfAny(['/', '\\']) < 0
+           && name is not ("." or "..")
+           && name[^1] is not ('.' or ' ')
+           && !name.Contains(":$", StringComparison.Ordinal)
+           && !WindowsShortName().IsMatch(name);
+
+    [GeneratedRegex(@"~\d")]
+    private static partial Regex WindowsShortName();
+
+    private async Task<bool> IsOpenToCurrentUserAsync(
+        FileMetadata? metadata,
+        string threadId,
+        string fileId,
+        CancellationToken cancellationToken)
+    {
+        var claimed = false;
+        if (GetCurrentUserKey() is { } userKey)
+        {
+            foreach (var provider in _accessProviders)
+            {
+                var access = await provider.GetAccessAsync(threadId, fileId, userKey, cancellationToken);
+                if (access == AIFileThreadAccess.Denied)
+                {
+                    _logger.LogWarning(
+                        "Refusing to resolve file {FileId} for thread {ThreadId}: the user has no access to it",
+                        fileId,
+                        threadId);
+                    return false;
+                }
+
+                claimed |= access == AIFileThreadAccess.Allowed;
+            }
+        }
+
+        return claimed || IsOwnedByCurrentUser(metadata, threadId, fileId);
     }
 
     /// <summary>

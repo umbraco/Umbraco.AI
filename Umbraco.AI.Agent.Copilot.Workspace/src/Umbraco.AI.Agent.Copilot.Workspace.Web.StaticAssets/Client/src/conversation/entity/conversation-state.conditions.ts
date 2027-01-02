@@ -10,7 +10,15 @@ import { UAI_CONVERSATION_ENTITY_CONTEXT } from "./conversation-entity.context.j
 export const UAI_CONVERSATION_STATE_CONDITION = "Uai.CopilotWorkspace.Condition.ConversationState";
 
 /** Which conversation flag (and polarity) permits the action. */
-export type UaiConversationStateMatch = "pinned" | "notPinned" | "archived" | "notArchived";
+export type UaiConversationStateMatch =
+    | "pinned"
+    | "notPinned"
+    /** Archived, whether or not the user may restore it. */
+    | "archived"
+    | "restorable"
+    | "notArchived"
+    | "owner"
+    | "canMove";
 
 export interface UaiConversationStateConditionConfig extends UmbConditionConfigBase {
     match: UaiConversationStateMatch;
@@ -34,8 +42,17 @@ export class UaiConversationStateCondition
         this.permitted = match === "notPinned" || match === "notArchived";
         this.consumeContext(UAI_CONVERSATION_ENTITY_CONTEXT, (context) => {
             if (!context) return;
-            const flag$ = match === "pinned" || match === "notPinned" ? context.isPinned : context.isArchived;
-            const wantTrue = match === "pinned" || match === "archived";
+            const flags = {
+                pinned: context.isPinned,
+                notPinned: context.isPinned,
+                archived: context.isArchived,
+                restorable: context.canRestore,
+                notArchived: context.isArchived,
+                owner: context.isOwner,
+                canMove: context.canMove,
+            };
+            const flag$ = flags[match];
+            const wantTrue = match !== "notPinned" && match !== "notArchived";
             this.observe(flag$, (value) => {
                 this.permitted = (value === true) === wantTrue;
             });

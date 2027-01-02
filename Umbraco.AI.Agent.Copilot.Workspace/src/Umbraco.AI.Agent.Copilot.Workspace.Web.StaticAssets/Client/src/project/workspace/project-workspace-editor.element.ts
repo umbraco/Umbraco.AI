@@ -8,6 +8,7 @@ import { UaiPartialUpdateCommand, UaiEntityDeletedRedirectController } from "@um
 import { UaiProjectWorkspaceContext } from "./project-workspace.context.js";
 import { UAI_PROJECT_WORKSPACE_ALIAS } from "../../constants.js";
 import type { UaiProjectDetailModel } from "../types.js";
+import { UaiOwnerLeaveRouteController } from "../../share/leave/owner-leave.context.js";
 import { UAI_EMPTY_GUID } from "../types.js";
 import {
     copilotWorkspaceProjectPath,
@@ -18,6 +19,7 @@ import {
 // The workspace views + Save action + Delete are contributed via manifests; importing them keeps
 // their tabs available even though this element mounts the workspace context directly.
 import "./views/project-details-workspace-view.element.js";
+import "./views/project-chats-workspace-view.element.js";
 import "./views/project-info-workspace-view.element.js";
 import "./views/project-memory-workspace-view.element.js";
 
@@ -25,7 +27,7 @@ import "./views/project-memory-workspace-view.element.js";
  * Hosts the project entity workspace inside the section shell. It owns + provides the
  * {@link UaiProjectWorkspaceContext} (so `<umb-workspace-editor>`, the workspace views, and the Save
  * action resolve it) and renders the standard workspace chrome: a header with the name, the tab
- * strip (Details / Info), the Save action bar, a ⋯ entity-action menu, and a breadcrumb footer.
+ * strip (Details / Chats / Memory / Info), the Save action bar, a ⋯ entity-action menu, and a breadcrumb footer.
  *
  * Driven by the shell router: `create` scaffolds a new project; `projectId` loads an existing one.
  */
@@ -45,6 +47,7 @@ export class UaiCopilotWorkspaceProjectWorkspaceEditorElement extends UmbFormCon
 
     constructor() {
         super();
+        new UaiOwnerLeaveRouteController(this);
         this.#context.defaultName = this.localize.term("uaiCopilotWorkspace_newProjectDefaultName");
 
         this.observe(this.#context.model, (model) => {
@@ -113,6 +116,7 @@ export class UaiCopilotWorkspaceProjectWorkspaceEditorElement extends UmbFormCon
                         label=${this.localize.term("uaiCopilotWorkspace_projectNameLabel")}
                         placeholder=${this.localize.term("uaiCopilotWorkspace_projectNamePlaceholder")}
                         required
+                        ?readonly=${(this._model.access ?? "Owner") !== "Owner"}
                         maxlength="255"
                         ${umbBindToValidation(this, "$.name", this._model.name)}
                     ></uui-input>

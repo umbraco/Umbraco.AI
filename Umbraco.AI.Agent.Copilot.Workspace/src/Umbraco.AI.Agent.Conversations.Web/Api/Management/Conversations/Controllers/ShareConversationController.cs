@@ -39,8 +39,8 @@ public class ShareConversationController : ConversationControllerBase
     /// <param name="model">The share request.</param>
     /// <param name="cancellationToken">Cancellation token.</param>
     /// <returns>
-    /// 200 with the resulting active shares, 400 if the scope mode is unrecognized or a Snapshot
-    /// cutoff couldn't be resolved, or 404 if not found for the current user.
+    /// 200 with the resulting active shares, 400 if the scope mode is unrecognized, a recipient isn't a
+    /// backoffice user or a Snapshot cutoff couldn't be resolved, or 404 if not found for the current user.
     /// </returns>
     [HttpPost("{id:guid}/shares")]
     [MapToApiVersion("1.0")]
@@ -68,6 +68,10 @@ public class ShareConversationController : ConversationControllerBase
             // Must be caught ahead of the InvalidOperationException below — this type derives from it,
             // and the two mean very different things to the caller (a rejected request vs. a 404).
             return ConversationShareCutoffUnresolvable(ex);
+        }
+        catch (AIConversationShareRecipientUnknownException ex)
+        {
+            return ConversationShareRecipientUnknown(ex);
         }
         catch (InvalidOperationException)
         {

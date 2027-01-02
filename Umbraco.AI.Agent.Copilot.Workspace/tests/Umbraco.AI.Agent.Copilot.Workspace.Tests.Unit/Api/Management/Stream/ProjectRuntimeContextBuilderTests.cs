@@ -1,6 +1,7 @@
 using Shouldly;
 
 using Umbraco.AI.Agent.Conversations.Core;
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
 using Umbraco.AI.Agent.Copilot.Workspace.Web.Api.Management.Stream;
@@ -136,7 +137,7 @@ public class ProjectRuntimeContextBuilderTests
     public void Build_FramingAndInstructions_AreFlaggedAsOwnContent_ButAttachedResourcesAreNot()
     {
         var attached = new AIAttachedResource { Id = Guid.NewGuid(), ResourceTypeId = "text", Name = "Brief", InjectionMode = AIContextResourceInjectionMode.Always };
-        var project = new AIProject { Id = Guid.NewGuid(), Name = "Marketing", Instructions = "Be brief.", Resources = [attached] };
+        var project = new AIProject { Id = Guid.NewGuid(), Name = "Marketing", Instructions = "Be brief.", Resources = [attached], Access = AIConversationAccessLevel.Owner };
 
         var properties = ProjectRuntimeContextBuilder.Build(project)!;
 
@@ -144,5 +145,19 @@ public class ProjectRuntimeContextBuilderTests
         var ownIds = (IReadOnlyCollection<Guid>)properties[AgentConstants.ContextKeys.OwnContentResourceIds]!;
         ownIds.ShouldBe(resources.Where(r => r.Id != attached.Id).Select(r => r.Id));
         ownIds.ShouldNotContain(attached.Id);
+    }
+
+    // A member didn't write the project's text (nor did a former owner, after a hand-over), so memory treats it
+    // as outside content.
+    [Theory]
+    [InlineData(AIConversationAccessLevel.Collaborator)]
+    [InlineData(AIConversationAccessLevel.Viewer)]
+    public void Build_ForSomeoneWhoDoesNotOwnTheProject_FlagsNothingAsTheirOwnContent(AIConversationAccessLevel access)
+    {
+        var project = new AIProject { Id = Guid.NewGuid(), Name = "Marketing", Instructions = "Be brief.", Access = access };
+
+        var properties = ProjectRuntimeContextBuilder.Build(project)!;
+
+        ((IReadOnlyCollection<Guid>)properties[AgentConstants.ContextKeys.OwnContentResourceIds]!).ShouldBeEmpty();
     }
 }

@@ -2,6 +2,7 @@ import { UmbEntityActionBase, type UmbEntityActionArgs } from "@umbraco-cms/back
 import type { UmbControllerHost } from "@umbraco-cms/backoffice/controller-api";
 import { umbConfirmModal } from "@umbraco-cms/backoffice/modal";
 import { UaiProjectRepository } from "../repository/project.repository.js";
+import { uaiCancelExpectedLoss, uaiExpectLoss } from "../../share/leave/leaving.js";
 
 /**
  * Delete entity action for a project (shown in the workspace ⋯ menu). Confirms, then deletes via the
@@ -25,7 +26,10 @@ export class UaiCopilotWorkspaceProjectDeleteAction extends UmbEntityActionBase<
             color: "danger",
             confirmLabel: "#actions_delete",
         });
-        await new UaiProjectRepository(this).delete(unique);
+        // The server tells every member it has gone, the one who deleted it included.
+        uaiExpectLoss(unique);
+        const { error } = await new UaiProjectRepository(this).delete(unique);
+        if (error) uaiCancelExpectedLoss(unique);
     }
 }
 

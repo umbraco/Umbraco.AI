@@ -1,4 +1,7 @@
 import { UAI_PROJECT_ENTITY_TYPE } from "../../constants.js";
+import { UAI_PROJECT_ACCESS_CONDITION, type UaiProjectAccessMatch } from "../../share/leave/leave.conditions.js";
+
+const accessCondition = (match: UaiProjectAccessMatch) => ({ alias: UAI_PROJECT_ACCESS_CONDITION, match });
 
 /**
  * Project entity actions (the ⋯-menu actions on a project node / workspace): New chat in this project
@@ -15,6 +18,18 @@ export const projectEntityActionManifests: UmbExtensionManifest[] = [
         api: () => import("./project-new-chat.action.js"),
         forEntityTypes: [UAI_PROJECT_ENTITY_TYPE],
         meta: { icon: "icon-add", label: "#uaiCopilotWorkspace_projectNewChat" },
+        conditions: [accessCondition("writer")],
+    },
+    {
+        type: "entityAction",
+        kind: "default",
+        alias: "Uai.CopilotWorkspace.EntityAction.Project.Leave",
+        name: "Leave Project Entity Action",
+        weight: 150,
+        api: () => import("./leave-project.action.js"),
+        forEntityTypes: [UAI_PROJECT_ENTITY_TYPE],
+        meta: { icon: "icon-log-out", label: "#uaiCopilotWorkspace_actionLeave" },
+        conditions: [accessCondition("leave")],
     },
     {
         type: "entityAction",
@@ -25,5 +40,6 @@ export const projectEntityActionManifests: UmbExtensionManifest[] = [
         api: () => import("./project-delete.action.js"),
         forEntityTypes: [UAI_PROJECT_ENTITY_TYPE],
         meta: { icon: "icon-trash", label: "#actions_delete" },
+        conditions: [accessCondition("owner")],
     },
 ];

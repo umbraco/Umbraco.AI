@@ -1,19 +1,22 @@
 using Moq;
+
 using Shouldly;
+
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Security;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
 
 /// <summary>
-/// Tests for the owner-side listing and revoking of a conversation's shares —
+/// Tests for listing and revoking of a conversation's shares —
 /// <see cref="AIConversationShareService.GetConversationSharesAsync"/> and
-/// <see cref="AIConversationShareService.RevokeConversationShareAsync"/>. Both enforce the same
-/// ownership boundary as <see cref="AIConversationShareService.ShareConversationAsync"/>: not-found
-/// and not-owned are deliberately indistinguishable.
+/// <see cref="AIConversationShareService.RevokeConversationShareAsync"/>. Listing is for owners and
+/// collaborators, revoking for the owner; not-found and not-allowed are deliberately indistinguishable.
 /// </summary>
 public class ManageConversationSharesTests
 {
@@ -27,8 +30,9 @@ public class ManageConversationSharesTests
     {
         // Arrange
         var conversationId = Guid.NewGuid();
-        var (service, conversations, shares, _) = BuildService();
-        SetupOwnedConversation(conversations, conversationId);
+        var (service, _, shares, _) = BuildService(Mock.Of<IAIConversationAccessService>(a =>
+            a.GetConversationAccessAsync(conversationId, OwnerKey, It.IsAny<CancellationToken>())
+            == Task.FromResult(AIConversationAccessLevel.Owner)));
         var expected = new[]
         {
             new AIConversationShare
@@ -66,12 +70,12 @@ public class ManageConversationSharesTests
         var (service, conversations, shares, _) = BuildService();
         SetupOwnedConversation(conversations, conversationId);
         shares
-            .Setup(r => r.RevokeAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()))
+            .Setup(r => r.RevokeAsync(conversationId, OwnerKey, RecipientKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(true);
 
         // Act / Assert
         await Should.NotThrowAsync(() => service.RevokeConversationShareAsync(conversationId, RecipientKey));
-        shares.Verify(r => r.RevokeAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()), Times.Once);
+        shares.Verify(r => r.RevokeAsync(conversationId, OwnerKey, RecipientKey, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     #endregion
@@ -109,7 +113,7 @@ public class ManageConversationSharesTests
         await Should.ThrowAsync<InvalidOperationException>(
             () => service.RevokeConversationShareAsync(conversationId, RecipientKey));
         shares.Verify(
-            r => r.RevokeAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
+            r => r.RevokeAsync(It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<Guid>(), It.IsAny<CancellationToken>()),
             Times.Never);
     }
 
@@ -122,7 +126,7 @@ public class ManageConversationSharesTests
         var (service, conversations, shares, _) = BuildService();
         SetupOwnedConversation(conversations, conversationId);
         shares
-            .Setup(r => r.RevokeAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()))
+            .Setup(r => r.RevokeAsync(conversationId, OwnerKey, RecipientKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(false);
 
         // Act / Assert
@@ -162,7 +166,7 @@ public class ManageConversationSharesTests
             .Setup(r => r.GetActiveShareAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()))
             .ReturnsAsync(() => active);
         shares
-            .Setup(r => r.RevokeAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()))
+            .Setup(r => r.RevokeAsync(conversationId, OwnerKey, RecipientKey, It.IsAny<CancellationToken>()))
             .Callback(() => active = null)
             .ReturnsAsync(true);
 
@@ -179,7 +183,7 @@ public class ManageConversationSharesTests
         recipientSecurity.Setup(x => x.CurrentUser).Returns(recipientUser.Object);
         var recipientAccessor = new Mock<IBackOfficeSecurityAccessor>();
         recipientAccessor.Setup(x => x.BackOfficeSecurity).Returns(recipientSecurity.Object);
-        var readService = new AIConversationShareReadService(shares.Object, readRepository.Object, recipientAccessor.Object, new AIHeldMemoryRedactor(Mock.Of<Umbraco.AI.Agent.Core.Memory.IAIMemoryService>()));
+        var readService = new AIConversationShareReadService(shares.Object, readRepository.Object, recipientAccessor.Object, TestRedactor.Create(), Mock.Of<Umbraco.AI.Agent.Conversations.Core.Access.IAIConversationAccessService>());
 
         // Act / Assert — resolves while the share is active, then stops resolving once revoked.
         var beforeRevoke = await readService.GetSharedConversationAsync(conversationId);
@@ -190,7 +194,7 @@ public class ManageConversationSharesTests
         var afterRevoke = await readService.GetSharedConversationAsync(conversationId);
         afterRevoke.ShouldBeNull();
 
-        shares.Verify(r => r.RevokeAsync(conversationId, RecipientKey, It.IsAny<CancellationToken>()), Times.Once);
+        shares.Verify(r => r.RevokeAsync(conversationId, OwnerKey, RecipientKey, It.IsAny<CancellationToken>()), Times.Once);
     }
 
     private static void SetupOwnedConversation(Mock<IAIConversationService> conversations, Guid conversationId)
@@ -204,7 +208,7 @@ public class ManageConversationSharesTests
         AIConversationShareService Service,
         Mock<IAIConversationService> Conversations,
         Mock<IAIConversationShareRepository> Shares,
-        Mock<IEventAggregator> Aggregator) BuildService()
+        Mock<IEventAggregator> Aggregator) BuildService(IAIConversationAccessService? access = null)
     {
         var conversations = new Mock<IAIConversationService>();
         var shares = new Mock<IAIConversationShareRepository>();
@@ -217,7 +221,8 @@ public class ManageConversationSharesTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationShareService(shares.Object, conversations.Object, accessor.Object, aggregator.Object);
+        var service = ShareServiceFactory.Create(
+            shares.Object, conversations.Object, accessor.Object, aggregator.Object, access: access);
         return (service, conversations, shares, aggregator);
     }
 }

@@ -31,7 +31,7 @@ internal class AIConversationShareEntity
 
     /// <summary>
     /// The owner's choice, at share time, of how much of the conversation stays visible. Stored as
-    /// its integer value (<c>AIConversationShareScopeMode</c>: Snapshot = 0, Live = 1).
+    /// its integer value (<c>AIConversationShareScopeMode</c>: Snapshot = 0, Live = 1, Collaborative = 2).
     /// </summary>
     public int ScopeMode { get; set; }
 

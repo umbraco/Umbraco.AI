@@ -1,3 +1,7 @@
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Mvc;
+
+using Umbraco.AI.Agent.Conversations.Core.Attachments;
 using Umbraco.AI.Web.Api.Management.Common.Controllers;
 
 namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Common.Controllers;
@@ -16,4 +20,17 @@ namespace Umbraco.AI.Agent.Conversations.Web.Api.Management.Common.Controllers;
 /// </remarks>
 public abstract class ConversationsManagementControllerBase : UmbracoAIManagementControllerBase
 {
+    /// <summary>
+    /// Returns a 403 Forbidden response for an attachment change the user may not make. Catch it ahead of
+    /// <see cref="InvalidOperationException"/>, which it derives from.
+    /// </summary>
+    /// <param name="exception">The refusal raised by the conversation or project service.</param>
+    private protected IActionResult AttachmentForbidden(AIAttachmentForbiddenException exception)
+        => StatusCode(StatusCodes.Status403Forbidden, new ProblemDetails
+        {
+            Type = "Error",
+            Title = "Attachment not allowed",
+            Detail = exception.Message,
+            Status = StatusCodes.Status403Forbidden,
+        });
 }

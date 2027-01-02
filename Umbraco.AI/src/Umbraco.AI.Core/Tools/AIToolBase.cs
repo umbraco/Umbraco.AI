@@ -201,6 +201,7 @@ public abstract class AIToolBase<TArgs> : AIToolBasic, IAITool
     {
         if (TryDeserializeArgs(args) is not { } typedArgs)
         {
+            AIToolLookupWatch.Report(typeof(System.Text.Json.JsonException));
             return null;
         }
 
@@ -208,8 +209,9 @@ public abstract class AIToolBase<TArgs> : AIToolBasic, IAITool
         {
             return await DescribeInvocationAsync(typedArgs);
         }
-        catch
+        catch (Exception ex)
         {
+            AIToolLookupWatch.Report(ex.GetType());
             return null;
         }
     }
@@ -225,6 +227,7 @@ public abstract class AIToolBase<TArgs> : AIToolBasic, IAITool
     {
         if (TryDeserializeArgs(args) is not { } typedArgs)
         {
+            AIToolLookupWatch.Report(typeof(System.Text.Json.JsonException));
             return null;
         }
 
@@ -232,8 +235,9 @@ public abstract class AIToolBase<TArgs> : AIToolBasic, IAITool
         {
             return await ResolveConfirmationPhraseAsync(typedArgs);
         }
-        catch
+        catch (Exception ex)
         {
+            AIToolLookupWatch.Report(ex.GetType());
             return null;
         }
     }

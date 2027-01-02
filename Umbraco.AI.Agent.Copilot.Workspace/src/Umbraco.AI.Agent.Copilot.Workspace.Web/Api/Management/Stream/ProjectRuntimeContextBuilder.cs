@@ -1,3 +1,4 @@
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
 using Umbraco.AI.Core.Contexts;
@@ -37,6 +38,14 @@ internal static class ProjectRuntimeContextBuilder
     private static readonly Guid InstructionsResourceId = Guid.Parse("d0c0ffee-0000-4000-8000-000000000002");
 
     /// <summary>
+    /// What a sender with no access to the chat's project runs with: nothing of the project's. Its id is still
+    /// emitted, so the run claims the project's memory space, where the sender can then read and save nothing,
+    /// rather than falling through to another space.
+    /// </summary>
+    public static IReadOnlyDictionary<string, object?> BuildWithoutAccess(Guid projectId)
+        => new Dictionary<string, object?> { [WorkspaceMemoryContextKeys.ProjectId] = projectId };
+
+    /// <summary>
     /// Builds the runtime-context properties for <paramref name="project"/>, or <c>null</c> when the
     /// project has nothing to inject and no id (the id is always emitted so the memory resolver can claim the run).
     /// </summary>
@@ -61,21 +70,29 @@ internal static class ProjectRuntimeContextBuilder
         // Order matters: framing first, then instructions, then the project's own resources.
         var resources = new List<AIContextResolverResource>();
 
-        // The ones the project owner wrote themselves: memory doesn't count these as outside content.
+        // The ones the sender wrote themselves: memory doesn't count these as outside content. Only the owner
+        // writes a project's name, description and instructions, so to anyone else they are outside content.
         var ownContentIds = new List<Guid>();
+        var senderOwnsProject = project.Access == AIConversationAccessLevel.Owner;
 
         var framing = BuildFramingResource(project);
         if (framing is not null)
         {
             resources.Add(framing);
-            ownContentIds.Add(framing.Id);
+            if (senderOwnsProject)
+            {
+                ownContentIds.Add(framing.Id);
+            }
         }
 
         if (!string.IsNullOrWhiteSpace(project.Instructions))
         {
             var instructions = BuildInstructionsResource(project);
             resources.Add(instructions);
-            ownContentIds.Add(instructions.Id);
+            if (senderOwnsProject)
+            {
+                ownContentIds.Add(instructions.Id);
+            }
         }
 
         // The project's directly-attached resources, in author order.

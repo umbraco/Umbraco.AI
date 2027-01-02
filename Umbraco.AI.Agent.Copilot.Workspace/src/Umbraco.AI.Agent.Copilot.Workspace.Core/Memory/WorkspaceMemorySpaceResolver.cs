@@ -1,7 +1,7 @@
 using Microsoft.Extensions.DependencyInjection;
 
+using Umbraco.AI.Agent.Conversations.Core.Access;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
-using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Core.Memory;
 using Umbraco.Cms.Core.Services;
 
@@ -14,13 +14,14 @@ namespace Umbraco.AI.Agent.Copilot.Workspace.Core.Memory;
 /// read or change those spaces. Anything else passes to the built-in user-agent resolver.
 /// </summary>
 /// <remarks>
-/// Access starts with the Copilot Workspace section: a user without it gets nothing. A project's memory
-/// belongs to the project owner alone. A shared chat's memory is read and changed by the chat owner;
-/// a recipient with an active Live share may read it, and a Snapshot or revoked share reads nothing.
-/// The project and conversation services look up the signed-in user, which is the
-/// <c>userKey</c> the memory API passes; the Live-share check is keyed on <c>userKey</c> itself.
-/// The memory resolver collection is a singleton while those services are scoped, so each call
-/// resolves them from a fresh scope instead of holding them.
+/// Access starts with the Copilot Workspace section: a user without it gets nothing. Memory then follows the
+/// user's role, asked of <see cref="IAIConversationAccessService"/> by the <c>userKey</c> passed in.
+/// A project's memory is read and changed by its owner and collaborators, and read by its viewers. It is
+/// checked against the project only, so sharing one of its chats never opens it.
+/// A shared chat's memory is read and changed by its owner and collaborators, and read by a viewer who sees
+/// the chat as it is now (a Live share or a project viewer). A Snapshot viewer reads nothing.
+/// The memory resolver collection is a singleton while the access and share services are scoped, so each
+/// call resolves them from a fresh scope instead of holding them.
 /// </remarks>
 internal sealed class WorkspaceMemorySpaceResolver : IAIMemorySpaceResolver
 {
@@ -66,11 +67,14 @@ internal sealed class WorkspaceMemorySpaceResolver : IAIMemorySpaceResolver
             return false;
         }
 
+        using var scope = _scopeFactory.CreateScope();
+        var accessService = scope.ServiceProvider.GetRequiredService<IAIConversationAccessService>();
+
         return space.SpaceType switch
         {
-            WorkspaceMemorySpaceTypes.Project => await OwnsProjectAsync(space.SpaceKey, userKey, cancellationToken),
-            WorkspaceMemorySpaceTypes.Conversation => await OwnsConversationAsync(space.SpaceKey, userKey, cancellationToken)
-                || await UserHasActiveLiveShareAsync(space.SpaceKey, userKey, cancellationToken),
+            WorkspaceMemorySpaceTypes.Project => await accessService.GetProjectAccessAsync(space.SpaceKey, userKey, cancellationToken)
+                >= AIConversationAccessLevel.Viewer,
+            WorkspaceMemorySpaceTypes.Conversation => await accessService.CanFollowConversationAsync(space.SpaceKey, userKey, cancellationToken),
             _ => false,
         };
     }
@@ -83,10 +87,15 @@ internal sealed class WorkspaceMemorySpaceResolver : IAIMemorySpaceResolver
             return false;
         }
 
+        using var scope = _scopeFactory.CreateScope();
+        var accessService = scope.ServiceProvider.GetRequiredService<IAIConversationAccessService>();
+
         return space.SpaceType switch
         {
-            WorkspaceMemorySpaceTypes.Project => await OwnsProjectAsync(space.SpaceKey, userKey, cancellationToken),
-            WorkspaceMemorySpaceTypes.Conversation => await OwnsConversationAsync(space.SpaceKey, userKey, cancellationToken),
+            WorkspaceMemorySpaceTypes.Project => await accessService.GetProjectAccessAsync(space.SpaceKey, userKey, cancellationToken)
+                >= AIConversationAccessLevel.Collaborator,
+            WorkspaceMemorySpaceTypes.Conversation => await accessService.GetConversationAccessAsync(space.SpaceKey, userKey, cancellationToken)
+                >= AIConversationAccessLevel.Collaborator,
             _ => false,
         };
     }
@@ -97,32 +106,10 @@ internal sealed class WorkspaceMemorySpaceResolver : IAIMemorySpaceResolver
         return user?.AllowedSections.Contains(CopilotWorkspaceConstants.Sections.CopilotWorkspace) == true;
     }
 
-    private async Task<bool> OwnsProjectAsync(Guid projectId, Guid userKey, CancellationToken cancellationToken)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var projectService = scope.ServiceProvider.GetRequiredService<IAIProjectService>();
-        return await projectService.GetProjectAsync(projectId, cancellationToken) is { } project && project.UserKey == userKey;
-    }
-
-    private async Task<bool> OwnsConversationAsync(Guid conversationId, Guid userKey, CancellationToken cancellationToken)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var conversationService = scope.ServiceProvider.GetRequiredService<IAIConversationService>();
-        return await conversationService.GetConversationAsync(conversationId, cancellationToken) is { } conversation
-               && conversation.UserKey == userKey;
-    }
-
     private async Task<bool> ConversationHasEverBeenSharedAsync(Guid conversationId, CancellationToken cancellationToken)
     {
         using var scope = _scopeFactory.CreateScope();
         var shareService = scope.ServiceProvider.GetRequiredService<IAIConversationShareService>();
         return await shareService.ConversationHasEverBeenSharedAsync(conversationId, cancellationToken);
-    }
-
-    private async Task<bool> UserHasActiveLiveShareAsync(Guid conversationId, Guid userKey, CancellationToken cancellationToken)
-    {
-        using var scope = _scopeFactory.CreateScope();
-        var shareService = scope.ServiceProvider.GetRequiredService<IAIConversationShareService>();
-        return await shareService.UserHasActiveLiveShareAsync(conversationId, userKey, cancellationToken);
     }
 }

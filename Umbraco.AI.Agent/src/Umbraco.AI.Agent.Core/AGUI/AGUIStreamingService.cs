@@ -1,9 +1,9 @@
 using System.Runtime.CompilerServices;
+
 using Microsoft.Agents.AI;
 using Microsoft.Extensions.AI;
 using Microsoft.Extensions.Logging;
-using AIApprovalDenialHelper = Umbraco.AI.Agent.Core.Agents.AIApprovalDenialHelper;
-using AIConversationPersistenceSync = Umbraco.AI.Agent.Core.Agents.AIConversationPersistenceSync;
+
 using Umbraco.AI.AGUI.Events;
 using Umbraco.AI.AGUI.Events.Special;
 using Umbraco.AI.AGUI.Events.State;
@@ -12,6 +12,9 @@ using Umbraco.AI.AGUI.Streaming;
 using Umbraco.AI.Core.Guardrails;
 using Umbraco.AI.Core.Providers.Errors;
 using Umbraco.AI.Core.Tools;
+
+using AIApprovalDenialHelper = Umbraco.AI.Agent.Core.Agents.AIApprovalDenialHelper;
+using AIConversationPersistenceSync = Umbraco.AI.Agent.Core.Agents.AIConversationPersistenceSync;
 
 namespace Umbraco.AI.Agent.Core.AGUI;
 
@@ -224,9 +227,15 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
         // without disrupting the conversation when no files are present.
         if (!ReferenceEquals(fileResult.RewrittenMessages, fileResult.ResolvedMessages))
         {
+            var snapshot = fileResult.RewrittenMessages.ToList();
+            if (persistenceSync?.NameSnapshotMessages is { } nameSnapshotMessages)
+            {
+                await nameSnapshotMessages(snapshot, cancellationToken);
+            }
+
             yield return new MessagesSnapshotEvent
             {
-                Messages = fileResult.RewrittenMessages,
+                Messages = snapshot,
                 Timestamp = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()
             };
         }
@@ -291,18 +300,20 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
             }
         }
 
-        // Auto-deny any approval request left dangling by an earlier reload that abandoned it before
-        // Approve/Deny was clicked. The caller has already excluded anything this request's own Resume
-        // entries cover, so what's left here genuinely has no response anywhere — left in place, MAF's
-        // bound ChatHistoryProvider would concatenate it into every future turn and
-        // FunctionInvokingChatClient would throw on it every time.
+        // Deny each approval request left unanswered that this run moves on from: left in place, MAF's bound
+        // ChatHistoryProvider would concatenate it into every future turn and FunctionInvokingChatClient would
+        // throw on it every time. The caller has already excluded anything this request's own Resume entries
+        // cover. The denial goes first, so the model reads it before the new message and answers the message.
         if (staleApprovalRequests is { Count: > 0 })
         {
+            var denials = new List<ChatMessage>();
             AIApprovalDenialHelper.AppendDenials(
-                chatMessages,
+                denials,
                 staleApprovalRequests,
-                "Auto-denied: the browser was reloaded before this action was approved or denied.",
+                AIApprovalDenialHelper.AutoDeniedPrefix + ": this action was neither approved nor denied before the " +
+                "conversation moved on, so it was not carried out.",
                 _logger);
+            chatMessages.InsertRange(0, denials);
         }
 
         _logger.LogDebug(
@@ -343,15 +354,9 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
                                     yield return pendingEvent;
                                 }
 
-                                var tool = _toolCollection.GetById(pendingCall.Name);
-                                var approvalTitle = tool?.Name ?? pendingCall.Name;
-                                var approvalMessage = tool is not null
-                                    ? await tool.DescribeInvocationAsync(pendingCall.Arguments) ?? FormatGenericArgsMessage(pendingCall.Arguments)
-                                    : FormatGenericArgsMessage(pendingCall.Arguments);
-                                var confirmationPhrase = tool is not null
-                                    ? await tool.ResolveConfirmationPhraseAsync(pendingCall.Arguments)
-                                    : null;
-                                emitter.RegisterApprovalRequest(approvalInterruptId, pendingCall.CallId, pendingCall.Name, argsJson, approvalTitle, approvalMessage, confirmationPhrase);
+                                var prompt = await AIToolApprovalPrompt.BuildAsync(
+                                    _toolCollection.GetById(pendingCall.Name), pendingCall.Name, pendingCall.Arguments);
+                                emitter.RegisterApprovalRequest(approvalInterruptId, pendingCall.CallId, pendingCall.Name, argsJson, prompt.Title, prompt.Message, prompt.ConfirmPhrase);
                             }
                             break;
 
@@ -442,6 +447,15 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
         + "Increase Max tokens on the agent's profile and try again.";
 
     /// <summary>
+    /// How a provider error that goes on as reply text starts, so it can be told from what the model wrote.
+    /// </summary>
+    /// <remarks>
+    /// Do not change the wording: the Copilot Workspace matches on it to keep a provider's error from other
+    /// members of a shared chat.
+    /// </remarks>
+    internal const string ProviderErrorTextPrefix = "\n\n[Provider error";
+
+    /// <summary>
     /// State the core stream reports back to <see cref="StreamAgentAsync"/>, which an iterator cannot return.
     /// </summary>
     private sealed class StreamState
@@ -488,26 +502,9 @@ internal sealed class AGUIStreamingService : IAGUIStreamingService
     {
         var message = string.IsNullOrEmpty(errorContent.Message) ? "(no message)" : errorContent.Message;
         return string.IsNullOrEmpty(errorContent.ErrorCode)
-            ? $"\n\n[Provider error: {message}]\n\n"
-            : $"\n\n[Provider error {errorContent.ErrorCode}: {message}]\n\n";
+            ? $"{ProviderErrorTextPrefix}: {message}]\n\n"
+            : $"{ProviderErrorTextPrefix} {errorContent.ErrorCode}: {message}]\n\n";
     }
-
-    /// <summary>
-    /// Builds a generic "what this call will do" message from raw arguments, for tools that haven't
-    /// implemented <see cref="IAITool.DescribeInvocationAsync"/> -- a plain list of argument name/value
-    /// pairs is still far more informative to a human approving the call than the bare tool name alone.
-    /// </summary>
-    private static string FormatGenericArgsMessage(IDictionary<string, object?>? arguments)
-    {
-        if (arguments is null || arguments.Count == 0)
-        {
-            return "This action takes no arguments.";
-        }
-
-        var parts = arguments.Select(kvp => $"{kvp.Key}: {System.Text.Json.JsonSerializer.Serialize(kvp.Value)}");
-        return string.Join(", ", parts);
-    }
-
 
     private IAGUIEvent? ProcessFunctionCall(
         AGUIEventEmitter emitter,

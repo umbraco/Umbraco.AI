@@ -2,7 +2,10 @@ import { css, customElement, html, nothing, repeat, state } from "@umbraco-cms/b
 import { UmbLitElement } from "@umbraco-cms/backoffice/lit-element";
 import { UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT } from "../sidebar.context.js";
 import type { UaiArchivedConversation } from "../../conversation/grouping.js";
+import type { SharedConversationSummaryResponseModel } from "../../conversation/types.js";
+import { UaiListHoldController } from "../../conversation/list-hold.controller.js";
 import "../../conversation/archived-tree-item.element.js";
+import "../../conversation/shared-with-me-tree-item.element.js";
 
 const STORAGE_EXPANDED = "uai-cw-archived-expanded";
 
@@ -16,14 +19,22 @@ const STORAGE_EXPANDED = "uai-cw-archived-expanded";
 @customElement("uai-copilot-workspace-archived-footer")
 export class UaiCopilotWorkspaceArchivedFooterElement extends UmbLitElement {
     @state() private _items: UaiArchivedConversation[] = [];
+    @state() private _shared: SharedConversationSummaryResponseModel[] = [];
     @state() private _activePath?: string;
 
     #expanded = readExpanded();
 
     constructor() {
         super();
+        let sidebar: typeof UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT.TYPE | undefined;
+        const hold = new UaiListHoldController(this, () => sidebar?.applyOrder());
+        let letGo: (() => void) | undefined;
         this.consumeContext(UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT, (context) => {
+            letGo?.();
+            sidebar = context;
+            letGo = context?.addHolder(() => hold.isHeld);
             this.observe(context?.archived, (items) => (this._items = items ?? []));
+            this.observe(context?.archivedShared, (items) => (this._shared = items ?? []));
             this.observe(context?.activePath, (path) => (this._activePath = path));
         });
     }
@@ -31,7 +42,10 @@ export class UaiCopilotWorkspaceArchivedFooterElement extends UmbLitElement {
     #hasActiveChild(): boolean {
         const path = this._activePath;
         if (!path) return false;
-        return this._items.some((i) => path.includes(i.conversation.id));
+        return (
+            this._items.some((i) => path.includes(i.conversation.id)) ||
+            this._shared.some((c) => path.includes(c.conversationId))
+        );
     }
 
     #toggle = (event: Event) => {
@@ -43,7 +57,8 @@ export class UaiCopilotWorkspaceArchivedFooterElement extends UmbLitElement {
     };
 
     override render() {
-        if (this._items.length === 0) return nothing;
+        const count = this._items.length + this._shared.length;
+        if (count === 0) return nothing;
         const open = this.#expanded || this.#hasActiveChild();
         const label = this.localize.term("uaiCopilotWorkspace_groupArchived");
 
@@ -57,7 +72,7 @@ export class UaiCopilotWorkspaceArchivedFooterElement extends UmbLitElement {
             >
                 <uui-icon slot="icon" name="icon-box"></uui-icon>
                 ${open
-                    ? repeat(
+                    ? html`${repeat(
                           this._items,
                           (i) => i.conversation.id,
                           (i) => html`
@@ -66,10 +81,19 @@ export class UaiCopilotWorkspaceArchivedFooterElement extends UmbLitElement {
                                   .activePath=${this._activePath}
                               ></uai-copilot-workspace-archived-tree-item>
                           `,
-                      )
+                      )}${repeat(
+                          this._shared,
+                          (c) => c.conversationId,
+                          (c) => html`
+                              <uai-copilot-workspace-shared-with-me-tree-item
+                                  .item=${c}
+                                  .activePath=${this._activePath}
+                              ></uai-copilot-workspace-shared-with-me-tree-item>
+                          `,
+                      )}`
                     : nothing}
             </uui-menu-item>
-            <span class="count"><uui-tag look="secondary">${this._items.length}</uui-tag></span>
+            <span class="count"><uui-tag look="secondary">${count}</uui-tag></span>
         `;
     }
 

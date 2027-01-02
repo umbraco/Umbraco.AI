@@ -15,8 +15,8 @@ export class UaiCopilotWorkspaceConversationChatViewElement extends UmbLitElemen
     #context = new UaiCopilotWorkspaceChatContext(this);
 
     @state() private _readonly = false;
-    /** Whether the open conversation is archived — picks the archived vs. shared read-only notice text. */
-    @state() private _isArchived = false;
+    /** True when someone else archived it for everyone, so this user can't restore it. */
+    @state() private _isArchivedByOwner = false;
     /** Whether the open conversation is a recipient's shared (read-only) view, and by whom. */
     @state() private _ownerDisplayName?: string;
     /** True once the store knows the target's mode (loaded, or a draft) — gates the composer flash. */
@@ -40,7 +40,7 @@ export class UaiCopilotWorkspaceConversationChatViewElement extends UmbLitElemen
             // The collapsed `readonly` boolean (observed above) doesn't say *why* it's read-only, but the
             // notice text does (archived vs. shared-by-<owner>), so read `isArchived`/`isShared` directly.
             this.observe(store?.conversation$, (c) => {
-                this._isArchived = c?.isArchived ?? false;
+                this._isArchivedByOwner = !!c?.isArchivedForEveryone && c.access !== "Owner";
                 this._ownerDisplayName = c?.isShared ? c.ownerDisplayName : undefined;
             });
             // Re-key auto-scroll and composer focus on every target the store is pointed at, not just
@@ -68,10 +68,13 @@ export class UaiCopilotWorkspaceConversationChatViewElement extends UmbLitElemen
         ></uai-chat>`;
     }
 
-    /** Picks the read-only notice by *why* the conversation is read-only — archived takes precedence, since
-     *  the two are mutually exclusive in practice (a share is never also archived for its recipient). */
+    /** Picks the read-only notice by *why* the conversation is read-only. An archive by someone else comes
+     *  first. A shared view stays read-only when restored, so the user's own archive doesn't change its notice. */
     #readonlyNotice(): string {
-        return this._isArchived || !this._ownerDisplayName
+        if (this._isArchivedByOwner) {
+            return this.localize.term("uaiCopilotWorkspace_archivedForEveryoneReadOnlyNotice");
+        }
+        return !this._ownerDisplayName
             ? this.localize.term("uaiCopilotWorkspace_readOnlyNotice")
             : this.localize.term("uaiCopilotWorkspace_sharedReadOnlyNotice", this._ownerDisplayName);
     }

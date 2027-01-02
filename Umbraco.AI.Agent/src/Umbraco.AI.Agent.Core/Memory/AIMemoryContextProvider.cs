@@ -18,7 +18,8 @@ namespace Umbraco.AI.Agent.Core.Memory;
 /// <summary>
 /// Gives an agent run its memory: the block of what the user wants kept, the note of what changed since a chat
 /// started, and the <c>remember</c> and <c>forget</c> tools. Does nothing when memory is off for the run, when there
-/// is no backoffice user, or when the run is unattended (R2).
+/// is no backoffice user, or when the run is unattended (R2). In a chat other people can write in it doesn't load
+/// the "about you" notes saved earlier, though the run can still save new ones.
 /// </summary>
 /// <remarks>
 /// <para>
@@ -42,6 +43,7 @@ internal sealed class AIMemoryContextProvider : AIContextProvider
     private readonly IAIRuntimeContextAccessor _runtimeContextAccessor;
     private readonly IAIEntityContextHelper _entityContextHelper;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
+    private readonly IReadOnlyList<IAIConversationAudience> _audiences;
     private readonly ProviderSessionState<AIMemorySessionState> _sessionState;
 
     /// <summary>
@@ -56,8 +58,10 @@ internal sealed class AIMemoryContextProvider : AIContextProvider
         AIMemorySaveCheckCollection saveChecks,
         IAIRuntimeContextAccessor runtimeContextAccessor,
         IAIEntityContextHelper entityContextHelper,
-        IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
+        IEnumerable<IAIConversationAudience>? audiences = null)
     {
+        _audiences = audiences?.ToList() ?? [];
         _agentId = agentId;
         _agentMode = agentMode;
         _memoryService = memoryService;
@@ -109,8 +113,12 @@ internal sealed class AIMemoryContextProvider : AIContextProvider
             new AIMemorySpaceRunContext { AgentId = _agentId, UserKey = user, RuntimeContext = runtimeContext },
             cancellationToken).ConfigureAwait(false);
 
+        // The "you + this agent" space needs no check here: a chat others can write in claims a project or chat space.
+        var aboutYouHidden = effective.UsesAboutYou
+            && await OthersCanWriteAsync(runtimeContext, user, cancellationToken).ConfigureAwait(false);
+
         var current = new List<AIMemory>();
-        if (effective.UsesAboutYou)
+        if (effective.UsesAboutYou && !aboutYouHidden)
         {
             current.AddRange(await LoadActiveAsync(new AIMemorySpace(AIMemorySpaceTypes.User, user), user, cancellationToken).ConfigureAwait(false));
         }
@@ -128,7 +136,8 @@ internal sealed class AIMemoryContextProvider : AIContextProvider
             effective.Mode,
             effective.Inputs.SiteEnabled,
             effective.Inputs.Policy,
-            effective.Inputs.PersonalSwitch).ToKey();
+            effective.Inputs.PersonalSwitch,
+            aboutYouHidden).ToKey();
 
         var state = GetState(context.Session);
         var currentById = current.ToDictionary(m => m.Id);
@@ -160,7 +169,7 @@ internal sealed class AIMemoryContextProvider : AIContextProvider
         // The tools act on what the model can see: the block, plus what the note shows. One id map serves both.
         var visible = injected.Select(m => currentById.GetValueOrDefault(m.Id) ?? m).Concat(added).ToList();
         var ids = new AIShortIdMap(visible.Select(m => m.Id));
-        AddBlock(runtimeContext, AIMemoryPrompt.BuildBlockResource(injected, effective.UsesAboutYou, space, ids));
+        AddBlock(runtimeContext, AIMemoryPrompt.BuildBlockResource(injected, effective.UsesAboutYou, space, ids, aboutYouHidden));
         AppendChangeNote(runtimeContext, AIMemoryPrompt.BuildChangeNote(added, updated, removedCount, ids));
 
         var run = new AIMemoryToolsRun
@@ -169,12 +178,40 @@ internal sealed class AIMemoryContextProvider : AIContextProvider
             AgentId = _agentId,
             Space = space,
             AboutYouAllowed = effective.UsesAboutYou,
+            AboutYouHidden = aboutYouHidden,
             VisibleMemories = visible,
             MemoryBlockResourceId = AIMemoryPrompt.BlockResourceId
         };
 
         var tools = new AIMemoryTools(_memoryService, _saveChecks, _runtimeContextAccessor, _entityContextHelper, run);
         return new AIContext { Tools = [.. tools.CreateTools()] };
+    }
+
+    // Asked once per run, and only for a run bound to a stored chat. Not being able to tell counts as others can write.
+    private async Task<bool> OthersCanWriteAsync(AIRuntimeContext runtimeContext, Guid userKey, CancellationToken cancellationToken)
+    {
+        if (!runtimeContext.TryGetValue<Guid>(AgentConstants.ContextKeys.ConversationId, out var conversationId)
+            || conversationId == Guid.Empty)
+        {
+            return false;
+        }
+
+        try
+        {
+            foreach (var audience in _audiences)
+            {
+                if (await audience.OthersCanWriteAsync(conversationId, userKey, cancellationToken).ConfigureAwait(false))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            return true;
+        }
     }
 
     private async Task<IReadOnlyList<AIMemory>> LoadActiveAsync(AIMemorySpace space, Guid userKey, CancellationToken cancellationToken)

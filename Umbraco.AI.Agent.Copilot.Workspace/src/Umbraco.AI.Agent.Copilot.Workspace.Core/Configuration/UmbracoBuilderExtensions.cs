@@ -1,5 +1,9 @@
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
+using Umbraco.AI.Agent.Conversations.Core.Projects;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Conversations;
+using Umbraco.AI.Agent.Copilot.Workspace.Core.Files;
+using Umbraco.AI.Agent.Copilot.Workspace.Core.Projects;
+using Umbraco.AI.Agent.Extensions;
 using Umbraco.Cms.Core.DependencyInjection;
 using Umbraco.Extensions;
 
@@ -20,10 +24,14 @@ public static class UmbracoBuilderExtensions
     {
         // TODO (Phase 4): register the Workspace section + section-access policy (SectionAccessCopilotWorkspace).
 
-        // Emails the recipient on a genuinely new conversation share. Lives here (not in the
+        // Emails the recipient on a genuinely new conversation or project share. Lives here (not in the
         // host-agnostic Conversations core's own AddUmbracoAIConversationsCore) because building the
-        // email's "view conversation" link needs the Workspace section pathname.
+        // email's link needs the Workspace section pathname.
         builder.AddNotificationAsyncHandler<AIConversationShareCreatedNotification, AIConversationShareCreatedNotificationHandler>();
+        builder.AddNotificationAsyncHandler<AIProjectShareCreatedNotification, AIProjectShareCreatedNotificationHandler>();
+
+        // A chat's files open for everyone who can read it, and for nobody else.
+        builder.AIFileThreadAccessProviders().Append<WorkspaceConversationFileAccessProvider>();
 
         return builder;
     }

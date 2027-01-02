@@ -9,7 +9,7 @@ using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Memory;
 
-// Driven through WorkspaceMemorySpaceResolver with the project, conversation, share and user services
+// Driven through WorkspaceMemorySpaceResolver with the access, share and user services
 // mocked at their interfaces. That a claimed project space reaches the memory block and the memory API
 // is the Agent package's own hook, wired by T23.
 public class ProjectMemoryTests

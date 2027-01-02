@@ -5,6 +5,7 @@ import { UaiConversationEntityContext } from "./entity/conversation-entity.conte
 import type { UaiArchivedConversation } from "./grouping.js";
 import { UAI_CONVERSATION_ENTITY_TYPE } from "../constants.js";
 import { copilotWorkspaceConversationPath } from "../paths.js";
+import { uaiHasConversationActions } from "../share/leave/leave.helpers.js";
 
 /**
  * A single archived conversation, rendered as a child of the sidebar's Archived (recycle-bin) node.
@@ -12,7 +13,8 @@ import { copilotWorkspaceConversationPath } from "../paths.js";
  * Built on `uui-menu-item` (same chrome as the active conversation nodes) so it inherits proper tree
  * indentation, active highlighting and hover-revealed ⋯ actions. Provides the standard
  * `UMB_ENTITY_CONTEXT` plus the per-node conversation context, so the shared ⋯ entity-action menu
- * resolves — and with pin/rename/move gated to non-archived, an archived node offers only Restore + Delete.
+ * resolves — and with pin/rename/move gated to non-archived, an archived node offers Restore and Delete where
+ * the user may do them.
  *
  * Opening navigates to the conversation route (same deep link as an active chat); the chat view renders
  * it read-only because it is archived. A conversation that belongs to a project carries a small folder
@@ -52,13 +54,23 @@ export class UaiCopilotWorkspaceArchivedTreeItemElement extends UmbLitElement {
             <uui-menu-item label=${title} href=${href} ?active=${active}>
                 <span slot="icon" class="icon ${item.projectName ? "has-flag" : ""}" title=${item.projectName ?? ""}>
                     <uui-icon name="icon-chat"></uui-icon>
-                    ${item.projectName
-                        ? html`<uui-icon class="flag" name="icon-folder"></uui-icon>`
-                        : nothing}
+                    ${item.projectName ? html`<uui-icon class="flag" name="icon-folder"></uui-icon>` : nothing}
                 </span>
-                <umb-entity-actions-dropdown slot="actions" compact .label=${title}>
-                    <uui-symbol-more slot="label"></uui-symbol-more>
-                </umb-entity-actions-dropdown>
+                ${item.isForEveryone
+                    ? html`<uui-icon
+                          slot="badge"
+                          id="for-everyone"
+                          name="icon-users"
+                          role="img"
+                          title=${this.localize.term("uaiCopilotWorkspace_archivedForEveryone")}
+                          aria-label=${this.localize.term("uaiCopilotWorkspace_archivedForEveryone")}
+                      ></uui-icon>`
+                    : nothing}
+                ${uaiHasConversationActions(conversation) || item.hasOwnShare
+                    ? html`<umb-entity-actions-dropdown slot="actions" compact .label=${title}>
+                          <uui-symbol-more slot="label"></uui-symbol-more>
+                      </umb-entity-actions-dropdown>`
+                    : nothing}
             </uui-menu-item>
         `;
     }
@@ -73,6 +85,9 @@ export class UaiCopilotWorkspaceArchivedTreeItemElement extends UmbLitElement {
             .icon {
                 position: relative;
                 display: inline-flex;
+            }
+            #for-everyone {
+                color: var(--uui-color-text-alt);
             }
             .icon .flag {
                 position: absolute;

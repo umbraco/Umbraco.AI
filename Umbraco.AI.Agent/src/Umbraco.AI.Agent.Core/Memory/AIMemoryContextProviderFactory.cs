@@ -18,6 +18,8 @@ internal sealed class AIMemoryContextProviderFactory
     private readonly IAIEntityContextHelper _entityContextHelper;
     private readonly IBackOfficeSecurityAccessor _backOfficeSecurityAccessor;
 
+    private readonly IEnumerable<IAIConversationAudience> _audiences;
+
     public AIMemoryContextProviderFactory(
         IAIMemoryService memoryService,
         AIMemorySpaceResolverCollection spaceResolvers,
@@ -25,8 +27,10 @@ internal sealed class AIMemoryContextProviderFactory
         AIMemorySaveCheckCollection saveChecks,
         IAIRuntimeContextAccessor runtimeContextAccessor,
         IAIEntityContextHelper entityContextHelper,
-        IBackOfficeSecurityAccessor backOfficeSecurityAccessor)
+        IBackOfficeSecurityAccessor backOfficeSecurityAccessor,
+        IEnumerable<IAIConversationAudience>? audiences = null)
     {
+        _audiences = audiences ?? [];
         _memoryService = memoryService;
         _spaceResolvers = spaceResolvers;
         _effectiveMemoryResolver = effectiveMemoryResolver;
@@ -51,5 +55,6 @@ internal sealed class AIMemoryContextProviderFactory
             _saveChecks,
             _runtimeContextAccessor,
             _entityContextHelper,
-            _backOfficeSecurityAccessor);
+            _backOfficeSecurityAccessor,
+            _audiences);
 }

@@ -4,6 +4,7 @@ import type { UmbRoute } from "@umbraco-cms/backoffice/router";
 import type { ManifestSection, UmbSectionElement } from "@umbraco-cms/backoffice/section";
 
 import { UaiCopilotWorkspaceSidebarContext } from "../../sidebar/sidebar.context.js";
+import { UaiOwnerLeaveContext } from "../../share/leave/owner-leave.context.js";
 
 const STORAGE_MENU = "uai-cw-sidebar-position";
 const MENU_DEFAULT = "300px";
@@ -28,6 +29,7 @@ export class UaiCopilotWorkspaceShellElement extends UmbLitElement implements Um
         // Provides UAI_COPILOT_WORKSPACE_SIDEBAR_CONTEXT (conversations/projects/search/active path) to
         // the menu-area apps rendered in the section-sidebar extension slot. Retained by the controller host.
         new UaiCopilotWorkspaceSidebarContext(this);
+        new UaiOwnerLeaveContext(this);
     }
 
     @state()

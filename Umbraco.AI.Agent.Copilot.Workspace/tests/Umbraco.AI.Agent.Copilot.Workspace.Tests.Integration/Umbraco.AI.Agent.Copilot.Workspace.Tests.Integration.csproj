@@ -28,6 +28,7 @@
     <ItemGroup>
         <ProjectReference Include="..\..\src\Umbraco.AI.Agent.Conversations.Persistence\Umbraco.AI.Agent.Conversations.Persistence.csproj" />
         <ProjectReference Include="..\..\src\Umbraco.AI.Agent.Conversations.Persistence.Sqlite\Umbraco.AI.Agent.Conversations.Persistence.Sqlite.csproj" />
+        <ProjectReference Include="..\..\src\Umbraco.AI.Agent.Conversations.Persistence.SqlServer\Umbraco.AI.Agent.Conversations.Persistence.SqlServer.csproj" />
     </ItemGroup>
 
 </Project>

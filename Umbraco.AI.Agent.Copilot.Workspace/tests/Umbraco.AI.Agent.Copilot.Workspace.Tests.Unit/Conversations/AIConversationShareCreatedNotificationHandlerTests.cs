@@ -1,6 +1,9 @@
 using Microsoft.Extensions.Logging;
+
 using Moq;
+
 using Shouldly;
+
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.AI.Agent.Copilot.Workspace.Core.Conversations;
 using Umbraco.Cms.Core.Events;
@@ -10,6 +13,7 @@ using Umbraco.Cms.Core.Mail;
 using Umbraco.Cms.Core.Models.Email;
 using Umbraco.Cms.Core.Models.Membership;
 using Umbraco.Cms.Core.Services;
+
 using Xunit;
 
 namespace Umbraco.AI.Agent.Copilot.Workspace.Tests.Unit.Conversations;
@@ -182,7 +186,86 @@ public class AIConversationShareCreatedNotificationHandlerTests
             Times.Never);
     }
 
-    private static AIConversationShareCreatedNotification BuildNotification(string? title = "A conversation")
+    [Theory]
+    [InlineData(AIConversationShareScopeMode.Collaborative, "Sofie Jensen invited you to collaborate on a conversation")]
+    [InlineData(AIConversationShareScopeMode.Live, "Sofie Jensen shared a conversation with you")]
+    [InlineData(AIConversationShareScopeMode.Snapshot, "Sofie Jensen shared a conversation with you")]
+    public async Task HandleAsync_NewShare_UsesTheSubjectForTheRole(AIConversationShareScopeMode mode, string subject)
+    {
+        var message = await SendAsync(BuildNotification(mode: mode));
+
+        message.Subject.ShouldBe(subject);
+    }
+
+    [Theory]
+    [InlineData("invited you to collaborate on a Copilot conversation:")]
+    [InlineData(">Open conversation</a>")]
+    [InlineData("You can send messages and attach context. Anything you send runs with your own permissions.")]
+    [InlineData("This link only works for your own Umbraco account.")]
+    public async Task HandleAsync_CollaborativeShare_SaysTheRecipientCanCollaborate(string text)
+    {
+        var message = await SendAsync(BuildNotification(mode: AIConversationShareScopeMode.Collaborative));
+
+        message.Body!.ShouldContain(text, Case.Sensitive);
+    }
+
+    [Fact]
+    public async Task HandleAsync_CollaborativeShare_DoesNotSayTheRecipientCannotSend()
+    {
+        var message = await SendAsync(BuildNotification(mode: AIConversationShareScopeMode.Collaborative));
+
+        message.Body!.ShouldNotContain("won't be able to send");
+    }
+
+    [Theory]
+    [InlineData(AIConversationShareScopeMode.Live)]
+    [InlineData(AIConversationShareScopeMode.Snapshot)]
+    public async Task HandleAsync_ViewerShare_SaysTheRecipientCanOnlyRead(AIConversationShareScopeMode mode)
+    {
+        var message = await SendAsync(BuildNotification(mode: mode));
+
+        message.Body!.ShouldContain("shared a Copilot conversation with you:");
+        message.Body!.ShouldContain(">View conversation</a>");
+        message.Body!.ShouldContain("You'll be able to read it — you won't be able to send messages in it.");
+    }
+
+    [Fact]
+    public async Task HandleAsync_TitleWithMarkup_IsShownAsText()
+    {
+        var message = await SendAsync(BuildNotification(title: "R&D <b>plan</b>"));
+
+        message.Body!.ShouldContain("R&amp;D &lt;b&gt;plan&lt;/b&gt;");
+    }
+
+    [Fact]
+    public async Task HandleAsync_OwnerNameWithLineBreaks_IsKeptOnOneLineInTheSubject()
+    {
+        var message = await SendAsync(BuildNotification(), ownerName: "Sofie\r\nBcc: x@example.com\u2028\tJensen");
+
+        message.Subject.ShouldBe("Sofie Bcc: x@example.com Jensen shared a conversation with you");
+    }
+
+    private static async Task<EmailMessage> SendAsync(
+        AIConversationShareCreatedNotification notification,
+        string ownerName = "Sofie Jensen")
+    {
+        var (handler, userService, emailSender, _) = BuildHandler();
+        SetUpUser(userService, RecipientKey, "Anders Andersen", "anders@example.com");
+        SetUpUser(userService, OwnerKey, ownerName, "sofie@example.com");
+        EmailMessage? sent = null;
+        emailSender
+            .Setup(x => x.SendAsync(It.IsAny<EmailMessage>(), It.IsAny<string>(), It.IsAny<bool>(), It.IsAny<TimeSpan?>()))
+            .Callback((EmailMessage m, string _, bool _, TimeSpan? _) => sent = m)
+            .Returns(Task.CompletedTask);
+
+        await handler.HandleAsync(notification, CancellationToken.None);
+
+        return sent.ShouldNotBeNull();
+    }
+
+    private static AIConversationShareCreatedNotification BuildNotification(
+        string? title = "A conversation",
+        AIConversationShareScopeMode mode = AIConversationShareScopeMode.Live)
     {
         var conversationId = Guid.NewGuid();
         var share = new AIConversationShare
@@ -191,7 +274,7 @@ public class AIConversationShareCreatedNotificationHandlerTests
             ConversationId = conversationId,
             SharedWithUserKey = RecipientKey,
             SharedByUserKey = OwnerKey,
-            ScopeMode = AIConversationShareScopeMode.Live,
+            ScopeMode = mode,
             DateShared = DateTime.UtcNow,
         };
         var conversation = new AIConversation

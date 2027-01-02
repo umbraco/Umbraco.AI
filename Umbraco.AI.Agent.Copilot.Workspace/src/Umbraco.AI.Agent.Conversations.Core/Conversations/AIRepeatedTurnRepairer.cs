@@ -34,8 +34,15 @@ internal sealed class AIRepeatedTurnRepairer
     /// <remarks>
     /// Loading the rows is the caller's own read, so a failure there propagates. A cancelled token propagates too:
     /// it is the caller giving up, not a failed repair.
+    /// <para>
+    /// With <paramref name="persist"/> false the same merged rows come back but nothing is written, for a reader
+    /// who must not change the chat.
+    /// </para>
     /// </remarks>
-    internal async Task<RepairedHistory> RepairRepeatedTurnsAsync(Guid conversationId, CancellationToken cancellationToken = default)
+    internal async Task<RepairedHistory> RepairRepeatedTurnsAsync(
+        Guid conversationId,
+        CancellationToken cancellationToken = default,
+        bool persist = true)
     {
         var rows = await _repository.GetMessagesAsync(conversationId, cancellationToken);
         var readable = AIStoredMessageMapper.DeserializeReadable(rows);
@@ -48,13 +55,16 @@ internal sealed class AIRepeatedTurnRepairer
                 return new RepairedHistory(rows, readable);
             }
 
-            await _repository.RewriteMessagesAsync(conversationId, repair.RowsToUpdate, repair.IdsToDelete, cancellationToken);
+            if (persist)
+            {
+                await _repository.RewriteMessagesAsync(conversationId, repair.RowsToUpdate, repair.IdsToDelete, cancellationToken);
 
-            _logger.LogInformation(
-                "Conversation {ConversationId}: repaired a repeated turn: removed {Deleted} stored message(s) and updated {Updated}.",
-                conversationId,
-                repair.IdsToDelete.Count,
-                repair.RowsToUpdate.Count);
+                _logger.LogInformation(
+                    "Conversation {ConversationId}: repaired a repeated turn: removed {Deleted} stored message(s) and updated {Updated}.",
+                    conversationId,
+                    repair.IdsToDelete.Count,
+                    repair.RowsToUpdate.Count);
+            }
 
             // A repeat is rare and fixed once, so the rows that are left are simply read again.
             var repaired = Apply(rows, repair);

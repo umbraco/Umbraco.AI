@@ -36,6 +36,8 @@ export class UaiProjectMemoryManager extends UmbControllerBase {
     async load(projectId: string): Promise<void> {
         const loadId = ++this.#loadId;
         this.#status.setValue("loading");
+        // A reload follows a change of role, so the old rows and held count go at once.
+        this.#setMemories([]);
         const { data, error } = await this.#repository.getBySpace(UAI_PROJECT_MEMORY_SPACE_TYPE, projectId);
         if (loadId !== this.#loadId) return;
         if (error || !data) {

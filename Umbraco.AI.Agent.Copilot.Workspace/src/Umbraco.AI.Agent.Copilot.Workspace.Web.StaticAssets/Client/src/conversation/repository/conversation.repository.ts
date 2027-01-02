@@ -4,6 +4,7 @@ import { UaiEntityActionEvent, dispatchActionEvent } from "@umbraco-ai/core";
 import { UaiConversationServerDataSource } from "./conversation.server.data-source.js";
 import { UAI_CONVERSATION_ENTITY_TYPE } from "../../constants.js";
 import { toConversationDetailModel, toUpdateConversationRequestModel } from "../types.js";
+import type { ConversationAttachmentsRequestModel } from "../../api/types.gen.js";
 import type {
     ConversationResponseModel,
     CreateConversationRequestModel,
@@ -15,9 +16,9 @@ import type {
 /**
  * Repository for conversation collection + mutation operations used by the
  * Copilot Workspace section sidebar. The management API's update endpoint takes
- * the full conversation state, so the single-field helpers (`setPinned`, etc.)
- * rebuild the whole {@link UpdateConversationRequestModel} from a known-current
- * entity to avoid clobbering unrelated fields.
+ * the full conversation state, so the single-field helpers (`rename`, etc.)
+ * read the chat first and rebuild the whole {@link UpdateConversationRequestModel}
+ * from it to avoid clobbering unrelated fields.
  */
 export class UaiConversationRepository extends UmbRepositoryBase {
     #source: UaiConversationServerDataSource;
@@ -31,8 +32,8 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return this.#source.getCollection(filter);
     }
 
-    async create(request: CreateConversationRequestModel) {
-        const result = await this.#source.create(request);
+    async create(request: CreateConversationRequestModel, options?: { disableNotifications?: boolean }) {
+        const result = await this.#source.create(request, options);
         if (!result.error && result.data?.id) {
             dispatchActionEvent(this, UaiEntityActionEvent.created(result.data.id, UAI_CONVERSATION_ENTITY_TYPE));
         }
@@ -47,8 +48,21 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return result;
     }
 
-    async update(id: string, request: UpdateConversationRequestModel) {
-        const result = await this.#source.update(id, request);
+    async updateAttachments(
+        id: string,
+        request: ConversationAttachmentsRequestModel,
+        options?: { disableNotifications?: boolean },
+    ) {
+        const result = await this.#source.updateAttachments(id, request, options);
+        if (!result.error) {
+            // Awaited for the same reason as in `update`.
+            await dispatchActionEvent(this, UaiEntityActionEvent.updated(id, UAI_CONVERSATION_ENTITY_TYPE));
+        }
+        return result;
+    }
+
+    async update(id: string, request: UpdateConversationRequestModel, options?: { disableNotifications?: boolean }) {
+        const result = await this.#source.update(id, request, options);
         if (!result.error) {
             // Awaited, unlike the create/delete dispatches: the workspace store releases its self-write
             // guard when this method settles, and the dispatch resolves a context first, so leaving it
@@ -70,24 +84,42 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return this.#source.truncateAfterLastUserMessage(id);
     }
 
-    async requestById(id: string) {
-        return this.#source.getById(id);
+    async requestById(id: string, options?: { disableNotifications?: boolean }) {
+        return this.#source.getById(id, options);
     }
 
-    setPinned(conversation: ConversationResponseModel, isPinned: boolean) {
-        return this.update(conversation.id, { ...toUpdateModel(conversation), isPinned });
+    async setPinned(id: string, isPinned: boolean) {
+        const result = await this.#source.setPinned(id, isPinned);
+        if (!result.error) {
+            await dispatchActionEvent(this, UaiEntityActionEvent.updated(id, UAI_CONVERSATION_ENTITY_TYPE));
+        }
+        return result;
     }
 
-    setArchived(conversation: ConversationResponseModel, isArchived: boolean) {
-        return this.update(conversation.id, { ...toUpdateModel(conversation), isArchived });
+    async setArchived(id: string, isArchived: boolean, forEveryone: boolean) {
+        const result = await this.#source.setArchived(id, isArchived, forEveryone);
+        if (!result.error) {
+            await dispatchActionEvent(this, UaiEntityActionEvent.updated(id, UAI_CONVERSATION_ENTITY_TYPE));
+        }
+        return result;
     }
 
     rename(conversation: ConversationResponseModel, title: string) {
-        return this.update(conversation.id, { ...toUpdateModel(conversation), title });
+        return this.#updateSaved(conversation.id, { title });
     }
 
     moveToProject(conversation: ConversationResponseModel, projectId: string | null) {
-        return this.update(conversation.id, { ...toUpdateModel(conversation), projectId });
+        return this.#updateSaved(conversation.id, { projectId });
+    }
+
+    /**
+     * Changes fields on the chat as the server has it now. A list row has no resources and can be out of
+     * date, so writing one back would remove resources or restore an archived chat.
+     */
+    async #updateSaved(id: string, patch: Partial<UpdateConversationRequestModel>) {
+        const { data, error } = await this.#source.getById(id);
+        if (!data) return { error };
+        return this.update(id, { ...toUpdateModel(data), ...patch });
     }
 
     /**
@@ -129,12 +161,39 @@ export class UaiConversationRepository extends UmbRepositoryBase {
         return result;
     }
 
+    async stopSharing(id: string) {
+        const result = await this.#source.stopSharing(id);
+        if (!result.error) {
+            await dispatchActionEvent(this, UaiEntityActionEvent.updated(id, UAI_CONVERSATION_ENTITY_TYPE));
+        }
+        return result;
+    }
+
+    async makeOwner(id: string, userKey: string) {
+        const result = await this.#source.transferOwner(id, userKey);
+        if (!result.error) {
+            // The open chat and the sidebar read it again, as the acting user now only collaborates.
+            await dispatchActionEvent(this, UaiEntityActionEvent.updated(id, UAI_CONVERSATION_ENTITY_TYPE));
+        }
+        return result;
+    }
+
+    /** No entity action event: the caller says whether the chat left their lists or only changed hands. */
+    leave(id: string) {
+        return this.#source.leave(id);
+    }
+
+    /** Like {@link makeOwner}, but the old owner may leave. No entity action event, for the same reason. */
+    transferOwner(id: string, userKey: string, leave: boolean) {
+        return this.#source.transferOwner(id, userKey, leave);
+    }
+
     requestSharedWithMe(skip?: number, take?: number, search?: string) {
         return this.#source.getSharedWithMe(skip, take, search);
     }
 
-    requestSharedView(id: string) {
-        return this.#source.getSharedView(id);
+    requestSharedView(id: string, options?: { disableNotifications?: boolean }) {
+        return this.#source.getSharedView(id, options);
     }
 }
 

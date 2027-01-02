@@ -113,7 +113,8 @@ public static class UmbracoBuilderExtensions
                 fileSystem,
                 factory.GetRequiredService<ILogger<AIFileStore>>(),
                 factory.GetService<IBackOfficeSecurityAccessor>(),
-                factory.GetRequiredService<AIFileThreadLifecycleProviderCollection>());
+                factory.GetRequiredService<AIFileThreadLifecycleProviderCollection>(),
+                factory.GetRequiredService<AIFileThreadAccessProviderCollection>());
         });
         builder.Services.AddSingleton<IAGUIFileProcessor, AGUIFileProcessor>();
         builder.Services.AddTransient<IAGUIStreamingService, AGUIStreamingService>();
@@ -121,6 +122,7 @@ public static class UmbracoBuilderExtensions
         // Always registered, even with zero providers, so the file store can resolve the collection
         // whether or not anything (e.g. Copilot Workspace's persisted conversations) registers into it.
         builder.AIFileThreadLifecycleProviders();
+        builder.AIFileThreadAccessProviders();
 
         // Register agent context resolver
         AddAgentContextResolver(builder.AIContextResolvers());

@@ -15,6 +15,8 @@ import "./chat/components/message-copy-button.element.js";
 import "./chat/components/message-regenerate-button.element.js";
 import "./chat/components/chat.element.js";
 import "./chat/components/message.element.js";
+import "./chat/components/queued-message.element.js";
+import "./chat/components/typing-indicator.element.js";
 import "./chat/components/input.element.js";
 import "./chat/components/agent-status.element.js";
 import "./chat/components/tool-renderer.element.js";

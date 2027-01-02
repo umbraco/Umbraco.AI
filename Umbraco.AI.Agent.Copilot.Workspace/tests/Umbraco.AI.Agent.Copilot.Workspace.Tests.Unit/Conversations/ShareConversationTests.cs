@@ -3,6 +3,7 @@ using Shouldly;
 using Umbraco.AI.Agent.Conversations.Core.Conversations;
 using Umbraco.Cms.Core.Events;
 using Umbraco.Cms.Core.Models.Membership;
+using Umbraco.Cms.Core.Scoping;
 using Umbraco.Cms.Core.Security;
 using Xunit;
 
@@ -234,6 +235,32 @@ public class ShareConversationTests
     [Fact(Skip = "Pending real DI resolution — verified live in SC-10")]
     public Task ShareConversationAsync_ResolvedFromDI_SharesSuccessfully() => Task.CompletedTask;
 
+    [Fact]
+    public async Task SharingAgainWithOtherAccess_SaysWhoseAccessChanged()
+    {
+        var conversationId = Guid.NewGuid();
+        var (_, conversations, shares, aggregator) = BuildService();
+        SetupOwnedConversation(conversations, conversationId);
+        shares
+            .Setup(r => r.SaveAsync(It.IsAny<AIConversationShare>(), It.IsAny<CancellationToken>()))
+            .ReturnsAsync((AIConversationShare share, CancellationToken _) => (share, false));
+        var user = Mock.Of<IUser>(u => u.Key == OwnerKey);
+        var accessor = Mock.Of<IBackOfficeSecurityAccessor>(a => a.BackOfficeSecurity!.CurrentUser == user);
+        var service = ShareServiceFactory.Create(
+            shares.Object,
+            conversations.Object,
+            accessor,
+            aggregator.Object,
+            scopes: new Mock<ICoreScopeProvider>().Object);
+
+        await service.ShareConversationAsync(conversationId, [RecipientKey], AIConversationShareScopeMode.Live);
+
+        aggregator.Verify(a => a.PublishAsync(
+            It.Is<AIConversationMembersChangedNotification>(n =>
+                n.ChangedUserKeys.Single() == RecipientKey && n.RemovedUserKeys.Count == 0),
+            It.IsAny<CancellationToken>()));
+    }
+
     private static AIConversation SetupOwnedConversation(Mock<IAIConversationService> conversations, Guid conversationId)
     {
         var conversation = new AIConversation { Id = conversationId, UserKey = OwnerKey };
@@ -270,7 +297,7 @@ public class ShareConversationTests
         var accessor = new Mock<IBackOfficeSecurityAccessor>();
         accessor.Setup(x => x.BackOfficeSecurity).Returns(security.Object);
 
-        var service = new AIConversationShareService(shares.Object, conversations.Object, accessor.Object, aggregator.Object);
+        var service = ShareServiceFactory.Create(shares.Object, conversations.Object, accessor.Object, aggregator.Object);
         return (service, conversations, shares, aggregator);
     }
 }

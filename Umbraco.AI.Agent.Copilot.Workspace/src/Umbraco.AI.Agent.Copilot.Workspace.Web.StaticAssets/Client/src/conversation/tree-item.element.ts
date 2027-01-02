@@ -6,6 +6,7 @@ import type { ConversationResponseModel } from "./types.js";
 import { UAI_CONVERSATION_ENTITY_TYPE } from "../constants.js";
 import { copilotWorkspaceConversationPath } from "../paths.js";
 import { conversationIconName, conversationSignFlags } from "./tree-item.helpers.js";
+import { uaiHasConversationActions } from "../share/leave/leave.helpers.js";
 
 /**
  * A single conversation node in the sidebar tree. Provides the standard `UMB_ENTITY_CONTEXT` plus the
@@ -51,9 +52,11 @@ export class UaiCopilotWorkspaceConversationTreeItemElement extends UmbLitElemen
                         <uui-icon name=${conversationIconName(conversation)}></uui-icon>
                     </umb-entity-sign-bundle>
                 </div>
-                <umb-entity-actions-dropdown slot="actions" compact .label=${title}>
-                    <uui-symbol-more slot="label"></uui-symbol-more>
-                </umb-entity-actions-dropdown>
+                ${uaiHasConversationActions(conversation)
+                    ? html`<umb-entity-actions-dropdown slot="actions" compact .label=${title}>
+                          <uui-symbol-more slot="label"></uui-symbol-more>
+                      </umb-entity-actions-dropdown>`
+                    : nothing}
             </uui-menu-item>
         `;
     }

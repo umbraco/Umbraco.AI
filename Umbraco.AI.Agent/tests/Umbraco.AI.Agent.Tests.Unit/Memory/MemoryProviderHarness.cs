@@ -50,7 +50,8 @@ internal sealed record MemoryTurn(
     string? PendingSystemMessage,
     IReadOnlyList<string> ToolNames,
     JsonElement Session,
-    IReadOnlyList<AIContextResolverResource> Resources)
+    IReadOnlyList<AIContextResolverResource> Resources,
+    IReadOnlyList<ChatMessage> SentMessages)
 {
     public string SerializedSession => Session.GetRawText();
 }
@@ -128,6 +129,18 @@ internal sealed class MemoryProviderHarness
     public bool SignedIn { get; set; } = true;
 
     /// <summary>
+    /// The stored chat the runs are bound to, once <see cref="OthersCanWrite"/> or <see cref="AudienceFails"/> is set.
+    /// </summary>
+    public Guid ConversationId { get; } = Guid.NewGuid();
+
+    /// <summary>
+    /// Whether others can write in the chat, as the next run is told. <c>null</c> for a host that stores no chats.
+    /// </summary>
+    public bool? OthersCanWrite { get; set; }
+
+    public bool AudienceFails { get; set; }
+
+    /// <summary>
     /// Changes the restored session before the turn runs, to put state in it that the provider didn't write.
     /// </summary>
     public Action<AgentSession>? TamperSession { get; set; }
@@ -144,6 +157,11 @@ internal sealed class MemoryProviderHarness
         params (string Tool, object Arguments)[] calls)
     {
         var runtimeContext = new AIRuntimeContext([]);
+        if (OthersCanWrite is not null || AudienceFails)
+        {
+            runtimeContext.SetValue(AgentConstants.ContextKeys.ConversationId, ConversationId);
+        }
+
         configure?.Invoke(runtimeContext);
         _accessor.SetupGet(a => a.Context).Returns(runtimeContext);
 
@@ -156,7 +174,8 @@ internal sealed class MemoryProviderHarness
             new AIMemorySaveCheckCollection(() => [new AIMemoryRulesCheck()]),
             _accessor.Object,
             Entity.Object,
-            _backOffice.Object);
+            _backOffice.Object,
+            OthersCanWrite is null && !AudienceFails ? null : [Audience()]);
 
         var model = new RecordingModel(calls);
         var agent = new ChatClientAgent(model, new ChatClientAgentOptions
@@ -180,7 +199,24 @@ internal sealed class MemoryProviderHarness
             runtimeContext.GetValue<string>(AgentConstants.ContextKeys.PendingSystemMessage),
             model.ToolNames,
             await agent.SerializeSessionAsync(session),
-            resources);
+            resources,
+            model.SentMessages);
+    }
+
+    private IAIConversationAudience Audience()
+    {
+        var audience = new Mock<IAIConversationAudience>();
+        var setup = audience.Setup(a => a.OthersCanWriteAsync(ConversationId, UserKey, It.IsAny<CancellationToken>()));
+        if (AudienceFails)
+        {
+            setup.ThrowsAsync(new InvalidOperationException("down"));
+        }
+        else
+        {
+            setup.ReturnsAsync(OthersCanWrite == true);
+        }
+
+        return audience.Object;
     }
 
     private sealed class RecordingModel((string Tool, object Arguments)[] calls) : IChatClient
@@ -189,11 +225,14 @@ internal sealed class MemoryProviderHarness
 
         public IReadOnlyList<string> ToolNames { get; private set; } = [];
 
+        public IReadOnlyList<ChatMessage> SentMessages { get; private set; } = [];
+
         public Task<ChatResponse> GetResponseAsync(IEnumerable<ChatMessage> messages, ChatOptions? options = null, CancellationToken cancellationToken = default)
         {
             if (_step == 0)
             {
                 ToolNames = (options?.Tools ?? []).Select(t => t.Name).ToList();
+                SentMessages = messages.ToList();
             }
 
             if (_step >= calls.Length)

@@ -1,0 +1,89 @@
+<!doctype html>
+<!--
+  collaborative-conversations: the share picker with a Role field (Collaborator or Viewer), Viewer selected, and its Updates field.
+  Built from docs/mockups/starters/copilot-workspace.html and the shipped share-conversations
+  mockups. Shared styles live in collaborative-conversations.css.
+-->
+<html lang="en">
+<head>
+	<meta charset="utf-8">
+	<title>Mockup: Share picker modal</title>
+	<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@umbraco-ui/uui@2/dist/themes/light.css">
+	<link rel="stylesheet" href="_mockup.css">
+	<link rel="stylesheet" href="collaborative-conversations.css">
+	<script type="module" src="_mockup.js"></script>
+</head>
+<body class="uui-font uui-text">
+	<header class="app-header">
+		<span class="logo">Umbraco</span>
+		<uui-tab-group class="sections">
+			<uui-tab label="Content">Content</uui-tab>
+			<uui-tab label="Media">Media</uui-tab>
+			<uui-tab label="Copilot" active>Copilot</uui-tab>
+			<uui-tab label="Settings">Settings</uui-tab>
+		</uui-tab-group>
+		<div class="apps">
+			<uui-button look="primary" compact label="User"><uui-avatar name="Sam Okafor"></uui-avatar></uui-button>
+		</div>
+	</header>
+	<div class="section">
+		<nav class="section-sidebar"><h3>Copilot</h3></nav> <!-- mockup-ok: backdrop section title, as the starters draw it -->
+		<main class="section-main"></main>
+	</div>
+
+	<div class="modal-backdrop"></div>
+	<aside class="modal-sidebar small">
+		<div class="body-layout">
+			<div class="header">
+				<h3 class="headline">Share "Checkout redirects to /cart after payment"</h3>
+			</div>
+			<div class="main">
+				<uui-box class="group">
+					<div class="share-field">
+						<uui-label>Person</uui-label>
+						<div class="description">Pick one colleague — not a link anyone can open.</div>
+						<uui-ref-node name="Priya Shah" detail="Pick a different person" border>
+							<uui-icon slot="icon" name="icon-user"></uui-icon>
+						</uui-ref-node>
+					</div>
+					<div class="share-field">
+						<uui-label>Role</uui-label>
+						<div class="description">Viewer: they can read the chat but not send messages or change it.</div>
+						<uui-select id="access-select" label="Role"></uui-select>
+					</div>
+					<div class="share-field">
+						<uui-label>Updates</uui-label>
+						<div class="description">Live: they see the chat as it carries on.</div>
+						<uui-select id="includes-select" label="Updates"></uui-select>
+					</div>
+					<div class="share-field share-disclosure">
+						<uui-icon name="icon-alert"></uui-icon>
+						<div>
+							The person you share with will see everything referenced in this conversation,
+							including pages or files they might not otherwise have permission to open.
+						</div>
+					</div>
+				</uui-box>
+			</div>
+			<div class="footer">
+				<div class="actions">
+					<uui-button label="Cancel">Cancel</uui-button>
+					<uui-button look="primary" color="positive" label="Share">Share</uui-button>
+				</div>
+			</div>
+		</div>
+	</aside>
+	<script type="module">
+		customElements.whenDefined('uui-select').then(() => {
+			document.getElementById('access-select').options = [
+				{ name: 'Collaborator — sends messages and attaches context', value: 'collaborative' },
+				{ name: 'Viewer — read only', value: 'view', selected: true },
+			];
+			document.getElementById('includes-select').options = [
+				{ name: 'Live: includes new messages', value: 'live', selected: true },
+				{ name: 'Snapshot: messages so far', value: 'snapshot' },
+			];
+		});
+	</script>
+</body>
+</html>

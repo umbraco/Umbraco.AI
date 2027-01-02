@@ -157,6 +157,14 @@ any more. A direct share stays with the chat. An archived chat that moves is add
   memory, the chat's owner included. Someone added only to a chat in a project runs without the
   project's instructions, attachments and memory. One person's stored tool approvals never apply to
   another's run. Files uploaded to a chat open for everyone who can read it, and for nobody else.
+  - Everything in a shared chat is open to everyone in it; resources and tools are what is limited
+    per person. What a run pulls into the chat is the responsibility of whoever let the others in.
+  - In a chat someone else can write in (a Collaborator, a Collaborative project, a project owner,
+    or the sender isn't the owner), a run loads no personal notes saved earlier. It can still save
+    to "about you", and the agent keeps seeing its own saves in the chat. To forget or change an
+    earlier note, the agent points to "Your AI memory" in the user profile.
+  - Private chats and chats shared for viewing only (Live, Snapshot) load notes as usual. If it
+    can't be told who can write, the "about you" notes aren't loaded.
 - **R25** Pins are personal: pinning a chat changes nothing for anyone else, whatever their role.
 - **R26** Archiving a chat asks who it's for. Its owner, while others can see the chat, chooses "Just
   me" (preselected) or "Everyone". Anyone else archives it for themselves only, with no question,
@@ -230,7 +238,8 @@ any more. A direct share stays with the chat. An archived chat that moves is add
   and a Collaborative project's memory, the same as the owner. A Viewer with Live updates reads
   it and can't change it. A Snapshot Viewer, or anyone removed, sees none. Someone who only has
   access to one chat never sees its project's memory list. "About you" memory and personal
-  context in a run are always the sender's.
+  context in a run are always the sender's. In a chat someone else can write in, a run loads no
+  "about you" notes saved earlier (R24).
 
 ## Collaborative chat (member)
 
